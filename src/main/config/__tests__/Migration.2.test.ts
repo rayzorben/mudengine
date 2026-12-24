@@ -930,6 +930,66 @@ describe('the lore and player files, written a minute after a change', () => {
   });
 });
 
+/** `palette.pinned` was a list per section until the sections changed (2026-12-24). */
+describe('the palette pins, in one list', () => {
+  const OLD = `# Which commands the palette pins, matched against the group.
+palette:
+  pinned:
+    character:
+      - settings
+    navigate:
+      - route
+      - 'loop:*'
+      - 'move:stop'
+    # Nothing in View.
+    layout:
+      - 'pane:*'
+      - 'cards:reset'
+toolbar:
+  pinned:
+    - connect
+`;
+  const pins = (): unknown =>
+    (parse(fs.readFileSync(at.home.internal, 'utf8')) as { palette: { pinned: unknown } }).palette
+      .pinned;
+  const said = (): number => notesOf(at.said, 'notices.migration.palettePins').length;
+  const start = (text: string): void => {
+    fs.mkdirSync(path.dirname(at.home.internal), { recursive: true });
+    fs.writeFileSync(at.home.internal, text, 'utf8');
+    migrate(true);
+  };
+
+  it('takes the new list and its paragraph where the file states what shipped, once', () => {
+    start(OLD);
+    expect(pins()).toEqual(DEFAULT_INTERNAL.palette.pinned);
+    expect(said()).toBe(1);
+    const text = fs.readFileSync(at.home.internal, 'utf8');
+    expect(text).not.toContain('matched against the group');
+    expect(text).toContain('lists under Pinned');
+    migrate(true);
+    expect(said()).toBe(0);
+  });
+
+  it('keeps what the player listed, in order, under the names the commands have now', () => {
+    start(OLD.replace('      - settings\n', '      - settings\n      - tabside\n'));
+    expect(pins()).toEqual([
+      'settings',
+      'tabside:*',
+      'route',
+      'loop:*',
+      'move:stop',
+      'pane:*',
+      'cards:reset'
+    ]);
+  });
+
+  it('leaves a list already flat alone', () => {
+    start("palette:\n  pinned:\n    - 'loop:*'\n");
+    expect(pins()).toEqual(['loop:*']);
+    expect(said()).toBe(0);
+  });
+});
+
 describe('the back button on an existing toolbar', () => {
   const ROW = `toolbar:
   pinned:

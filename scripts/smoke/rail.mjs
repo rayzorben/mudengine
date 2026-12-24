@@ -453,7 +453,8 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
   };
   const cycleTabs = async () => {
     const was = await side();
-    const clicked = await pressCommand('tabs', 'tabside');
+    const next = { left: 'top', top: 'right', right: 'left' }[was] ?? 'left';
+    const clicked = await pressCommand('tabs', `tabside:${next}`);
     /*
      * The side changes at once; the grid then *animates* its column tracks and
      * the console re-fits, which goes out over NAWS. So: wait for the thing

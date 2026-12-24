@@ -339,6 +339,9 @@ notices:
     filePollFallback: The client now notices a change to its files as soon as the disk reports
       it, and checks every 5 seconds instead of twice a second where the disk does not. {file}
       was updated to match.
+    palettePins: The command palette has new sections, and the pinned commands in {file} are now one
+      list. Your loops are under Loops. Spacing and the character tabs' side are now lists to pick
+      from, so a pin on either is gone; your other pins are kept.
     recordFilesWait: What the client learns about monsters and players is now written a minute
       after it changes, instead of 5 seconds. {file} was updated to match.
     talkHold: The Talk card now holds its place for 45 seconds after you scroll, instead of 15.
@@ -1437,7 +1440,7 @@ loops:
     one: "{name} is left out: one of its stops can't be found in the world database."
     many: "{count} loops are left out: each has a stop that can't be found in the world database."
   throughFailed: 'Which loops pass through this room could not be worked out: {reason}'
-  paletteLabel: 'Loops: find one to walk'
+  paletteLabel: Find a loop
 # The phone shell: the interface of a small touch window.
 phone:
   noName: Not logged in
@@ -1563,7 +1566,6 @@ phone:
     goAria: Go to a room
     goTo: Go to a room
     go: Go
-# Command palette: entries, groups, hints and chrome.
 # The game view (todo 140): the world map, the arena and the HUD, from the palette.
 game:
   aria: Game view. Letters act at once; Enter opens the console.
@@ -1890,151 +1892,223 @@ game:
     onYou: attacking you
     hostile: attacks on sight
     notOnYou: not attacking you
+# Command palette: sections, lists, commands and chrome.
 palette:
+  back: Back
   character:
-    closeDisconnectFirstHint: disconnect it first
-    closeLabel: 'Close character: {characterName}'
-    connectLabel: Connect
+    closeDetail: Takes the character off the tabs
+    closeDisconnectFirstHint: disconnect first
+    closeLabel: Close {characterName}
+    connectDetail: Dials the realm and logs in
+    connectLabel: Connect {characterName}
     connectRealmLabel: 'Connect: {realmName}'
-    disconnectLabel: Disconnect
+    disconnectDetail: Hangs up
+    disconnectLabel: Disconnect {characterName}
+    gatherDetail: Closes the other windows
     gatherLabel: Bring every character into this window
     openLabel: 'Open character: {characterName}'
-    popinLabel: 'Move to the main window: {characterName}'
-    popoutLabel: 'Move to a new window: {characterName}'
+    popinDetail: The character stays connected
+    popinLabel: Move {characterName} to the main window
+    popoutDetail: The character stays connected
+    popoutLabel: Move {characterName} to a new window
     popoutOnlyHint: the only character here
-    serversLabel: 'Settings: add or edit a realm…'
-    settingsClientLabel: 'Settings: MudEngine itself…'
-    settingsDefaultsLabel: 'Settings: what a new realm or character starts with…'
-    settingsLabel: 'Settings: add or edit a character, realm or password…'
+    serversDetail: The address, the login and the world database
+    serversLabel: Realm settings
+    settingsClientDetail: Fonts, logs and updates
+    settingsClientLabel: MudEngine settings
+    settingsDefaultsDetail: What a new character or realm starts with
+    settingsDefaultsLabel: New character defaults
+    settingsDetail: The password, combat, spells, health and the rest
+    settingsLabel: Character settings
     showIdleStatus: idle
     showKeyHint: '{status} · {chord}'
     showLabel: 'Show: {characterName}'
   dialogLabel: Command palette
-  filterLabel: Filter commands
-  filterPlaceholder: Type a command, or a room to go to…
+  filterLabel: Search
+  filterPlaceholder: Search commands, rooms, monsters and items
   groups:
-    character: Character
     found: Go to
-    layout: Layout
-    navigate: Navigate
+    # Over commands found through a typo, where none has the words typed.
+    guessed: Did you mean
     nearest: Nearest
-    pinned: Pinned
     realm: In the realm
-    view: View
   layout:
-    autoLayoutHint: each card sized to what it shows, kept in view where they fit
-    autoLayoutLabel: Auto layout the card rail
-    autoLayoutUndoHint: the card rail as it was before auto layout
-    namedLayoutHint: the card layout you saved under this name
+    autoLayoutDetail: Sizes each card to what it shows
+    autoLayoutLabel: Arrange the cards
+    autoLayoutUndoDetail: Puts the cards back as they were
     namedLayoutLabel: 'Card layout: {layoutName}'
-    cardAlwaysHint: otherwise it leaves the rail while it has nothing to show
     cardAlwaysLabel: '{cardName} card: always show'
-    cardHideEmptyHint: it stays on the rail even when it has nothing to show
     cardHideEmptyLabel: '{cardName} card: hide while empty'
-    paneflowNeedsColumnsHint: needs {minColumns} columns each
-    paneflowRowsCheapHint: rows are cheap, columns are not
+    panesSideBySideDetail: Each pane needs {minColumns} columns
     panesSideBySideLabel: Panes side by side
+    panesStackedDetail: One above the other
     panesStackedLabel: Panes stacked
-    resetCardsHint: back to the default layout
+    resetCardsDetail: Back to the default cards and their places
     resetCardsLabel: Reset this character's cards
-    showCardHint: in this character's rail
     showCardLabel: 'Show card: {cardName}'
-    splitLabel: 'Split: also show {characterName}'
+    splitLabel: 'Show in a pane: {characterName}'
     splitSideBySideHint: side by side
     splitStackedHint: stacked
     unsplitLabel: Close this pane
     unsplitPanesHint: '{paneCount} panes'
-    widthsResetHint: the console back to {columns} columns, the character rail and the strips to their default sizes
-    widthsResetLabel: Reset pane widths
+    widthsResetDetail: The console back to {columns} columns, the rest to their default sizes
+    widthsResetLabel: Reset the sizes
+  # A row that opens a list of choices, and what is over the list once open.
+  lists:
+    cards:
+      label: Show a card
+      detail: Brings back a card that was put away
+    characters:
+      label: Show another character
+      detail: The other tabs in this window
+    closed:
+      label: Open a character
+      detail: Characters that have no tab now
+    console:
+      label: Console colors
+      detail: The colors of the game's text
+    density:
+      label: Spacing
+      detail: How much fits in the window
+    emptyCards:
+      label: Hide cards while empty
+      detail: Which cards leave when they have nothing to show
+    layouts:
+      label: Saved card layouts
+      detail: The layouts you saved by name
+    loops:
+      label: Start one of your loops
+      detail: The loops this character has
+    panes:
+      label: Show two characters at once
+      detail: Opens a second pane in this window
+    realms:
+      label: Connect to another realm
+      detail: The realms you have saved
+    tabs:
+      label: Character tabs
+      detail: Which side of the window they are on
   navigate:
     gotoLabel: 'Goto: {roomName}'
     loopLabel: 'Loop: {loopName}'
+    loopsDetail: Yours and the ones that come with the client
     lookupLabel: 'Look up: {name}'
     lookupNumberHint: '{kindWord} #{number}'
     nearestHint:
       many: '{moves} moves · {reference}'
       one: '{moves} move · {reference}'
     nearestLabel: 'Goto: {name}, {roomName}'
-    moveStopHint: routing or looping; it keeps its place, so play resumes it
+    moveStopDetail: Keeps its place, so play resumes the route or loop
     moveStopLabel: Stop moving
     loopStopsHint:
       many: '{stopCount} stops'
       one: '{stopCount} stop'
+    buildDetail: Click the rooms it stops at
     buildLabel: Build a loop on the map
-    importLabel: 'Loops: import MegaMUD paths'
+    importDetail: Opens .mp files in the loop builder
+    importLabel: Import MegaMUD paths
+    huntDetail: Loops and lairs, with the exp each should give
     huntLabel: Where should I hunt?
+    gearDetail: The best for each slot, and what you can afford
     gearLabel: What gear should I get?
-    sellLabel: 'Auto sell: pick items to sell on the Inventory card'
-    routeLabel: Route to room
+    sellDetail: Pick them on the Inventory card, then walk to the shops
+    sellLabel: Sell items
+    routeDetail: Pick a room and see the way there
+    routeLabel: Walk to a room
+    searchDetail: Finds words in the backscroll
     searchLabel: Search the console
-    areaSearchLabel: Search the area…
-    cashRunLabel: Cash run…
-    findMobLabel: Find a monster…
+    areaSearchDetail: Walks every room nearby and types search in each
+    areaSearchLabel: Search the area
+    cashRunDetail: Walks a loop and banks the cash
+    cashRunLabel: Cash run
+    findMobDetail: Walks its lairs until it is seen
+    findMobLabel: Find a monster
     findMobRow: 'Find {name}'
     findMobHint: '{count} lairs'
+    gangShopsDetail: Walks to each one and types list
     gangShopsLabel: List every ganghouse shop
-    gangShopsHint: walks to each house shop and road shop and types list
+    sortHouseDetail: Moves each item to its room, in the house you stand in
     sortHouseLabel: Sort the ganghouse
-    sortHouseHint: walks every room of the house you stand in and moves each item to its room
     acquireRow: 'Acquire item: {name}'
     acquireHint: buy it, ask for it or hunt it
   noMatches: No matching command, and nothing in the world database by that name.
   findFailed: 'The world database could not be searched: {reason}'
   pin:
-    pinTitle: Pin to the top ({chord})
+    pinTitle: Pin ({chord})
     unpinTitle: Unpin ({chord})
+  sections:
+    cards: Cards and layout
+    characters: Characters
+    gear: Gear and money
+    go: Go somewhere
+    help: Help and problems
+    look: Look and console
+    loops: Loops
+    pinned: Pinned
+    settings: Settings
+  sectionsLabel: Sections
   view:
     configLabel: Show the options file
-    densityAutoHint: auto · {density}
+    classicViewDetail: The console and the cards
     classicViewLabel: Classic view
-    densityLabel: Change how tightly things are packed
+    densityLabel: 'Spacing: {density}'
+    gameViewDetail: A drawn map and arena in place of the console
     gameViewLabel: Game view
-    gameWindowLabel: Game view in its own window, beside the classic view
-    closeGameWindowLabel: Close the game view's own window
+    gameWindowDetail: Beside the classic view, for a second screen
+    gameWindowLabel: Game view in its own window
+    closeGameWindowLabel: Close the game view's window
     focusLabel: Put the cursor back in the console
     hideCardsLabel: Hide the cards
     hideDiagnosticsLabel: Hide diagnostics
     hideTimestampsLabel: Hide the times in the console
+    hudDetail: All the cards at once
     hudNotInRealmHint: not in the realm
+    jumpDetail: The newest line in the console
     jumpLabel: Jump to latest
+    logsDetail: The folder with the text of each session
     logsLabel: Show the session logs
     logsNotKeptHint: not being kept
+    profilesDetail: Each character's own settings files
     profilesLabel: Show the characters folder
-    profilesLoadedHint: '{count} loaded'
-    profilesNoneHint: none yet
     showCardsLabel: Show the cards
+    diagnosticsDetail: Connection speed and commands waiting to be sent
     showDiagnosticsLabel: Show diagnostics
     showTimestampsLabel: Show the times in the console
-    bugReportHint: written to the session logs folder
+    timestampsDetail: When each line came in, at the right edge
+    bugReportDetail: Writes a file you can attach, and copies where it is
     bugReportLabel: Save a bug report
-    debugHint: raw, framed, classified
+    debugDetail: What the server sent, and how each line was read
+    helpDetail: How the client works, and its keys
     hideHelpLabel: Hide the help
     showHelpLabel: Help
+    portraitDetail: The drawn portrait, whole
     portraitLabel: View character profile image
+    checkUpdatesDetail: Asks whether there is a newer version
     checkUpdatesLabel: Check for updates
     hideDebugLabel: Hide the debug window
     showDebugLabel: Show the debug window
-    consolePaletteFollowHint: whatever palette the theme uses
-    consolePaletteFollowLabel: 'Console: follow the theme'
-    consolePaletteLabel: 'Console: {paletteLabel}'
-    tabsLeftHint: more room, uses columns
+    consolePaletteLabel: 'Console colors: {paletteLabel}'
+    tabsLeftName: Left
     tabsOnLeftLabel: Tabs on the left
     tabsOnRightLabel: Tabs on the right
     tabsOnTopLabel: Tabs on top
-    tabsRightHint: more room, uses columns
-    tabsTopHint: compact, uses rows
+    tabsRightName: Right
+    tabsTopName: Top
+    tabsAutoHideDetail: They come back when the pointer reaches the edge
     tabsAutoHideOnLabel: Auto-hide the character tabs
     tabsAutoHideOffLabel: Keep the character tabs shown
+    mapStyleDetail: How every map draws its rooms
     mapStyleOldLabel: Use old map
     mapStyleNewLabel: Use new map
     cardsOnLeftLabel: Cards on the left
     cardsOnRightLabel: Cards on the right
+    cardsSideDetail: The side of the console the cards are on
     themeCycleLabel: Cycle theme
     themeCycleSystemHint: system · {themeLabel}
     themeFollowSystemLabel: 'Theme: follow the system'
     themeLabel: 'Theme: {themeLabel}'
-    themePickerHint: every dark and light theme, shown as you click
-    themePickerLabel: Themes
+    themePickerDetail: The colors of the whole window
+    themePickerLabel: Theme
     themeSystemHint: light or dark, as the OS says
 # The console chrome: search bar, jump to latest, selection and clipboard.
 terminal:

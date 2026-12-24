@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Command } from '../../components/CommandPalette';
-import { matchCommands } from '../paletteMatch';
+import { markTyped, matchCommands, type Matchable } from '../paletteMatch';
 
-const command = (id: string, label: string, keywords?: string[]): Command => ({
+const command = (id: string, label: string, keywords?: string[]): Matchable & { id: string } => ({
   id,
-  icon: 'search',
   label,
-  keywords,
-  run: () => undefined
+  keywords
 });
 
 const COMMANDS = [
@@ -64,5 +61,23 @@ describe('the commands a typed line finds', () => {
     expect(found('  ')).toHaveLength(COMMANDS.length);
     expect(found('?')).toEqual(['help']);
     expect(matchCommands(COMMANDS, 'zzzz')).toEqual({ matched: [], guessed: false });
+  });
+});
+
+describe('the letters marked in a label', () => {
+  const marked = (label: string, typed: string): string[] =>
+    markTyped(label, typed).flatMap((part) => (part.typed ? [part.text] : []));
+
+  it('marks each typed word where it stands, whatever its case, and leaves the label whole', () => {
+    expect(marked('Save a bug report', 'REPORT bug')).toEqual(['bug', 'report']);
+    expect(marked('Show the debug window', 'bug')).toEqual(['bug']);
+    const parts = markTyped('Save a bug report', 'bug');
+    expect(parts.map((part) => part.text).join('')).toBe('Save a bug report');
+  });
+
+  it('marks nothing for a word the label does not hold, or a line with none', () => {
+    expect(marked('Theme', 'colour')).toEqual([]);
+    expect(markTyped('Theme', '')).toEqual([{ text: 'Theme', typed: false }]);
+    expect(marked('Help', '?')).toEqual([]);
   });
 });

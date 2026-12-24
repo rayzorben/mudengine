@@ -839,7 +839,7 @@ automation:
     afterSeconds: 45
     command: ''
 
-  # Walking a planned route -- "Route to room" in the command palette, then
+  # Walking a planned route -- "Walk to a room" in the command palette, then
   # "Walk it". Steps go one at a time and each is confirmed against the room the
   # realm data predicted, so a shut door stops the walk instead of
   # desynchronising it.
@@ -3191,7 +3191,7 @@ logging:
   # MegaMUD's Delete Players After, and its 90.
   playerDays: 90
 
-  # Empty means <userData>/logs. "Reveal session logs" in the command palette
+  # Empty means <userData>/logs. "Show the session logs" in the command palette
   # opens whichever is in force.
   directory: ''
 

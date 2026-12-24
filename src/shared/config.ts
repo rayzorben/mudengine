@@ -127,8 +127,9 @@ import { TRAINED_ATTRIBUTES, type TrainedAttribute } from './training';
 import { isAnsiColour, type ColourBand } from './template';
 import { DEFAULT_REWRITES, isRewriteEntity, type RewriteDesign, type VitalBands } from './rewrites';
 
-/** Chrome density, as `ui.density` states it and the palette cycles it. */
-export type DensityPreference = 'auto' | 'comfortable' | 'compact';
+/** Chrome density, as `ui.density` states it, in the order `Ctrl/Cmd Shift <` cycles it. */
+export const DENSITY_PREFERENCES = ['auto', 'comfortable', 'compact'] as const;
+export type DensityPreference = (typeof DENSITY_PREFERENCES)[number];
 /** What `useDensity` resolves `auto` to for the window it measures. */
 export type Density = Exclude<DensityPreference, 'auto'>;
 
@@ -3086,11 +3087,7 @@ export function normalizeConfig(input: unknown): AppConfig {
       routeView: oneOf(ui['routeView'], ROUTE_VIEWS, DEFAULT_CONFIG.ui.routeView),
       mapStyle: oneOf(ui['mapStyle'], MAP_STYLES, DEFAULT_CONFIG.ui.mapStyle),
       activityBar: bool(ui['activityBar'], DEFAULT_CONFIG.ui.activityBar),
-      density: oneOf(
-        ui['density'],
-        ['auto', 'comfortable', 'compact'] as const,
-        DEFAULT_CONFIG.ui.density
-      ),
+      density: oneOf(ui['density'], DENSITY_PREFERENCES, DEFAULT_CONFIG.ui.density),
       // Validated against the registry rather than a literal list, so a theme
       // added to `themes.ts` becomes selectable without touching this file.
       theme: isThemePreference(ui['theme']) ? ui['theme'] : DEFAULT_CONFIG.ui.theme,

@@ -610,7 +610,7 @@ describe('dependencies point down', () => {
     // A component's type is seen as one, so the second half has something to pass.
     expect(importsOf('src/renderer/src/lib/palette.ts')).toContainEqual(
       expect.objectContaining({
-        target: 'src/renderer/src/components/CommandPalette.tsx',
+        target: 'src/renderer/src/components/TabRail.tsx',
         typeOnly: true
       })
     );

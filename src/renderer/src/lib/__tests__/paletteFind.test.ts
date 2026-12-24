@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { t } from '../i18n';
 import { paletteFind, realmRows, roomRows, type PaletteFindDeps } from '../paletteFind';
+import { isCommand } from '../paletteRows';
 import { tuning } from '../tuning';
 import type { FoundRoom } from '@shared/destinations';
 import type { SessionId } from '@shared/ipc';
@@ -94,8 +95,8 @@ describe('the palette query, as found blocks', () => {
     expect(found[1]?.items.map((row) => row.id)).toEqual(['goto:1/12']);
     expect(found[2]?.items.map((row) => row.id)).toEqual(['goto:1/297']);
     expect(found[3]?.items.map((row) => row.id)).toEqual(['lookup:spell:0']);
-    // Every row lasts only as long as the query: none can be pinned to the shelf.
-    expect(found.flatMap((block) => block.items).every((row) => row.transient === true)).toBe(true);
+    // Every row lasts only as long as the query: none is a command, which could be pinned.
+    expect(found.flatMap((block) => block.items).filter(isCommand)).toEqual([]);
   });
 });
 

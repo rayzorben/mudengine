@@ -2,10 +2,10 @@
  * The palette's *Nearest* rows (todo 70): a query that names a kind of place,
  * `bank`, `trainer`, `armour`, answered with the places of that kind this
  * character can use, fewest moves first, each walked to as a *Goto* row is.
- * Transient like the other found rows. See `mudengine-ui` › `parts/input.md`.
+ * No pin, like the other found rows. See `mudengine-ui` › `parts/input.md`.
  */
-import type { Command } from '../components/CommandPalette';
 import { t } from './i18n';
+import type { PaletteItem } from './paletteCommand';
 import { tuning } from './tuning';
 import { walkTo, type WalkToDeps } from './walkTo';
 import type { IpcApi } from '@shared/ipc';
@@ -44,7 +44,7 @@ export interface NearestDeps extends WalkToDeps {
 }
 
 /** Each named kind's nearest places, as rows that walk there. */
-export async function nearestRows(query: string, deps: NearestDeps): Promise<Command[]> {
+export async function nearestRows(query: string, deps: NearestDeps): Promise<PaletteItem[]> {
   const kinds = placeKindsIn(query);
   const answers = await Promise.all(
     kinds.map((kind) => deps.api.nearestPlaces(deps.session, kind))
@@ -54,13 +54,12 @@ export async function nearestRows(query: string, deps: NearestDeps): Promise<Com
   );
 }
 
-function nearestRow(place: NearPlace, deps: NearestDeps): Command {
+function nearestRow(place: NearPlace, deps: NearestDeps): PaletteItem {
   const reference = roomId(place.room.map, place.room.room);
   return {
     // The row and the room: a trainer row placed in two rooms is two rows.
     id: `nearest:${place.kind}:${place.shop}:${reference}`,
     icon: 'route' as const,
-    transient: true,
     label: t('palette.navigate.nearestLabel', { name: place.name, roomName: place.room.name }),
     hint:
       place.moves === 1

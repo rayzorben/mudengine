@@ -7,6 +7,7 @@ import {
   DEFAULT_PROBE,
   SHOWN_CELL,
   SMOKE_FONT_SIZE,
+  capture,
   cdp,
   check,
   closeRoutePanel,
@@ -130,51 +131,82 @@ await waitFor(async () => (await focusPath()) === 'palette');
 check((await focusPath()) === 'palette', 'the palette takes focus while open', await focusPath());
 
 /*
- * The shelf, and the pin that curates it.
- *
- * Opening the palette answers "the handful of commands I actually use": a
- * pinned section at the top, every group under it collapsed to its heading.
- * The shelf `internal.yaml` ships is only where somebody starts -- the pin on
- * any row moves a command on or off it, per client, remembered without
- * rewriting a file full of the user's own comments. All of which is worth
- * exactly nothing if the click does not survive the palette being closed, so
- * that is what this drives.
+ * The pinned commands and the sections. The palette opens on Pinned, which
+ * `internal.yaml` only starts: the pin on any row adds or removes a command,
+ * per client, without rewriting the file. All of which is worth nothing if the
+ * click does not survive the palette being closed, so that is what this drives.
  */
-const readShelf = async () =>
+const readPinned = async () =>
   await evaluate(`
-    (() => {
-      const rows = [...document.querySelectorAll('.palette li')];
-      const heading = (li) => li.classList.contains('palette-group-label');
-      const first = rows[0];
-      const shelf = [];
-      for (const li of rows.slice(1)) {
-        if (heading(li)) break;
-        shelf.push(li.dataset.command);
-      }
-      return {
-        first: first ? (first.dataset.group ?? '') : '',
-        shelf,
-        headings: rows.filter(heading).map((li) => li.dataset.group),
-        commands: rows.filter((li) => !heading(li)).map((li) => li.dataset.command)
-      };
-    })()
+    (() => ({
+      page: document.querySelector('.palette-sections [aria-current="true"]')?.dataset.section ?? '',
+      sections: [...document.querySelectorAll('.palette-sections [data-section]')]
+        .map((button) => button.dataset.section),
+      commands: [...document.querySelectorAll('.palette li[data-command]')]
+        .map((li) => li.dataset.command)
+    }))()
   `);
+const showSection = (section) =>
+  evaluate(
+    `(document.querySelector('.palette-sections [data-section="${section}"]')?.click(), true)`
+  );
 
-const shelfAtRest = await readShelf();
-// Read by the section's key and each row's command id, never their words.
-check(shelfAtRest.first === 'pinned', 'the palette opens on a pinned section', shelfAtRest.first);
+const atRest = await readPinned();
+check(atRest.page === 'pinned', 'the palette opens on the pinned commands', atRest.page);
+check(atRest.commands.includes('route'), 'which internal.yaml starts', atRest.commands);
+
+/*
+ * Every section has something in it, and a run of commands differing only in a
+ * name (a tab side, a console palette) is one row that opens its choices.
+ */
+const empty = [];
+for (const section of atRest.sections) {
+  await showSection(section);
+  const there = await readUntil(
+    () => readPinned(),
+    (now) => now.page === section
+  );
+  if (there.commands.length === 0) empty.push(section);
+}
 check(
-  shelfAtRest.shelf.includes('route'),
-  'and the shelf holds what internal.yaml pins',
-  shelfAtRest.shelf
+  atRest.sections.length === 9 && empty.length === 0,
+  'every section down the left lists commands',
+  { sections: atRest.sections, empty }
 );
+await showSection('look');
+await shown('.palette li[data-command="list:console"]');
+await capture('smoke-palette-section.png', 'a palette section');
+await evaluate(
+  `(document.querySelector('.palette li[data-command="list:console"]').click(), true)`
+);
+await shown('.palette li[data-command="console:theme"]');
 check(
-  ['character', 'navigate', 'view', 'layout'].every((group) =>
-    shelfAtRest.headings.includes(group)
+  await evaluate(
+    `document.querySelector('.palette li[data-command="console:theme"]')?.dataset.current === 'true'`
   ),
-  'with every group under it, collapsed to a heading',
-  shelfAtRest.headings
+  'a list opens on its choices, with the one in force marked'
 );
+await showSection('pinned');
+await shown('.palette li[data-command="route"]');
+
+// The words somebody has, not the client's: the bug report is not under D for debug.
+await evaluate(`
+  (() => {
+    const el = document.querySelector('.palette input');
+    const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set;
+    set.call(el, 'bug');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()
+`);
+const bug = await readUntil(
+  () => readPinned(),
+  (now) => now.commands[0] === 'debug:save'
+);
+check(bug.commands[0] === 'debug:save', 'typing "bug" lists the bug report first', bug.commands);
+await capture('smoke-palette-search.png', 'a palette search');
+await evaluate(`(document.querySelector('.palette .field-clear')?.click(), true)`);
+await shown('.palette-sections');
 
 const pinClicked = await evaluate(`
   (() => {
@@ -189,22 +221,22 @@ check(pinClicked, 'every row carries a pin');
 /*
  * The positive control, and this assertion is worthless without it: what is
  * being claimed is that the palette *stayed* open, which is true before the
- * click as well as after. So the wait is on the unpinning — the shelf losing
- * the row — and the palette is asserted once that has actually happened.
+ * click as well as after. So the wait is on the unpinning, the row gone from
+ * the pinned ones, and the palette is asserted once that has actually happened.
  */
-await waitFor(async () => !(await readShelf()).commands.includes('route'));
+await waitFor(async () => !(await readPinned()).commands.includes('route'));
 check(
   await evaluate(`!!document.querySelector('.palette')`),
   'unpinning a row does not run the command underneath it'
 );
-const unpinned = await readShelf();
+const unpinned = await readPinned();
 check(
   !unpinned.commands.includes('route'),
-  'an unpinned command leaves the shelf, and its group is collapsed over it',
-  unpinned.shelf
+  'an unpinned command leaves the pinned ones',
+  unpinned.commands
 );
 
-// Closed and opened again: a shelf that forgets is a shelf nobody arranges.
+// Closed and opened again: the pins are kept.
 await cdp('Input.dispatchKeyEvent', {
   type: 'keyDown',
   key: 'Escape',
@@ -220,23 +252,22 @@ await cdp('Input.dispatchKeyEvent', {
 await gone('.palette');
 await evaluate(`(document.querySelector('.status-rail .kbd-hint').click(), true)`);
 /*
- * The palette being back is the positive control. "The row is not on the shelf"
+ * The palette being back is the positive control. "The row is not pinned"
  * is equally true of a palette that has not reopened, which is exactly the
  * state this used to sleep through.
  */
 await shown('.palette');
 const reopened = await readUntil(
-  () => readShelf(),
+  () => readPinned(),
   (reopened) => !reopened.commands.includes('route')
 );
 check(
   !reopened.commands.includes('route'),
   'and the client remembers it was unpinned',
-  reopened.shelf
+  reopened.commands
 );
 
-// Typing still finds it -- pinning curates the shelf, it does not lock the
-// warehouse -- and the pin puts it back from wherever it was found.
+// Typing still finds it, and the pin puts it back from wherever it was found.
 await evaluate(`
   (() => {
     const el = document.querySelector('.palette input');
@@ -258,7 +289,7 @@ await evaluate(`
     return true;
   })()
 `);
-// The row saying it is pinned, which is what the shelf below is read for.
+// The row saying it is pinned, which is what the pinned ones below are read for.
 await waitFor(async () =>
   evaluate(`
     [...document.querySelectorAll('.palette li[data-command="route"]')]
@@ -275,14 +306,10 @@ await evaluate(`
   })()
 `);
 const repinned = await readUntil(
-  () => readShelf(),
-  (repinned) => repinned.shelf.includes('route')
+  () => readPinned(),
+  (repinned) => repinned.commands.includes('route')
 );
-check(
-  repinned.shelf.includes('route'),
-  'and pinning it again puts it back at the top',
-  repinned.shelf
-);
+check(repinned.commands.includes('route'), 'and pinning it again puts it back', repinned.commands);
 
 await evaluate(`
   (() => {

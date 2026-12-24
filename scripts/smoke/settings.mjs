@@ -254,7 +254,7 @@ import {
     await paletteReady();
 
     /*
-     * Browsing now opens to collapsed groups, so "first in the list" is a
+     * Browsing opens on the pinned commands, so "first in the list" is a
      * claim about the *search*: the screen you go to in order to create a
      * character must be the first thing its own name finds.
      */

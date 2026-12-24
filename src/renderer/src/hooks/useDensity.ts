@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useOverridablePreference } from './usePreference';
 import { tuning } from '../lib/tuning';
-import type { Density, DensityPreference } from '@shared/config';
+import { DENSITY_PREFERENCES, type Density, type DensityPreference } from '@shared/config';
 
 /**
  * Adaptive information density for the chrome.
@@ -13,7 +13,6 @@ import type { Density, DensityPreference } from '@shared/config';
  */
 
 const STORAGE_KEY = 'mudengine.density';
-const CYCLE: DensityPreference[] = ['auto', 'comfortable', 'compact'];
 
 function measure(): Density {
   return window.innerHeight < tuning().compactHeight || window.innerWidth < tuning().compactWidth
@@ -22,11 +21,11 @@ function measure(): Density {
 }
 
 function isPreference(value: unknown): value is DensityPreference {
-  return value === 'auto' || value === 'comfortable' || value === 'compact';
+  return DENSITY_PREFERENCES.some((preference) => preference === value);
 }
 
 /**
- * @param configured The `ui.density` value from the options file. Cycling from
+ * @param configured The `ui.density` value from the options file. Choosing in
  *   the palette overrides it and is remembered; editing the file overrides the
  *   override. See `useOverridablePreference`.
  */
@@ -34,6 +33,7 @@ export function useDensity(configured: DensityPreference = 'auto'): {
   preference: DensityPreference;
   density: Density;
   cycle: () => void;
+  choose: (preference: DensityPreference) => void;
 } {
   const [preference, setPreference] = useOverridablePreference(
     STORAGE_KEY,
@@ -58,8 +58,9 @@ export function useDensity(configured: DensityPreference = 'auto'): {
   }, [density]);
 
   const cycle = useCallback(() => {
-    setPreference(CYCLE[(CYCLE.indexOf(preference) + 1) % CYCLE.length] ?? 'auto');
+    const next = (DENSITY_PREFERENCES.indexOf(preference) + 1) % DENSITY_PREFERENCES.length;
+    setPreference(DENSITY_PREFERENCES[next] ?? 'auto');
   }, [preference, setPreference]);
 
-  return { preference, density, cycle };
+  return { preference, density, cycle, choose: setPreference };
 }

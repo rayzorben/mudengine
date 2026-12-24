@@ -213,8 +213,8 @@ check(
 // Cycling from the palette must outrank the file and survive as a preference.
 await evaluate(`(document.querySelector('.status-rail .kbd-hint').click(), true)`);
 await paletteReady();
-// Typed, not browsed: the palette opens to collapsed groups now, and the
-// theme commands are reached the way a person reaches them.
+// Typed, not browsed: cycling is found by typing alone, since the Theme row
+// opens the picker.
 await evaluate(`
   (() => {
     const el = document.querySelector('.palette input');

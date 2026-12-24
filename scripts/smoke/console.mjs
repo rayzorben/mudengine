@@ -606,7 +606,7 @@ const paletteOpen = await readUntil(
 check(paletteOpen, 'command palette opens on Ctrl+K');
 if (paletteOpen) {
   const items = await evaluate(`document.querySelectorAll('.palette li').length`);
-  check(items >= 4, 'palette lists its commands', `${items} items`);
+  check(items >= 1, 'palette lists its commands', `${items} items`);
   const iconless = await evaluate(`
     JSON.stringify([...document.querySelectorAll('.palette li[role=option]')]
       .filter((row) => !row.querySelector('svg.icon'))

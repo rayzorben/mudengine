@@ -9928,14 +9928,6 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 /*
- * A group's border, drawn from its edge items rather than a wrapper -- see the
- * comment in CommandPalette.tsx for why `<ul>` cannot hold one. The label sits
- * where a fieldset's legend would, its own row rather than overlapping the
- * border, because a heading that overlapped an accent-coloured selection ring
- * on the item beneath it would be unreadable at exactly the moment the item is
- * highlighted.
- */
-/*
  * The collapsed group's whole row is its toggle: a chevron alone is a target
  * nobody hits, and the label was already the thing being read. Styled as the
  * label it replaces, not as a button -- the palette's rows are the controls
@@ -9968,7 +9960,7 @@ button.gear-fold:hover:not(:disabled) {
   letter-spacing: normal;
 }
 
-/* The one hint that carries a filesystem path must never widen the palette. */
+/* A long hint must never widen the palette. */
 .palette li .hint {
   max-width: 45%;
   overflow: hidden;
@@ -9998,6 +9990,7 @@ button.gear-fold:hover:not(:disabled) {
   background: none;
   border: none;
   border-radius: var(--r-control);
+  box-shadow: none;
   color: var(--text-lo-quiet);
   cursor: pointer;
   display: flex;
@@ -10005,15 +9998,6 @@ button.gear-fold:hover:not(:disabled) {
   margin-left: 6px;
   opacity: 0.4;
   padding: 2px;
-}
-
-/* Without a hint the pin is what floats right; with one it follows the hint. */
-.palette li > span + .palette-pin {
-  margin-left: auto;
-}
-
-.palette li > .hint + .palette-pin {
-  margin-left: 6px;
 }
 
 .palette li[aria-selected='true'] .palette-pin {
@@ -10052,16 +10036,11 @@ button.gear-fold:hover:not(:disabled) {
   margin-top: 6px;
 }
 
-/* The sides continue past every member; only the last closes the box. */
+/* The sides continue past every member, drawn by the rows since a `<ul>` holds only `<li>`. */
 .palette li[data-grouped='true'] {
   border-left-color: var(--ink-line);
   border-radius: 0;
   border-right-color: var(--ink-line);
-}
-
-.palette li[data-grouped='true'][data-group-end='true'] {
-  border-bottom-color: var(--ink-line);
-  border-radius: 0 0 var(--r-control) var(--r-control);
 }
 
 /* The highlight ring wins outright over the group's seam while an item is
@@ -10072,6 +10051,195 @@ button.gear-fold:hover:not(:disabled) {
 
 .palette .empty {
   padding: 14px 16px;
+}
+
+/*
+ * The command palette: the sections down the left, one section's commands
+ * beside them. One height whatever is shown, so moving between sections and
+ * typing leave the box where it is.
+ */
+.command-palette {
+  background: var(--glass-fill-near);
+  height: min(560px, 72vh);
+  max-height: none;
+  --palette-width: min(820px, 92vw);
+}
+
+.palette-panes {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Each section's hue: its glyph here, and its commands' wherever they are listed. */
+.command-palette [data-section] {
+  --section-hue: var(--text);
+}
+.command-palette [data-section='pinned'],
+.command-palette [data-section='go'] {
+  --section-hue: var(--accent);
+}
+.command-palette [data-section='loops'] {
+  --section-hue: color-mix(in oklch, var(--accent), var(--ok));
+}
+.command-palette [data-section='gear'] {
+  --section-hue: var(--pending);
+}
+.command-palette [data-section='characters'] {
+  --section-hue: var(--marker);
+}
+.command-palette [data-section='look'] {
+  --section-hue: color-mix(in srgb, var(--danger), var(--marker));
+}
+.command-palette [data-section='cards'] {
+  --section-hue: var(--crumb-hue-5);
+}
+.command-palette [data-section='help'] {
+  --section-hue: var(--ok);
+}
+
+.palette-sections {
+  background: color-mix(in srgb, var(--ink-void) 55%, transparent);
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 8px;
+  width: 224px;
+}
+
+.palette-sections button {
+  align-items: center;
+  background: none;
+  border: none;
+  border-radius: var(--r-control);
+  box-shadow: none;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex: 0 0 auto;
+  font: inherit;
+  gap: 10px;
+  height: auto;
+  justify-content: flex-start;
+  padding: 6px 8px;
+  text-align: start;
+}
+
+.palette-sections button:hover {
+  background: color-mix(in srgb, var(--section-hue) 8%, transparent);
+}
+
+.palette-sections button[aria-current='true'] {
+  background: color-mix(in srgb, var(--section-hue) 18%, transparent);
+  color: var(--text-hi);
+  font-weight: 600;
+}
+
+.palette-badge {
+  align-items: center;
+  background: color-mix(in srgb, var(--section-hue, var(--accent)) 16%, transparent);
+  border-radius: var(--r-control);
+  color: var(--section-hue, var(--accent));
+  display: flex;
+  flex: none;
+  height: 30px;
+  justify-content: center;
+  width: 30px;
+}
+
+.palette-page {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.palette-page > ul {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.palette-crumb {
+  align-items: center;
+  color: var(--text-hi);
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  padding: 8px 10px 2px;
+}
+
+.palette-crumb button {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.palette-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.palette-label {
+  color: var(--text-hi);
+}
+
+.palette-label mark {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: var(--r-strip);
+  color: inherit;
+}
+
+.palette-detail {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+}
+
+.command-palette li .hint {
+  flex: none;
+}
+
+/* The section a found command is filed in, so next time it can be gone to. */
+.palette-tag {
+  background: color-mix(in srgb, var(--section-hue) 14%, transparent);
+  border-radius: var(--r-pill);
+  color: var(--section-hue);
+  flex: none;
+  font-size: var(--font-micro);
+  padding: 2px 8px;
+}
+
+.palette-opens {
+  align-items: center;
+  display: flex;
+  gap: 4px;
+}
+
+/* The choice in force, in an opened list. */
+.command-palette li[data-current='true'] > .icon {
+  color: var(--ok);
+}
+
+/* A heading over found rows is a line of text: nothing under it is boxed. */
+.command-palette .palette-group-label {
+  border: none;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Too narrow for the names: the glyphs stand alone, each with its title. */
+@media (max-width: 799px) {
+  .palette-sections {
+    width: auto;
+  }
+
+  .palette-section-name,
+  .command-palette .palette-tag {
+    display: none;
+  }
 }
 
 /* ============================================================ loops modal */
@@ -10134,8 +10302,8 @@ button.gear-fold:hover:not(:disabled) {
 /*
  * The gap between one heading and the group above it.
  *
- * `.palette-group-label` sets 6px for the command palette, which has four
- * groups. This list has sixty, and at 6px each the headings read as sixty
+ * `.palette-group-label` sets 6px for the command palette's few
+ * headings. This list has sixty, and at 6px each the headings read as sixty
  * separate boxes with air between them rather than as one list with sixty
  * sections in it — loose enough that scrolling it feels twice as long as it is.
  */

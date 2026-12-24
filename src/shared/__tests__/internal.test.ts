@@ -59,10 +59,10 @@ describe('the shipped internal.yaml', () => {
 describe('the pinned palette', () => {
   it('reads a stated block whole, replacing the default', () => {
     const config = normalizeInternal({
-      palette: { pinned: { navigate: ['route', 'loop:*'] } }
+      palette: { pinned: ['route', 'loop:*'] }
     });
     // A curation replaces: merging a curation with a default is nobody's list.
-    expect(config.palette.pinned).toEqual({ navigate: ['route', 'loop:*'] });
+    expect(config.palette.pinned).toEqual(['route', 'loop:*']);
   });
 
   it('falls back to the default when nothing is stated, or nonsense is', () => {
@@ -72,11 +72,11 @@ describe('the pinned palette', () => {
     );
   });
 
-  it('drops what is not a pattern and keeps the group', () => {
+  it('drops what is not a pattern', () => {
     const config = normalizeInternal({
-      palette: { pinned: { Layout: ['  pane:* ', 7, ''] } }
+      palette: { pinned: ['  pane:* ', 7, ''] }
     });
-    expect(config.palette.pinned).toEqual({ layout: ['pane:*'] });
+    expect(config.palette.pinned).toEqual(['pane:*']);
   });
 });
 

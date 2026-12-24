@@ -3,17 +3,17 @@
  * nearest places of a kind it names (*Nearest*, `nearestRows`), the
  * rooms it names (*Recent* for those walked to before, then *Go to*), then
  * what the realm knows by it (*In the realm*),
- * as headed `Found` blocks of `transient` rows, addressed at the shown
+ * as headed `Found` blocks, addressed at the shown
  * character. Functions of the bridge they are handed, so a test drives them
  * without rendering; a row reads the clock for its hint.
  *
  * Out of `App` (todo 733). See `mudengine-ui` › `parts/input.md`, *A typed
- * query reaches the realm's population; the shelf never does*.
+ * query reaches the realm's population; a section never does*.
  */
-import type { Command, Found } from '../components/CommandPalette';
 import type { IconName } from '../components/Icon';
 import type { AcquireItem } from './acquire';
 import { t } from './i18n';
+import type { Found, PaletteItem } from './paletteCommand';
 import { entryNumber, entryWord, flattenLookup } from './reference';
 import { tuning } from './tuning';
 import { nearestRows } from './nearestRows';
@@ -55,25 +55,24 @@ export interface PaletteFindDeps {
  * route has conditions to read and a refusal has a reason, and stopping is a
  * keystroke away either way.
  *
- * The rows are `transient`: they exist for as long as the query, and a shelf
- * entry naming one would be a row nobody could reach from the shelf.
+ * The rows have no pin: they exist for as long as the query, so a pinned one
+ * could not be reached.
  */
 export async function roomRows(
   query: string,
   deps: PaletteFindDeps
-): Promise<{ recent: Command[]; others: Command[] }> {
+): Promise<{ recent: PaletteItem[]; others: PaletteItem[] }> {
   const rooms = await deps.api.searchRooms(deps.session, query);
   const now = Date.now();
-  const rows = (visited: boolean): Command[] =>
+  const rows = (visited: boolean): PaletteItem[] =>
     rooms.filter((room) => wasVisited(room) === visited).map((room) => roomRow(room, deps, now));
   return { recent: rows(true), others: rows(false) };
 }
 
-function roomRow(room: FoundRoom, deps: PaletteFindDeps, now: number): Command {
+function roomRow(room: FoundRoom, deps: PaletteFindDeps, now: number): PaletteItem {
   return {
     id: `goto:${roomId(room.map, room.room)}`,
     icon: 'route' as const,
-    transient: true,
     label: t('palette.navigate.gotoLabel', { roomName: nicknamedLabel(room) }),
     /*
      * A room already walked to says so, and says when.
@@ -100,14 +99,14 @@ function withoutVerb(query: string): string {
  * a spell, offered as rows that open the same quick view a clicked name does.
  *
  * The palette lists commands and never the realm's population — but that
- * rule is about the *shelf*: a row per monster while browsing is a wall. A
+ * rule is about the *sections*: a row per monster while browsing is a wall. A
  * typed query is a different question, and these rows exist only for as
- * long as it does (`transient`), under their own heading below the rooms.
+ * long as it does, under their own heading below the rooms.
  * Choosing one puts the panel in the middle of the window, because the name
  * it answers for was never drawn anywhere on screen, and the next one beside
  * it (`usePaletteLookups`).
  */
-export async function realmRows(query: string, deps: PaletteFindDeps): Promise<Command[]> {
+export async function realmRows(query: string, deps: PaletteFindDeps): Promise<PaletteItem[]> {
   const { api, session, lookUp } = deps;
   const entries = flattenLookup(await api.lookup(session, withoutVerb(query)));
   return entries.slice(0, tuning().paletteFoundRows).flatMap((entry, index) => {
@@ -121,12 +120,11 @@ export async function realmRows(query: string, deps: PaletteFindDeps): Promise<C
           : entry.kind === 'item'
             ? 'bag'
             : 'users';
-    const row: Command = {
+    const row: PaletteItem = {
       // Position, not name: the realm holds two `maelstrom` rows and four
       // `void sphere` rows, and a keyed list handed a duplicate keeps a corpse.
       id: `lookup:${entry.kind}:${index}`,
       icon,
-      transient: true,
       label: t('palette.navigate.lookupLabel', { name: entry.name }),
       hint:
         number === null
@@ -140,13 +138,12 @@ export async function realmRows(query: string, deps: PaletteFindDeps): Promise<C
      * more than one lair) is offered one beside its quick view (`MobFinder`):
      * where it is is the question somebody typing its name has.
      */
-    const find: Command[] =
+    const find: PaletteItem[] =
       entry.kind === 'mob' && findable(entry.mob, lairs).ok
         ? [
             {
               id: `find:mob:${index}`,
               icon: 'route',
-              transient: true,
               label: t('palette.navigate.findMobRow', { name: entry.name }),
               hint: t('palette.navigate.findMobHint', { count: String(lairs) }),
               movesFocus: true,
@@ -159,13 +156,12 @@ export async function realmRows(query: string, deps: PaletteFindDeps): Promise<C
      * `ItemErrand` buys it, asks for it or hunts the lair that drops it, as it
      * does for a door. Typing `acquire black star key` reaches it too (`withoutVerb`).
      */
-    const acquire: Command[] =
+    const acquire: PaletteItem[] =
       entry.kind === 'item'
         ? [
             {
               id: `acquire:item:${index}`,
               icon: 'bag',
-              transient: true,
               label: t('palette.navigate.acquireRow', { name: entry.name }),
               hint: t('palette.navigate.acquireHint'),
               run: () => deps.acquire({ id: entry.item.id, name: entry.item.name })

@@ -10,35 +10,21 @@ import {
 } from '../pins';
 
 const COMMANDS = [
-  { id: 'settings', group: 'character' },
-  { id: 'route', group: 'navigate' },
-  { id: 'loop:Sewer loop', group: 'navigate' },
-  { id: 'search', group: 'navigate' },
-  { id: 'hud', group: 'view' },
-  { id: 'pane:smoke', group: 'layout' },
+  { id: 'settings' },
+  { id: 'route' },
+  { id: 'loop:Sewer loop' },
+  { id: 'search' },
+  { id: 'hud' },
+  { id: 'pane:smoke' },
   { id: 'focus' }
 ];
 
-const SHELF = {
-  character: ['settings'],
-  navigate: ['route', 'loop:*'],
-  layout: ['pane:*']
-};
+const SHELF = ['settings', 'route', 'loop:*', 'pane:*'];
 
 describe('shippedPins', () => {
   it('names commands exactly and by prefix', () => {
     const shipped = shippedPins(SHELF, COMMANDS);
     expect([...shipped].sort()).toEqual(['loop:Sewer loop', 'pane:smoke', 'route', 'settings']);
-  });
-
-  it('ignores a pattern filed under a group the command is not in', () => {
-    // `search` is a navigate command; listing it under view names nothing,
-    // which is exactly how it went unpinned while looking pinned.
-    expect(shippedPins({ view: ['search'] }, COMMANDS).has('search')).toBe(false);
-  });
-
-  it('never pins an ungrouped command from the file', () => {
-    expect(shippedPins({ '': ['focus'] }, COMMANDS).has('focus')).toBe(false);
   });
 });
 
@@ -74,11 +60,9 @@ describe('a deviation for a command that is not on the list', () => {
   });
 
   it('applies again when a loop comes back under the same name', () => {
-    const back = [...COMMANDS, { id: 'loop:Deleted loop', group: 'navigate' }];
+    const back = [...COMMANDS, { id: 'loop:Deleted loop' }];
     // `against: false` and the shelf still says false, so the click stands.
-    expect(resolvePins({ character: ['settings'] }, back, gone).has('loop:Deleted loop')).toBe(
-      true
-    );
+    expect(resolvePins(['settings'], back, gone).has('loop:Deleted loop')).toBe(true);
   });
 });
 
@@ -164,10 +148,5 @@ describe('resolvePins', () => {
     const pinned = resolvePins(SHELF, COMMANDS, deviations);
     expect(pinned.has('route')).toBe(false);
     expect(pinned.has('hud')).toBe(true);
-  });
-
-  it('can hold a command that has no group at all', () => {
-    const pinned = resolvePins(SHELF, COMMANDS, { focus: { pinned: true, against: false } });
-    expect(pinned.has('focus')).toBe(true);
   });
 });

@@ -605,11 +605,9 @@ await first.press('k', 'KeyK', 75, 2);
 await waitFor(() => first.evaluate(`!!document.activeElement?.closest('.palette')`));
 await first.evaluate(`
   (() => {
-    const toggle = document.querySelector(
-      '.palette-group-label[data-group="character"] .palette-group-toggle'
-    );
-    if (toggle) toggle.click();
-    return !!toggle;
+    const section = document.querySelector('.palette-sections [data-section="characters"]');
+    if (section) section.click();
+    return !!section;
   })()
 `);
 /*
@@ -623,10 +621,10 @@ const offered = await waitFor(() =>
     .evaluate(
       `[...document.querySelectorAll('.palette li[data-command]')].map((li) => li.dataset.command)`
     )
-    .then((ids) => (Array.isArray(ids) && ids.includes('settings') ? ids : null))
+    .then((ids) => (Array.isArray(ids) && ids.includes('connection') ? ids : null))
 );
 check(
-  Array.isArray(offered) && offered.includes('close') && offered.includes('settings'),
+  Array.isArray(offered) && offered.includes('close') && offered.includes('connection'),
   'the palette lists the character commands',
   JSON.stringify(offered)
 );

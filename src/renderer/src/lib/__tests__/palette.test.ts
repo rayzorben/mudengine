@@ -56,7 +56,7 @@ function deps(over: Partial<PaletteDeps> = {}): PaletteDeps {
     setTimestamps: vi.fn(),
     density: 'comfortable',
     densityPreference: 'auto',
-    cycleDensity: vi.fn(),
+    chooseDensity: vi.fn(),
     gameView: false,
     toggleGameView: vi.fn(),
     gameWindow: false,
@@ -251,6 +251,32 @@ describe('the palette commands', () => {
     expect(notice.mock.calls).toEqual([['the options file is read-only']]);
   });
 
+  it('puts the tabs on the side chosen, marking the one they are on', () => {
+    const setTabSide = vi.fn();
+    find('tabside:right', { setTabSide, tabSide: 'left' }).run();
+    expect(setTabSide).toHaveBeenCalledWith('right');
+    expect(find('tabside:left', { tabSide: 'left' }).choice?.current).toBe(true);
+    expect(find('tabside:right', { tabSide: 'left' }).choice?.current).toBe(false);
+  });
+
+  it('sets the spacing chosen', () => {
+    const chooseDensity = vi.fn();
+    find('density:compact', { chooseDensity }).run();
+    expect(chooseDensity).toHaveBeenCalledWith('compact');
+  });
+
+  it('says in one line what each command its section lists does', () => {
+    const listed = paletteCommands(deps({ moving: true })).filter(
+      (command) => command.choice === undefined && command.searchOnly !== true
+    );
+    expect(listed.length).toBeGreaterThan(20);
+    expect(listed.filter((command) => command.detail === undefined).map((c) => c.id)).toEqual([]);
+  });
+
+  it('gives every command an id of its own', () => {
+    expect(new Set(ids()).size).toBe(ids().length);
+  });
+
   it('moves the cards across on their own, whichever side the tabs are on', () => {
     const setRailSide = vi.fn();
     const setTabSide = vi.fn();
@@ -357,7 +383,7 @@ describe('the palette commands', () => {
     expect(auto.undo).toHaveBeenCalledOnce();
   });
 
-  it('offers each saved card layout but the one the cards stand in', () => {
+  it('offers each saved card layout, marking the one the cards stand in', () => {
     const layout: CardArrangement = {
       rail: ['map'],
       above: [],
@@ -379,7 +405,8 @@ describe('the palette commands', () => {
       apply: vi.fn()
     };
     const deps = { layouts: { auto: NO_AUTO_LAYOUT, named } };
-    expect(ids(deps)).not.toContain('cards:layout:Shopping');
+    expect(find('cards:layout:Shopping', deps).choice?.current).toBe(true);
+    expect(find('cards:layout:Hunting', deps).choice?.current).toBe(false);
     find('cards:layout:Hunting', deps).run();
     expect(named.apply).toHaveBeenCalledWith('Hunting');
   });
@@ -403,9 +430,9 @@ describe('the palette commands', () => {
   });
 
   it('shortens the options path to its two ends', () => {
-    expect(find('config').hint).toBe('~/.config/mudengine/options.yaml');
+    expect(find('config').detail).toBe('~/.config/mudengine/options.yaml');
     const deep = '/home/someone/a/very/deep/tree/of/folders/that/goes/on/mudengine/options.yaml';
-    expect(find('config', { configPath: deep }).hint).toBe('~/a/…/mudengine/options.yaml');
+    expect(find('config', { configPath: deep }).detail).toBe('~/a/…/mudengine/options.yaml');
   });
 });
 

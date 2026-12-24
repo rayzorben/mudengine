@@ -387,6 +387,7 @@ function migrateAll(options: MigrationOptions): void {
   statedRoomNumbers(home, note, options.template);
   theSilenceKeptOurClient(home, note);
   statedThePortalAsk(home, note, options.template);
+  thePalettePinsAreOneList(home, note, options.internalTemplate);
 }
 
 /**
@@ -10601,6 +10602,58 @@ function theTransportBecameOneButton(
     return touched;
   });
   if (changed) note(t('notices.migration.oneTransportButton', { file: home.internal }));
+}
+
+/** `palette.pinned` as it shipped until the palette's sections changed (2026-12-24). */
+const PINNED_BY_GROUP = ['settings', 'route', 'loop:*', 'move:stop', 'pane:*', 'cards:reset'];
+
+/** Commands that became a list of choices, and what names every choice. */
+const PINS_RENAMED: Readonly<Record<string, string>> = {
+  density: 'density:*',
+  tabside: 'tabside:*'
+};
+
+/**
+ * `palette.pinned` was a list per section, matched against the section a
+ * command was filed in; the sections changed (Ray, 2026-12-24) and it is one
+ * list, as the toolbar's is. A file still stating what shipped takes the new
+ * list, which pins the loops' own window rather than every loop; one the
+ * player changed keeps its ids in order. The paragraph above it becomes the
+ * template's. A list already flat is left alone.
+ */
+function thePalettePinsAreOneList(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  let changed = false;
+  edit(home.internal, (document) => {
+    const groups = document.getIn(['palette', 'pinned'], true);
+    if (!isMap(groups)) return false;
+    const stated = groups.items.flatMap(({ value }) =>
+      isSeq(value)
+        ? value.items.flatMap((item) =>
+            isScalar(item) && typeof item.value === 'string' ? [item.value.trim()] : []
+          )
+        : []
+    );
+    const shipped =
+      stated.length === PINNED_BY_GROUP.length &&
+      PINNED_BY_GROUP.every((pattern) => stated.includes(pattern));
+    const pins = shipped
+      ? DEFAULT_INTERNAL.palette.pinned
+      : [...new Set(stated.map((pattern) => PINS_RENAMED[pattern] ?? pattern))];
+    document.setIn(['palette', 'pinned'], document.createNode([...pins]));
+
+    const pair = isMap(document.contents)
+      ? document.contents.items.find((item) => keyText(item) === 'palette')
+      : undefined;
+    const lead = templateLead(template, 'palette');
+    if (pair !== undefined && lead !== undefined) (pair.key as Scalar).commentBefore = lead;
+    changed = true;
+    return true;
+  });
+  if (changed) note(t('notices.migration.palettePins', { file: home.internal }));
 }
 
 /**

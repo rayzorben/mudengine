@@ -43,36 +43,23 @@ terminal:
   # name.
   enrich: true
 
-# Which commands the palette (Ctrl/Cmd K) pins to the top on a fresh client.
+# Which commands the palette (Ctrl/Cmd K) lists under Pinned, where it opens.
 #
-# The palette opens on a pinned section and four collapsed headings; expanding
-# one shows the rest of that group, and typing finds every command there is --
-# pinning curates the shelf, it does not lock the warehouse. A pinned command
-# is drawn at the top *instead of* in its own group, so no row is ever in the
-# list twice.
+# This is the list you start with: the pin at the end of any row (or Ctrl/Cmd P
+# on the highlighted one) adds or removes a command, and that is remembered
+# without rewriting this file. Editing a line here still wins for the command
+# it changes its mind about.
 #
-# This is the shelf you start with, not the shelf you keep: the pin at the end
-# of any row (or Ctrl/Cmd P on the highlighted one) moves a command on or off
-# it, and that is remembered without rewriting this file. Editing a line here
-# still wins for the command it changes its mind about.
-#
-# Patterns are command ids, exact or with a trailing `*`: `loop:*` is every
-# loop your character defines, `pane:*` every split. They are matched against
-# the group the command itself belongs to. Stating this block replaces the
-# default list whole.
+# Each is a command's id, exact or with a trailing `*`: `loop:*` is every loop
+# your character has, `show:*` every other character. `move:stop` is there only
+# while a route or a loop is under way. A pinned command stays in its own
+# section too. Stating this block replaces the default list whole.
 palette:
   pinned:
-    character:
-      - settings
-    navigate:
-      - route
-      - 'loop:*'
-      - 'move:stop'
-    # Nothing in View is reached often enough to earn a permanent row; expand
-    # the heading, or pin what you use with one click.
-    layout:
-      - 'pane:*'
-      - 'cards:reset'
+    - 'move:stop'
+    - route
+    - 'loop:open'
+    - settings
 
 # Which buttons the toolbar draws on a fresh client.
 #

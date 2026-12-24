@@ -1,10 +1,10 @@
 import { pinnedMatches } from '@shared/internal';
 
 /**
- * Which palette commands sit in the pinned section at the top.
+ * Which palette commands are listed under *Pinned*.
  *
  * Two sources, exactly like the density and theme toggles: `internal.yaml`
- * ships a shelf worth having on the first launch, and a click on any row's pin
+ * ships pins worth having on the first launch, and a click on any row's pin
  * outranks it. Neither alone is enough — a shipped list that could not be
  * changed makes somebody edit YAML to move one command, and a stored list that
  * always won would make an edit to the file silently do nothing forever after
@@ -29,26 +29,18 @@ export type PinDeviations = Readonly<Record<string, PinDeviation>>;
 /** Just enough of a command to answer both questions. */
 export interface PinnableCommand {
   id: string;
-  group?: string;
 }
 
-/**
- * The shelf as the file states it: every command whose group lists a pattern
- * naming it. Keyed by the command's *own* group, so a pattern filed under the
- * wrong heading names nothing — which is what silently happened to `search`,
- * listed under `view` while the command has always been a `navigate` one.
- */
+/** The pins as the file states them: every command a pattern names. */
 export function shippedPins(
-  patterns: Record<string, string[]>,
+  patterns: readonly string[],
   commands: readonly PinnableCommand[]
 ): ReadonlySet<string> {
-  const ids = new Set<string>();
-  for (const command of commands) {
-    if (command.group === undefined) continue;
-    const stated = patterns[command.group] ?? [];
-    if (stated.some((pattern) => pinnedMatches(pattern, command.id))) ids.add(command.id);
-  }
-  return ids;
+  return new Set(
+    commands.flatMap(({ id }) =>
+      patterns.some((pattern) => pinnedMatches(pattern, id)) ? [id] : []
+    )
+  );
 }
 
 /**
@@ -57,7 +49,7 @@ export function shippedPins(
  * Untrusted: a person can edit it by hand and an older build may have written
  * something else entirely. Every malformed entry is dropped individually
  * rather than the whole record being thrown away, because one bad row must not
- * cost somebody the rest of their shelf.
+ * cost somebody the rest of their pins.
  */
 export function readDeviations(stored: string | null): PinDeviations {
   if (stored === null) return {};
@@ -91,8 +83,8 @@ export function isPinned(id: string, shipped: boolean, deviations: PinDeviations
  * The deviations after a pin or an unpin.
  *
  * A choice that agrees with the file again is *removed* rather than recorded:
- * a stored entry saying the same thing as the shelf is one that would go on
- * outranking the shelf after the next edit to it, which is the trap in reverse.
+ * a stored entry saying the same thing as the file is one that would go on
+ * outranking the file after the next edit to it, which is the trap in reverse.
  */
 export function withPin(
   deviations: PinDeviations,
@@ -106,9 +98,9 @@ export function withPin(
   return next;
 }
 
-/** The whole shelf: the file's answer for each command, as deviated from. */
+/** Every pin: the file's answer for each command, as deviated from. */
 export function resolvePins(
-  patterns: Record<string, string[]>,
+  patterns: readonly string[],
   commands: readonly PinnableCommand[],
   deviations: PinDeviations
 ): ReadonlySet<string> {

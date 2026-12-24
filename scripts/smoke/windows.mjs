@@ -375,48 +375,19 @@ if (jumpShown) {
     })()
   `);
   await waitFor(async () =>
-    evaluate(`!!document.querySelector('.palette li[data-command="tabside"]')`)
+    evaluate(`!!document.querySelector('.palette li[data-command="tabside:left"]')`)
   );
 
-  /*
-   * Cycled to, not pressed once. There are three placements — `left`, `top`
-   * and `right` — and one command that moves between them, so the row's label
-   * names wherever the *next* press goes. A check that clicked `Tabs on the
-   * left` and expected to arrive there was really asserting how many
-   * placements exist, and it broke the day a third one did.
-   */
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    if ((await evaluate(`document.querySelector('.tab-rail')?.dataset.side`)) === 'left') break;
-    await evaluate(`
-      (() => {
-        const row = document.querySelector('.palette li[data-command="tabside"]');
-        if (row) row.click();
-        return !!row;
-      })()
-    `);
-    // The side the press moved it to, and then the grid holding still: the
-    // column tracks animate, and the next press is aimed at a laid-out rail.
-    await gone('.palette');
-    await stable(async () => evaluate(`document.querySelector('.tab-rail')?.dataset.side ?? ''`));
-    // Each press closes the palette, so the next one has to open it again.
-    await evaluate(`(window.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'k', ctrlKey: true, bubbles: true
-    })), true)`);
-    await paletteReady();
-    await evaluate(`
-      (() => {
-        const el = document.querySelector('.palette input');
-        if (!el) return false;
-        const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set;
-        set.call(el, 'tabs');
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        return true;
-      })()
-    `);
-    await waitFor(async () =>
-      evaluate(`!!document.querySelector('.palette li[data-command="tabside"]')`)
-    );
-  }
+  await evaluate(`
+    (() => {
+      const row = document.querySelector('.palette li[data-command="tabside:left"]');
+      if (row) row.click();
+      return !!row;
+    })()
+  `);
+  await gone('.palette');
+  // The column tracks animate, and what follows measures a laid-out rail.
+  await stable(async () => evaluate(`document.querySelector('.tab-rail')?.dataset.side ?? ''`));
   check(
     (await evaluate(`document.querySelector('.tab-rail')?.dataset.side`)) === 'left',
     'the rail moves to the other edge from the palette'
@@ -539,12 +510,12 @@ if (jumpShown) {
     })()
   `);
   await waitFor(async () =>
-    evaluate(`!!document.querySelector('.palette li[data-command="tabside"]')`)
+    evaluate(`!!document.querySelector('.palette li[data-command="tabside:top"]')`)
   );
 
   await evaluate(`
     (() => {
-      const row = document.querySelector('.palette li[data-command="tabside"]');
+      const row = document.querySelector('.palette li[data-command="tabside:top"]');
       if (row) row.click();
       return !!row;
     })()
@@ -570,7 +541,7 @@ if (jumpShown) {
       key: 'k', ctrlKey: true, bubbles: true
     })), true)`);
     await paletteReady();
-    // Typed, not browsed: the palette opens to collapsed pinned groups.
+    // Typed, not browsed: the palette opens on the pinned commands.
     await evaluate(`
       (() => {
         const el = document.querySelector('.palette input');
@@ -986,7 +957,7 @@ if (jumpShown) {
     modifiers: 2
   });
   await paletteReady();
-  // Typed, not browsed: the palette opens to collapsed pinned groups.
+  // Typed, not browsed: the palette opens on the pinned commands.
   await evaluate(`
     (() => {
       const el = document.querySelector('.palette input');

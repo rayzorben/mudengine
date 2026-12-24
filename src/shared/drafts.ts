@@ -12,6 +12,7 @@
  * Dependency-free, like the rest of `src/shared`.
  */
 import {
+  DENSITY_PREFERENCES,
   DEFAULT_CONFIG,
   REMOTES_RANGES,
   ENGAGE_POLICIES,
@@ -1546,7 +1547,7 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
     ui: {
       fontFamily: text(ui['fontFamily']).slice(0, 200),
       theme: isThemePreference(ui['theme']) ? ui['theme'] : DEFAULT_CONFIG.ui.theme,
-      density: oneOf(ui['density'], ['auto', 'comfortable', 'compact'] as const, 'auto'),
+      density: oneOf(ui['density'], DENSITY_PREFERENCES, 'auto'),
       tabs: oneOf(ui['tabs'], ['top', 'left', 'right'] as const, 'left'),
       tabsAutoHide: ui['tabsAutoHide'] === true,
       cards: oneOf(ui['cards'], CARDS_SIDES, DEFAULT_CONFIG.ui.cards),

@@ -50,25 +50,17 @@ export interface TerminalInternalConfig {
 }
 
 /**
- * Which commands the palette pins to the top on a fresh client.
+ * Which commands the palette lists under *Pinned*, where it opens, on a fresh
+ * client: command ids, exact or with a trailing `*` (`loop:*` is every loop).
  *
- * The palette grew a command per loop, per server, per theme and per card —
- * useful to *search*, unreadable to *browse*. So it opens on a pinned section
- * and four collapsed group headings; typing still finds everything, because a
- * command nobody can find does not exist. Patterns are command ids, exact or
- * with a trailing `*` — `loop:*` is every configured loop, `pane:*` every
- * split — and are matched against the group the command *itself* declares, so
- * a pattern filed under the wrong heading names nothing.
- *
- * This is the shelf somebody *starts* with, not the shelf they keep: every
- * row's pin moves a command on or off it, and that choice is remembered per
- * client (`usePinnedCommands`) rather than written back here. A preference
- * changed by clicking must not make the client rewrite a file full of the
- * user's own comments — and editing this block still wins for any command it
+ * This is what somebody *starts* with: every row's pin adds or removes a
+ * command, and that choice is remembered per client (`usePinnedCommands`)
+ * rather than written back here, so a click never rewrites a file full of the
+ * user's own comments. Editing this block still wins for any command it
  * changes its mind about.
  */
 export interface PaletteInternalConfig {
-  pinned: Record<string, string[]>;
+  pinned: string[];
 }
 
 /**
@@ -76,15 +68,12 @@ export interface PaletteInternalConfig {
  *
  * The toolbar is one row of glyphs and the vocabulary behind it is every
  * automation switch plus the transport controls — far more than a row. So the
- * same two-source rule the palette's shelf follows applies here: this states
+ * same two-source rule the palette's pins follow applies here: this states
  * what somebody *starts* with, the kebab at the end of the row moves a button
  * on or off, and that choice is remembered per client rather than written back
  * (`useToolbarPins`). A preference changed by clicking must not make the
  * client rewrite a file full of the user's own comments — and editing this
  * block still wins for any button it changes its mind about.
- *
- * A flat list rather than the palette's map, because a toolbar button belongs
- * to no group: the row is the group.
  */
 export interface ToolbarInternalConfig {
   pinned: string[];
@@ -3961,11 +3950,7 @@ export const DEFAULT_INTERNAL: InternalConfig = {
     enrich: true
   },
   palette: {
-    pinned: {
-      character: ['settings'],
-      navigate: ['route', 'loop:*', 'move:stop'],
-      layout: ['pane:*', 'cards:reset']
-    }
+    pinned: ['move:stop', 'route', 'loop:open', 'settings']
   },
   /*
    * The shipped row: dial in, the master switch, fighting, and the loop's
@@ -4081,6 +4066,15 @@ export function pinnedMatches(pattern: string, id: string): boolean {
   return pattern === id;
 }
 
+/** A list of ids as the file states it, or the shipped one where it states no list. */
+function pinnedList(stated: unknown, shipped: readonly string[]): string[] {
+  if (!Array.isArray(stated)) return [...shipped];
+  return stated
+    .filter((entry): entry is string => typeof entry === 'string')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
 /**
  * Coerces whatever the file said into a complete configuration.
  *
@@ -4104,25 +4098,7 @@ export function normalizeInternal(raw: unknown): InternalConfig {
     : d.terminal.quiet.commands;
 
   const palette = isRecord(root['palette']) ? root['palette'] : {};
-  const pinnedRaw = isRecord(palette['pinned']) ? palette['pinned'] : null;
-  const pinned: Record<string, string[]> = {};
-  if (pinnedRaw) {
-    for (const [group, value] of Object.entries(pinnedRaw)) {
-      if (!Array.isArray(value)) continue;
-      const patterns = value
-        .filter((entry): entry is string => typeof entry === 'string')
-        .map((entry) => entry.trim())
-        .filter((entry) => entry.length > 0);
-      pinned[group.trim().toLowerCase()] = patterns;
-    }
-  }
-
-  const toolbarBlock = isRecord(root['toolbar']) ? root['toolbar'] : {};
-  const toolbarRaw = Array.isArray(toolbarBlock['pinned']) ? toolbarBlock['pinned'] : null;
-  const toolbar = (toolbarRaw ?? [])
-    .filter((entry): entry is string => typeof entry === 'string')
-    .map((entry) => entry.trim())
-    .filter((entry) => entry.length > 0);
+  const toolbar = isRecord(root['toolbar']) ? root['toolbar'] : {};
 
   return {
     terminal: {
@@ -4135,10 +4111,9 @@ export function normalizeInternal(raw: unknown): InternalConfig {
     palette: {
       // A stated block replaces the default whole: pinning is a curation, and
       // merging a curation with a default is nobody's list.
-      pinned: pinnedRaw ? pinned : structuredClone(d.palette.pinned)
+      pinned: pinnedList(palette['pinned'], d.palette.pinned)
     },
-    // Same rule, one list rather than a map of them.
-    toolbar: { pinned: toolbarRaw ? toolbar : [...d.toolbar.pinned] },
+    toolbar: { pinned: pinnedList(toolbar['pinned'], d.toolbar.pinned) },
     tuning: normalizeTuning(root['tuning'])
   };
 }

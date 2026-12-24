@@ -68,8 +68,7 @@ import {
     });
     await paletteReady();
     /*
-     * Typed, not browsed. The palette opens to collapsed groups showing only
-     * what internal.yaml pins, and the card toggles are deliberately not
+     * Typed, not browsed. The palette opens on what internal.yaml pins, and the card toggles are deliberately not
      * pinned -- typing is how a person reaches them, so it is how the
      * harness does.
      */

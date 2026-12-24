@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
-import CommandPalette, { type Command } from './components/CommandPalette';
+import CommandPalette from './components/CommandPalette';
 import SearchBar from './components/SearchBar';
 import RoutePanel from './components/RoutePanel';
 import CardRailHead from './components/CardRailHead';
@@ -240,7 +240,7 @@ export default function App() {
      */
   }, [api, session, loadedAt, profiles]);
 
-  const { density, preference, cycle } = useDensity(config.ui.density);
+  const { density, preference, cycle, choose: chooseDensity } = useDensity(config.ui.density);
   /*
    * The shown character's theme, when its file states one, else the options file's; a palette
    * pick outranks either until the file changes (`useOverridablePreference`).
@@ -805,7 +805,7 @@ export default function App() {
     setTimestamps: setTimes,
     density,
     densityPreference: preference,
-    cycleDensity: cycle,
+    chooseDensity,
     gameView: game.on,
     toggleGameView: game.toggle,
     gameWindow: game.windowed,
@@ -846,10 +846,10 @@ export default function App() {
     say: noticeTo
   };
   // Keyed on every field it is handed (`paletteKeys`), so none can be left out.
-  const commands = useMemo<Command[]>(() => paletteCommands(paletteDeps), paletteKeys(paletteDeps));
+  const commands = useMemo(() => paletteCommands(paletteDeps), paletteKeys(paletteDeps));
 
   /**
-   * The shelf at the top of the palette: what `internal.yaml` ships, as
+   * The palette's pinned commands: what `internal.yaml` ships, as
    * deviated from by clicking a row's pin. Per client, like the density and
    * the theme — which commands somebody keeps to hand is a fact about the
    * person at the keyboard, not about a character.
