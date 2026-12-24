@@ -240,6 +240,7 @@ export const DECISION_SETTINGS = {
     'automation.spells.healMinMana',
     'automation.spells.healMinManaInCombat'
   ],
+  'heal-over-time': ['automation.spells.autoChooseHeal'],
   'heal-request': [
     'automation.spells.healBelow',
     'automation.spells.healParty',
@@ -268,6 +269,7 @@ export const DECISION_SETTINGS = {
     'automation.combat.safeOddsAbove'
   ],
   'bless-waits-rest': ['automation.spells.blessings'],
+  'bless-waits-health': ['automation.spells.blessings'],
   'bless-expired-notify': ['automation.spells.notifyPartyOnWearOff'],
   'invoke-item': ['automation.spells.invokeItems', 'automation.spells.invokeWith'],
   'mana-floor': [
@@ -800,7 +802,9 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
  * A lever fetched before its way on a loop's leg comes once a lap. A search
  * not sent in a dark room comes in every room of a dark corridor, under the
  * server's own darkness line. A bless spell that waits out a rest is one a
- * spell, under the one line printed for them all (2026-12-23).
+ * spell, under the one line printed for them all (2026-12-23). A heal over
+ * time held for its health line, and one counted off the next heal, come once
+ * a cast (issue 33).
  */
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'lever-ahead',
@@ -815,7 +819,9 @@ const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'arrival-reread-held',
   'loop-refill-leg',
   'loop-refill-empty',
-  'bless-waits-rest'
+  'bless-waits-rest',
+  'bless-waits-health',
+  'heal-over-time'
 ]);
 
 /** Whether a notice about `decision` is printed in the console as well as recorded. */

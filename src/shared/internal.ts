@@ -801,6 +801,12 @@ const TUNING_DEFAULTS = {
      * good, and the cheapest of those is cast.
      */
     healNearEnough: 0.05,
+    /**
+     * Rounds ahead that this character's own heal over time is taken off the
+     * heal's deficit (issue 33). One round is one effect tick at its least
+     * roll: what lands before the next heal could.
+     */
+    healOverTimeRounds: 1,
     /** How long a cure proposal stays worth sending. */
     cureExpiresMs: 3000,
     /**

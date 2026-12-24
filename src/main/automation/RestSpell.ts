@@ -4,7 +4,8 @@
  * (`Spell.cs:2006`), so `Recovery` asks this just ahead of its `rest`, in the
  * same band, and the queue keeps the order. Only the spell the player names
  * (`automation.health.restSpell`), and only when the rest it shortens saves
- * more time than its mana takes to come back (`restSpellWorth`); a refusal is
+ * more time than its mana takes to come back (`restSpellWorth`: an `HPRegen`
+ * boost, or what a heal over time mends during the rest); a refusal is
  * said once a stretch. See `mudengine-automation` › *A regeneration spell
  * goes out before the rest*.
  */
@@ -13,6 +14,7 @@ import { canPayFor } from './mana';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import { effectOf, NO_EFFECT } from '../../shared/blessingeffects';
+import { overTimeHealing } from '../../shared/healOverTime';
 import type { CharacterState } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
 import { realmLastsSeconds } from '../../shared/menace';
@@ -133,6 +135,7 @@ export class RestSpell implements SessionModule {
       restTick: without?.restingHealth.value ?? null,
       restTickWith: withIt?.restingHealth.value ?? null,
       lastsSeconds: realmLastsSeconds(realm, level, speed) ?? 0,
+      overTime: overTimeHealing(realm, level, speed)?.healed ?? 0,
       restTickSeconds: restTickSeconds / speed,
       passiveTickSeconds: passiveTickSeconds / speed,
       cost,

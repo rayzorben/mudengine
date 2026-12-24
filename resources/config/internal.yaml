@@ -706,6 +706,11 @@ tuning:
     # cheapest of those is cast.
     healNearEnough: 0.05
 
+    # Rounds ahead that the character's own heal over time (regeneration) is
+    # taken off what the next heal has to cover. One round is one tick of it
+    # at its least roll.
+    healOverTimeRounds: 1
+
     # How long a cure proposal stays worth sending.
     cureExpiresMs: 3000
 

@@ -72,6 +72,7 @@ import {
   type FightSigns
 } from '../../shared/character';
 import {
+  healthHeldAt,
   waitsOutTheRest,
   type BlessingConfig,
   type BlessingsDue,
@@ -221,6 +222,8 @@ export class Blessings implements SessionModule, BlessingsDue {
   private readonly saidLeft = new Map<string, number>();
   /** The clocks recorded as waiting out the current rest; the first prints the one line for all. */
   private readonly saidRest = new Set<string>();
+  /** The self clocks recorded as waiting for health to fall under their row's line. */
+  private readonly saidHealth = new Set<string>();
 
   private readonly now: () => number;
   private readonly learnedDuration: (spell: string) => number | null;
@@ -312,6 +315,7 @@ export class Blessings implements SessionModule, BlessingsDue {
     this.sheetAskedAt.clear();
     this.saidLeft.clear();
     this.saidRest.clear();
+    this.saidHealth.clear();
     this.dueNow.clear();
     this.lastPartyCast = null;
     this.lastProposalAt = 0;
@@ -504,12 +508,17 @@ export class Blessings implements SessionModule, BlessingsDue {
       .map((entry) => entry.spell);
   }
 
+  /** `wanted`, and health under the row's `belowHealth` where it states one. */
+  private selfRowDue(entry: BlessingConfig, state: CharacterState, now: number): boolean {
+    return this.wanted(entry, state, now) && healthHeldAt(entry, state) === null;
+  }
+
   /**
    * Whether a self row's mana floor is met and its blessing is down, lapsed,
    * or up with a roll short of the row's `until`. A row asking for more than
    * its spell rolls is never due.
    */
-  private selfRowDue(entry: BlessingConfig, state: CharacterState, now: number): boolean {
+  private wanted(entry: BlessingConfig, state: CharacterState, now: number): boolean {
     if (!manaAtLeast(state, entry.minMana) || this.rolls.outOfReach(entry, state)) return false;
     const held = this.heldAs(entry, state);
     return (
@@ -570,7 +579,8 @@ export class Blessings implements SessionModule, BlessingsDue {
     if (fighting && !entry.inCombat) return false;
     // Negate magic lands on this character only; mid-fight the round's blessing goes as ever.
     if (!fighting && this.due.negateDue) return false;
-    if (!this.selfRowDue(entry, state, now)) return false;
+    if (!this.wanted(entry, state, now)) return false;
+    if (this.waitsHealth(entry, state, key)) return false;
     if (this.waitsOutRest(entry, state, key, entry.spell)) return false;
     // A short roll was read off a list newer than the last cast, so that cast
     // is answered: neither its retry floor nor the sheet's word on a buff
@@ -639,6 +649,30 @@ export class Blessings implements SessionModule, BlessingsDue {
       if (this.saidRest.size === 0) this.notice?.(t('automation.blessing.allWaitOutRest'), 'bless');
       this.saidRest.add(key);
       this.notice?.(t('automation.blessing.waitsOutRest', { spell: cast }), 'bless-waits-rest');
+    }
+    return true;
+  }
+
+  /**
+   * A wanted self row held while health is at or over its `belowHealth`
+   * (issue 33): recorded once each time health climbs back over the line.
+   */
+  private waitsHealth(entry: BlessingConfig, state: CharacterState, key: string): boolean {
+    const share = healthHeldAt(entry, state);
+    if (share === null || entry.belowHealth === undefined) {
+      this.saidHealth.delete(key);
+      return false;
+    }
+    if (!this.saidHealth.has(key)) {
+      this.saidHealth.add(key);
+      this.notice?.(
+        t('automation.blessing.waitsForHealth', {
+          spell: entry.spell,
+          percent: Math.round(share * 100),
+          below: Math.round(entry.belowHealth * 100)
+        }),
+        'bless-waits-health'
+      );
     }
     return true;
   }

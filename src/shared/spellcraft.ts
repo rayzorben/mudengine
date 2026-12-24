@@ -439,6 +439,18 @@ export function isBlessing(spell: WorldSpell): boolean {
   return (spell.duration ?? 0) > 0 && castsOnSelf(spellTargeting(spell.targets));
 }
 
+/**
+ * A heal over time: a Heal ability that is not a wound (0 is the spell's own
+ * roll) on a spell that lasts, which lands on the cast and on every effect
+ * tick (`docs/greatermud/combat.md`). `regeneration`, `righteousness`, `song
+ * of life`. One cast is not what it mends, so the instant heal choice leaves
+ * it out (issue 33).
+ */
+export function healsOverTime(spell: Pick<WorldSpell, 'abilities' | 'duration'>): boolean {
+  if ((spell.duration ?? 0) <= 0) return false;
+  return (spell.abilities ?? []).some(([id, value]) => id === HAZARD_ABILITY.heal && value >= 0);
+}
+
 /** `spellServes` over a realm row, its `EndCast` read through `byId`, with `SpellUses`: the one reading the pickers and the automation share. */
 export function servesOf(
   spell: WorldSpell,

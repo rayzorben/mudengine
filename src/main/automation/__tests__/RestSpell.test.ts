@@ -27,7 +27,20 @@ const SPELLS: Record<string, WorldSpell> = {
     duration: 60,
     abilities: [[123, 100]]
   },
-  bles: { id: 2, name: 'bless', short: 'bles', mana: 4, duration: 60, abilities: [[22, 5]] }
+  bles: { id: 2, name: 'bless', short: 'bles', mana: 4, duration: 60, abilities: [[22, 5]] },
+  // Regeneration: Heal (18) at its own 2-4 roll on every tick of 12, no `HPRegen` at all.
+  rgen: {
+    id: 349,
+    name: 'regeneration',
+    short: 'rgen',
+    mana: 12,
+    power: [2, 4],
+    minGrowth: [20, 1],
+    maxGrowth: [10, 1],
+    duration: 12,
+    durationGrowth: [4, 1],
+    abilities: [[18, 0]]
+  }
 };
 const realmSpell = (name: string): WorldSpell | null =>
   Object.values(SPELLS).find((spell) => spell.short === name || spell.name === name) ?? null;
@@ -110,6 +123,29 @@ describe('the regeneration spell before a rest', () => {
     const buffs = [{ spell: 'rapid healing', by: null, appliedAt: 0 }];
     build('rhel').onCharacter(hurt({ buffs }));
     expect(sent).toEqual(['rest']);
+  });
+
+  /* Issue 33: weighed on the rest tick alone, regeneration saved nothing and never went. */
+  it('casts a heal over time for what it mends during the rest', () => {
+    // 130 to come back at 9 a rest tick: 15 ticks bare, 9 with 51 mended over 51 s, 90 s saved.
+    const base = hurt();
+    const druid = (willpower: number): CharacterState =>
+      hurt({
+        vitals: { ...base.vitals, hp: 10 },
+        progress: { ...base.progress, willpower }
+      });
+    // Willpower 90: 8 mana a tick, the 12 back in two ticks (60 s).
+    build('rgen').onCharacter(druid(90));
+    expect(sent).toEqual(['rgen', 'rest']);
+    expect(notices).toEqual([]);
+    queue.dispose();
+    sent = [];
+    // Willpower 60: 5 a tick, three ticks (90 s) for 90 s saved.
+    build('rgen').onCharacter(druid(60));
+    expect(sent).toEqual(['rest']);
+    expect(notices).toEqual([
+      t('automation.recovery.restSpellCostsMore', { spell: 'rgen', saved: 90, payback: 90 })
+    ]);
   });
 
   it('refuses a spell that shortens nothing, and says so once', () => {

@@ -7915,6 +7915,10 @@ settings:
     blessingMinMana: Not Below Mana %
     blessingMinManaAria: Blessing {number} mana floor %
     blessingOverHeal: Before Healing
+    blessingBelowHealth: Only Below HP %
+    blessingBelowHealthAria: Blessing {number} cast only below health %
+    blessingBelowHealthTitle: Cast this only while health is under this percent, for a spell that
+      heals on every tick, like regeneration. 0 casts it at any health.
     blessingWhileResting: While Resting
     blessingWhileRestingTitle: Cast this while resting or meditating with no monster here. Off, it
       waits for the rest to end.
@@ -9502,6 +9506,9 @@ automation:
     allWaitOutRest: 'Bless spells with While Resting off wait until the rest ends or a monster comes in.'
     waitsOutRest: 'Not casting {spell} while resting or meditating with no monster here: While
       Resting is off on its row. It is cast when the rest ends or a monster comes in.'
+    # Recorded once each time health climbs back over the row's line, in the activity log only.
+    waitsForHealth: 'Not casting {spell}: health is at {percent}%, and its row casts it only below
+      {below}%.'
     # Auto-Choose Bless Spells (todo 10): what is kept up for the fight being
     # hunted, and why; a refusal names what is cast instead.
     chose: 'Auto-Choose Bless Spells, for the fight at {room}: {picks}.'
@@ -10072,6 +10079,9 @@ automation:
       known yet and heals are chosen by how much health is missing.
     noFiguresParty: Healing the party with the configured spell. The party list only gives
       percentages; only their own client answering @health says how much a heal must cover.
+    # Recorded once a cast, in the activity log only.
+    overTimeCounted: '{spell} is up and heals at least {points} hp before the next heal could, so
+      the next heal is chosen for that much less.'
   login:
     credentialMissing: No {credentialType} configured — finish logging in yourself.
     heldAtMenu: Automation is off, so the login stopped at the realm's menu. Press E to enter the

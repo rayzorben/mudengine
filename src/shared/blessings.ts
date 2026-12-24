@@ -6,6 +6,7 @@
  *
  * Dependency-free like everything in `shared/`.
  */
+import { healthFraction } from './automation';
 import { asCastUntil, type CastUntil } from './castUntil';
 import { monstersHere, restingOrMeditating, type CharacterState } from './character';
 import { bool, fraction, int, isRecord, str } from './values';
@@ -62,6 +63,12 @@ export interface BlessingConfig {
    * row carries none, since a member's list is on their screen.
    */
   until?: CastUntil;
+  /**
+   * Self rows only: cast only while health is under this fraction of maximum
+   * (issue 33), for a spell that heals on every tick, like `regeneration`. Absent casts it at
+   * any health, as a row always has.
+   */
+  belowHealth?: number;
 }
 
 /** The floor on a blessing's fallback clock: a typo must not cast every tick. */
@@ -92,6 +99,7 @@ export function normalizeBlessings(value: unknown): BlessingConfig[] {
     if (spell.length === 0) continue;
     const target: BlessingTarget = entry['target'] === 'party' ? 'party' : 'self';
     const until = target === 'self' ? asCastUntil(entry['until']) : undefined;
+    const belowHealth = target === 'self' ? fraction(entry['belowHealth'], 0) : 0;
     if (
       blessings.some(
         (row) => row.spell.toLowerCase() === spell.toLowerCase() && row.target === target
@@ -108,10 +116,21 @@ export function normalizeBlessings(value: unknown): BlessingConfig[] {
       ...(target === 'party'
         ? { fallbackSeconds: int(entry['fallbackSeconds'], 300, BLESSING_FALLBACK_MIN_S, 86_400) }
         : {}),
-      ...(until !== undefined ? { until } : {})
+      ...(until !== undefined ? { until } : {}),
+      ...(belowHealth > 0 ? { belowHealth } : {})
     });
   }
   return blessings;
+}
+
+/**
+ * The health share a self row waits at, being at or over its `belowHealth`;
+ * null where it does not wait. An unread figure never holds it: unknown is
+ * the unsafe case, and the row is a heal.
+ */
+export function healthHeldAt(row: BlessingConfig, state: CharacterState): number | null {
+  const share = healthFraction(state);
+  return row.belowHealth !== undefined && share !== null && share >= row.belowHealth ? share : null;
 }
 
 /**

@@ -436,6 +436,8 @@ export interface BlessingDraft {
   fallbackSeconds?: number;
   /** Self rows only; see `BlessingConfig.until`. */
   until?: CastUntil;
+  /** Self rows only; see `BlessingConfig.belowHealth`. */
+  belowHealth?: number;
 }
 
 export interface ProfileDraft {
@@ -1820,6 +1822,7 @@ function asBlessings(value: unknown): BlessingDraft[] {
     if (spell.length === 0) continue;
     const target: BlessingTarget = row['target'] === 'party' ? 'party' : 'self';
     const until = target === 'self' ? asCastUntil(row['until']) : undefined;
+    const belowHealth = target === 'self' ? unit(row['belowHealth']) : 0;
     if (
       rows.some(
         (seen) => seen.spell.toLowerCase() === spell.toLowerCase() && seen.target === target
@@ -1841,7 +1844,8 @@ function asBlessings(value: unknown): BlessingDraft[] {
             )
           }
         : {}),
-      ...(until !== undefined ? { until } : {})
+      ...(until !== undefined ? { until } : {}),
+      ...(belowHealth > 0 ? { belowHealth } : {})
     });
   }
   return rows;

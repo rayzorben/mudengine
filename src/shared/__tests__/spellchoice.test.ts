@@ -566,6 +566,32 @@ describe('choosing the heal', () => {
     );
   });
 
+  /*
+   * Issue 33: `regeneration` mends a tick on the cast and a tick every three
+   * seconds after. Priced as one cast it was a heal it is not, and cast again
+   * it only starts over: the instant heal is chosen from the rest.
+   */
+  it('never offers a heal over time as the instant heal', () => {
+    const regeneration: WorldSpell = {
+      id: 349,
+      name: 'regeneration',
+      short: 'rgen',
+      level: 1,
+      mana: 1,
+      targets: 2,
+      duration: 12,
+      abilities: [[18, 50]]
+    };
+    const druid = healInput({
+      book: [...HEAL_BOOK, { name: 'regeneration', short: 'rgen', level: 1, cost: 1 }],
+      realm: (name) => (name === 'regeneration' ? regeneration : (HEALS[name] ?? null)),
+      deficit: 30
+    });
+    const choice = chooseHealSpell(druid);
+    expect(choice.chosen?.spell.name).toBe('major healing');
+    expect(choice.considered.map((c) => c.spell.name)).not.toContain('regeneration');
+  });
+
   it('never offers a spell the pool cannot pay for, or the level cannot reach', () => {
     // Nine mana does not buy the major heal, so the best left is the swan's 20.
     const poor = chooseHealSpell(healInput({ deficit: 60, mana: 9 }));

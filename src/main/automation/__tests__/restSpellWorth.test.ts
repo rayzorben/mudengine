@@ -7,6 +7,7 @@ const figures = (over: Partial<RestSpellFigures> = {}): RestSpellFigures => ({
   restTick: 3,
   restTickWith: 6,
   lastsSeconds: 300,
+  overTime: 0,
   restTickSeconds: 15,
   passiveTickSeconds: 30,
   cost: 8,
@@ -39,6 +40,23 @@ describe('whether a regeneration spell pays for itself before a rest', () => {
       savedSeconds: 150,
       paybackSeconds: 1500
     });
+  });
+
+  /*
+   * Issue 33: regeneration speeds no rest tick, it mends by itself. Weighed
+   * on the tick alone it saved nothing and was never cast before a rest.
+   */
+  it('counts what a heal over time mends while the rest goes on', () => {
+    const regeneration = { restTickWith: 3, lastsSeconds: 60, overTime: 30, cost: 12 };
+    // 20 ticks bare; with it, 3 a tick and all 30 in by the fourth: 10 ticks, 150 s saved.
+    expect(restSpellWorth(figures(regeneration))).toEqual({ kind: 'cast', savedSeconds: 150 });
+    expect(restSpellWorth(figures({ ...regeneration, cost: 40, manaTick: 2 }))).toEqual({
+      kind: 'costs-more',
+      savedSeconds: 150,
+      paybackSeconds: 600
+    });
+    // The same spell weighed without its healing is the refusal it always met.
+    expect(restSpellWorth(figures({ ...regeneration, overTime: 0 })).kind).toBe('saves-nothing');
   });
 
   it('casts the named spell unweighed where the regeneration cannot be figured', () => {

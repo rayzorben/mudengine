@@ -1270,7 +1270,7 @@ export class SessionManager {
       this.queue,
       undefined,
       realmSpell,
-      { notice },
+      { notice, speed: realmSpeed },
       () => this.errands.realmClass(),
       this.castRound
     );

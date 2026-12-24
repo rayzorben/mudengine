@@ -2384,6 +2384,10 @@ automation:
     # effect is rolled each cast: the row is cast again while the `abil` list's
     # Spell effects show `ability` under `atLeast`, and waits under `minMana`.
     # A row asking for more than its spell rolls at your level is not cast.
+    # `belowHealth`, on a self row, casts it only while health is under that
+    # share of maximum: for a spell that heals on every tick, like
+    # regeneration. While one you cast is up, Auto Choose Heal picks the next
+    # heal for what is still missing after its next tick.
     # For example:
     #
     #   blessings:
@@ -2394,6 +2398,9 @@ automation:
     #       target: self
     #       minMana: 0.6
     #       until: { ability: 145, atLeast: 100 }
+    #     - spell: regeneration
+    #       target: self
+    #       belowHealth: 0.7
     #     - spell: bless
     #       target: party
     #       fallbackSeconds: 600

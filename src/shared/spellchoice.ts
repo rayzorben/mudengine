@@ -19,6 +19,7 @@ import { elementFactor } from './spellDamage';
 import {
   castsOnOthers,
   castsOnSelf,
+  healsOverTime,
   resolveSpell,
   spellCost,
   spellTargeting,
@@ -368,6 +369,8 @@ export function healCasts(
     const realm = input.realm(spell.name);
     if (realm === null) continue;
     if (!accepts(spellTargeting(realm.targets))) continue;
+    // One cast mends a tick of it, and a second cast only starts it again.
+    if (healsOverTime(realm)) continue;
     const power = healPower(realm, input.level ?? levelNeeded(spell, realm) ?? 1);
     if (power === null) continue;
     heals += 1;

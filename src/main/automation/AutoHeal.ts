@@ -113,6 +113,7 @@ import {
   type HealPick
 } from '../../shared/spellchoice';
 import { healTargets, planHeal } from './healplan';
+import { healingToCome } from '../../shared/healOverTime';
 import type { ProwessClass } from '../../shared/prowess';
 import { prowessSheetOf } from '../../shared/verdict';
 import type { RealmFamily } from '../../shared/realm';
@@ -129,6 +130,12 @@ const DARK_FORCE = '@dark-force';
 const AREA = '@party';
 /** Whose heal a choice or a cast is, as the settings behind it file it. */
 const HEAL_KIND: Record<HealAim, DecisionKind> = { self: 'heal-self', party: 'heal-party' };
+
+export interface AutoHealSources {
+  notice?: NoticeSink;
+  /** How many times faster than the stock clocks the realm runs; 1 where not handed. */
+  speed?: () => number;
+}
 
 /** A joined member a heal is wanted for, with the listing's share and whether they asked. */
 interface WantedMember {
@@ -158,6 +165,8 @@ export class AutoHeal implements SessionModule {
   private asked = new Map<string, { from: string; at: number }>();
   /** Why the last request from each member was refused, so a repeat says nothing new. */
   private saidRefusal = new Map<string, string>();
+  /** The casts that heal every tick last said as counted, by when each landed. */
+  private saidOverTime: string | null = null;
 
   constructor(
     private config: SpellsConfig,
@@ -173,8 +182,8 @@ export class AutoHeal implements SessionModule {
      * See `resolveSpell`.
      */
     private readonly realmSpell: (name: string) => WorldSpell | null = () => null,
-    /** Where a derived choice is said (todo 01). */
-    private readonly events: { notice?: NoticeSink } = {},
+    /** Where a derived choice is said (todo 01), and the realm's speed for the ticks of a spell that heals every tick. */
+    private readonly sources: AutoHealSources = {},
     /**
      * The character's own side of the casting arithmetic, read at the point of
      * use like `AutoCombat`'s: the world arrives with `useRealm` and the class
@@ -202,6 +211,7 @@ export class AutoHeal implements SessionModule {
     this.saidChoice.clear();
     this.asked.clear();
     this.saidRefusal.clear();
+    this.saidOverTime = null;
   }
 
   /**
@@ -241,7 +251,7 @@ export class AutoHeal implements SessionModule {
   }
 
   private sayRefusal(key: string, refusal: string, decision: DecisionKind = 'heal-request'): void {
-    if (this.saidRefusal.get(key) !== refusal) this.events.notice?.(refusal, decision);
+    if (this.saidRefusal.get(key) !== refusal) this.sources.notice?.(refusal, decision);
     this.saidRefusal.set(key, refusal);
   }
 
@@ -257,7 +267,7 @@ export class AutoHeal implements SessionModule {
       if (at > since) continue;
       this.asked.delete(key);
       if (this.saidRefusal.has(key)) continue;
-      this.events.notice?.(
+      this.sources.notice?.(
         t('automation.heal.requestLapsed', {
           from,
           seconds: Math.round(tuning().spells.healRequestMs / 1000)
@@ -324,8 +334,7 @@ export class AutoHeal implements SessionModule {
 
   /** This character's own heal, bare; false where no spell answers. */
   private healSelf(state: CharacterState): boolean {
-    const { hp, hpMax } = state.vitals;
-    const spell = this.spellFor(state, 'self', this.deficit(hp, hpMax), this.config.heal.trim());
+    const spell = this.spellFor(state, 'self', this.selfDeficit(state), this.config.heal.trim());
     if (spell.length === 0) return false;
     this.cast(spell, null, state, t('automation.heal.reasonSelf'), 'heal-self');
     return true;
@@ -370,12 +379,20 @@ export class AutoHeal implements SessionModule {
    * better-known member who is less hurt. Unknown is the unsafe case.
    */
   private planned(state: CharacterState): boolean {
-    const { figured, unfigured } = healTargets(
+    const targets = healTargets(
       state,
       this.config.healParty,
       (key, share) => this.wants(key ?? SELF, share, state.inCombat),
       (key) => this.asked.has(key)
     );
+    const { unfigured } = targets;
+    // This character's bar as its own heal over time leaves it a round on,
+    // only where it wants a heal: whether it does was decided on the bar as it is.
+    const figured = targets.figured.map((target) => {
+      if (target.name !== null || !target.wanted) return target;
+      const coming = this.selfHealingToCome(state);
+      return coming > 0 ? { ...target, hp: Math.min(target.hpMax, target.hp + coming) } : target;
+    });
     const wanted = figured.filter((target) => target.wanted);
     const lowest = Math.min(...wanted.map((target) => target.hp / target.hpMax));
     // Somebody who asked first, then the lowest share.
@@ -491,6 +508,44 @@ export class AutoHeal implements SessionModule {
   }
 
   /**
+   * This character's deficit, less what its own heal over time mends before
+   * the next heal could land (issue 33). Under the floor a heal still goes:
+   * only its size changes, so a fight going badly is healed every round.
+   */
+  private selfDeficit(state: CharacterState): number | null {
+    const deficit = this.deficit(state.vitals.hp, state.vitals.hpMax);
+    return deficit === null ? null : Math.max(0, deficit - this.selfHealingToCome(state));
+  }
+
+  /** What this character's own heals over time mend in the next `healOverTimeRounds`, said once a cast. */
+  private selfHealingToCome(state: CharacterState): number {
+    if (!this.config.autoChooseHeal) return 0;
+    const speed = this.sources.speed?.() ?? 1;
+    const { healOverTimeRounds } = tuning().spells;
+    const { roundSeconds } = tuning().hunting;
+    const { points, from } = healingToCome({
+      buffs: state.buffs,
+      realm: this.realmSpell,
+      level: state.progress.level,
+      speed,
+      now: this.now(),
+      withinSeconds: (healOverTimeRounds * roundSeconds) / speed
+    });
+    const casts = from.map((buff) => buff.appliedAt).join(',');
+    if (from.length > 0 && this.saidOverTime !== casts) {
+      this.saidOverTime = casts;
+      this.sources.notice?.(
+        t('automation.heal.overTimeCounted', {
+          spell: from.map((buff) => buff.spell).join(', '),
+          points
+        }),
+        'heal-over-time'
+      );
+    }
+    return points;
+  }
+
+  /**
    * The spell to cast, by `pickHeal`: the book's own answer to this deficit
    * under *Auto Choose Best Heal*, else what the player configured. A refusal
    * or an unread deficit falls back to the configured spell (see the header).
@@ -556,7 +611,7 @@ export class AutoHeal implements SessionModule {
     if (!this.mayHeal(state) || !this.healsSelf()) return false;
     const share = this.selfFraction(state);
     if (share === null || share >= healFloor(this.config, state.inCombat)) return false;
-    const pick = this.pick(state, 'self', this.deficit(state.vitals.hp, state.vitals.hpMax));
+    const pick = this.pick(state, 'self', this.selfDeficit(state));
     const spell = pick.kind === 'chosen' ? pick.chosen.spell.name : this.config.heal.trim();
     if (spell.length === 0) return false;
     return canPayFor(state, spellCost(resolveSpell(spell, state.spellbook, this.realmSpell)));
@@ -608,7 +663,7 @@ export class AutoHeal implements SessionModule {
   private sayOnce(aim: HealAim, key: string, message: () => string): void {
     if (this.saidChoice.get(aim) === key) return;
     this.saidChoice.set(aim, key);
-    this.events.notice?.(message(), HEAL_KIND[aim]);
+    this.sources.notice?.(message(), HEAL_KIND[aim]);
   }
 
   /** This character's health as a fraction of maximum, or null while unknown. */

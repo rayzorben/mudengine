@@ -364,6 +364,46 @@ describe('keeping a blessing up on this character', () => {
     blessings.dispose();
   });
 
+  /*
+   * Issue 33: a druid's regeneration kept up at full health spent 12 mana a
+   * minute on nothing. Only Below HP % holds it over the line, recorded once
+   * each time health climbs back over, and `selfDue` agrees.
+   */
+  it('casts a row with Only Below HP % under that health and holds it over', () => {
+    const said: string[] = [];
+    const recorded: string[] = [];
+    const rgen = { ...armour, spell: 'regeneration', minMana: 0, belowHealth: 0.7 };
+    const blessings = new Blessings(spells([rgen]), true, queue, {
+      ...standing,
+      notice: (message, decision) => (isPrinted(decision) ? said : recorded).push(message)
+    });
+    blessings.onCharacter(state({}, { hp: 80 }));
+    blessings.onCharacter(state({}, { hp: 75 }));
+    expect(sent).toEqual([]);
+    expect(blessings.selfDue(state({}, { hp: 80 }))).toEqual([]);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toContain('regeneration');
+    expect(said).toEqual([]);
+    blessings.onCharacter(state({}, { hp: 60 }));
+    expect(sent).toEqual(['regeneration']);
+    const up = [{ spell: 'regeneration', by: null, appliedAt: Date.now() }];
+    blessings.onCharacter(state({ buffs: up }, { hp: 65 }));
+    vi.advanceTimersByTime(60_000);
+    // Worn off back over the line: held, and recorded again.
+    blessings.onCharacter(state({}, { hp: 90 }));
+    expect(recorded).toHaveLength(2);
+    expect(sent).toHaveLength(1);
+    blessings.dispose();
+  });
+
+  it('casts a row with Only Below HP % at any health while the health is unread', () => {
+    const rgen = { ...armour, spell: 'regeneration', minMana: 0, belowHealth: 0.7 };
+    const blessings = new Blessings(spells([rgen]), true, queue, standing);
+    blessings.onCharacter(state({}, { hp: null, hpMax: null }));
+    expect(sent).toEqual(['regeneration']);
+    blessings.dispose();
+  });
+
   /* Unknown is not plenty: a caster whose sheet has not arrived waits for it. */
   it('waits for a mana maximum when the floor needs one', () => {
     const floored = new Blessings(spells([armour]), true, queue, standing);

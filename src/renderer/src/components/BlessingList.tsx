@@ -8,6 +8,7 @@ import Select from './Select';
 import ToggleChip from './ToggleChip';
 import { useRowReorder } from '../hooks/useRowReorder';
 import { SpellCombo, usedFor } from './SpellPicker';
+import { fractionOf, percentOf } from '../lib/form';
 import { t } from '../lib/i18n';
 import type { BlessingDraft } from '@shared/drafts';
 import type { SpellOption } from '@shared/ipc';
@@ -51,6 +52,7 @@ export interface BlessingListProps {
  * measured from earlier casts, and a field for a number the client refuses
  * to use would be a control that does nothing. Cast Until is drawn only on a
  * self row, for the same reason: a member's `abil` list is on their screen.
+ * So is Only Below HP % (issue 33): a member's health is a party-list share.
  */
 export default function BlessingList({
   setting,
@@ -120,7 +122,7 @@ export default function BlessingList({
                       // not carry.
                       inCombat: !party,
                       fallbackSeconds: party ? (blessing.fallbackSeconds ?? 300) : undefined,
-                      ...(party ? { until: undefined } : {})
+                      ...(party ? { until: undefined, belowHealth: undefined } : {})
                     });
                   }}
                   options={[
@@ -163,6 +165,25 @@ export default function BlessingList({
                     value={Math.round(blessing.minMana * 100)}
                   />
                 </label>
+                {blessing.target === 'self' && (
+                  <label title={t('settings.spells.blessingBelowHealthTitle')}>
+                    <span>{t('settings.spells.blessingBelowHealth')}</span>
+                    <input
+                      aria-label={t('settings.spells.blessingBelowHealthAria', {
+                        number: index + 1
+                      })}
+                      className="number"
+                      inputMode="numeric"
+                      name={`${namePrefix}-${index}-below-health`}
+                      onChange={(event) =>
+                        update(index, {
+                          belowHealth: fractionOf(event.target.value) || undefined
+                        })
+                      }
+                      value={percentOf(blessing.belowHealth ?? 0)}
+                    />
+                  </label>
+                )}
                 {blessing.target === 'party' && (
                   <label>
                     <span>{t('settings.spells.blessingFallback')}</span>

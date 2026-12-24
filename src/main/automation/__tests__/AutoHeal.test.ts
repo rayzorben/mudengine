@@ -501,6 +501,56 @@ describe('choosing the heal from the spellbook', () => {
   });
 
   /*
+   * Issue 33: with this character's own regeneration up, the next heal is
+   * chosen for what its next tick leaves missing. Under the floor a heal
+   * still goes; only its size changes.
+   */
+  describe('with a heal over time up', () => {
+    const REGENERATION: WorldSpell = {
+      id: 349,
+      name: 'regeneration',
+      short: 'rgen',
+      mana: 12,
+      targets: 2,
+      duration: 10,
+      abilities: [[18, 50]]
+    };
+    const realm = (name: string): WorldSpell | null =>
+      name === 'regeneration' ? REGENERATION : (HEAL_ROWS[name] ?? null);
+    const regenerating = (by: string | null): CharacterState => ({
+      ...bar(120),
+      buffs: [{ spell: 'regeneration', by, appliedAt: Date.now() }]
+    });
+    const healer = (): AutoHeal =>
+      new AutoHeal(
+        spells({ autoChooseHeal: true, heal: '', healBelow: 0.9 }),
+        true,
+        queue,
+        undefined,
+        realm,
+        {
+          notice: (message) => said.push(message)
+        }
+      );
+
+    it('takes its next tick off what the next heal covers', () => {
+      // 30 missing, 50 a tick: nothing left to cover, so the cheapest heal goes.
+      healer().onCharacter(regenerating(null));
+      drain();
+      expect(sent).toEqual(['mihe']);
+      expect(said).toContain(
+        t('automation.heal.overTimeCounted', { spell: 'regeneration', points: 50 })
+      );
+    });
+
+    it('counts none cast by somebody else, whose level is not known', () => {
+      healer().onCharacter(regenerating('Jeremna'));
+      drain();
+      expect(sent).toEqual(['mahe']);
+    });
+  });
+
+  /*
    * A heal goes out mid-round whenever the bar is under the threshold (user,
    * 2026-10-10): the cast ends the attack and the attack goes out again behind
    * it, so the choice is the same in a fight as out of one.
