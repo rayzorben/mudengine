@@ -789,8 +789,12 @@ export interface CombatConfig {
    */
   politeAttacks: boolean;
   /**
-   * Do not open a fight when this many monsters are in the room. 0 never
-   * refuses.
+   * Do not open a fight when more than this many monsters are in the room,
+   * while a route or a loop is under way. 0 never refuses.
+   *
+   * Stood still, or once a walk has arrived, it is not counted (issue 31, Ray,
+   * 2026-12-24): the party is where it chose to be, at a boss for one, and a
+   * member held back leaves another to fight the room alone.
    *
    * MegaMUD's *Max Monsters*. Being fought by four things is the situation the
    * retreat threshold notices too late, and the cheapest place to decline it is

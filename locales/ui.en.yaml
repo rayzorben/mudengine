@@ -6917,7 +6917,8 @@ settings:
       is unaffected.
     masterSwitch: Enable Auto-Combat
     masterSwitchHint: The master switch. With this off, nothing below sends anything.
-    maxMobsHint: Will not start a fight in a room with more monsters than this. 0 is no limit.
+    maxMobsHint: On a route or a loop, will not start or join a fight in a room with more monsters
+      than this. 0 is no limit.
     maxMobsLabel: Max Monsters in Room
     monstersLegend: Monsters
     attackCostlyLabel: Attack Despite Alignment Loss

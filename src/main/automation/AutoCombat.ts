@@ -245,6 +245,13 @@ export interface AutoCombatEvents extends AttackSpellEvents {
    * a construction cannot leave it unread.
    */
   weaponAwaited(state: CharacterState): AwaitedWeapon | null;
+  /**
+   * Whether a route is being walked or a loop runs. Max Monsters in Room
+   * counts only then (issue 31, Ray, 2026-12-24): once a route has arrived
+   * (at a boss, say) or the player moved by hand, the count is not checked.
+   * Required, so a construction cannot leave it unread.
+   */
+  underway(): boolean;
   /** How many times faster than the server's clocks the realm runs (`RealmSpeed`); 1 where unread. */
   realmSpeed?(): number;
   /**
@@ -1784,8 +1791,7 @@ export class AutoCombat implements SessionModule {
     if (this.retreating) return null;
     if (this.besideStance(state) !== null) return null;
     if (Date.now() < this.standDownUntil) return null;
-    const here = countMobs(state.room.occupants);
-    if (this.config.maxMobs > 0 && here > this.config.maxMobs) return null;
+    if (this.tooMany(state) !== null) return null;
     // A room under `minMobs` is declined monster by monster in `choose`, which
     // keeps a `stopToKill` one: missing, a room too small to open in held a
     // walk's beat and held `AutoSearch` for as long as the monster stood.
@@ -1965,8 +1971,8 @@ export class AutoCombat implements SessionModule {
 
   /** Whether this room is the right size to fight in, `maxMobs` and `minMobs`, or why not. */
   private roomRefusal(state: CharacterState, target: string | null): string | null {
-    const here = countMobs(state.room.occupants);
-    if (this.config.maxMobs > 0 && here > this.config.maxMobs) {
+    const here = this.tooMany(state);
+    if (here !== null) {
       return t('automation.combat.refusedMaxMobs', { here, max: this.config.maxMobs });
     }
     /*
@@ -1985,6 +1991,17 @@ export class AutoCombat implements SessionModule {
     )
       return few;
     return null;
+  }
+
+  /**
+   * The monsters here where that is over `maxMobs`, or null. Counted only on a
+   * route or a loop (`underway`, issue 31): stood still, the party is already
+   * where it chose to be, and a member held back left Alanon alone with six.
+   */
+  private tooMany(state: CharacterState): number | null {
+    if (this.config.maxMobs <= 0 || !this.events.underway()) return null;
+    const here = countMobs(state.room.occupants);
+    return here > this.config.maxMobs ? here : null;
   }
 
   /** Why this room is too small to open a fight in (`minMobs`), or null. */

@@ -44,6 +44,7 @@ import {
   switchedOff,
   unplaced,
   useAutoCombatHarness,
+  walking,
   who
 } from './AutoCombat.harness';
 
@@ -634,8 +635,8 @@ describe('refusing to start one', () => {
     expect(sent).toEqual(['a giant rat']);
   });
 
-  it('refuses when the room holds more monsters than it was told to take on', () => {
-    const auto = make(combat({ maxMobs: 1 }));
+  it('refuses on a route when the room holds more monsters than it was told to take on', () => {
+    const auto = walking(combat({ maxMobs: 1 }));
     auto.onCharacter(
       state({
         room: {
@@ -646,6 +647,36 @@ describe('refusing to start one', () => {
     );
     drain();
     expect(sent).toEqual([]);
+  });
+
+  /*
+   * Issue 31: Max Monsters in Room counts only on a route or a loop (Ray,
+   * 2026-12-24). Drizzt stepped into six dark-elves by hand and stood beside
+   * Alanon, who fought them alone; a walk that has arrived, at a boss for one,
+   * fights whatever the room holds.
+   */
+  it('counts the monsters only while a route or a loop is under way', () => {
+    let underway = true;
+    const auto = walking(combat({ maxMobs: 1 }), () => underway);
+    const crowded = state({
+      room: {
+        ...EMPTY_CHARACTER.room,
+        occupants: [mob('giant rat', 'hostile'), mob('kobold thief', 'hostile')]
+      }
+    });
+    expect(auto.quarry(crowded)).toBe(false);
+    auto.onCharacter(crowded);
+    drain();
+    expect(refusals()).toEqual([
+      `giant rat — ${t('automation.combat.refusedMaxMobs', { here: 2, max: 1 })}`
+    ]);
+    expect(sent).toEqual([]);
+
+    underway = false;
+    expect(auto.quarry(crowded)).toBe(true);
+    auto.onCharacter(crowded);
+    drain();
+    expect(sent).toEqual(['a giant rat']);
   });
 
   /*
@@ -986,7 +1017,7 @@ describe('saying why it did not open a fight', () => {
     state({ room: { ...EMPTY_CHARACTER.room, occupants } });
 
   it('names the count when there are more monsters than maxMobs', () => {
-    const auto = make(combat({ maxMobs: 1 }));
+    const auto = walking(combat({ maxMobs: 1 }));
     auto.onCharacter(room(mob('thug', 'hostile'), mob('nasty thug', 'hostile')));
     drain();
     expect(refusals()).toEqual([
@@ -1176,7 +1207,7 @@ describe('saying why it did not open a fight', () => {
    * trace's second column is a monster, and a place there would read as one.
    */
   it('names the gate over the policy, against the monster it looked at', () => {
-    const auto = make(combat({ maxMobs: 1 }));
+    const auto = walking(combat({ maxMobs: 1 }));
     auto.onCharacter(room(mob('shopkeeper', 'passive'), mob('farmer', 'passive')));
     drain();
     expect(refusals()).toEqual([
@@ -1430,7 +1461,7 @@ describe('the size of the room and the size of the monster', () => {
     });
 
     it('still stops at the maximum, and opens on a monster that does not attack first', () => {
-      const crowd = make(combat({ engage: 'all', maxMobs: 1, mobRules: stop }));
+      const crowd = walking(combat({ engage: 'all', maxMobs: 1, mobRules: stop }));
       const room = inRoom(mob('cave bear', 'hostile'), mob('giant rat', 'hostile'));
       expect(crowd.quarry(room)).toBe(false);
       crowd.onCharacter(room);

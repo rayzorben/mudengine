@@ -2496,9 +2496,11 @@ automation:
     #     points. Name one under `prefer` to go for it anyway.
     engage: hostile
 
-    # Do not open a fight when more than this many monsters are here.
-    # 0 never refuses. MegaMUD calls this Max Monsters, and it is the cheapest
-    # place to decline being swarmed: a health threshold notices too late.
+    # Do not open a fight when more than this many monsters are here, while a
+    # route or a loop is under way. Stood still, or once a route has arrived,
+    # the count is not checked. 0 never refuses. MegaMUD calls this Max
+    # Monsters, and it is the cheapest place to decline being swarmed: a
+    # health threshold notices too late.
     maxMobs: 0
 
     # Re-read the room every this many rounds of a fight. 0 never does.

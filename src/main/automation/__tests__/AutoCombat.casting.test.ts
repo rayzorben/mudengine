@@ -101,7 +101,8 @@ describe('casting in a fight', () => {
         onTheGround: () => down,
         combatOn: () => true,
         moveOnly: () => false,
-        weaponAwaited: () => null
+        weaponAwaited: () => null,
+        underway: () => false
       },
       { ...DEFAULT_CONFIG.automation.spells, autoChoose: true, minMana: 0 },
       realm
@@ -190,7 +191,8 @@ describe('casting in a fight', () => {
           onTheGround: () => down,
           combatOn: () => true,
           moveOnly: () => false,
-          weaponAwaited: () => null
+          weaponAwaited: () => null,
+          underway: () => false
         },
         { ...DEFAULT_CONFIG.automation.spells, autoChoose: true, minMana: 0 },
         realm
@@ -244,7 +246,8 @@ describe('casting in a fight', () => {
         onTheGround: () => down,
         combatOn: () => true,
         moveOnly: () => false,
-        weaponAwaited: () => null
+        weaponAwaited: () => null,
+        underway: () => false
       },
       { ...DEFAULT_CONFIG.automation.spells, autoChoose: true, minMana: 0 }
     );
@@ -2460,7 +2463,8 @@ describe('draining when hurt', () => {
           onTheGround: () => false,
           combatOn: () => true,
           moveOnly: () => false,
-          weaponAwaited: () => null
+          weaponAwaited: () => null,
+          underway: () => false
         },
         spells({ attack: '', drain: '', autoChoose: true }),
         (name) => rows[name] ?? null,

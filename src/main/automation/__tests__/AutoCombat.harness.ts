@@ -168,6 +168,7 @@ export function make(
       combatOn: () => true,
       moveOnly: () => false,
       weaponAwaited: () => null,
+      underway: () => false,
       ...extra
     },
     spells ?? DEFAULT_CONFIG.automation.spells,
@@ -184,6 +185,11 @@ export function switched(config: CombatConfig, on: () => boolean): AutoCombat {
   return make(config, true, undefined, undefined, undefined, undefined, undefined, {
     combatOn: on
   });
+}
+
+/** Built with a route or a loop under way, where Max Monsters in Room counts (issue 31). */
+export function walking(config: CombatConfig, underway: () => boolean = () => true): AutoCombat {
+  return make(config, true, undefined, undefined, undefined, undefined, undefined, { underway });
 }
 
 /** Built with auto-combat switched off for the session. */

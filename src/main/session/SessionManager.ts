@@ -922,7 +922,7 @@ export class SessionManager {
         weaponAwaited: (state) => this.invoke.weaponAwaited(state),
         attackWord: (target) => this.errands.words.attack([target]).verb,
         ...{ onTheGround, realmSpeed, combatOn, castStartOf: (s) => spellLore.castStartOf(s) },
-        moveOnly: () => this.switches.combatPaused
+        ...{ moveOnly: () => this.switches.combatPaused, underway: () => this.underway }
       },
       automation.spells,
       (name) => this.world?.spellNamed(name) ?? null,
@@ -975,7 +975,7 @@ export class SessionManager {
     this.stealth = new AutoStealth(automation, automation.enabled, this.queue, {
       ...{ notice, moveInFlight, combatOn, sneakGivenUp, signs },
       escaping: () => this.travel.isRetreating(),
-      moving: () => this.walker.walking || this.loops.progress.status === 'running',
+      moving: () => this.underway,
       openerRefused: () => this.combat.openerRefused(),
       ...stealthEvents(this.world, this.tracker, this.vocabulary)
     });
@@ -1781,6 +1781,11 @@ export class SessionManager {
 
   get players(): PlayerRegistry {
     return this.tracker.players;
+  }
+
+  /** A route is walked or a loop runs: the stealth's `sn`, the gear, Max Monsters in Room. */
+  private get underway(): boolean {
+    return this.walker.walking || this.loops.progress.status === 'running';
   }
 
   /**
@@ -2808,12 +2813,7 @@ export class SessionManager {
         if (this.supplies.current === null) this.deposit.onCharacter(state);
       }
       // The kit, outside the escape guard: a swap waits behind an escape and never crosses a move.
-      if (this.tracker.pendingMoves === 0) {
-        this.gear.onCharacter(
-          state,
-          this.walker.walking || this.loops.progress.status === 'running'
-        );
-      }
+      if (this.tracker.pendingMoves === 0) this.gear.onCharacter(state, this.underway);
       // Dressed above the rest: a resting set's `wear` goes ahead of the `rest` (todo 60, `mayRest`).
       /*
        * The shadows before the rest: `hide` then `rest` is the order a

@@ -133,7 +133,8 @@ function harness(engage: 'hostile' | 'likely' = 'likely'): Harness {
     onTheGround: () => false,
     combatOn: () => true,
     moveOnly: () => false,
-    weaponAwaited: () => null
+    weaponAwaited: () => null,
+    underway: () => false
   });
   let seq = 0;
 

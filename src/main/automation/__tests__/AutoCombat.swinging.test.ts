@@ -42,6 +42,7 @@ import {
   state,
   switchedOff,
   useAutoCombatHarness,
+  walking,
   who
 } from './AutoCombat.harness';
 
@@ -614,6 +615,7 @@ describe('a verb the realm refuses', () => {
       combatOn: () => true,
       moveOnly: () => false,
       weaponAwaited: () => null,
+      underway: () => false,
       realmSpeed: () => speed
     });
     const rat = state({
@@ -1352,6 +1354,35 @@ describe('defending the party', () => {
     );
     vi.advanceTimersByTime(500);
     expect(sent).toEqual([]);
+  });
+
+  /*
+   * Issue 31: Drizzt and Entreri, Max Monsters in Room 5, stood beside Alanon
+   * in Royal Entry Hall while the dark-elf queen and five guards beat Alanon
+   * down. Stood still, the count is not asked; on a route it still is.
+   */
+  it('defends in a room over Max Monsters in Room unless a route or loop is under way', () => {
+    let underway = true;
+    const config = { ...DEFAULT_CONFIG.automation.combat, engage: 'none' as const, maxMobs: 5 };
+    const auto = walking(config, () => underway);
+    auto.configure(config, true, undefined, party);
+    const guards = Array.from({ length: 5 }, () => mob('dark-elf royal guard', 'hostile'));
+    const hall = state({
+      party: threatened('dark-elf queen'),
+      room: { ...EMPTY_CHARACTER.room, occupants: [mob('dark-elf queen', 'hostile'), ...guards] }
+    });
+    auto.onCharacter(hall);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual([]);
+    expect(refusals()).toEqual([
+      `dark-elf queen — ${t('automation.combat.refusedMaxMobs', { here: 6, max: 5 })}`
+    ]);
+
+    underway = false;
+    auto.onCharacter(hall);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['a dark-elf queen']);
+    expect(kinds.at(-1)).toBe('defend-party');
   });
 });
 
