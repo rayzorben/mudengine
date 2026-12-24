@@ -180,6 +180,7 @@ let fighting: string[];
 let said: string[];
 let watched: QuestWatched;
 let warding: boolean[];
+let combat: boolean;
 let clock: number;
 /** Every telepath to a party member, as `/<who> @<word> <argument>`. */
 let telepaths: string[];
@@ -213,7 +214,12 @@ const planner = (over: Partial<QuestRunPlanner> = {}): QuestRunPlanner => ({
   abandonErrands: () => {},
   fightFor: (mob) => void fighting.push(mob),
   stopFighting: () => {},
-  combatOn: () => true,
+  switches: {
+    on: () => combat,
+    set: (_name, on) => {
+      combat = on;
+    }
+  },
   warding: (on) => void warding.push(on),
   said: (command) => void said.push(command),
   watched: () => watched,
@@ -255,6 +261,7 @@ beforeEach(() => {
   said = [];
   watched = {};
   warding = [];
+  combat = true;
   telepaths = [];
   here = '1/1';
   // The runner's clock and the queue's `Date.now()` have to agree, or every
@@ -608,22 +615,158 @@ describe('running a quest plan', () => {
     );
   });
 
-  /* Auto-combat off is the player's answer, and a run never turns it on. */
-  it('stops at a kill step with auto-combat off, saying so', () => {
-    const runner = make({ combatOn: () => false });
-    here = '1/2';
-    const atOrc = withHere(inRealm(), '1/2', ['orc']);
-    expect(
-      runner.start(
-        plan({ ...STEP_ONE, act: { verb: 'kill', mob: 'orc' } } as PlanStep),
-        { ...QUEST, steps: [{ ...QUEST.steps[0]!, who: undefined, kill: 'orc' }] } as Quest,
-        atOrc
-      )
-    ).toBeNull();
-    runner.onCharacter(atOrc);
-    expect(fighting).toEqual([]);
-    expect(runner.running).toBe(false);
-    expect(decisions.at(-1)?.refused).toBe(t('automation.quests.refusalCombatOff', { mob: 'orc' }));
+  /*
+   * A kill step with auto-combat off turns it on for the fight and off again
+   * once the monster is dead (Ray, 2026-12-23).
+   */
+  describe('a kill step with auto-combat off', () => {
+    const KILL = { ...STEP_ONE, act: { verb: 'kill', mob: 'orc' } } as PlanStep;
+    const KILL_QUEST = {
+      ...QUEST,
+      steps: [{ ...QUEST.steps[0]!, who: undefined, kill: 'orc' }, ...QUEST.steps.slice(1)]
+    } as Quest;
+    const onFor = t('automation.quests.combatOnFor', { mob: 'orc' });
+    const offAfter = t('automation.quests.combatOffAfter');
+    const atOrc = (): CharacterState => withHere(inRealm(), '1/2', ['orc']);
+    const orcDead = (): void => {
+      watched = { [QUEST.id]: { to: QUEST.steps[0]!.to! } } as unknown as QuestWatched;
+    };
+
+    beforeEach(() => {
+      combat = false;
+    });
+
+    /** A run standing at the orc with the switch turned on for it. */
+    function fightingTheOrc(): QuestRunner {
+      here = '1/2';
+      const runner = make();
+      expect(runner.start(plan(KILL), KILL_QUEST, atOrc())).toBeNull();
+      expect(combat).toBe(true);
+      expect(fighting).toEqual(['orc']);
+      expect(notices).toContain(onFor);
+      return runner;
+    }
+
+    it('is left off on the way there', () => {
+      here = '1/1';
+      const runner = make();
+      expect(runner.start(plan(KILL), KILL_QUEST, inRealm())).toBeNull();
+      expect(walked).toHaveLength(1);
+      expect(combat).toBe(false);
+    });
+
+    it('turns it on for the fight and off once the monster is dead', () => {
+      const runner = fightingTheOrc();
+      runner.onCharacter(atOrc());
+      expect(combat).toBe(true);
+      orcDead();
+      runner.onCharacter(withHere(inRealm(), '1/2', []));
+      expect(combat).toBe(false);
+      expect(notices.filter((said) => said === offAfter)).toHaveLength(1);
+      expect(runner.progress.phase).toBe('confirming');
+    });
+
+    it('keeps it on while others still attack, for a bounded time', () => {
+      const runner = fightingTheOrc();
+      orcDead();
+      const swarmed = { ...withHere(inRealm(), '1/2', ['rat']), inCombat: true };
+      runner.onCharacter(swarmed);
+      runner.onCharacter(swarmed);
+      expect(runner.progress.phase).toBe('confirming');
+      expect(combat).toBe(true);
+      clock += tuning().quests.waitForMs + 1;
+      runner.onCharacter(swarmed);
+      expect(combat).toBe(false);
+    });
+
+    it('is off again for the walk back to a monster it was moved away from', () => {
+      const runner = fightingTheOrc();
+      here = '1/1';
+      clock += tuning().quests.waitForMs + 1;
+      runner.onCharacter(inRealm());
+      expect(runner.progress.phase).toBe('held');
+      clock += tuning().quests.retryMs + 1;
+      runner.onCharacter(inRealm());
+      expect(walked).toHaveLength(1);
+      expect(combat).toBe(false);
+    });
+
+    it('is off again when the run is stopped', () => {
+      fightingTheOrc().stop('enough');
+      expect(combat).toBe(false);
+      expect(notices).toContain(offAfter);
+    });
+
+    it('is left to the dial on a reset', () => {
+      fightingTheOrc().reset();
+      expect(combat).toBe(true);
+      expect(notices).not.toContain(offAfter);
+    });
+
+    it("stops the run on the player's own Off, and leaves it off", () => {
+      const runner = fightingTheOrc();
+      combat = false;
+      runner.onCharacter(atOrc());
+      expect(runner.running).toBe(false);
+      expect(combat).toBe(false);
+      expect(decisions.at(-1)?.refused).toBe(
+        t('automation.quests.refusalCombatOff', { mob: 'orc' })
+      );
+    });
+
+    it("stops on the player's Off in a fight that began with it on", () => {
+      combat = true;
+      here = '1/2';
+      const runner = make();
+      expect(runner.start(plan(KILL), KILL_QUEST, atOrc())).toBeNull();
+      expect(fighting).toEqual(['orc']);
+      combat = false;
+      runner.onCharacter(atOrc());
+      expect(runner.running).toBe(false);
+      expect(combat).toBe(false);
+      expect(notices).not.toContain(onFor);
+    });
+
+    it("stops on the player's Off pressed while the run is held up", () => {
+      const runner = fightingTheOrc();
+      here = '1/1';
+      clock += tuning().quests.waitForMs + 1;
+      runner.onCharacter(inRealm());
+      expect(runner.progress.phase).toBe('held');
+      combat = false;
+      clock += tuning().quests.retryMs + 1;
+      runner.onCharacter(inRealm());
+      expect(runner.running).toBe(false);
+      expect(walked).toEqual([]);
+      expect(combat).toBe(false);
+    });
+
+    it('waits for a hunt to give back its own auto-combat before turning it on', () => {
+      combat = true;
+      here = '1/2';
+      let hunting = true;
+      const runner = make({ hunting: () => hunting });
+      expect(runner.start(plan(KILL), KILL_QUEST, atOrc())).toBeNull();
+      expect(fighting).toEqual([]);
+      hunting = false;
+      combat = false;
+      runner.onCharacter(atOrc());
+      expect(runner.running).toBe(true);
+      expect(combat).toBe(true);
+      expect(fighting).toEqual(['orc']);
+    });
+
+    it('is never touched where the player has it on', () => {
+      combat = true;
+      here = '1/2';
+      const runner = make();
+      expect(runner.start(plan(KILL), KILL_QUEST, atOrc())).toBeNull();
+      orcDead();
+      runner.onCharacter(withHere(inRealm(), '1/2', []));
+      expect(runner.progress.phase).toBe('confirming');
+      expect(combat).toBe(true);
+      expect(notices).not.toContain(onFor);
+    });
   });
 
   /*

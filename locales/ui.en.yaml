@@ -9017,7 +9017,9 @@ automation:
     stockingUp: Stocking up on {item} before step {nth}; this leg passes closest to the shop.
     stockUnfilled: 'Continuing without {item}: the shop had none, and the quest does not need one.'
     refusalGaveUp: '{why}, and that is {tries} setbacks in a row with no progress'
-    refusalCombatOff: 'Auto-combat is off, so {mob} is not fought. Turn auto-combat on, then press Run it again.'
+    combatOnFor: 'Auto-combat on to kill {mob} for the quest.'
+    combatOffAfter: 'Auto-combat off again, as it was before the quest fight.'
+    refusalCombatOff: 'You turned auto-combat off, so {mob} is not fought. Press Run it again to go on with the quest.'
     refusalSwitchedOff: 'Auto-Quest is off. Turn it on under Quests in the settings, then press Run it again.'
     refusalBusy: A quest is already being run.
     refusalNotInRealm: This character is not in the realm.

@@ -1148,7 +1148,7 @@ export class SessionManager {
         },
         fightFor: (mob) => this.combat.alsoFight(mob),
         stopFighting: (mob) => this.combat.stopFighting(mob),
-        combatOn: () => this.combat.switchedOn,
+        switches: this.switches,
         warding: (on) => this.wards.lend(on),
         said: (command) => this.questWatch.noteSaid(command),
         watched: () => this.questWatch.watched,

@@ -23,6 +23,8 @@ import {
   packCheck,
   type PackCheck
 } from './PackAfter';
+import { LentCombat } from './LentCombat';
+import type { HeldSwitchPort } from '../../shared/automationSwitches';
 import { listedSum, fightIsRunning, packRows, type CharacterState } from '../../shared/character';
 import { t } from '../app/i18n';
 import { actWords } from './questActWords';
@@ -101,8 +103,8 @@ export interface QuestRunPlanner {
   /** Fight this monster by name whatever the combat policy says, and stop. */
   fightFor(mob: string): void;
   stopFighting(mob: string): void;
-  /** Whether auto-combat is on: a kill step is fought only with the player's switch on. */
-  combatOn(): boolean;
+  /** The session's held switches: auto-combat is turned on for a kill step's fight. */
+  switches: Pick<HeldSwitchPort, 'on' | 'set'>;
   /** Whether a leg is walked or run (`WalkProgress.pace`, todo 129). */
   pace(): Pace;
   /** Wards on for the run: the plan's supplies are bought to be used. */
@@ -195,6 +197,11 @@ interface Run {
   stock: PlanItem | null;
   /** Setbacks since the run last got anywhere. Spent, the run gives up. */
   setbacks: number;
+  /**
+   * The monster a kill step is being fought for, from the moment auto-combat
+   * is known to be on for it: the switch off after that is the player's Off.
+   */
+  fights: string | null;
   phase: Phase;
 }
 
@@ -210,6 +217,8 @@ export class QuestRunner implements SessionModule {
   private idle: QuestRunProgress = IDLE_QUEST_RUN;
   /** The party members this run takes along. */
   private readonly party: QuestParty;
+  /** Auto-combat on for a kill step where the player has it off (Ray, 2026-12-23). */
+  private readonly combat: LentCombat;
 
   constructor(
     private config: QuestsConfig,
@@ -220,6 +229,10 @@ export class QuestRunner implements SessionModule {
     private readonly now: () => number = () => Date.now()
   ) {
     this.party = new QuestParty(queue, () => planner.partyRemotes(), events.notice);
+    this.combat = new LentCombat({
+      switches: planner.switches,
+      notice: (message) => events.notice?.(message, 'quest-run')
+    });
   }
 
   configure(config: QuestsConfig, enabled: boolean): void {
@@ -229,6 +242,7 @@ export class QuestRunner implements SessionModule {
 
   /** New connection: nothing is being run. */
   reset(): void {
+    this.combat.forget();
     if (this.run !== null) this.end('stopped', t('automation.quests.whyReset'));
   }
 
@@ -286,6 +300,7 @@ export class QuestRunner implements SessionModule {
       stocked: -1,
       stock: null,
       setbacks: 0,
+      fights: null,
       phase: { kind: 'deciding', since: this.now() }
     };
     this.heldLap = this.planner.looping();
@@ -505,6 +520,7 @@ export class QuestRunner implements SessionModule {
   private decide(state: CharacterState): void {
     const run = this.run;
     if (run === null) return;
+    if (this.playerTurnedCombatOff(run)) return;
     const step = run.plan.steps[run.at];
     if (step === undefined) {
       this.finish();
@@ -869,6 +885,7 @@ export class QuestRunner implements SessionModule {
       this.publish();
       return;
     }
+    this.combatBack(run); // Before the walk, whose pace is read off the switch.
     const refused = this.planner.walk(route);
     if (refused !== null) {
       this.setback(
@@ -927,9 +944,13 @@ export class QuestRunner implements SessionModule {
     }
     const nth = run.at + 1;
     if (act.verb === 'kill') {
-      if (!this.planner.combatOn()) {
-        this.refuse(t('automation.quests.refusalCombatOff', { mob: act.mob }));
-        return;
+      if (this.playerTurnedCombatOff(run)) return;
+      if (run.fights === null) {
+        // A hunt that just got its item gives back its own auto-combat first,
+        // or the step would start on it and read its Off as the player's.
+        if (this.planner.hunting() && this.now() - phase.since <= tuning().quests.waitForMs) return;
+        this.combat.lend(t('automation.quests.combatOnFor', { mob: act.mob }));
+        run.fights = act.mob;
       }
       this.planner.fightFor(act.mob);
       // The death runs the step; the book watches it (`stepKilled`), and the
@@ -1085,6 +1106,14 @@ export class QuestRunner implements SessionModule {
     }
     const nth = run.at + 1;
     const now = this.now();
+    if (this.combat.lent) {
+      // The monster is dead, and others may still be attacking: they are
+      // fought before the switch goes off, for a bounded time, unless the
+      // player has turned it off already.
+      const fought = fightIsRunning(state) && this.planner.switches.on('combat');
+      if (fought && now - phase.sentAt <= tuning().quests.waitForMs) return;
+      this.combatBack(run);
+    }
     const delay = (realm.delaySeconds ?? 0) * 1000;
     if (this.planner.printsCounters()) {
       const listing = state.abilities;
@@ -1251,6 +1280,7 @@ export class QuestRunner implements SessionModule {
 
   /** On to the next step of the plan, or the end of it. */
   private advance(run: Run, state: CharacterState): void {
+    this.combatBack(run); // A rank already reached skips the confirmation that gives it back.
     run.at += 1;
     run.item = 0;
     run.tries = 0;
@@ -1360,6 +1390,7 @@ export class QuestRunner implements SessionModule {
    */
   private settle(run: Run, status: 'done' | 'stopped', reason: string): void {
     this.takeBack();
+    this.combatBack(run);
     if (run.phase.kind === 'walking' && this.planner.walking()) this.planner.stopWalking(reason);
     const step = run.plan.steps[run.at];
     if (step?.act?.verb === 'kill') this.planner.stopFighting(step.act.mob);
@@ -1371,6 +1402,19 @@ export class QuestRunner implements SessionModule {
     this.idle = { ...this.progressOf(run), status, phase: null, detail: null, reason };
     this.lastPublished = null;
     this.events.progress?.(this.idle);
+  }
+
+  /** Auto-combat off again where a kill step turned it on. */
+  private combatBack(run: Run): void {
+    run.fights = null;
+    this.combat.giveBack(t('automation.quests.combatOffAfter'));
+  }
+
+  /** The player's own Off since the kill step's fight began: the run stops there, said. */
+  private playerTurnedCombatOff(run: Run): boolean {
+    if (run.fights === null || this.planner.switches.on('combat')) return false;
+    this.refuse(t('automation.quests.refusalCombatOff', { mob: run.fights }));
+    return true;
   }
 
   private takeBack(): void {
