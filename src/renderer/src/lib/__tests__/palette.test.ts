@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NO_CARD_SETTINGS, type CardArrangement } from '../cards';
 import { t } from '../i18n';
 import { paletteCommands, paletteKeys, type PaletteDeps } from '../palette';
+import { matchCommands } from '../paletteMatch';
 import { chord, clientChord } from '../platform';
 import { TAB_KEYS } from '@shared/keys';
 import { THEMES } from '@shared/themes';
@@ -381,6 +382,24 @@ describe('the palette commands', () => {
     expect(ids(deps)).not.toContain('cards:layout:Shopping');
     find('cards:layout:Hunting', deps).run();
     expect(named.apply).toHaveBeenCalledWith('Hunting');
+  });
+
+  it('finds first the command a typed word is for', () => {
+    const cards = { ...deps().cards, rolled: ['party'] } as PaletteDeps['cards'];
+    const layouts = { ...deps().layouts, auto: { run: vi.fn(), undo: vi.fn(), canUndo: true } };
+    const commands = paletteCommands(deps({ cards, layouts, connected: false }));
+    const first = (typed: string) => matchCommands(commands, typed).matched[0]?.id;
+    expect(commands.map((command) => command.id)).toContain('cards:reset');
+    expect(first('bug')).toBe('debug:save');
+    expect(first('undo')).toBe('cards:auto-layout-undo');
+    expect(first('route')).toBe('route');
+    // Not connected, the row dials: a word for hanging up must not find it.
+    expect(first('hangup')).toBeUndefined();
+    // Connected, it hangs up: `logon` must not.
+    const connected = paletteCommands(deps({ connected: true }));
+    expect(matchCommands(connected, 'hangup').matched[0]?.id).toBe('connection');
+    const logon = matchCommands(connected, 'logon').matched.map((command) => command.id);
+    expect(logon).not.toContain('connection');
   });
 
   it('shortens the options path to its two ends', () => {

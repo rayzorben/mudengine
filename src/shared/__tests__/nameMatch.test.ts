@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { nameScore, nameWords, readNameQuery, WHOLE_NAME } from '../nameMatch';
+import { INSIDE, nameScore, nameWords, readNameQuery, weakestWord, WHOLE_NAME } from '../nameMatch';
 
 const score = (typed: string, name: string): number => {
   const query = readNameQuery(typed);
@@ -72,5 +72,15 @@ describe('how well a typed line matches a name', () => {
 
   it('reads two letters swapped as one typo', () => {
     expect(score('gofdrey', 'Godfrey')).toBe(score('godfrex', 'Godfrey'));
+  });
+
+  it('fits a line as well as its worst word', () => {
+    const fit = (typed: string): number =>
+      weakestWord(readNameQuery(typed)!, nameWords('Save a bug report'));
+    expect(fit('report bug')).toBe(1);
+    expect(fit('bug rep')).toBeLessThan(1);
+    expect(fit('bug port')).toBe(INSIDE);
+    expect(fit('bug reprot')).toBeLessThan(INSIDE);
+    expect(fit('bug tavern')).toBe(0);
   });
 });

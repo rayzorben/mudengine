@@ -394,6 +394,8 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
       // Connected, it names Ctrl Q, the key that only hangs up.
       hint: `${shownName} · ${connected ? chord('Q') : chord('Enter')}`,
       group: 'character',
+      // Words for what a press does now, so `hangup` never dials. Not `logoff`: `logon` is one letter off it.
+      keywords: connected ? ['hangup', 'leave'] : ['login', 'logon', 'reconnect', 'dial'],
       run: deps.toggleConnection
     },
     // Saved realms, so the common case is not retyping a host and port.
@@ -470,6 +472,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
             id: 'popout',
             icon: 'popout' as const,
             label: t('palette.character.popoutLabel', { characterName: shownName }),
+            keywords: ['separate', 'detach', 'monitor'],
             hint: sessions.length > 1 ? undefined : t('palette.character.popoutOnlyHint'),
             group: 'character' as const,
             movesFocus: true,
@@ -497,6 +500,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
             id: 'gather',
             icon: 'users' as const,
             label: t('palette.character.gatherLabel'),
+            keywords: ['gather', 'windows', 'back'],
             group: 'character' as const,
             run: () => {
               void api.gatherWindows();
@@ -512,6 +516,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
       label: t('palette.navigate.routeLabel'),
       hint: chord('G'),
       group: 'navigate',
+      keywords: ['go', 'travel', 'directions'],
       // The panel takes the caret itself.
       movesFocus: true,
       run: deps.openRoute
@@ -520,8 +525,8 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
      * Where a loop is drawn. Beside the route, because it is the same
      * gesture on the same map with a file at the end of it. Its id is
      * deliberately not `loop:…` — the shipped shelf pins `loop:*`, and
-     * pinned it sorted above the Route command, so typing `route` opened
-     * the builder on Enter (the smoke run caught it) — and its keywords
+     * pinned it leads the Route command wherever both match alike, so
+     * typing `route` opened the builder on Enter (the smoke run caught it) — and its keywords
      * are the words nothing else has earned: `route` is the panel's and
      * `loop` is the shelf's.
      */
@@ -674,6 +679,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
         : t('palette.view.showDiagnosticsLabel'),
       hint: chord('D', true),
       group: 'view',
+      keywords: ['connection', 'lag'],
       run: deps.toggleRail
     },
     {
@@ -706,7 +712,17 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
             label: t('palette.view.bugReportLabel'),
             hint: t('palette.view.bugReportHint'),
             group: 'view' as const,
-            keywords: ['bug', 'report', 'issue', 'problem', 'save'],
+            keywords: [
+              'bug',
+              'report',
+              'issue',
+              'problem',
+              'save',
+              'error',
+              'crash',
+              'broken',
+              'wrong'
+            ],
             run: () => {
               const sid = deps.session;
               void deps.api.saveDebug(sid).then(async (saved) => {
@@ -770,6 +786,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
       label: t('palette.view.jumpLabel'),
       hint: chord('L', true),
       group: 'view',
+      keywords: ['bottom', 'end', 'newest', 'scroll', 'down'],
       run: () => deps.terminal()?.jumpToLatest()
     },
     {
@@ -915,6 +932,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
           ? t('palette.view.themeCycleSystemHint', { themeLabel: themes.theme.label })
           : themes.theme.label,
       group: 'view',
+      keywords: ['colour', 'color', 'next'],
       run: themes.cycle
     },
     {
@@ -1183,6 +1201,7 @@ export function paletteCommands(deps: PaletteDeps): Command[] {
             id: 'cards:reset',
             icon: 'reset' as const,
             label: t('palette.layout.resetCardsLabel'),
+            keywords: ['default', 'restore'],
             hint: t('palette.layout.resetCardsHint'),
             group: 'layout' as const,
             run: () => cards.reset()

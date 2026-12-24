@@ -20,8 +20,8 @@ export const WHOLE_NAME = 1;
 const WHOLE = 1;
 /** A typed word that starts a word of the name. */
 const START = 0.87;
-/** A typed word found inside a word of the name. */
-const INSIDE = 0.7;
+/** A typed word found inside a word of the name. Under this it is a guess: a typo or an abbreviation. */
+export const INSIDE = 0.7;
 /** A typed word one edit from the start of a word of the name, and what a second edit costs. */
 const TYPO = 0.6;
 const SECOND_TYPO_COST = 0.15;
@@ -141,6 +141,17 @@ function wordScore(typed: string, word: string): number {
     return SHORTENED_LEAST + (SHORTENED_SPAN * typed.length) / word.length;
   }
   return 0;
+}
+
+/** How well `query`'s worst-matching word fits these words, 0 where one is in none of them. */
+export function weakestWord(query: NameQuery, words: readonly string[]): number {
+  let weakest = WHOLE;
+  for (const typed of query.words) {
+    let best = 0;
+    for (const word of words) best = Math.max(best, wordScore(typed, word));
+    if (best < weakest) weakest = best;
+  }
+  return weakest;
 }
 
 /** How well `query` matches the name whose words are `words` (`nameWords`): 0 for no match, 1 for the name itself. */

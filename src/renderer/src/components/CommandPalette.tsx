@@ -5,6 +5,7 @@ import ClearField from './ClearField';
 import StepsAwayPill from './StepsAway';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
+import { matchCommands } from '../lib/paletteMatch';
 import { chord } from '../lib/platform';
 import { useListNavigation } from '../hooks/useListNavigation';
 import { tuning } from '../lib/tuning';
@@ -153,6 +154,8 @@ interface Block {
 
 const PIN_CHORD = chord('P');
 
+const commandId = (command: Command): string => command.id;
+
 /**
  * The keyboard surface for everything that is not a game command.
  *
@@ -181,6 +184,8 @@ export default function CommandPalette({
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Set<CommandGroup>>(new Set());
   const [searched, setSearched] = useState<Found[]>([]);
+  /** The query the world database last answered, or failed to. */
+  const [answered, setAnswered] = useState('');
   /** Why the world database could not be searched for this query, or null. */
   const [findFailed, setFindFailed] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -219,18 +224,22 @@ export default function CommandPalette({
     setFindFailed(null);
     if (needle.length < tuning().roomSearchMinChars) {
       setSearched([]);
+      setAnswered(needle);
       return;
     }
     let live = true;
     const timer = window.setTimeout(() => {
       void find(needle)
         .then((blocks) => {
-          if (live) setSearched(blocks.filter((block) => block.items.length > 0));
+          if (!live) return;
+          setSearched(blocks.filter((block) => block.items.length > 0));
+          setAnswered(needle);
         })
         // Shown as failed, so it does not read as no rooms, monsters or items by that name.
         .catch((error: unknown) => {
           if (!live) return;
           setSearched([]);
+          setAnswered(needle);
           setFindFailed(errorMessage(error));
         });
     }, tuning().roomSearchDebounceMs);
@@ -240,15 +249,18 @@ export default function CommandPalette({
     };
   }, [find, query]);
 
+  /** Whether what is listed is all this query finds. */
+  const settled = find === undefined || answered === query.trim();
+
   const blocks = useMemo<Block[]>(() => {
-    const needle = query.trim().toLowerCase();
-    const matched = needle
-      ? commands.filter(
-          (command) =>
-            command.label.toLowerCase().includes(needle) ||
-            command.keywords?.some((word) => word.includes(needle))
-        )
-      : commands;
+    // The shelf first, so of two commands that match alike the pinned one leads.
+    const { matched, guessed } = matchCommands(
+      [
+        ...commands.filter((command) => pinned.has(command.id)),
+        ...commands.filter((command) => !pinned.has(command.id))
+      ],
+      query
+    );
 
     // A found row is never on the shelf and never in a group: it exists for as
     // long as the query that found it, and `transient` is what says so.
@@ -297,27 +309,30 @@ export default function CommandPalette({
       if (loose.length > 0)
         out.push({ key: 'ungrouped', label: null, toggles: null, boxed: false, items: loose });
 
+      // The section holding the best match first, so Enter runs the best match.
+      const place = new Map(matched.map((command, index) => [command.id, index]));
+      const best = (block: Block): number => place.get(block.items[0]?.id ?? '') ?? Infinity;
+      out.sort((a, b) => best(a) - best(b));
+
       /*
-       * What the query reached past the client's vocabulary, last.
-       *
-       * Last because the commands *are* the palette: somebody typing `route`
-       * means the Route command, and a screenful of rooms above it would bury
-       * the thing they were reaching for. In practice a room query matches no
-       * command at all, so these are usually the only rows there are — which
-       * is what makes Enter on them the obvious next thing.
+       * What the query reached past the client's vocabulary, last: somebody
+       * typing `route` means the Route command. A guess at a mistyped command
+       * goes under it instead: `black` names rooms, and `back` is one letter off.
+       * It waits for the rooms, so none lands above a highlight already moved.
        */
-      for (const found of searched)
-        out.push({
-          key: `found:${found.key}`,
-          label: found.label,
-          toggles: null,
-          boxed: true,
-          items: found.items
-        });
+      const found = searched.map((block) => ({
+        key: `found:${block.key}`,
+        label: block.label,
+        toggles: null,
+        boxed: true,
+        items: block.items
+      }));
+      if (!guessed) return [...out, ...found];
+      return settled ? [...found, ...out] : found;
     }
 
     return out;
-  }, [browsing, commands, expanded, pinned, query, searched]);
+  }, [browsing, commands, expanded, pinned, query, searched, settled]);
 
   /** The rows in the order Enter and the arrows walk them. */
   const matches = useMemo(() => blocks.flatMap((block) => block.items), [blocks]);
@@ -341,7 +356,15 @@ export default function CommandPalette({
   };
 
   // Shared with every other filtered list, so they cannot drift apart again.
-  const list = useListNavigation({ items: matches, onChoose: choose, onCancel: () => onClose() });
+  const list = useListNavigation({
+    items: matches,
+    onChoose: choose,
+    onCancel: () => onClose(),
+    // Not the row count, the default: two queries can match as many rows in another order.
+    resetOn: `${open}:${query}`,
+    // A group opened or a row pinned above the highlight leaves it on its row.
+    keyOf: commandId
+  });
 
   /**
    * The caret stays in the field, so pinning needs a chord of its own: the
@@ -387,7 +410,7 @@ export default function CommandPalette({
           </div>
         )}
         {matches.length === 0 && !browsing ? (
-          findFailed === null && <div className="empty">{t('palette.noMatches')}</div>
+          settled && findFailed === null && <div className="empty">{t('palette.noMatches')}</div>
         ) : (
           <ul ref={list.listRef} role="listbox">
             {blocks.map((block) => (
