@@ -5,7 +5,7 @@
  * from `AttackCommand.cs:210`): the monster's highest `Magical` against the
  * larger of the weapon's `Magical` and the attacker's `HitMagic` (class, race,
  * worn items, spells: `Player.GetAbility`), then, where the monster carries
- * `ReqToHit`, a weapon whose `MeetsReqToHit` names one of the same values.
+ * `ReqToHit`, a weapon that names one of the same values (`requirementsMet`).
  * A refusal prints `Your weapon has no effect against this monster!` and opens
  * no fight. Pure: the caller hands in the rows. See `mudengine-automation`.
  */
@@ -54,6 +54,24 @@ export function reachTarget(abilities: Pairs | undefined, oneRow: boolean): Reac
   };
 }
 
+/** Whether only a weapon carrying the monster's own requirement hurts it (`ReqToHit`). */
+export function needsItsWeapon(abilities: Pairs | undefined): boolean {
+  return abilities !== undefined && valuesOf(abilities, REACH_ABILITY.reqToHit).length > 0;
+}
+
+/**
+ * The `ReqToHit` values a weapon meets. GreaterMUD's weapons state them under
+ * `MeetsReqToHit`; MajorMUD has no such ability, and its weapons carry
+ * `ReqToHit` itself, as its monsters do: the enchanted dagger is `[158, 3]` in
+ * MajorMUD's data and `[1101, 3]` in Paradigm's. No weapon carries both.
+ */
+function requirementsMet(weapon: Pairs): number[] {
+  return [
+    ...valuesOf(weapon, REACH_ABILITY.meetsReqToHit),
+    ...valuesOf(weapon, REACH_ABILITY.reqToHit)
+  ];
+}
+
 /**
  * The attacker's `HitMagic`, the highest of every source, or null where a
  * source could not be read (an unknown class row, a buff the realm cannot
@@ -89,10 +107,7 @@ export function weaponHurts(
   const reach = Math.max(own, hitMagic);
   const meets =
     target.required.length === 0 ||
-    (weapon !== null &&
-      valuesOf(weapon, REACH_ABILITY.meetsReqToHit).some((value) =>
-        target.required.includes(value)
-      ));
+    (weapon !== null && requirementsMet(weapon).some((value) => target.required.includes(value)));
   if (!meets) return false;
   if (reach >= target.high) return true;
   return reach < target.low ? false : null;

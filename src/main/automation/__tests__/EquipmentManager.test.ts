@@ -1005,6 +1005,26 @@ describe('the weapon that can hurt the monster', () => {
     expect(kinds).toEqual(['weapon-swap', 'weapon-swap']);
   });
 
+  /* Yang's `swan` against a spectral knight, OCI, 2026-12-24 20:02 UTC. */
+  it('keeps it in hand when a cast ends combat with the monster still here', () => {
+    const manager = make(off);
+    manager.wieldFor(
+      standing([worn('club', WEAPON_HAND), carried('golden pike')], golem),
+      'golden pike',
+      'stone golem'
+    );
+    const holding = [carried('club'), worn('golden pike', WEAPON_HAND)];
+    manager.onCharacter({ ...fighting('stone golem', holding), ...golem }, false);
+    manager.onCharacter(standing(holding, golem), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear golden pike']);
+
+    // Positive control: the monster is dead and the club goes back in hand.
+    manager.onCharacter(standing(holding), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear golden pike', 'wear club']);
+  });
+
   /* Todo 60: a `wear` stands a resting character up, so the old weapon waits for the step. */
   it('waits to wield the old weapon while the character rests after the fight', () => {
     const manager = make(off);

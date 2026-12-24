@@ -34,6 +34,25 @@ describe('weaponHurts', () => {
     expect(weaponHurts(portal, [[meetsReqToHit, 7]], 0)).toBe(true);
   });
 
+  /*
+   * MajorMUD's data has no `MeetsReqToHit`: the enchanted dagger carries the
+   * spectral knight's own `ReqToHit` 3. Yang stood before the knight with it in
+   * the pack and no attack was sent (OCI, 2026-12-24 20:02 UTC).
+   */
+  it('takes a MajorMUD weapon that carries the ReqToHit itself', () => {
+    const knight = reachTarget(
+      [
+        [3, 150],
+        [reqToHit, 3]
+      ],
+      true
+    )!;
+    expect(weaponHurts(knight, [[reqToHit, 3]], 0)).toBe(true);
+    expect(weaponHurts(knight, [[reqToHit, 2]], 0)).toBe(false);
+    expect(weaponHurts(knight, [[86, 1]], 1)).toBe(false);
+    expect(weaponHurts(knight, null, 1)).toBe(false);
+  });
+
   it('cannot say where the rows sharing a name disagree across the weapon tier', () => {
     const folded = reachTarget(
       [

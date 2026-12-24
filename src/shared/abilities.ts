@@ -518,7 +518,8 @@ export function holdsAbility(capabilities: Capabilities, id: number): boolean | 
 /**
  * The rows the server's reach test reads (`Player.CanPlayerHitTarget`):
  * a monster's `Magical` and `ReqToHit`, a weapon's `Magical` and
- * `MeetsReqToHit`, the attacker's `HitMagic` (todo 46, `shared/reach.ts`).
+ * `MeetsReqToHit` (`ReqToHit` in MajorMUD's data), the attacker's `HitMagic`
+ * (todo 46, `shared/reach.ts`).
  */
 export const REACH_ABILITY = {
   magical: 28,

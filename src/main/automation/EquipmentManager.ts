@@ -121,15 +121,13 @@ export class EquipmentManager implements SessionModule {
   private roundsSince = 0;
   /**
    * The weapon put in hand for a monster the hand could not hurt (todo 46),
-   * what it replaced, that monster's key, and whether a fight has been seen
-   * since: the old weapon waits for that fight to end, not for the line
-   * before it opens.
+   * what it replaced, and that monster's key: the old weapon waits until the
+   * monster is gone (`reachedBack`).
    */
   private reached: {
     weapon: string;
     was: string | null;
     target: string;
-    fought: boolean;
   } | null = null;
   /** The fight under way and its monster, kept across the `*Combat Off*` a `wear` causes. */
   private fight: Fight | null = null;
@@ -401,7 +399,7 @@ export class EquipmentManager implements SessionModule {
     // A bless weapon's swap mid-way: the weapon it would put back is the one to come home.
     const swapped = this.sources.blessSwap().yieldHand();
     const was = this.reached?.was ?? swapped ?? heldWeapon(state.inventory.items)?.name ?? null;
-    this.reached = { weapon, was, target: mobKey(target), fought: false };
+    this.reached = { weapon, was, target: mobKey(target) };
     this.events.notice?.(t('automation.gear.reachWield', { weapon, target }), SWAP);
   }
 
@@ -432,18 +430,16 @@ export class EquipmentManager implements SessionModule {
   }
 
   /**
-   * The weapon that was in hand before `wieldFor`, back once its fight is
-   * over, or once the monster is no longer in the room with no fight on
-   * (the attack never opened one, or the character moved on).
+   * The weapon that was in hand before `wieldFor`, back once the monster is no
+   * longer in the room and no fight is on. While the room lists it the weapon
+   * stays: a heal cast mid-fight prints `*Combat Off*` with the monster still
+   * attacking (Yang's `swan` every few seconds against a spectral knight, OCI,
+   * 2026-12-24 20:02 UTC), and the next attack needs it in hand.
    */
   private reachedBack(state: CharacterState): void {
     const reached = this.reached;
-    if (reached === null) return;
-    if (fightIsRunning(state)) {
-      if (!reached.fought) this.reached = { ...reached, fought: true };
-      return;
-    }
-    if (!reached.fought && mobListed(state.room.occupants, reached.target) !== undefined) return;
+    if (reached === null || fightIsRunning(state)) return;
+    if (mobListed(state.room.occupants, reached.target) !== undefined) return;
     this.reached = null;
     if (reached.was === null || !this.enabled) return;
     if (this.wieldInHand(state, reached.was, 'probe', SWAP)) {

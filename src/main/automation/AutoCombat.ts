@@ -128,7 +128,7 @@ import { freshSighting } from '../../shared/partyEngaged';
 import type { MobEntity } from '../../shared/entities';
 import { sameItem } from '../../shared/items';
 import { heldWeapon } from '../../shared/gear';
-import { REACH_UNKNOWN, type WeaponReach } from '../../shared/reach';
+import { needsItsWeapon, REACH_UNKNOWN, type WeaponReach } from '../../shared/reach';
 import { guardsFirst, inTheFight, protects } from '../../shared/guards';
 import { weighRoom, type HazardKind, type Menace, type MenacePlayer } from '../../shared/menace';
 import {
@@ -317,6 +317,9 @@ const REFUSED_WORDS: Record<string, readonly string[]> = {
   jumpkicking: ['ju', 'jum', 'jump', 'jumpk', 'jumpki', 'jumpkic', 'jumpkick'],
   backstab: ['bs']
 };
+
+/** The skills in `REFUSED_WORDS` that swing no weapon. */
+const MARTIAL_SKILLS = ['kicking', 'punching', 'jumpkicking'] as const;
 
 /** The key every round command is queued under: one waits at a time, the latest choice (`dropWaitingRound`). */
 const ROUND_ATTACK = 'round-attack';
@@ -2753,7 +2756,7 @@ export class AutoCombat implements SessionModule {
     if (this.openerSpent) return { held: 'other' };
     const opener = this.openerWord();
     if (opener.length === 0) return { held: 'other' };
-    if (this.isRefused(opener)) return { held: 'other' };
+    if (this.isRefused(opener) || this.missesByHand(opener, target)) return { held: 'other' };
     if (answersTo('backstab', opener)) {
       const row = mobRuleFor(this.config.mobRules, this.named(state, target));
       if (row !== undefined && isBanded(row) && row.noBackstab === true) return { held: 'row' };
@@ -2883,7 +2886,20 @@ export class AutoCombat implements SessionModule {
   private fightWord(target: string | null): string {
     const chosen = target === null ? undefined : this.events.attackWord?.(target);
     const word = (chosen ?? this.config.attack).trim();
-    return word.length > 0 ? word : PLAIN_ATTACK_VERB;
+    if (word.length === 0 || this.missesByHand(word, target)) return PLAIN_ATTACK_VERB;
+    return word;
+  }
+
+  /**
+   * Whether `verb` is a punch, a kick or a jumpkick at a monster only its own
+   * weapon hurts (`ReqToHit`): none of the three swings the weapon, so the
+   * plain attack goes. On MajorMUD that is what the wire shows landing: Yang's
+   * `a` with the enchanted dagger on a spectral knight (OCI, 2026-12-24).
+   */
+  private missesByHand(verb: string, target: string | null): boolean {
+    if (target === null || this.state === null) return false;
+    if (!MARTIAL_SKILLS.some((skill) => answersTo(skill, verb))) return false;
+    return needsItsWeapon(mobListed(this.state.room.occupants, target)?.mob?.abilities);
   }
 
   /** The opener typed; blank for none. */

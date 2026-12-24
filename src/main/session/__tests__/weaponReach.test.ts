@@ -74,6 +74,45 @@ describe('handReach', () => {
     });
   });
 
+  /*
+   * Yang on OmniverseBBS, 2026-12-24 20:02 UTC, rows from the MajorMUD world
+   * file: `no weapon you carry can hurt spectral knight` with this pack.
+   */
+  it('takes up the enchanted dagger for the spectral knight on MajorMUD', () => {
+    const staff = weapon('oaken staff', { abilities: [[86, 1]] }, true);
+    const enchanted = weapon('enchanted dagger', {
+      abilities: [
+        [116, -20],
+        [158, 3]
+      ],
+      minLevel: 30
+    });
+    const yang: CharacterState = {
+      ...festus,
+      inventory: { ...festus.inventory, items: [staff, enchanted] },
+      room: {
+        ...festus.room,
+        occupants: [
+          {
+            name: 'spectral knight',
+            kind: 'mob',
+            mob: {
+              abilities: [
+                [3, 150],
+                [158, 3]
+              ],
+              source: 'mdb'
+            } as unknown as MobEntity
+          } as CharacterState['room']['occupants'][number]
+        ]
+      }
+    };
+    expect(reach({ ...UNKNOWN_WEARER, level: 47 })(yang, 'spectral knight', false)).toEqual({
+      kind: 'swap',
+      weapon: 'enchanted dagger'
+    });
+  });
+
   // Positive control: a character the realm lets wield Darkbane is offered it first.
   it('offers Darkbane at level 50', () => {
     expect(reach({ ...paladin, level: 50 })(festus, 'big crowned spider', true)).toEqual({

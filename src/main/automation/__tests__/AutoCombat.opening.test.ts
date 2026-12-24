@@ -2004,6 +2004,33 @@ describe('a weapon that cannot hurt the monster', () => {
     expect(sent).toEqual(['a stone golem']);
   });
 
+  /*
+   * Yang's `ju` and the spectral knight, whose `ReqToHit` (158) only the
+   * enchanted dagger meets: a jumpkick swings no weapon (OCI, 2026-12-24).
+   */
+  it.each([
+    ['the attack', combat({ attack: 'ju' })],
+    ['the opener', combat({ attack: 'ju', opener: 'ju' })]
+  ])('swings the weapon, not %s, at a monster only that weapon hurts', (_which, config) => {
+    const open = (abilities: Array<[number, number]>): string[] => {
+      sent.length = 0;
+      const auto = make(config, true, undefined, undefined, undefined, undefined, undefined, {
+        reach: () => ({ kind: 'hurts' })
+      });
+      const golem = mob('stone golem', 'hostile');
+      golem.mob = { name: 'stone golem', source: 'mdb', abilities } as MobEntity;
+      auto.onCharacter({
+        ...holding('golden pike'),
+        room: { ...EMPTY_CHARACTER.room, occupants: [golem] }
+      });
+      drain();
+      return [...sent];
+    };
+    expect(open([[158, 3]])).toEqual(['a stone golem']);
+    // Positive control: any other monster is jumpkicked.
+    expect(open([[28, 3]])).toEqual(['ju stone golem']);
+  });
+
   it('takes nothing from the pack with Swap Weapon When Immune off, and says why', () => {
     const wielded: string[] = [];
     const auto = make(
