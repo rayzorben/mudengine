@@ -9321,6 +9321,8 @@ automation:
     rollNoList: 'This realm has no abil command, so what {spell} rolled cannot be read. It is cast
       once and kept.'
     leftToSheet: 'Not casting {spell} again yet: it is still on the buff list past the time it lasts and no wear-off message came, so st is asked and the stats will show whether it is up.'
+    # Printed once a rest for every spell; the line under it is one per spell, in the activity log only.
+    allWaitOutRest: 'Bless spells with While Resting off wait until the rest ends or a monster comes in.'
     waitsOutRest: 'Not casting {spell} while resting or meditating with no monster here: While
       Resting is off on its row. It is cast when the rest ends or a monster comes in.'
     # Auto-Choose Bless Spells (todo 10): what is kept up for the fight being

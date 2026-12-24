@@ -12,7 +12,7 @@ import {
   type RoomOccupant
 } from '../../../shared/character';
 import type { Block } from '../../../shared/blocks';
-import type { DecisionKind } from '../../../shared/decisionSettings';
+import { isPrinted, type DecisionKind } from '../../../shared/decisionSettings';
 import type { WorldSpell } from '../../../shared/world';
 
 const automation: AutomationConfig = {
@@ -300,7 +300,9 @@ describe('keeping a blessing up on this character', () => {
     const said: string[] = [];
     const patient = new Blessings(spells([armour]), true, queue, {
       ...standing,
-      notice: (message) => said.push(message)
+      notice: (message, decision) => {
+        if (isPrinted(decision)) said.push(message);
+      }
     });
     patient.onCharacter(state({}, { resting: true }));
     patient.onCharacter(state({}, { meditating: true }));
@@ -327,6 +329,39 @@ describe('keeping a blessing up on this character', () => {
     allowed.onCharacter(state({}, { resting: true }));
     expect(sent).toEqual(['protection']);
     allowed.dispose();
+  });
+
+  it('prints one line a rest for every bless spell that waits, and records each', () => {
+    const said: string[] = [];
+    const recorded: string[] = [];
+    const rows = [
+      armour,
+      { ...armour, spell: 'greater zeal' },
+      { ...armour, spell: 'bless', target: 'party' as const }
+    ];
+    const blessings = new Blessings(spells(rows), true, queue, {
+      ...standing,
+      notice: (message, decision) => (isPrinted(decision) ? said : recorded).push(message)
+    });
+    const roster = { party: party('Soul', 'Yang') };
+    blessings.onCharacter(state(roster, { resting: true }));
+    vi.advanceTimersByTime(10_000);
+    blessings.onCharacter(state(roster, { meditating: true }));
+    expect(said).toHaveLength(1);
+    expect(recorded.map((line) => /^Not casting (.+) while resting/.exec(line)?.[1])).toEqual([
+      'protection',
+      'greater zeal',
+      'bless Soul',
+      'bless Yang'
+    ]);
+    expect(sent).toEqual([]);
+    // The rest ends and the first row goes; the next rest says it again.
+    blessings.onCharacter(state(roster));
+    expect(sent).toEqual(['protection']);
+    blessings.onCharacter(state(roster, { resting: true }));
+    vi.advanceTimersByTime(10_000);
+    expect(said).toHaveLength(2);
+    blessings.dispose();
   });
 
   /* Unknown is not plenty: a caster whose sheet has not arrived waits for it. */

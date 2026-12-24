@@ -219,7 +219,7 @@ export class Blessings implements SessionModule, BlessingsDue {
   private readonly sheetAskedAt = new Map<string, number>();
   /** The buff, by its `appliedAt`, each self clock last said it left to the sheet. */
   private readonly saidLeft = new Map<string, number>();
-  /** The clocks that said they wait out the current rest; all forgotten when it ends. */
+  /** The clocks recorded as waiting out the current rest; the first prints the one line for all. */
   private readonly saidRest = new Set<string>();
 
   private readonly now: () => number;
@@ -571,7 +571,7 @@ export class Blessings implements SessionModule, BlessingsDue {
     // Negate magic lands on this character only; mid-fight the round's blessing goes as ever.
     if (!fighting && this.due.negateDue) return false;
     if (!this.selfRowDue(entry, state, now)) return false;
-    if (this.waitsOutRest(entry, state, key)) return false;
+    if (this.waitsOutRest(entry, state, key, entry.spell)) return false;
     // A short roll was read off a list newer than the last cast, so that cast
     // is answered: neither its retry floor nor the sheet's word on a buff
     // still listed holds the next one.
@@ -622,16 +622,23 @@ export class Blessings implements SessionModule, BlessingsDue {
 
   /**
    * A due row not cast while resting, with the character resting or
-   * meditating and nothing here that could be fought: said once a rest
-   * (`propose` forgets what was said when the rest ends), and cast when the
-   * rest ends or a monster comes in. The row stays in `selfDue`, so an item
-   * whose blessing its cast would take off still waits for it.
+   * meditating and nothing here that could be fought: printed once a rest for
+   * all rows and recorded once for each (`propose` forgets both when the rest
+   * ends), and cast when the rest ends or a monster comes in. The row stays in
+   * `selfDue`, so an item whose blessing its cast would take off still waits
+   * for it.
    */
-  private waitsOutRest(entry: BlessingConfig, state: CharacterState, key: string): boolean {
+  private waitsOutRest(
+    entry: BlessingConfig,
+    state: CharacterState,
+    key: string,
+    cast: string
+  ): boolean {
     if (!waitsOutTheRest(entry, state)) return false;
     if (!this.saidRest.has(key)) {
+      if (this.saidRest.size === 0) this.notice?.(t('automation.blessing.allWaitOutRest'), 'bless');
       this.saidRest.add(key);
-      this.notice?.(t('automation.blessing.waitsOutRest', { spell: entry.spell }), 'bless');
+      this.notice?.(t('automation.blessing.waitsOutRest', { spell: cast }), 'bless-waits-rest');
     }
     return true;
   }
@@ -646,7 +653,7 @@ export class Blessings implements SessionModule, BlessingsDue {
       if (member.invited || member.name.toLowerCase() === self) continue;
       const key = clockKey(entry, member.name);
       if (!this.partyDue(key, entry, now)) continue;
-      if (this.waitsOutRest(entry, state, key)) return false;
+      if (this.waitsOutRest(entry, state, key, `${entry.spell} ${member.name}`)) continue;
       const proposed = this.proposedAt.get(key) ?? 0;
       if (now - proposed < tuning().spells.blessRetryMs) continue;
       /*

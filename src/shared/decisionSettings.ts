@@ -265,6 +265,7 @@ export const DECISION_SETTINGS = {
     'automation.spells.blessSwapCommandsPerHour',
     'automation.combat.safeOddsAbove'
   ],
+  'bless-waits-rest': ['automation.spells.blessings'],
   'bless-expired-notify': ['automation.spells.notifyPartyOnWearOff'],
   'invoke-item': ['automation.spells.invokeItems', 'automation.spells.invokeWith'],
   'mana-floor': [
@@ -796,7 +797,8 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
  * An `sn` not sent while monsters follow comes in every room of a chase.
  * A lever fetched before its way on a loop's leg comes once a lap. A search
  * not sent in a dark room comes in every room of a dark corridor, under the
- * server's own darkness line.
+ * server's own darkness line. A bless spell that waits out a rest is one a
+ * spell, under the one line printed for them all (2026-12-23).
  */
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'lever-ahead',
@@ -810,7 +812,8 @@ const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'line-filtered',
   'arrival-reread-held',
   'loop-refill-leg',
-  'loop-refill-empty'
+  'loop-refill-empty',
+  'bless-waits-rest'
 ]);
 
 /** Whether a notice about `decision` is printed in the console as well as recorded. */

@@ -95,12 +95,18 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
     expect(isPrinted('sneak-followed')).toBe(false);
   });
 
+  it('keeps the record of each bless spell that waits out a rest out of the console', () => {
+    expect(isPrinted('bless-waits-rest')).toBe(false);
+    expect(isPrinted('bless')).toBe(true);
+  });
+
   it('prints every other notice, with a decision or without', () => {
     expect(isPrinted(undefined)).toBe(true);
     const unprinted = DECISION_KINDS.filter((kind) => !isPrinted(kind));
     expect(unprinted).toEqual([
       'search-unseen',
       'rest-away-back-dropped',
+      'bless-waits-rest',
       'sneak-followed',
       'walk-sneak-after-fight',
       'walk-teleport-hold',
