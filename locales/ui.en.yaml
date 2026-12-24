@@ -1463,6 +1463,15 @@ phone:
     loops: Loops
     pack: Pack
   stop: Stop
+  # The bar over the tab bar while the character is not connected.
+  link:
+    aria: Connection
+    down: Disconnected
+    retrying: Reconnecting
+    connecting: Connecting
+    closing: Closing
+    connect: Connect
+    now: Dial now
   control:
     open: Controls
     aria: Controls
@@ -9717,7 +9726,8 @@ automation:
     reason: putting the gear from the corpse back on
     dressing: Putting your gear back on.
   gearLocks:
-    waiting: 'Keeping the gear you died in for {slots}: anything else worn there before the corpse is
+    waiting:
+      'Keeping the gear you died in for {slots}: anything else worn there before the corpse is
       recovered is not saved. Each slot frees when its item is back in your inventory, or {hours}
       hours after the next command you type.'
     started: 'The {hours} hours the gear you died in is kept for start now, for {slots}.'

@@ -35,6 +35,7 @@ import PhoneCharacters from './PhoneCharacters';
 import PhoneControl from './PhoneControl';
 import PhoneDock from './PhoneDock';
 import PhoneHeader from './PhoneHeader';
+import PhoneLink from './PhoneLink';
 import type { LoopFacts } from './PhoneLoopCard';
 import PhoneLoops from './PhoneLoops';
 import PhoneMap from './PhoneMap';
@@ -135,6 +136,7 @@ function PhoneShell({
     () => <PhoneWalkCard loop={view.loop} stop={stop} walk={view.walk} />,
     [view.loop, view.walk, stop]
   );
+  const entry = sessions.find((one) => one.id === session);
   const tab = (one: (typeof PHONE_NAV)[number]) => (
     <button
       aria-current={one === page ? 'page' : undefined}
@@ -231,6 +233,7 @@ function PhoneShell({
           toolbar={toolbar}
         />
       )}
+      {!keyboard.up && entry !== undefined && <PhoneLink entry={entry} toolbar={toolbar} />}
       {!keyboard.up && (
         <nav aria-label={t('phone.nav.aria')} className="phone-nav">
           {PHONE_NAV.slice(0, 2).map(tab)}

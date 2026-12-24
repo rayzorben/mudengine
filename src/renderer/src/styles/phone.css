@@ -962,6 +962,62 @@
   min-width: 0;
 }
 
+/* -------------------------------------------------------------------- link */
+
+/* The whole bar is tinted by what the connection is doing; Connect is its one filled button. */
+.phone-link {
+  --link-tone: var(--pending);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* Clear of the control button, which rises out of the tab bar. */
+  margin-bottom: 16px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--phone-radius);
+  background: color-mix(in srgb, var(--link-tone) 22%, var(--ink-void));
+  color: var(--text-hi);
+}
+
+.phone-link[data-link='down'] {
+  --link-tone: var(--danger);
+}
+
+.phone-link > .icon {
+  flex: none;
+  color: var(--link-tone);
+}
+
+.phone-link-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.phone-link-text b,
+.phone-link-text small {
+  display: block;
+}
+
+.phone-link-text small {
+  color: var(--text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.phone-link button {
+  flex: none;
+  font-weight: 600;
+}
+
+.phone-shell .phone-link-dial {
+  background: var(--phone-ember-gradient);
+  color: var(--ink-void);
+}
+
+.phone-shell .phone-link-dial:disabled {
+  opacity: 0.5;
+}
+
 /* --------------------------------------------------------------------- nav */
 
 .phone-nav {

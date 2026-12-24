@@ -10,6 +10,7 @@ import {
   groupOf,
   inFilter,
   keyboardUp,
+  phoneLink,
   phoneWanted,
   runsOf,
   statPairs,
@@ -26,6 +27,26 @@ describe('phoneWanted', () => {
   it('lets ?phone force it either way', () => {
     expect(phoneWanted('?phone=1', false)).toBe(true);
     expect(phoneWanted('?phone=0', true)).toBe(false);
+  });
+});
+
+describe('phoneLink', () => {
+  it('has nothing to say while connected, a redial just finished included', () => {
+    expect(phoneLink('connected', false)).toBeNull();
+    expect(phoneLink('connected', true)).toBeNull();
+  });
+
+  it('tells the wait between redials from nobody dialling', () => {
+    expect(phoneLink('closed', true)).toBe('retrying');
+    expect(phoneLink('connecting', true)).toBe('retrying');
+    expect(phoneLink('closed', false)).toBe('down');
+    expect(phoneLink('error', false)).toBe('down');
+    expect(phoneLink('idle', false)).toBe('down');
+  });
+
+  it('says a first dial and a close under way', () => {
+    expect(phoneLink('connecting', false)).toBe('connecting');
+    expect(phoneLink('closing', true)).toBe('closing');
   });
 });
 

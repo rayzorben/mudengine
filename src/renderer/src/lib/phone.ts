@@ -8,7 +8,7 @@ import type { AutomationSwitch } from '@shared/automationSwitches';
 import type { BlockType } from '@shared/blocks';
 import type { Vitals } from '@shared/character';
 import { parseRemoteReply, sheetFields } from '@shared/remotes';
-import type { LineTerminator } from '@shared/types';
+import { dialWaits, type ConnectionPhase, type LineTerminator } from '@shared/types';
 import { t } from './i18n';
 
 /** A small touch screen. A desktop window dragged narrow is not one, so a pointer is part of the question. */
@@ -147,6 +147,21 @@ export function activityOf(facts: {
   if (facts.walking) return 'walking';
   if (facts.looping) return 'looping';
   return 'idle';
+}
+
+/** What the phone says of a connection that is not up. */
+export type PhoneLinkState = 'down' | 'retrying' | 'connecting' | 'closing';
+
+/**
+ * The connection as the phone's bar says it, or null while it is up. The wait
+ * between redials is the phase `closed`, so `retrying` (`SessionSummary`) is
+ * what tells it from nobody dialling.
+ */
+export function phoneLink(phase: ConnectionPhase, retrying: boolean): PhoneLinkState | null {
+  if (phase === 'connected') return null;
+  if (dialWaits(phase)) return 'closing';
+  if (retrying) return 'retrying';
+  return phase === 'connecting' ? 'connecting' : 'down';
 }
 
 /**

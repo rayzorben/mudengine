@@ -21,6 +21,8 @@ public final class MainActivity extends Activity {
     private WebView web;
     private FilePicker picker;
     private AlertDialog unreachable;
+    /** The page did not load and has not been tried again since. */
+    private boolean unloaded;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -57,14 +59,31 @@ public final class MainActivity extends Activity {
     }
 
     private void showUnreachable(Uri server, String description) {
+        unloaded = true;
         if (isFinishing() || (unreachable != null && unreachable.isShowing())) return;
         unreachable = new AlertDialog.Builder(this)
                 .setTitle(R.string.unreachable_title)
                 .setMessage(getString(R.string.unreachable_body, server.getHost(), description))
-                .setPositiveButton(R.string.retry, (dialog, which) -> web.reload())
+                .setPositiveButton(R.string.retry, (dialog, which) -> loadAgain())
                 .setNegativeButton(R.string.change_server, (dialog, which) ->
                         startActivity(new Intent(this, ServerActivity.class)))
+                // Tapped away, it would leave a blank page with nothing to press.
+                .setCancelable(false)
                 .show();
+    }
+
+    private void loadAgain() {
+        unloaded = false;
+        web.reload();
+    }
+
+    /** Back from another app or from Change server, a page that did not load is tried again. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!unloaded) return;
+        if (unreachable != null) unreachable.dismiss();
+        loadAgain();
     }
 
     @Override
