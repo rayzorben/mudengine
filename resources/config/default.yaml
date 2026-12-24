@@ -1187,8 +1187,9 @@ automation:
     # this does nothing.
     sysGo: false
 
-    # Ask before a walk goes through a room portal, such as `go vortex` or the
-    # Negative Power Plane's `go portal`. The route panel shows the portal and
+    # Ask before a walk goes through a vortex (`go vortex`) or into or out of
+    # the Negative Power Plane. A walk through any other portal, a hole or a
+    # ship, goes ahead without asking. The route panel shows the portal and
     # Walk stays off until you tick it; a click that walks in one go opens the
     # panel instead, and a `@goto` through one is refused. Loops, trips to a
     # shop or bank and macros walk through without asking.

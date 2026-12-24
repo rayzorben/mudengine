@@ -560,7 +560,18 @@ export class Errands implements SessionModule {
 
   /** The portals of `route` this character asks about that its press did not agree to (`portalsUnagreed`). */
   portalsUnagreed(route: Route): RoutePortal[] {
-    return portalsUnagreed(route, this.automationConfig.movement, this.towns);
+    return portalsUnagreed(
+      route,
+      this.automationConfig.movement,
+      this.towns,
+      this.startName(route.steps)
+    );
+  }
+
+  /** The name of the room `steps` leave first, which no step carries; undefined where the realm has no such room. */
+  private startName(steps: readonly RouteStep[]): string | undefined {
+    const first = steps[0];
+    return first === undefined ? undefined : this.world?.byId(first.from)?.name;
   }
 
   /** `route` and each way on it with the portals this character asks about, for the panel (issue 29). */
@@ -568,7 +579,7 @@ export class Errands implements SessionModule {
     const asking = this.automationConfig.movement;
     const towns = this.towns;
     return onEachWay(route, (way) => {
-      const ask = portalsToAsk(way.steps, asking, towns);
+      const ask = portalsToAsk(way.steps, asking, towns, this.startName(way.steps));
       return ask.length === 0 ? { ...way } : { ...way, portalsToAsk: ask };
     });
   }

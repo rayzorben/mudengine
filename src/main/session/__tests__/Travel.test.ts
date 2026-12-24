@@ -130,11 +130,11 @@ function travel(
       // As `Errands.portalsOf` on a realm with no `sys go` towns.
       portalsOf: (steps) => portalPhrasesOf(steps, new Set()),
       // As `Errands.portalsUnagreed`, by these settings.
-      portalsUnagreed: (way) => portalsUnagreed(way, settings.movement, new Set()),
+      portalsUnagreed: (way) => portalsUnagreed(way, settings.movement, new Set(), undefined),
       // As `Errands.asked`, by these settings.
       asked: (way) => ({
         ...way,
-        portalsToAsk: portalsToAsk(way.steps, settings.movement, new Set())
+        portalsToAsk: portalsToAsk(way.steps, settings.movement, new Set(), undefined)
       }),
       // As `Errands.nearestAhead` with no realm to sweep: only the room stood in is reached.
       nearestAhead: vi.fn<TravelParts['errands']['nearestAhead']>((ahead) => {
@@ -2714,7 +2714,7 @@ describe('a way through a portal the character asks about', () => {
 
   it('walks the same way once the press agreed to its portal', () => {
     const { travel: moving, parts } = standing();
-    const portals = portalsUnagreed(byVortex, config.movement, new Set());
+    const portals = portalsUnagreed(byVortex, config.movement, new Set(), undefined);
     expect(moving.walkPlan(agreedTo(byVortex, portals))).toEqual({ started: true });
     expect(parts.walker.start).toHaveBeenCalledTimes(1);
   });

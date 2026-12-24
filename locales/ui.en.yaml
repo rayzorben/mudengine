@@ -626,8 +626,8 @@ notices:
       many: 'Use Sys Go to Reach a Town was added, off, to {count} files: {fileList}'
       one: 'Use Sys Go to Reach a Town was added, off, to {fileList}'
     askPortals:
-      many: 'Ask Before a Portal was added, on, to {count} files: {fileList}. The route panel now shows a way through a vortex or another room portal and waits for a tick before walking it.'
-      one: 'Ask Before a Portal was added, on, to {fileList}. The route panel now shows a way through a vortex or another room portal and waits for a tick before walking it.'
+      many: 'Ask Before a Vortex or NPP was added, on, to {count} files: {fileList}. The route panel now shows a way through a vortex or the Negative Power Plane and waits for a tick before walking it.'
+      one: 'Ask Before a Vortex or NPP was added, on, to {fileList}. The route panel now shows a way through a vortex or the Negative Power Plane and waits for a tick before walking it.'
     loopRetries:
       many: 'Retry Stopped Loop ({tries} tries) was added to {count} files: {fileList}'
       one: 'Retry Stopped Loop ({tries} tries) was added to {fileList}'
@@ -5686,8 +5686,8 @@ cards:
         withdraw {short}.'
     # A way through a room portal the character asks about (`PortalAsk`, issue 29).
     portal:
-      headOne: This way goes through a portal
-      headMany: 'This way goes through {count} portals'
+      headOne: This way goes through a vortex or the Negative Power Plane
+      headMany: 'This way goes through {count} portals: a vortex or the Negative Power Plane'
       one: '"{say}" at step {step}, to {lands}'
       agree: 'I will go through {portalList}'
       keepOne: "Don't ask again about this portal"
@@ -7273,8 +7273,8 @@ settings:
     fareShareHint: "A ship's passage or a toll is paid only when it is at most this share of the cash you carry and have in banks."
     sysGo: Use Sys Go to Reach a Town
     sysGoHint: Starts a walk with sys go to a town (on stock MajorMUD sil, khaz, lost or rhud) where that is shorter than walking; realms without sys go ignore it.
-    askPortals: Ask Before a Portal
-    askPortalsHint: Before a way you walk goes through a room portal such as go vortex, the route panel shows it and Walk waits for your tick; a click that walks in one go opens the panel, a @goto through one is refused, and loops walk through without it.
+    askPortals: Ask Before a Vortex or NPP
+    askPortalsHint: Before a way you walk goes through a vortex or into or out of the Negative Power Plane, the route panel shows it and Walk waits for your tick; a click that walks in one go opens the panel, a @goto through one is refused, and loops walk through without it.
     portalPassesNone: "No portals are gone through without asking. Don't ask again on the route panel adds one here."
     portalPass: '"{say}" in {room}, to {lands}: gone through without asking'
     portalAskAgain: Ask Again
