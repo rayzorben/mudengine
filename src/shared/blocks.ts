@@ -1081,6 +1081,8 @@ export type BlockType =
   | 'party-joined'
   | 'party-left'
   | 'party-rank-changed'
+  /** `You are in the front rank of your group.`: the `st` sheet saying where this character stands. */
+  | 'party-rank-stated'
   /** The server echoing back the command we just sent. */
   | 'command-echo'
   // fallback
@@ -1353,6 +1355,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'party-joined': 'presence',
   'party-left': 'presence',
   'party-rank-changed': 'presence',
+  'party-rank-stated': 'presence',
 
   'command-echo': 'session',
 

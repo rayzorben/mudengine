@@ -477,6 +477,14 @@ describe('the cheap eight', () => {
     ).toBe('back');
   });
 
+  // The `st` sheet in a party (themajorbbs, 2026-12-23). Nothing moved, so it is not a change.
+  it('reads the rank the sheet states', () => {
+    const rank = (word: string): string | undefined =>
+      expectType(`You are in the ${word} rank of your group.`, 'party-rank-stated')['rank'];
+    expect(rank('front')).toBe('front');
+    expect(rank('back')).toBe('back');
+  });
+
   it('reads the realm’s conscience, and somebody looking, both captured live', () => {
     expectType(
       'You are overcome with a feeling of guilt and break off your attack.',

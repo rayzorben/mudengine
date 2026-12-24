@@ -26,6 +26,7 @@ import {
 import { blinds, confuses, frightens, holdsMovement, poisons } from '../../shared/spellcraft';
 import type { BelongingsSink } from '../../shared/belongings';
 import type { Block } from '../../shared/blocks';
+import { OWN_RANK_LINE } from '../../shared/partyRank';
 import { TIME_LEFT, readTimeLeft, type TimeLeft } from '../../shared/timeLeft';
 import { tuning } from '../app/tuning';
 import type { WorldGraph } from '../world/WorldGraph';
@@ -548,7 +549,8 @@ export class EffectTracker {
     const printed: string[] = [];
     for (const raw of text.split(/\r?\n/)) {
       const line = raw.trim();
-      if (line.length === 0) continue;
+      // The party rank is printed among the effects and is not one (2026-12-23).
+      if (line.length === 0 || OWN_RANK_LINE.test(line)) continue;
       const timed = TIMED_LINE.exec(line);
       const sentence = timed?.groups?.['line'] ?? line;
       const left = timed ? readTimeLeft(timed.groups?.['left'] ?? '') : null;

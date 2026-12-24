@@ -919,6 +919,35 @@ describe('the spell message table and what it teaches', () => {
     ]);
   });
 
+  /*
+   * Brackle's `st` on 2026-12-23: the party rank printed among the effects was
+   * kept as one and suspected of poisoning him. The jelly is the control.
+   */
+  it('takes the party rank on the sheet for a rank and never an effect', () => {
+    const { lore, effects } = table();
+    const rank = 'You are in the front rank of your group.';
+    const tracker = play(
+      [
+        '[HP=334/KAI=2]:',
+        'You feel ill.',
+        ...sheet(),
+        'The following people are in your travel party:',
+        '  Vaelor                        (Mystic)    [K: 7%]  [H:100%]  - Backrank',
+        '  Soul                          (Paladin)   [M:100%] [H:100%]  - Backrank',
+        '[HP=334/KAI=2]:',
+        ...sheet(rank, 'You are enveloped in a green jelly!')
+      ],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      lore
+    );
+    expect(names(tracker)).toEqual(['effect: You are enveloped in a green jelly!']);
+    expect(effects.seen(rank)).toBeNull();
+    expect(tracker.current.party.members.map((member) => member.rank)).toEqual(['front', 'back']);
+  });
+
   it('learns its ending from the one sentence left unclaimed while it is up', () => {
     const { lore, taught } = table();
     const tracker = play(

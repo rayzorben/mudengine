@@ -1259,6 +1259,9 @@ notices:
         many: 'Forgot {count} spells noted as having no effect on a monster, written by a version
           that could name the wrong spell. One that really has no effect is noted again the first
           time the server says so.'
+      rankLineAsEffect:
+        one: 'Forgot {count} note that took your party rank for a spell effect.'
+        many: 'Forgot {count} notes that took your party rank for a spell effect.'
       deathLearned: 'Learned how {mob} dies: "{text}". From now on that line removes it from the
         room, whoever killed it.'
       spellUnlearned: 'Unlearned the {kind} of {spell}: "{text}". The stats still showed it.'

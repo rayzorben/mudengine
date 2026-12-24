@@ -811,6 +811,8 @@ export function withRank(
 ): CharacterState | null {
   const rank = rankOf(printedRank);
   if (!player || rank === null) return null;
+  // Every `st` states the rank, so one that is already known changes nothing.
+  if (!s.party.members.some((entry) => entry.name === player && entry.rank !== rank)) return null;
   return {
     ...s,
     party: {

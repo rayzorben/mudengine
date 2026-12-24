@@ -2,6 +2,8 @@
  * Once-only repairs of `mob-lore.json`, run by `RealmLore` as it reads the
  * file (`fileRepairs.ts` has how a step runs once).
  */
+import { OWN_RANK_LINE } from '../../shared/partyRank';
+import { unnamedEffectSentence } from '../../shared/spell-messages';
 import { t } from '../app/i18n';
 import type { FileRepair } from './fileRepairs';
 
@@ -35,5 +37,46 @@ const noEffectMisread: FileRepair = {
   }
 };
 
+/**
+ * The party rank line kept as a spell effect (the user, 2026-12-23). A build
+ * without the fix read `You are in the front rank of your group.` off `st` as
+ * an effect nothing could name, wrote it under `effects` and `spells`, and
+ * suspected it of poisoning the character. No spell prints the line, so every
+ * entry for it goes, on every realm.
+ */
+const rankLineAsEffect: FileRepair = {
+  id: 'rank-line-as-effect-2026-12',
+  why: (count) =>
+    count === 1
+      ? t('notices.world.lore.rankLineAsEffect.one', { count })
+      : t('notices.world.lore.rankLineAsEffect.many', { count }),
+  apply(file) {
+    const effects = withoutKeys(file['effects'], (key) => OWN_RANK_LINE.test(key));
+    const spells = withoutKeys(file['spells'], (key) =>
+      OWN_RANK_LINE.test(unnamedEffectSentence(key) ?? '')
+    );
+    const removed = effects.removed + spells.removed;
+    if (removed === 0) return { file, removed };
+    return { file: { ...file, effects: effects.section, spells: spells.section }, removed };
+  }
+};
+
+/** A section of the file, realm by realm, without the rows whose key is `unwanted`. */
+function withoutKeys(
+  section: unknown,
+  unwanted: (key: string) => boolean
+): { section: unknown; removed: number } {
+  if (typeof section !== 'object' || section === null) return { section, removed: 0 };
+  let removed = 0;
+  const kept = Object.entries(section).map(([realm, rows]: [string, unknown]) => {
+    if (typeof rows !== 'object' || rows === null) return [realm, rows];
+    const all = Object.entries(rows);
+    const wanted = all.filter(([key]) => !unwanted(key));
+    removed += all.length - wanted.length;
+    return [realm, Object.fromEntries(wanted)];
+  });
+  return { section: Object.fromEntries(kept), removed };
+}
+
 /** In the order they run. A new step goes at the end, with an id never used before. */
-export const LORE_REPAIRS: readonly FileRepair[] = [noEffectMisread];
+export const LORE_REPAIRS: readonly FileRepair[] = [noEffectMisread, rankLineAsEffect];

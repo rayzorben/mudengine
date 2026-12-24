@@ -3,10 +3,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { LORE_REPAIRS } from '../loreRepairs';
 import { RealmLore, playedKey, realmKey } from '../RealmLore';
 import type { WorldGraph } from '../WorldGraph';
 import { mobNameCandidates } from '../../../shared/mobs';
-import { SpellMessageBook } from '../../../shared/spell-messages';
+import {
+  effectKey,
+  spellKey,
+  SpellMessageBook,
+  unnamedEffect
+} from '../../../shared/spell-messages';
 import { SPAWNS_VERSION } from '../../../shared/spawns';
 import { t } from '../../app/i18n';
 import { complaint } from './complaint';
@@ -746,7 +752,7 @@ describe('the repairs a file is given once', () => {
     expect(said).toEqual([t('notices.world.lore.noEffectMisread.many', { count: 3 })]);
     lore.flush();
     const written = JSON.parse(fs.readFileSync(file, 'utf8'));
-    expect(written.repaired).toEqual(['no-effect-misread-2026-10']);
+    expect(written.repaired).toEqual(LORE_REPAIRS.map((step) => step.id));
     expect(written.noEffects ?? {}).toEqual({});
 
     // Positive control: the step ran, and a second load leaves an entry of any age alone.
@@ -760,6 +766,40 @@ describe('the repairs a file is given once', () => {
       true
     );
     expect(again).toEqual([]);
+  });
+
+  // The OCI file, 2026-12-23: the rank line beside a real effect, which stays.
+  it('drops the party rank kept as a spell effect, and keeps a real one', () => {
+    const rank = 'You are in the front rank of your group.';
+    const jelly = 'You are enveloped in a green jelly!';
+    const row = (text: string): object => ({ text, at: before, lasting: 'yes' });
+    const spell = (text: string): object => ({ start: { text, at: before } });
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        v: 1,
+        realms: {},
+        effects: {
+          'gmud.zip': { [effectKey(rank)]: row(rank), [effectKey(jelly)]: row(jelly) }
+        },
+        spells: {
+          'gmud.zip': {
+            [spellKey(unnamedEffect(rank))]: spell(rank),
+            [spellKey(unnamedEffect(jelly))]: spell(jelly)
+          }
+        }
+      })
+    );
+    const said: string[] = [];
+    const spells = store((message) => said.push(message)).spellsFor(
+      'gmud.zip',
+      SpellMessageBook.fromRows([])
+    );
+    expect(said).toEqual([t('notices.world.lore.rankLineAsEffect.many', { count: 2 })]);
+    expect(spells.match(rank)).toBeNull();
+    expect(spells.effects.seen(rank)).toBeNull();
+    expect(spells.match(jelly)?.starts).toEqual([spellKey(unnamedEffect(jelly))]);
+    expect(spells.effects.seen(jelly)?.lasting).toBe('yes');
   });
 });
 

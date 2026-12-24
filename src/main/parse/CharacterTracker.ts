@@ -1610,9 +1610,9 @@ export class CharacterTracker {
         return withLeft(s, g['leader'] !== undefined || g['disbanded'] !== undefined, g['player']);
 
       case 'party-rank-changed':
+      case 'party-rank-stated':
         return withRank(s, g['player'] ?? s.name ?? undefined, g['rank']);
 
-      /* A member sitting down, which the roster prints as a flag (`withResting`). */
       case 'player-rests':
         return withResting(s, g['player'], g['verb']);
 

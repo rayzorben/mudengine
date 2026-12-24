@@ -24,6 +24,7 @@ import { STATED_ROW_TITLES } from '../../shared/stated';
 import { TIME_LEFT } from '../../shared/timeLeft';
 import { TITLES_WITH_OF } from '../../shared/titles';
 import { FOUND_HIDING } from '../../shared/players';
+import { OWN_RANK_LINE } from '../../shared/partyRank';
 
 export interface Rule {
   type: BlockType;
@@ -2008,6 +2009,8 @@ export const RULES: Rule[] = [
     type: 'party-rank-changed',
     pattern: /^You have moved to the (?<rank>front|middle|back) ranks? of your group\.$/
   },
+  // The `st` sheet's own line. Its own type: nothing moved, so no `party` is asked for.
+  { type: 'party-rank-stated', pattern: OWN_RANK_LINE },
 
   {
     /*
