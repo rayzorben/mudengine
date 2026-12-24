@@ -25,16 +25,28 @@ export interface WornReads {
   slotOf(name: string): string | null;
 }
 
+/**
+ * What the plan does with the weapon hand: leaves its weapon there, wields the
+ * item in its place, or empties it because the item goes in the off-hand and
+ * the weapon takes two hands.
+ */
+export type HandUse = 'keeps' | 'wields' | 'empties';
+
+/** The plan, and what it does with the weapon hand meanwhile. */
+export interface UseFromPack extends OffRoundSteps {
+  hand: HandUse;
+}
+
 /** The plan for a carried item that must be worn to be used, or null where there is none. */
 export function useFromPackSteps(
   item: string,
   weapon: boolean,
   items: readonly CarriedItem[],
   reads: WornReads
-): OffRoundSteps | null {
-  return weapon
-    ? offRoundSteps(item, null, items, reads.handsOf)
-    : wornForUseSteps(item, items, reads);
+): UseFromPack | null {
+  if (!weapon) return wornForUseSteps(item, items, reads);
+  const steps = offRoundSteps(item, null, items, reads.handsOf);
+  return steps === null ? null : { ...steps, hand: 'wields' };
 }
 
 /**
@@ -47,45 +59,57 @@ export function useFromPackSteps(
  * the item goes in its place and comes off again before the old one goes
  * back. With a place free nothing is taken off, and the item stays on.
  *
- * Null where the slot is unknown, where any worn item's slot is unknown (it
- * could be the one `wear` takes off), or where the item is for the off-hand
- * under a two-handed weapon, which the server refuses.
+ * An off-hand item under a two-handed weapon needs the weapon off first, and
+ * has to come off again before the weapon goes back. The server refuses both
+ * ways round (Festus, 2026-12-23): `You may not wear an off-hand item while
+ * you have a 2-handed weapon readied.` and `You may not ready a 2-handed
+ * weapon with your large silvery cross worn!`
+ *
+ * Null where the slot is unknown, or where any worn item's slot is unknown (it
+ * could be the one `wear` takes off).
  */
 function wornForUseSteps(
   item: string,
   items: readonly CarriedItem[],
   reads: WornReads
-): OffRoundSteps | null {
+): UseFromPack | null {
   const carried = items.find((each) => sameItem(each.name, item));
   if (carried === undefined) return null;
   const use = `use ${carried.name}`;
-  if (carried.equipped) return { commands: [use], useAt: 0, putBack: null, kept: [] };
+  if (carried.equipped)
+    return { commands: [use], useAt: 0, putBack: null, kept: [], hand: 'keeps' };
 
   const slot = reads.slotOf(carried.name)?.toLowerCase() ?? null;
   if (slot === null) return null;
   const worn = items.filter((each) => each.equipped);
   const slots = worn.map((each) => reads.slotOf(each.name)?.toLowerCase() ?? null);
   if (slots.includes(null)) return null;
-  if (slot === OFF_HAND.toLowerCase()) {
-    const held = heldWeapon(items);
-    if (held !== undefined && reads.handsOf(held.name) === 2) return null;
-  }
+  const on = equip(carried.name);
+  /** `old` off by name, the item on for its `use` and off again, `old` back on. */
+  const inPlaceOf = (old: string): Pick<OffRoundSteps, 'commands' | 'useAt' | 'putBack'> => ({
+    commands: [unequip(old), on, use, unequip(carried.name), equip(old)],
+    useAt: 2,
+    putBack: old
+  });
+  const held = slot === OFF_HAND.toLowerCase() ? heldWeapon(items) : undefined;
+  if (held !== undefined && reads.handsOf(held.name) === 2)
+    return { ...inPlaceOf(held.name), kept: [held.name], hand: 'empties' };
 
   const inSlot = worn.filter((_, index) => slots[index] === slot);
-  const on = equip(carried.name);
   if (inSlot.length < placesOf(slot))
-    return { commands: [on, use], useAt: 1, putBack: null, kept: [] };
+    return { commands: [on, use], useAt: 1, putBack: null, kept: [], hand: 'keeps' };
   const old = inSlot[0];
   if (old === undefined) return null;
   // Every item in the slot is kept: a `remove` refused (a cursed ring) leaves
   // the slot full, and the `wear` then takes off whichever is in the first place.
   const kept = inSlot.map((each) => each.name);
   return inSlot.length === 1
-    ? { commands: [on, use, equip(old.name)], useAt: 1, putBack: old.name, kept }
-    : {
-        commands: [unequip(old.name), on, use, unequip(carried.name), equip(old.name)],
-        useAt: 2,
+    ? {
+        commands: [on, use, equip(old.name)],
+        useAt: 1,
         putBack: old.name,
-        kept
-      };
+        kept,
+        hand: 'keeps'
+      }
+    : { ...inPlaceOf(old.name), kept, hand: 'keeps' };
 }

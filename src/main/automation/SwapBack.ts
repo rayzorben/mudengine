@@ -9,12 +9,19 @@
 import type { CharacterState } from '../../shared/character';
 import { heldWeapon } from '../../shared/gear';
 import { sameItem } from '../../shared/items';
+import type { HandUse } from '../../shared/wornForUse';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { NoticeSink } from '../../shared/decisionSettings';
 
 export interface SwapBackEvents {
   notice?: NoticeSink;
+}
+
+/** A two-hander on its way back into the hand, and the item it came off for. */
+export interface AwaitedWeapon {
+  back: string;
+  bless: string;
 }
 
 interface Armed {
@@ -26,8 +33,8 @@ interface Armed {
   back: string;
   /** Everything the swap takes off or could take off, all worn again when it has settled. */
   kept: readonly string[];
-  /** Whether the swap took the weapon hand, which a fight may ask for. */
-  hand: boolean;
+  /** What the swap does with the weapon hand, which a fight may ask for. */
+  hand: HandUse;
   /** Whether any of the swap's commands still waits in the queue. */
   inQueue: () => boolean;
   /** Whether the swap's first command went out, taking `back` out of hand. */
@@ -54,7 +61,7 @@ export class SwapBack {
     bless: string,
     back: string,
     kept: readonly string[],
-    hand: boolean,
+    hand: HandUse,
     inQueue: () => boolean
   ): void {
     this.armed = { bless, back, kept, hand, inQueue, begun: false, backSentAt: null };
@@ -70,17 +77,36 @@ export class SwapBack {
     if (this.armed !== null) this.armed = { ...this.armed, backSentAt: this.now() };
   }
 
+  /**
+   * The character left the realm. The commands putting `back` on went with the queue,
+   * so a swap that had begun is said.
+   */
   reset(): void {
+    const armed = this.armed;
     this.armed = null;
+    if (armed?.begun !== true) return;
+    this.events.notice?.(
+      t('automation.invoke.swapCutOff', { back: armed.back, item: armed.bless }),
+      'swap-back-check'
+    );
+  }
+
+  /** The two-hander an off-hand item needed off, from its `remove` until it is back; else null. */
+  get awaited(): AwaitedWeapon | null {
+    const armed = this.armed;
+    return armed?.hand === 'empties' && armed.begun
+      ? { back: armed.back, bless: armed.bless }
+      : null;
   }
 
   /**
    * Ends a weapon swap's watch, giving the weapon to put back where the
-   * swap's first command went. An armour swap is not the hand's and stays.
+   * swap's first command went. A swap that wields nothing stays: its own
+   * commands have to take the item off before the weapon can go back.
    */
   handOver(): string | null {
     const armed = this.armed;
-    if (armed !== null && !armed.hand) return null;
+    if (armed !== null && armed.hand !== 'wields') return null;
     this.armed = null;
     return armed?.begun === true ? armed.back : null;
   }
@@ -115,7 +141,7 @@ export class SwapBack {
     this.armed = null;
     const missing = off ?? armed.back;
     this.events.notice?.(
-      armed.hand && missing === armed.back
+      armed.hand !== 'keeps' && missing === armed.back
         ? t('automation.invoke.notPutBack', {
             weapon: missing,
             held: held?.name ?? t('automation.invoke.emptyHand'),

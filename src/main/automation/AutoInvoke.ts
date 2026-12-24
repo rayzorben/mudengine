@@ -48,7 +48,7 @@ import { answerOf, holdFor, stillHeld, type InvokeHold, type UseOut } from './in
 import type { ChargeLedger } from './ItemCharges';
 import { canPayFor } from './mana';
 import type { SessionModule } from './Module';
-import { SwapBack, type SwapBackEvents } from './SwapBack';
+import { SwapBack, type AwaitedWeapon, type SwapBackEvents } from './SwapBack';
 
 /** What this needs of the realm, injected as functions. */
 export interface InvokeSources extends BlessingRealm, WornReads, BlessingsDue {
@@ -82,7 +82,7 @@ interface Offer {
   spell: WorldSpell;
   several: boolean;
   swap: boolean;
-  /** A weapon by the realm's word: the swap takes the hand. */
+  /** A weapon by the realm's word: wielded rather than worn. */
   weapon: boolean;
 }
 
@@ -260,6 +260,11 @@ export class AutoInvoke implements SessionModule {
     return this.swapBack.handOver();
   }
 
+  /** The two-hander on its way back into the hand after an off-hand item's `use`, or null. */
+  get weaponAwaited(): AwaitedWeapon | null {
+    return this.swapBack.awaited;
+  }
+
   /**
    * The `use` went: the retry floor starts and its answer is read. Returns
    * what undoes both, for a `use` the server threw away unread.
@@ -280,12 +285,12 @@ export class AutoInvoke implements SessionModule {
   /**
    * A bless weapon in the pack: wielded, used, and the fighting weapon (and a
    * two-hander's off-hand) put back. Bless armour in the pack: worn, used,
-   * and what was in its slot worn again. In one band so nothing of this
-   * module's comes between. Only the first command and the `use` can be
-   * dropped (a fight, the round's cast spent, expired), and the rest are dropped
-   * with a first that is; once the first has gone the rest always follow,
-   * since the swap-back is what must not be lost. False where there is
-   * nothing to swap.
+   * and what was in its slot, or the two-hander it needed off, put back on. In
+   * one band so nothing of this module's comes between. Only what comes before
+   * the item is used can be dropped (a fight, the round's cast spent, expired),
+   * and the rest are dropped with a first that is; once the first has gone
+   * what puts the kit back always follows, since the swap-back is what must
+   * not be lost. False where there is nothing to swap.
    */
   private swap(name: string, found: Offer, state: CharacterState, now: number): boolean {
     // A fight running or asked for (`aa` unanswered) is a fight: never swap into one.
@@ -295,10 +300,10 @@ export class AutoInvoke implements SessionModule {
     if (this.queue.queued((intent) => isEquipCommand(intent.command))) return false;
     const plan = useFromPackSteps(name, found.weapon, state.inventory.items, this.sources);
     if (plan === null) return false;
-    const { commands, useAt, putBack } = plan;
+    const { commands, useAt, putBack, hand } = plan;
     const spell = found.spell.name;
     const expiresAt = now + tuning().spells.buffExpiresMs;
-    const key = found.weapon ? SWAP_KEY : WORN_KEY;
+    const key = hand === 'wields' ? SWAP_KEY : WORN_KEY;
     const reason = found.weapon
       ? t('automation.invoke.swapReason', { item: name, spell })
       : putBack === null
@@ -318,6 +323,15 @@ export class AutoInvoke implements SessionModule {
      */
     const firstWillGo = (): boolean =>
       this.queue.queued((intent) => intent.coalesceKey === firstKey) && wanted();
+    /*
+     * The item's own `wear`, after another item's `remove`: dropped once a
+     * fight comes, so the weapon goes back sooner, and the `use` with it.
+     */
+    const wearAt = useAt - 1;
+    const wearKey = stepKey(wearAt, commands[wearAt] ?? '');
+    let itemOn = false;
+    const itemWillBeOn = (): boolean =>
+      itemOn || this.queue.queued((intent) => intent.coalesceKey === wearKey);
     const steps = commands.map((command, index): Intent => {
       const step = {
         command,
@@ -336,6 +350,7 @@ export class AutoInvoke implements SessionModule {
           stillWanted: firstWillGo,
           onSent: () => {
             started = true;
+            itemOn = index === wearAt;
             this.sentAt.set(name, this.now());
             this.swapBack.begun();
             backSent();
@@ -347,13 +362,21 @@ export class AutoInvoke implements SessionModule {
           ...step,
           expiresAt,
           ...cast,
-          stillWanted: () => (started ? wanted() : firstWillGo()),
+          stillWanted: () => (started ? wanted() && itemWillBeOn() : firstWillGo()),
           onSent: () => {
             cast.onSent();
             backSent();
           }
         };
       }
+      if (index === wearAt)
+        return {
+          ...step,
+          stillWanted: () => (started ? !this.sources.fightHere() : firstWillGo()),
+          onSent: () => {
+            itemOn = true;
+          }
+        };
       return { ...step, stillWanted: () => started || firstWillGo(), onSent: backSent };
     });
     const [first, ...rest] = steps;
@@ -361,7 +384,7 @@ export class AutoInvoke implements SessionModule {
     // Armed before the offer: the queue may send the first command at once.
     // Nothing to put back (an empty hand or slot): the bless item stays on.
     if (putBack !== null)
-      this.swapBack.queued(name, putBack, plan.kept, found.weapon, () =>
+      this.swapBack.queued(name, putBack, plan.kept, hand, () =>
         this.queue.queued((intent) => intent.coalesceKey?.startsWith(key) === true)
       );
     const offered = this.queue.offer(first);

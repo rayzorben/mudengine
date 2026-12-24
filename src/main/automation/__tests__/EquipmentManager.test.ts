@@ -85,7 +85,7 @@ const sources = (over: Partial<EquipmentSources> = {}): EquipmentSources => ({
   slotOf: (name) => SLOTS[name] ?? null,
   handsOf: (name) => (name === 'nexus spear' ? 2 : 1),
   opensWithBackstab: () => false,
-  yieldSwap: () => null,
+  blessSwap: () => ({ yieldHand: () => null, weaponAwaited: null }),
   exposureAt: () => ({ hits: {}, from: {}, roomSpell: null }),
   weighing: () => ({ weights: DEFAULT_GEAR_WEIGHTS, casts: true, sneaks: false }),
   placeItem: () => null,
@@ -1023,10 +1023,35 @@ describe('the weapon that can hurt the monster', () => {
     expect(sent).toEqual(['wear golden pike', 'wear club']);
   });
 
+  /*
+   * A two-hander off for the cross's `use` (2026-12-23): the server wields no
+   * two-hander over the cross, and the pack can be one answer behind.
+   */
+  it('wields nothing while a two-hander is on its way back, and does once it is', () => {
+    let awaited: { back: string; bless: string } | null = {
+      back: 'greataxe',
+      bless: 'large silvery cross'
+    };
+    const manager = make(off, {
+      blessSwap: () => ({ yieldHand: () => null, weaponAwaited: awaited })
+    });
+    const pack = [carried('greataxe'), carried('golden pike')];
+    manager.wieldFor(standing(pack, golem), 'golden pike', 'stone golem');
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual([]);
+    expect(notices).toEqual([
+      'Not wielding golden pike yet: greataxe goes back in your hand first, after using large silvery cross.'
+    ]);
+    awaited = null;
+    manager.wieldFor(standing(pack, golem), 'golden pike', 'stone golem');
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear golden pike']);
+  });
+
   /* Todo 42: a fight came while a bless weapon was in hand for its `use`. */
   it('puts back the weapon a bless swap would have, not the bless weapon', () => {
-    const yieldSwap = vi.fn(() => 'club');
-    const manager = make(off, { yieldSwap });
+    const yieldHand = vi.fn(() => 'club');
+    const manager = make(off, { blessSwap: () => ({ yieldHand, weaponAwaited: null }) });
     const blessing = [
       carried('club'),
       worn('shimmering longsword', WEAPON_HAND),
@@ -1035,7 +1060,7 @@ describe('the weapon that can hurt the monster', () => {
     manager.wieldFor(standing(blessing, golem), 'golden pike', 'stone golem');
     vi.advanceTimersByTime(500);
     expect(sent).toEqual(['wear golden pike']);
-    expect(yieldSwap).toHaveBeenCalledTimes(1);
+    expect(yieldHand).toHaveBeenCalledTimes(1);
 
     const holding = [
       carried('club'),

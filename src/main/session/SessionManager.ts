@@ -1307,7 +1307,7 @@ export class SessionManager {
         slotOf: (name) => this.errands.gearSlotOf(name),
         handsOf: (name) => this.errands.gearHandsOf(name),
         opensWithBackstab: (weapons) => this.combat.opensWithBackstab(weapons),
-        yieldSwap: () => this.invoke.yieldHand(),
+        blessSwap: () => this.invoke,
         restFor: (state) => (this.mayRest() ? this.recovery.restFor(state) : null),
         wearer: () => this.errands.wearer(),
         refusesBackstabWith: (weapon) => this.combat.refusesBackstabWith(weapon),

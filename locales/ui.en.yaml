@@ -9317,6 +9317,7 @@ automation:
     wearReason: wearing {item} to cast {spell}
     wearBackReason: wearing {item} to cast {spell}, then {back} again
     notWornBack: '{back} is not back on after using {item}.'
+    swapCutOff: '{back} may not be back on: you left the realm while {item} was being used.'
   blessing:
     reason: 'bless: {name}'
     notifyReason: 'telling {caster} their {spell} wore off'
@@ -9854,6 +9855,8 @@ automation:
     offRound: 'Using {item} on {target} between rounds.'
     offRoundMissing: '{item} is set to be used between rounds but is not in your inventory.'
     reachWield: 'Wielding {weapon}: the weapon in hand has no effect against {target}.'
+    # A two-hander off while an off-hand item is used: no weapon is wielded until it is back.
+    reachWaits: 'Not wielding {weapon} yet: {back} goes back in your hand first, after using {bless}.'
     reachBack: 'Wielding {weapon} again after the fight.'
     reachRefused: 'You may not wear {weapon}, so it is left out of the weapons tried this session.'
   hangUp:

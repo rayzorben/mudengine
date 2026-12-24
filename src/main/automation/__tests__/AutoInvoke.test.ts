@@ -344,6 +344,95 @@ describe('asking a carried item for its blessing', () => {
       expect(sent).toEqual(['wear engraved warhorn', 'use engraved warhorn', 'wear onyx emblem']);
     });
 
+    /*
+     * Festus, 2026-12-23: the server wears nothing in the off-hand under a
+     * two-hander, nor readies a two-hander with the cross worn.
+     */
+    describe('for the off-hand, under a two-handed weapon', () => {
+      const slots = { 'engraved warhorn': 'Off-Hand', greataxe: 'Weapon Hand' };
+      const twoHander: Partial<InvokeSources> = {
+        handsOf: (name) => (name === 'greataxe' ? 2 : null)
+      };
+      const pack = [
+        { ...carried('greataxe'), slot: 'Weapon Hand' },
+        carried('engraved warhorn', false)
+      ];
+
+      it('takes the weapon off for the use and wields it again', () => {
+        horn(slots, twoHander).consider(state({}, pack));
+        vi.advanceTimersByTime(200);
+        expect(sent).toEqual([
+          'remove greataxe',
+          'wear engraved warhorn',
+          'use engraved warhorn',
+          'remove engraved warhorn',
+          'wear greataxe'
+        ]);
+      });
+
+      it('leaves a one-handed weapon in hand', () => {
+        horn(slots, { handsOf: () => 1 }).consider(state({}, pack));
+        vi.advanceTimersByTime(200);
+        expect(sent).toEqual(['wear engraved warhorn', 'use engraved warhorn']);
+      });
+
+      it('finishes when a fight wants the hand, and says the weapon is awaited until it is back', () => {
+        const invoke = horn(slots, twoHander);
+        expect(invoke.weaponAwaited).toBeNull();
+        invoke.consider(state({}, pack));
+        expect(invoke.weaponAwaited).toEqual({ back: 'greataxe', bless: 'engraved warhorn' });
+        expect(invoke.yieldHand()).toBeNull();
+        vi.advanceTimersByTime(200);
+        expect(sent.at(-1)).toBe('wear greataxe');
+        invoke.consider(state({}, pack));
+        expect(invoke.weaponAwaited).toBeNull();
+      });
+
+      /* One command a prompt, so the fight comes with only the `remove` gone. */
+      it('puts the weapon straight back when a fight comes after it is off', () => {
+        let fighting = false;
+        queue.dispose();
+        queue = new CommandQueue(
+          { ...automation, pacing: { window: 1, minGapMs: 0, ackTimeoutMs: 1000 } },
+          { send: (command) => sent.push(command) }
+        );
+        const invoke = horn(slots, { ...twoHander, fightHere: () => fighting });
+        invoke.consider(state({}, pack));
+        expect(sent).toEqual(['remove greataxe']);
+        fighting = true;
+        vi.advanceTimersByTime(10_000);
+        expect(sent).not.toContain('wear engraved warhorn');
+        expect(sent).not.toContain('use engraved warhorn');
+        expect(sent.at(-1)).toBe('wear greataxe');
+      });
+
+      it('says when the character leaves the realm with the weapon off', () => {
+        const notices: string[] = [];
+        const invoke = new AutoInvoke(
+          { invokeItems: true, invokeWith: ['engraved warhorn'] },
+          true,
+          queue,
+          sources({
+            ...twoHander,
+            itemsNamed: named(() => HORN),
+            slotOf: (name) => (name === 'greataxe' ? 'Weapon Hand' : 'Off-Hand')
+          }),
+          undefined,
+          undefined,
+          undefined,
+          { notice: (message) => notices.push(message) }
+        );
+        invoke.reset();
+        expect(notices).toEqual([]);
+        invoke.consider(state({}, pack));
+        expect(sent[0]).toBe('remove greataxe');
+        invoke.reset();
+        expect(notices).toEqual([
+          'greataxe may not be back on: you left the realm while engraved warhorn was being used.'
+        ]);
+      });
+    });
+
     it('says when the old item is not back on', () => {
       const notices: string[] = [];
       const invoke = new AutoInvoke(

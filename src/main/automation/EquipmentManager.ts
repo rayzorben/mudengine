@@ -56,7 +56,24 @@ import { sameItem } from '../../shared/items';
 import { GearAsks } from './GearAsks';
 import type { SessionModule } from './Module';
 import { PlaceGear, placeKeptWords, placeSourcesWords, type PlaceGearSources } from './PlaceGear';
+import type { AwaitedWeapon } from './SwapBack';
 import { WearRefused } from './WearRefused';
+
+/** What a weapon wanted for a fight asks of a bless item's swap. */
+export interface BlessSwap {
+  /**
+   * Hands the weapon hand over from a bless weapon's swap: what is left of it
+   * is dropped and the weapon it would have put back is returned, or null
+   * where no swap had started.
+   */
+  yieldHand(): string | null;
+  /**
+   * The two-hander taken off for an off-hand item, while it is on its way
+   * back: the server wields no two-hander until that item is off again. Null
+   * where none is.
+   */
+  readonly weaponAwaited: AwaitedWeapon | null;
+}
 
 export interface EquipmentSources extends PlaceGearSources {
   /** Which slot the realm says an item goes in, by name, or null. */
@@ -65,12 +82,8 @@ export interface EquipmentSources extends PlaceGearSources {
   handsOf(name: string): 1 | 2 | null;
   /** Whether the next fight opens with a backstab with these in hand (`AutoCombat`). */
   opensWithBackstab(weapons: readonly string[]): boolean;
-  /**
-   * Hands the weapon hand over from a bless weapon's swap (`AutoInvoke.yieldHand`):
-   * what is left of it is dropped and the weapon it would have put back is
-   * returned, or null where no swap had started.
-   */
-  yieldSwap(): string | null;
+  /** The swap that puts a bless item on for its `use` (`AutoInvoke`). */
+  blessSwap(): BlessSwap;
   /**
    * The vital a rest `Recovery` would ask for is for, where the client may sit
    * the character down (`Recovery.restFor`, `mayRest`); else null.
@@ -373,9 +386,15 @@ export class EquipmentManager implements SessionModule {
    */
   wieldFor(state: CharacterState, weapon: string, target: string): void {
     if (!this.enabled || state.inventory.listedAt === null) return;
+    // The attack asks again after its cooldown, with the swap's own weapon back in hand by then.
+    const awaited = this.sources.blessSwap().weaponAwaited;
+    if (awaited !== null) {
+      this.events.notice?.(t('automation.gear.reachWaits', { weapon, ...awaited }), SWAP);
+      return;
+    }
     if (!this.wieldInHand(state, weapon, 'combat', SWAP)) return;
     // A bless weapon's swap mid-way: the weapon it would put back is the one to come home.
-    const swapped = this.sources.yieldSwap();
+    const swapped = this.sources.blessSwap().yieldHand();
     const was = this.reached?.was ?? swapped ?? heldWeapon(state.inventory.items)?.name ?? null;
     this.reached = { weapon, was, target: mobKey(target), fought: false };
     this.events.notice?.(t('automation.gear.reachWield', { weapon, target }), SWAP);
