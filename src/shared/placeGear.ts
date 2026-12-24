@@ -176,6 +176,8 @@ export interface PlaceItem {
   armour: { ac: number; dr: number } | null;
   /** Spell ids a worn copy takes off its wearer (`WorldItem.negates`). */
   negates: readonly number[];
+  /** The realm's row refuses this character (`equipBlock`): a level short, another class. */
+  unwearable?: true;
 }
 
 /** An item's resistance to one element, in per cent, its rows summed. */
@@ -275,7 +277,8 @@ export function placeChoice(
  * The carried item to wear for the room's own spell, slot → item, where no
  * worn item negates it and a carried one does; none otherwise. The gear trade
  * is not asked: a negated spell does nothing at all, where a resistance takes
- * a share off. `items` is the baseline `placeChoice` reads.
+ * a share off. `items` is the pack as it is worn now, so whichever of two such
+ * items is on is the one that stays.
  */
 export function negatingChoice(
   roomSpell: PlaceExposure['roomSpell'],

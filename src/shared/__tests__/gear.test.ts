@@ -541,6 +541,17 @@ describe('choosing a kit for the situation', () => {
     ]);
   });
 
+  it('lays what is held over every set, and leaves a held ring on the finger a set has it on', () => {
+    const rings: GearSet[] = [
+      { name: 'Default', when: 'default', mob: '', wear: ['lightstone ring', 'ruby ring'] }
+    ];
+    const kit = (held: Map<string, string>): string[] => [
+      ...kitFor(rings, still, slotOf, { ...NO_PLACE, held }).values()
+    ];
+    expect(kit(new Map([['finger', 'ruby ring']]))).toEqual(['lightstone ring', 'ruby ring']);
+    expect(kit(new Map([['finger', 'sapphire ring']]))).toEqual(['sapphire ring', 'ruby ring']);
+  });
+
   it('checks moving, then resting for mana, then for HP (the user, 2026-12-15)', () => {
     const all: GearSet[] = [
       ...sets,

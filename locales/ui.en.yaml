@@ -7699,7 +7699,9 @@ settings:
     resistMinSavedHint: Swaps in resist armour only when it saves at least this many hit points a
       round.
     resistsHint: Wears carried armour that resists the cold, fire, lightning, stone or water this
-      room and its monsters cast, and puts back what it replaced once you leave the room.
+      room and its monsters cast, and puts back what it replaced once you leave the room. An
+      item that stops the room's own spell stays on until then, whatever your gear sets name. One
+      you put on yourself stays on there with this off, too.
     upgradesLabel: Auto-Get Better Gear
     upgradesHint: Picks up gear the world data ranks above what you wear in its slot, when you
       can wear it and your inventory has room for its weight, and puts it on.
@@ -9881,6 +9883,11 @@ automation:
     placeKeptUnread: 'Keeping {worn} on against {against}: what {item} would give up is not known
       until your class is read.'
     placeBack: 'Putting {items} back on.'
+    placeHeld: 'Keeping {held} on against {against}: {item} from {set} stays off until you are out.'
+    placeHeldPassage: 'Keeping {held} on for the water here: {item} from {set} stays off until you
+      are out.'
+    placeRefused: 'The server would not let you wear {item}. It is not tried again for a room until
+      you level or reconnect.'
     backstabWeapon: 'your backstab weapon, {item}'
     betterBackstabWeapon: '{item} would backstab harder than {hand}. Turn on Auto-Gear to
       wear it for the backstab.'

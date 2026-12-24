@@ -1344,6 +1344,214 @@ describe('the armour the room calls for', () => {
     });
   });
 
+  /*
+   * Cretin, 2026-12-24 15:28 UTC: the lava tubes (6/1242), whose magma heat a
+   * phoenix feather negates. Hit Point Regen's sparkling pendant went over it
+   * and he rested there for 59 and 54 damage a tick.
+   */
+  describe('against the spell of the room', () => {
+    const [CREST, FEATHER, PENDANT] = ['Crest of Arlysia', 'phoenix feather', 'sparkling pendant'];
+    const NECK = [CREST, FEATHER, PENDANT];
+    const tubes = (over: Partial<EquipmentSources> = {}): Partial<EquipmentSources> => ({
+      slotOf: (name) => (NECK.includes(name) ? 'Neck' : (SLOTS[name] ?? null)),
+      exposureAt: (room) => ({
+        hits: room === '6/1242' ? { fire: 45 } : {},
+        from: room === '6/1242' ? { fire: [{ kind: 'room', spell: 'magma heat' }] } : {},
+        roomSpell: room === '6/1242' ? { id: 526, name: 'magma heat' } : null
+      }),
+      placeItem: (item) =>
+        NECK.includes(item.name)
+          ? {
+              name: item.name,
+              slot: 'neck',
+              equipped: item.equipped,
+              abilities: item.name === FEATHER ? [[RESIST_FIRE, 10]] : [],
+              armour: { ac: item.name === CREST ? 20 : 0, dr: 0 },
+              negates: item.name === FEATHER ? [218, 526] : []
+            }
+          : null,
+      ...over
+    });
+    const wearing = (on: string): CarriedItem[] =>
+      NECK.map((name) => (name === on ? worn(name, 'Neck') : carried(name)));
+    const sets: GearSet[] = [
+      { name: 'Default', when: 'default', mob: '', wear: [CREST] },
+      { name: 'Hit Point Regen', when: 'resting-hp', mob: '', wear: [PENDANT] }
+    ];
+
+    it('keeps the feather on through a rest there, and says nothing of the crest', () => {
+      let resting: 'hp' | null = null;
+      const manager = make(gear({ sets }), tubes({ restFor: () => resting }));
+      manager.onCharacter(at(6, 1242, wearing(CREST)), false);
+      expect(sent).toEqual([`wear ${FEATHER}`]);
+      resting = 'hp';
+      manager.onCharacter(at(6, 1242, wearing(FEATHER)), false);
+      expect(sent).toEqual([`wear ${FEATHER}`]);
+      expect(notices.filter((line) => line.startsWith(`Keeping ${CREST}`))).toEqual([]);
+      // Positive control: outside, the same rest wears the pendant.
+      manager.onCharacter(at(7, 982, wearing(FEATHER)), false);
+      expect(sent).toEqual([`wear ${FEATHER}`, `wear ${PENDANT}`]);
+    });
+
+    it('puts the feather on, not the resting set’s pendant, for a rest begun there', () => {
+      const manager = make(gear({ sets }), tubes({ restFor: () => 'hp' }));
+      manager.onCharacter(at(6, 1242, wearing(CREST)), false);
+      expect(sent).toEqual([`wear ${FEATHER}`]);
+    });
+
+    it.each([
+      ['with the room’s armour on', true],
+      ['with it off', false]
+    ])('leaves a feather the player put on where it is needed, %s', (_, resists) => {
+      const manager = make(gear({ sets, resists }), tubes());
+      manager.onCharacter(at(6, 1242, wearing(FEATHER)), false);
+      expect(sent).toEqual([]);
+      manager.onCharacter(at(7, 982, wearing(FEATHER)), false);
+      expect(sent).toEqual([`wear ${CREST}`]);
+    });
+
+    it('says once which set item it keeps off', () => {
+      const manager = make(gear({ sets }), tubes({ restFor: () => 'hp' }));
+      manager.onCharacter(at(6, 1242, wearing(FEATHER)), false);
+      manager.onCharacter(at(6, 1242, wearing(FEATHER)), false);
+      const said = notices.filter((line) => line.includes(PENDANT));
+      expect(said).toEqual([
+        t('automation.gear.placeHeld', {
+          held: FEATHER,
+          item: PENDANT,
+          set: 'Hit Point Regen',
+          against: t('automation.gear.placeRoomSpell', { spell: 'magma heat' })
+        })
+      ]);
+    });
+
+    it('gives the same reason in a room it cannot place', () => {
+      let resting: 'hp' | null = null;
+      const manager = make(gear({ sets: sets.slice(1) }), tubes({ restFor: () => resting }));
+      const lost = at(6, 1242, wearing(FEATHER));
+      manager.onCharacter(lost, false);
+      resting = 'hp';
+      manager.onCharacter({ ...lost, room: { ...lost.room, map: null, number: null } }, false);
+      expect(sent).toEqual([]);
+      expect(notices).toHaveLength(1);
+      expect(notices[0]).toContain('magma heat');
+    });
+
+    it('owes nothing once the default set has filled the slot', () => {
+      const manager = make(
+        gear({
+          sets: [sets[0]!, { name: 'Moving', when: 'moving', mob: '', wear: [PENDANT] }]
+        }),
+        tubes()
+      );
+      manager.onCharacter(at(6, 1242, wearing(PENDANT)), true);
+      manager.onCharacter(at(6, 1242, wearing(FEATHER)), true);
+      manager.onCharacter(at(7, 982, wearing(FEATHER)), false);
+      expect(sent).toEqual([`wear ${FEATHER}`, `wear ${CREST}`]);
+      manager.onCharacter(at(7, 982, wearing(CREST)), false);
+      expect(manager['place'].lent).toEqual([]);
+    });
+
+    it('leaves the slot to the set where the character cannot wear the feather', () => {
+      const base = tubes({ restFor: () => 'hp' });
+      const manager = make(gear({ sets }), {
+        ...base,
+        placeItem: (item) => {
+          const read = base.placeItem!(item);
+          return read !== null && item.name === FEATHER ? { ...read, unwearable: true } : read;
+        }
+      });
+      manager.onCharacter(at(6, 1242, wearing(CREST)), false);
+      expect(sent).toEqual([`wear ${PENDANT}`]);
+    });
+
+    it('leaves the slot to the set once the server has refused the feather', () => {
+      const manager = make(gear({ sets }), tubes({ restFor: () => 'hp' }));
+      manager.onCharacter(at(6, 1242, wearing(CREST)), false);
+      expect(sent).toEqual([`wear ${FEATHER}`]);
+      manager.onBlock(
+        { type: 'user-equipped-failed', groups: {} } as unknown as Block,
+        `wear ${FEATHER}`
+      );
+      manager.onCharacter(at(6, 1242, wearing(CREST)), false);
+      expect(sent).toEqual([`wear ${FEATHER}`, `wear ${PENDANT}`]);
+    });
+
+    it.each([true, false])(
+      'puts back what no set names after a rest just outside, resists %s',
+      (resists) => {
+        let resting: 'hp' | null = null;
+        const manager = make(
+          gear({ sets: sets.slice(1), resists }),
+          tubes({ restFor: () => resting })
+        );
+        manager.onCharacter(at(7, 982, wearing(CREST)), false);
+        manager.onCharacter(at(6, 1242, wearing(FEATHER)), false);
+        resting = 'hp';
+        manager.onCharacter(at(7, 982, wearing(FEATHER)), false);
+        manager.onCharacter(at(7, 982, wearing(PENDANT)), false);
+        expect(sent).toEqual([`wear ${PENDANT}`]);
+        resting = null;
+        manager.onCharacter(at(7, 982, wearing(PENDANT)), false);
+        expect(sent).toEqual([`wear ${PENDANT}`, `wear ${CREST}`]);
+      }
+    );
+
+    /* The sapphire ring against the freezing cold (5242), 1,827 Paradigm rooms. */
+    describe('with a ring', () => {
+      const RINGS = ['ruby ring', 'jade ring', 'sapphire ring'];
+      const cold: Partial<EquipmentSources> = {
+        slotOf: (name) => (RINGS.includes(name) ? 'Finger' : null),
+        exposureAt: (room) => ({
+          hits: {},
+          from: {},
+          roomSpell: room === '1/2' ? { id: 5242, name: 'freezing cold' } : null
+        }),
+        placeItem: (item) => ({
+          name: item.name,
+          slot: 'finger',
+          equipped: item.equipped,
+          abilities: [],
+          armour: { ac: 0, dr: 0 },
+          negates: item.name === 'sapphire ring' ? [5242] : []
+        })
+      };
+      const on = (...names: string[]): CarriedItem[] =>
+        RINGS.map((name) => (names.includes(name) ? worn(name, 'Finger') : carried(name)));
+
+      it('puts back the ring the player took off, read a line at a time', () => {
+        const manager = make(noSets, cold);
+        manager.onCharacter(at(1, 1, on('ruby ring', 'jade ring')), false);
+        manager.onCharacter(at(1, 2, on('ruby ring', 'jade ring')), false);
+        sent.length = 0;
+        manager.onCharacter(at(1, 2, on('jade ring')), false);
+        manager.onCharacter(at(1, 2, on('jade ring', 'sapphire ring')), false);
+        sent.length = 0;
+        manager.onCharacter(at(1, 1, on('jade ring', 'sapphire ring')), false);
+        expect(sent).toEqual(['remove sapphire ring', 'wear ruby ring']);
+      });
+
+      it('with the room’s armour off, puts back the ring the player took off', () => {
+        const manager = make(gear({ sets: [], resists: false }), cold);
+        manager.onCharacter(at(1, 1, on('ruby ring', 'jade ring')), false);
+        manager.onCharacter(at(1, 2, on('ruby ring')), false);
+        manager.onCharacter(at(1, 2, on('ruby ring', 'sapphire ring')), false);
+        expect(sent).toEqual([]);
+        manager.onCharacter(at(1, 1, on('ruby ring', 'sapphire ring')), false);
+        expect(sent).toEqual(['remove sapphire ring', 'wear jade ring']);
+      });
+    });
+
+    it('puts back what the player took off for it, with no set written', () => {
+      const manager = make(noSets, tubes());
+      manager.onCharacter(at(7, 982, wearing(CREST)), false);
+      manager.onCharacter(at(6, 1242, wearing(FEATHER)), false);
+      expect(sent).toEqual([]);
+      manager.onCharacter(at(7, 982, wearing(FEATHER)), false);
+      expect(sent).toEqual([`wear ${CREST}`]);
+    });
+  });
+
   it('keeps the resisting tunic on while it stands in the room', () => {
     const manager = make(noSets, placeSources(20));
     manager.onCharacter(

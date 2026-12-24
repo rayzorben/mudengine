@@ -54,7 +54,14 @@ import {
 import { sameItem } from '../../shared/items';
 import { GearAsks } from './GearAsks';
 import type { SessionModule } from './Module';
-import { PlaceGear, placeKeptWords, placeSourcesWords, type PlaceGearSources } from './PlaceGear';
+import {
+  PlaceGear,
+  placeKeptWords,
+  placeSourcesWords,
+  placeWithheldWords,
+  withheldBy,
+  type PlaceGearSources
+} from './PlaceGear';
 import type { AwaitedWeapon } from './SwapBack';
 import { WearRefused } from './WearRefused';
 
@@ -139,6 +146,8 @@ export class EquipmentManager implements SessionModule {
   private readonly place: PlaceGear;
   /** What the place layer last asked for, so its notice is said once a change. */
   private placeSaid = '';
+  /** Set items said to be kept off by what the place holds, once each while it holds anything. */
+  private readonly saidWithheld = new Set<string>();
   /**
    * What the sets took off, to go back on when none fills its slot
    * (`wornBefore`). Kept across `reset`: a link lost in the resting set comes
@@ -160,7 +169,7 @@ export class EquipmentManager implements SessionModule {
     private readonly events: EquipmentEvents = {},
     private readonly now: () => number = () => Date.now()
   ) {
-    this.place = new PlaceGear(sources);
+    this.place = new PlaceGear(sources, (item) => this.wearRefused.refuses(item));
   }
 
   configure(config: GearConfig, enabled: boolean): void {
@@ -184,6 +193,7 @@ export class EquipmentManager implements SessionModule {
     this.moving = false;
     this.place.reset();
     this.placeSaid = '';
+    this.saidWithheld.clear();
     this.restedFor = null;
     this.saidBackstab.clear();
     this.wearRefused.reset();
@@ -266,14 +276,12 @@ export class EquipmentManager implements SessionModule {
       target: fight?.target ?? null
     };
     const set = overlayFor(sets, now);
-    // Read first, and with the room's armour switched off too: the layer puts back what it replaced.
-    const held = this.place.held(state);
-    const layer = {
-      ...(this.placing
-        ? this.place.layer(state, now.fighting, this.config.resistMinSaved)
-        : this.place.putBackOnly(state, now.fighting)),
-      held
-    };
+    // The default set is the character's own gear: what it wears replaces what was owed.
+    const own = defaultSet(sets)?.wear ?? [];
+    const lentBySets = setItems(sets).filter((item) => !own.some((each) => sameItem(each, item)));
+    const layer = this.placing
+      ? this.place.layer(state, now.fighting, this.config.resistMinSaved, lentBySets)
+      : this.place.putBackOnly(state, now.fighting, lentBySets);
     /*
      * A missing item is said again only once the pack has held it since:
      * cleared at every change of set, Cretin's meditating set said its sold
@@ -304,7 +312,8 @@ export class EquipmentManager implements SessionModule {
     // A weapon wielded for a monster is `reachedBack`'s to return and the room's
     // armour is the place layer's, so neither is owed back as the character's own.
     const reached = this.reached === null ? [] : [this.reached.weapon];
-    const lent = [...layer.wear.values(), ...held.values(), ...reached];
+    const placed = this.place.lent;
+    const lent = [...layer.wear.values(), ...(layer.held?.values() ?? []), ...placed, ...reached];
     const displaced = displacedBy(sets, now, items, slotOf, handsOf).filter(
       (each) => !lent.some((item) => sameItem(item, each.item))
     );
@@ -322,9 +331,13 @@ export class EquipmentManager implements SessionModule {
     // Said ahead of the empty kit's return: a slot kept as it is sends nothing.
     this.sayPlace(layer, state);
     if (kit.size === 0) return;
-    const plan = swapPlan(kit, items, tuning().spending.maxGear, handsOf, setItems(sets));
+    const plan = swapPlan(kit, items, tuning().spending.maxGear, handsOf, [
+      ...setItems(sets),
+      ...placed
+    ]);
     // With no set applying, what goes on is the default set's.
     const dressed = set ?? defaultSet(sets);
+    this.sayWithheld(layer, dressed, kit);
     // Worn for an attack about to go, it goes when the attack would (`Intent.opensFight`).
     this.send(plan, bandFor(now, set), dressed, this.kindOf(dressed), opening !== null);
   }
@@ -412,6 +425,12 @@ export class EquipmentManager implements SessionModule {
    * before the first swap is still the weapon that goes back after the fight.
    */
   onBlock(block: Block, answering: string | null): void {
+    for (const item of this.place.asked) {
+      if (this.wearRefused.heard(block, answering, item) === null) continue;
+      this.place.notWorn(item);
+      this.events.notice?.(t('automation.gear.placeRefused', { item }), 'place-gear');
+      return;
+    }
     const reached = this.reached;
     if (reached === null) return;
     const refused = this.wearRefused.heard(block, answering, reached.weapon);
@@ -488,6 +507,23 @@ export class EquipmentManager implements SessionModule {
       );
     }
     for (const kept of layer.kept) this.events.notice?.(placeKeptWords(kept), 'place-gear');
+  }
+
+  /** Each item of the set the place keeps off, said once until nothing is held. */
+  private sayWithheld(
+    layer: PlaceLayer,
+    set: GearSet | null,
+    kit: ReadonlyMap<string, string>
+  ): void {
+    if ((layer.held?.size ?? 0) === 0) this.saidWithheld.clear();
+    if (set === null) return;
+    const slotOf = (item: string): string | null => this.sources.slotOf(item);
+    for (const each of withheldBy(layer, set.wear, kit, slotOf)) {
+      if (this.saidWithheld.has(each.item)) continue;
+      this.saidWithheld.add(each.item);
+      const words = placeWithheldWords(each, set.name, layer.heldAgainst ?? null);
+      this.events.notice?.(words, 'place-gear');
+    }
   }
 
   /** Whether a backstab set is written or derived and the next fight opens with its weapon. */

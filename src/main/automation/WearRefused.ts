@@ -1,5 +1,5 @@
 /**
- * The weapons the server would not put in hand this session. `You may not
+ * The weapons, and the armour a room calls for, the server would not put on this session. `You may not
  * wear that item!` names nothing (`EquipCommand.cs:130,170`: the item's own
  * `CanPlayerUseItem`, or a cursed item in the slot), so it is paired with the
  * `wear` it answers through the echo (`answeringAfter`). Festus asked for
@@ -27,7 +27,7 @@ export class WearRefused {
     return weapon;
   }
 
-  /** Whether the server refused to put this weapon in hand this session. */
+  /** Whether the server refused to put this on this session. */
   refuses(weapon: string): boolean {
     return this.refused.some((name) => sameItem(name, weapon));
   }

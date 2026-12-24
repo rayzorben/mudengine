@@ -6,6 +6,7 @@
  * choice is `shared/placeGear.ts`.
  */
 import type { PlaceGearSources } from '../automation/PlaceGear';
+import { equipBlock } from '../../shared/gear';
 import { exposureAt } from '../../shared/placeGear';
 import { passageAt } from '../world/navigation/passages';
 import type { WorldGraph } from '../world/WorldGraph';
@@ -18,7 +19,7 @@ type PlaceWorld = Pick<
 
 export function placeReads(
   world: () => PlaceWorld | undefined,
-  errands: Pick<Errands, 'gearSlotOf' | 'gearWeighing'>,
+  errands: Pick<Errands, 'gearSlotOf' | 'gearWeighing' | 'wearer'>,
   carrying: () => boolean
 ): PlaceGearSources {
   return {
@@ -49,7 +50,8 @@ export function placeReads(
         abilities: row.abilities,
         armour:
           row.armour === undefined ? null : { ac: row.armour.ac ?? 0, dr: row.armour.dr ?? 0 },
-        negates: row.negates ?? []
+        negates: row.negates ?? [],
+        ...(equipBlock(row, errands.wearer()) === null ? {} : { unwearable: true as const })
       };
     }
   };

@@ -2057,7 +2057,10 @@ automation:
     # spells, when it saves at least `resistMinSaved` hit points a round,
     # and put back what it replaced once you are out of it. Weapons are not
     # swapped. It goes over the default set, and any other set above that
-    # names the slot wins. Apart from `enabled`.
+    # names the slot wins. A carried item that stops the room's own spell
+    # outright (a phoenix feather against magma heat) goes on whatever it
+    # saves, and no set takes it off until you leave. One you put on yourself
+    # stays on there with this off, too. Apart from `enabled`.
     resists: true
     # Below this many hit points a round saved, the swap is not worth its two
     # `wear` commands: one going in, one coming back out.

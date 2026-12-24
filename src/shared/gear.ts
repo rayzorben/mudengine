@@ -975,10 +975,13 @@ export interface PlaceLayer {
   /** Slots kept as they are though a carried item would have saved enough, for the notice. */
   kept: readonly PlaceKept[];
   /**
-   * What is worn against a timed passage (the gnomish fish-helm under water),
-   * slot → item: no set takes it off until the character is out. Absent is none.
+   * What stops the room's own spell (the phoenix feather in the lava tubes) or
+   * a timed passage (the gnomish fish-helm under water), slot → item: no set
+   * takes it off until the character is out. Absent is none.
    */
   held?: ReadonlyMap<string, string>;
+  /** The room's spell `held` stops, for the notice; null where it is a passage's. */
+  heldAgainst?: string | null;
 }
 
 /** A resisting item left in the pack: what is kept on, and what the swap would give up (null: the class is unread). */
@@ -1091,7 +1094,11 @@ export function kitFor(
   if (held !== undefined && handsOf(held) === 2 && !laid.has(OFF_HAND.toLowerCase())) {
     kit.delete(OFF_HAND.toLowerCase());
   }
-  for (const [slot, item] of place.held ?? []) kit.set(slot, item);
+  for (const [slot, item] of place.held ?? []) {
+    // A ring a set already has on the other finger stays there, and the first keeps its own.
+    const on = Array.from({ length: placesOf(slot) }, (_, each) => kit.get(placeIn(slot, each)));
+    if (!on.some((name) => sameItem(name ?? '', item))) kit.set(slot, item);
+  }
   return kit;
 }
 
