@@ -11,7 +11,7 @@ import { WorldGraph } from '../../world/WorldGraph';
 import { CharacterTracker } from '../CharacterTracker';
 import { Classifier } from '../Classifier';
 import { pastimeOf } from '../tally';
-import { Step, names, play } from './CharacterTracker.harness';
+import { Step, names, play, worldOf } from './CharacterTracker.harness';
 
 describe('session phase', () => {
   it('starts knowing nothing', () => {
@@ -625,23 +625,72 @@ describe('being walked after a party leader', () => {
     expect(t.current.room.name).toBe('Newhaven, Weapons Shop');
     expect(names(t.current.room.occupants)).toEqual(['Soul', 'Nathaniel']);
   });
+
+  // Issue 30: the follow's room comes ahead of an Enter's still owed, and answers the follow.
+  describe('while an Enter of its own is still unanswered', () => {
+    const street = (): WorldGraph =>
+      worldOf([
+        { m: 8, r: 531, n: 'Dark Tower, Entrance', x: { n: { m: 8, r: 475 } } },
+        {
+          m: 8,
+          r: 475,
+          n: 'Dark Street, Junction',
+          x: { n: { m: 8, r: 486 }, s: { m: 8, r: 531 }, e: { m: 8, r: 476 } }
+        },
+        { m: 8, r: 486, n: 'Dark Street', x: { s: { m: 8, r: 475 } } },
+        { m: 8, r: 476, n: 'City, Main Street', x: { w: { m: 8, r: 475 }, e: { m: 8, r: 477 } } },
+        { m: 8, r: 477, n: 'City, Main Street', x: { w: { m: 8, r: 476 }, e: { m: 8, r: 478 } } },
+        { m: 8, r: 478, n: 'City, Main Street', x: { w: { m: 8, r: 477 } } }
+      ]);
+    const followed = (direction: string, room: string, exits: string): Step[] => [
+      `Drizzt just left to the ${direction}.`,
+      ` -- Following your Party leader ${direction} --`,
+      room,
+      'Also here: Drizzt.',
+      `Obvious exits: ${exits}`,
+      '[HP=282]:'
+    ];
+    // `debug-entreri-2026-12-23`, 21:33:17 to 21:33:24: Enter, the follow north, then the Enter's room.
+    const walked = (): Step[] => [
+      '[HP=282]:',
+      'Dark Tower, Entrance',
+      'Obvious exits: north',
+      '[HP=282]:',
+      { reread: true },
+      ...followed('north', 'Dark Street, Junction', 'north, south, east'),
+      '',
+      'Dark Street, Junction',
+      'Also here: Drizzt.',
+      'Obvious exits: north, south, east',
+      '[HP=282]:'
+    ];
+
+    it('owes nothing once the Enter’s room has come', () => {
+      const t = play(walked(), street());
+      expect(t.current.room.number).toBe(475);
+      // Left owed, it kept auto-combat from attacking until the eight-second write-off.
+      expect(t.pendingMoves).toBe(0);
+    });
+
+    it('and places every follow after it by its own direction', () => {
+      const t = play(
+        [
+          ...walked(),
+          ...followed('east', 'City, Main Street', 'east, west'),
+          ...followed('east', 'City, Main Street', 'east, west')
+        ],
+        street()
+      );
+      expect(t.current.room.number).toBe(477);
+      expect(t.pendingMoves).toBe(0);
+    });
+  });
 });
 
 describe('sys go', () => {
   const HALL = { m: 1, r: 2147, n: "Newhaven, Adventurer's Guild", x: {} };
   const TWIN = { m: 2, r: 5, n: "Newhaven, Adventurer's Guild", x: {} };
-  function twinWorld(): WorldGraph {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-sysgo-'));
-    const file = path.join(dir, 'rooms.jsonl.gz');
-    const header = JSON.stringify({ v: 1, source: 'test', rooms: 2, generatedAt: 'x' });
-    fs.writeFileSync(
-      file,
-      zlib.gzipSync([header, JSON.stringify(HALL), JSON.stringify(TWIN)].join('\n') + '\n')
-    );
-    const graph = WorldGraph.load(file);
-    fs.rmSync(dir, { recursive: true, force: true });
-    return graph;
-  }
+  const twinWorld = (): WorldGraph => worldOf([HALL, TWIN]);
 
   it('resolves the room that answers a teleport by the coordinates the command named', () => {
     // Two rooms share the name, so a name alone is ambiguous; the command is not.
@@ -676,19 +725,7 @@ describe('sys go', () => {
     const VAULT = { m: 2, r: 5, n: 'Black Pit', li: -200, x: {} };
     // Where `probe:goto`'s command points (todo 769).
     const BANK = { m: 1, r: 297, n: 'Black Pit', li: -200, x: {} };
-    function darkWorld(): WorldGraph {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-sysgo-dark-'));
-      const file = path.join(dir, 'rooms.jsonl.gz');
-      const rows = [SHORE, CELLAR, VAULT, BANK];
-      const header = JSON.stringify({ v: 1, source: 'test', rooms: rows.length, generatedAt: 'x' });
-      fs.writeFileSync(
-        file,
-        zlib.gzipSync([header, ...rows.map((row) => JSON.stringify(row))].join('\n') + '\n')
-      );
-      const graph = WorldGraph.load(file);
-      fs.rmSync(dir, { recursive: true, force: true });
-      return graph;
-    }
+    const darkWorld = (): WorldGraph => worldOf([SHORE, CELLAR, VAULT, BANK]);
     const PIT = "The room is pitch black - you can't see anything";
     const at = (t: CharacterTracker): number[] => [
       t.current.room.map ?? 0,
