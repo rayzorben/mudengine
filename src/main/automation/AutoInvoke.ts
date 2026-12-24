@@ -286,11 +286,11 @@ export class AutoInvoke implements SessionModule {
    * A bless weapon in the pack: wielded, used, and the fighting weapon (and a
    * two-hander's off-hand) put back. Bless armour in the pack: worn, used,
    * and what was in its slot, or the two-hander it needed off, put back on. In
-   * one band so nothing of this module's comes between. Only what comes before
-   * the item is used can be dropped (a fight, the round's cast spent, expired),
-   * and the rest are dropped with a first that is; once the first has gone
-   * what puts the kit back always follows, since the swap-back is what must
-   * not be lost. False where there is nothing to swap.
+   * one band so nothing of this module's comes between. The rest are dropped
+   * with a first that is (a fight, the round's cast spent, expired); once the
+   * first has gone what puts the kit back always follows, since the swap-back
+   * is what must not be lost. A fight drops a `use` still waiting only where
+   * the item went straight on. False where there is nothing to swap.
    */
   private swap(name: string, found: Offer, state: CharacterState, now: number): boolean {
     // A fight running or asked for (`aa` unanswered) is a fight: never swap into one.
@@ -324,14 +324,12 @@ export class AutoInvoke implements SessionModule {
     const firstWillGo = (): boolean =>
       this.queue.queued((intent) => intent.coalesceKey === firstKey) && wanted();
     /*
-     * The item's own `wear`, after another item's `remove`: dropped once a
-     * fight comes, so the weapon goes back sooner, and the `use` with it.
+     * Another item came off first (the two-hander, one of two rings): the whole
+     * swap goes once that has, fight or not. Dropped for a roper walking in, the
+     * `wear` and `use` left `remove large silvery cross` to go for a cross never
+     * put on, and no light in a dark room (Festus, 2026-12-23).
      */
-    const wearAt = useAt - 1;
-    const wearKey = stepKey(wearAt, commands[wearAt] ?? '');
-    let itemOn = false;
-    const itemWillBeOn = (): boolean =>
-      itemOn || this.queue.queued((intent) => intent.coalesceKey === wearKey);
+    const seenThrough = useAt > 1;
     const steps = commands.map((command, index): Intent => {
       const step = {
         command,
@@ -350,7 +348,6 @@ export class AutoInvoke implements SessionModule {
           stillWanted: firstWillGo,
           onSent: () => {
             started = true;
-            itemOn = index === wearAt;
             this.sentAt.set(name, this.now());
             this.swapBack.begun();
             backSent();
@@ -360,23 +357,18 @@ export class AutoInvoke implements SessionModule {
         const cast = gatedCast(this.gate, spell, () => this.used(name, found), 'own');
         return {
           ...step,
-          expiresAt,
+          ...(seenThrough ? {} : { expiresAt }),
           ...cast,
-          stillWanted: () => (started ? wanted() && itemWillBeOn() : firstWillGo()),
+          stillWanted: () => {
+            if (!started) return firstWillGo();
+            return seenThrough ? cast.stillWanted() : wanted();
+          },
           onSent: () => {
             cast.onSent();
             backSent();
           }
         };
       }
-      if (index === wearAt)
-        return {
-          ...step,
-          stillWanted: () => (started ? !this.sources.fightHere() : firstWillGo()),
-          onSent: () => {
-            itemOn = true;
-          }
-        };
       return { ...step, stillWanted: () => started || firstWillGo(), onSent: backSent };
     });
     const [first, ...rest] = steps;

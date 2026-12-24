@@ -389,7 +389,7 @@ describe('asking a carried item for its blessing', () => {
       });
 
       /* One command a prompt, so the fight comes with only the `remove` gone. */
-      it('puts the weapon straight back when a fight comes after it is off', () => {
+      it('finishes the whole swap when a fight comes after the weapon is off', () => {
         let fighting = false;
         queue.dispose();
         queue = new CommandQueue(
@@ -401,9 +401,13 @@ describe('asking a carried item for its blessing', () => {
         expect(sent).toEqual(['remove greataxe']);
         fighting = true;
         vi.advanceTimersByTime(10_000);
-        expect(sent).not.toContain('wear engraved warhorn');
-        expect(sent).not.toContain('use engraved warhorn');
-        expect(sent.at(-1)).toBe('wear greataxe');
+        expect(sent).toEqual([
+          'remove greataxe',
+          'wear engraved warhorn',
+          'use engraved warhorn',
+          'remove engraved warhorn',
+          'wear greataxe'
+        ]);
       });
 
       it('says when the character leaves the realm with the weapon off', () => {
