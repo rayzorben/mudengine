@@ -119,6 +119,7 @@ import { tuning } from '../app/tuning';
 import { holdsMeditate } from '../../shared/abilities';
 import { roomAddress } from '../../shared/world';
 import type { SessionModule } from './Module';
+import { WornMaximums } from './WornMaximums';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 
 /**
@@ -314,6 +315,8 @@ export class Recovery implements SessionModule {
    * which is what `Recovery`'s own rule asks of anything corrective here.
    */
   private proposed: { command: string; until: number } | null = null;
+  /** What each figure is full at for the idle rest, whatever set is on. */
+  private readonly maximums = new WornMaximums();
 
   constructor(
     private settings: RecoverySettings,
@@ -424,6 +427,7 @@ export class Recovery implements SessionModule {
     this.saidPoisoned = false;
     this.saidHurtsIn = null;
     this.proposed = null;
+    this.maximums.reset();
   }
 
   /**
@@ -498,10 +502,10 @@ export class Recovery implements SessionModule {
     if (!this.enabled || state.phase !== 'in-game') return null;
     if (this.fighting(state) || this.refused.has('rest')) return null;
     const { hp, hpMax, mana, manaMax, resting, meditating } = state.vitals;
-    const idle = this.idleChoice(state, resting ? 'rest' : meditating ? 'med' : null);
+    const idle = this.idleChoice(state, resting ? 'rest' : meditating ? 'med' : this.downAsked());
     if (idle !== undefined) {
       if (idle === null) return null;
-      return idle === 'rest' && this.below(hp, hpMax, 1) ? 'hp' : 'mana';
+      return idle === 'rest' && this.shortOfHealth(state) ? 'hp' : 'mana';
     }
     const wait = this.waitOf(state);
     if (this.needed !== null && hp !== null && hp < this.needed) return 'hp';
@@ -878,15 +882,17 @@ export class Recovery implements SessionModule {
    * 2026-12-15). Health counts with `restBelow` on, mana with `restBelowMana`
    * or meditating on. `med` is sent under either meditate switch, and a `med`
    * already down (the player's) is kept. `heedPoison` false asks what the
-   * choice would be if the poison let the character rest.
+   * choice would be if the poison let the character rest. Full is
+   * `WornMaximums`', so the set worn for the rest never asks for another.
    */
   private idleChoice(
     state: CharacterState,
     down: DownVerb | null,
     heedPoison = true
   ): DownVerb | null | undefined {
+    const { hpMax, manaMax } = this.maximums.read(state);
     if (this.events.idle?.() !== true || this.belowAFloor(state)) return undefined;
-    const { hp, hpMax, mana, manaMax } = state.vitals;
+    const { hp, mana } = state.vitals;
     const { restBelow, restBelowMana, useMeditate, meditateFirst } = this.config;
     const restable = !this.refused.has('rest') && !(heedPoison && this.restIsPoisoned(state));
     const switchedOn = useMeditate || meditateFirst || down === 'med';
@@ -900,6 +906,20 @@ export class Recovery implements SessionModule {
       down
     );
     return verb === 'rest' && !restable ? null : verb;
+  }
+
+  /**
+   * The verb sent and not yet answered. The set going on for it moves both
+   * gaps, and a choice made again there would put on the other set.
+   */
+  private downAsked(): DownVerb | null {
+    const asked = this.restInFlight ? this.proposed?.command : undefined;
+    return asked === 'rest' || asked === 'med' ? asked : null;
+  }
+
+  /** Whether health is what an idle `rest` is for, read as `idleChoice` reads it. */
+  private shortOfHealth(state: CharacterState): boolean {
+    return this.below(state.vitals.hp, this.maximums.read(state).hpMax, 1);
   }
 
   /** Under a figure that starts a stretch: `restBelow`, `restBelowMana`, a walk's or a monster's wait. */
@@ -924,7 +944,7 @@ export class Recovery implements SessionModule {
 
   /** The idle rest's ask; a rest for health lets the regeneration spell go first. */
   private proposeIdle(verb: DownVerb, state: CharacterState): void {
-    const forHealth = verb === 'rest' && this.below(state.vitals.hp, state.vitals.hpMax, 1);
+    const forHealth = verb === 'rest' && this.shortOfHealth(state);
     if (forHealth && !state.vitals.meditating) {
       if (this.midChunk()) return;
       this.events.beforeRest?.(state, this.ceiling());

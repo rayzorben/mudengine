@@ -17,6 +17,7 @@ import type { MobRule } from '../../../shared/mobRules';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { MEDITATE_ABILITY } from '../../../shared/abilities';
 import type { DecisionKind } from '../../../shared/decisionSettings';
+import { wireItem } from '../../../shared/entities';
 
 const automation: AutomationConfig = {
   ...DEFAULT_CONFIG.automation,
@@ -1733,6 +1734,97 @@ describe('standing still, the bigger gap is rested for', () => {
     );
     drain();
     expect(sent).toEqual(['med']);
+  });
+
+  /*
+   * Cretin on OCI, 2026-12-24 UTC: the mana set raised 435/435 to 435/460, and
+   * taking it off made it 435/435 again: over 1,800 `wear`s in 45 s.
+   */
+  describe('with a set that raises a maximum', () => {
+    const cretin = health({ restBelow: 0.65, restBelowMana: 0.4, useMeditate: true });
+    const wearing = (...names: string[]): CharacterState['inventory'] => ({
+      ...structuredClone(EMPTY_CHARACTER.inventory),
+      listedAt: 1_000,
+      items: names.map((name) => ({ ...wireItem(name), equipped: true }))
+    });
+    const own = wearing('Crest of Arlysia');
+    const forMana = wearing('rainbow stone');
+    const at = (
+      inventory: CharacterState['inventory'],
+      vitals: Partial<CharacterState['vitals']>
+    ): CharacterState =>
+      state({ hp: 356, hpMax: 356, abilities: meditator, inventory, ...vitals } as never);
+
+    it('is not short of the mana the set added', () => {
+      const recovery = idleMake(cretin);
+      expect(recovery.restFor(at(own, { mana: 435, manaMax: 435 }))).toBeNull();
+      // The `wear` line comes first, then the statline with the new maximum.
+      expect(recovery.restFor(at(forMana, { mana: 435, manaMax: 435 }))).toBeNull();
+      expect(recovery.restFor(at(forMana, { mana: 435, manaMax: 460 }))).toBeNull();
+      expect(recovery.restFor(at(own, { mana: 435, manaMax: 435 }))).toBeNull();
+    });
+
+    it('counts the first change of gear after a login', () => {
+      const recovery = idleMake(cretin);
+      // The statline is read before the first `i`, so nothing is known to be worn.
+      const unlisted = { ...own, items: [], listedAt: null };
+      expect(recovery.restFor(at(unlisted, { mana: 435, manaMax: 435 }))).toBeNull();
+      expect(recovery.restFor(at(own, { mana: 435, manaMax: 435 }))).toBeNull();
+      expect(recovery.restFor(at(forMana, { mana: 435, manaMax: 460 }))).toBeNull();
+    });
+
+    it('still meditates back what was spent, in either set', () => {
+      const recovery = idleMake(cretin);
+      expect(recovery.restFor(at(own, { mana: 431, manaMax: 435 }))).toBe('mana');
+      expect(recovery.restFor(at(forMana, { mana: 431, manaMax: 460 }))).toBe('mana');
+      expect(recovery.restFor(at(forMana, { mana: 456, manaMax: 460 }))).toBeNull();
+      expect(recovery.restFor(at(forMana, { mana: 420, manaMax: 460 }))).toBe('mana');
+      expect(recovery.restFor(at(own, { mana: 420, manaMax: 435 }))).toBe('mana');
+    });
+
+    it('meditates for a maximum that rose with the same gear on', () => {
+      const recovery = idleMake(cretin);
+      expect(recovery.restFor(at(own, { mana: 423, manaMax: 423 }))).toBeNull();
+      expect(recovery.restFor(at(own, { mana: 423, manaMax: 429 }))).toBe('mana');
+    });
+
+    it('keeps the health a set does not fill to be rested for', () => {
+      const recovery = idleMake(cretin);
+      const forHealth = wearing('trollskin belt');
+      expect(recovery.restFor(at(own, { hp: 347, mana: 435, manaMax: 435 }))).toBe('hp');
+      // Health rises with its maximum, and the mana this set takes off comes back empty.
+      const on = { hp: 357, hpMax: 366, mana: 415, manaMax: 415 };
+      expect(recovery.restFor(at(forHealth, on))).toBe('hp');
+      expect(recovery.restFor(at(forHealth, { ...on, hp: 366 }))).toBeNull();
+      expect(recovery.restFor(at(own, { mana: 415, manaMax: 435 }))).toBeNull();
+    });
+
+    it('rests for what a fight took while the set came off', () => {
+      // Nothing is read during the fight, so its damage and the fall come in one step.
+      const recovery = idleMake(cretin);
+      const forHealth = wearing('trollskin belt');
+      const full = { mana: 435, manaMax: 435 };
+      expect(recovery.restFor(at(forHealth, { hp: 366, hpMax: 366, ...full }))).toBeNull();
+      expect(recovery.restFor(at(own, { hp: 260, ...full }))).toBe('hp');
+      const drained = idleMake(cretin);
+      expect(drained.restFor(at(own, full))).toBeNull();
+      expect(drained.restFor(at(forMana, { mana: 435, manaMax: 460 }))).toBeNull();
+      expect(drained.restFor(at(own, { mana: 200, manaMax: 435 }))).toBe('mana');
+    });
+
+    it('keeps the verb it asked for while the set goes on', () => {
+      const recovery = idleMake(cretin);
+      const before = at(own, { hp: 347, mana: 425, manaMax: 435 });
+      expect(recovery.restFor(before)).toBe('hp');
+      recovery.onCharacter(before);
+      drain();
+      expect(sent).toEqual(['rest']);
+      // Health's gap is now the smaller share, and the `rest` has no answer yet.
+      const during = at(own, { hp: 349, mana: 425, manaMax: 435 });
+      expect(recovery.restFor(during)).toBe('hp');
+      // Positive control: with nothing asked, the same figures meditate.
+      expect(idleMake(cretin).restFor(during)).toBe('mana');
+    });
   });
 
   it('leaves a character under a floor to the floor rules', () => {
