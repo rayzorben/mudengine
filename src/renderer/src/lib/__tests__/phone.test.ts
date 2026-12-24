@@ -85,6 +85,20 @@ describe('runsOf', () => {
     expect(runsOf('\x1b[79D\x1b[Kready')).toEqual([{ text: 'ready', tone: null, bold: false }]);
     expect(runsOf('')).toEqual([]);
   });
+
+  // Yang's mudcap on MajorMUD, 2026-12-24.
+  it('hides the random letter MajorMUD writes over in each exit word', () => {
+    expect(runsOf('\x1b[0;32mObvious exits: nU\borth, sN\bouth')).toEqual([
+      { text: 'Obvious exits: north, south', tone: 'green', bold: false }
+    ]);
+  });
+
+  it('gives a letter written over the colour of the one that replaced it', () => {
+    expect(runsOf('\x1b[32msN\x1b[1;31m\bouth')).toEqual([
+      { text: 's', tone: 'green', bold: false },
+      { text: 'outh', tone: 'red', bold: true }
+    ]);
+  });
 });
 
 describe('foldStatlines', () => {

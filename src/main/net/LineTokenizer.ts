@@ -24,6 +24,7 @@
  * what the terminal sees.
  */
 import { PROMPT_REPAINT } from './stream-quirks';
+import { overtype } from '../../shared/overtype';
 import type { LineTerminator } from '../../shared/types';
 import { tuning } from '../app/tuning';
 
@@ -159,25 +160,10 @@ export function stripAnsi(text: string): string {
  * exits capture stops dead at the control byte, so every room on such a realm
  * printed one exit named `ng`, drawn as `NG` on the Room card, and the walk
  * lost track of where it was. Seen on bearfather's wire and in capture 031.
- *
- * Modelled as a cursor rather than as "delete the character before", because
- * a trailing backspace parks the cursor on a character it never erases:
- * `(C)ontinue?\b` still ends in its question mark.
  */
 export function resolveBackspaces(text: string): string {
   if (!text.includes('\b')) return text;
-  const out: string[] = [];
-  let at = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i]!;
-    if (char === '\b') {
-      if (at > 0) at -= 1;
-      continue;
-    }
-    out[at] = char;
-    at += 1;
-  }
-  return out.join('');
+  return overtype(text.split(''), (char) => char).join('');
 }
 
 /**

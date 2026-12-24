@@ -7,6 +7,7 @@
 import type { AutomationSwitch } from '@shared/automationSwitches';
 import type { BlockType } from '@shared/blocks';
 import type { Vitals } from '@shared/character';
+import { overtype } from '@shared/overtype';
 import { parseRemoteReply, sheetFields } from '@shared/remotes';
 import { dialWaits, type ConnectionPhase, type LineTerminator } from '@shared/types';
 import { t } from './i18n';
@@ -262,6 +263,8 @@ const ESCAPE = /\x1b\[([0-9;]*)m/g;
  * A line cut at each colour change. Only the sixteen colours and bold are
  * kept: a MUD sends nothing else, and a code this does not know leaves the
  * run as it was rather than guessing. Other escape sequences are dropped.
+ * Backspaces are replayed, since MajorMUD hides a random letter in each exit
+ * word behind one (`sN\bouth`).
  */
 export function runsOf(line: string): Run[] {
   const runs: Run[] = [];
@@ -290,7 +293,19 @@ export function runsOf(line: string): Run[] {
     }
   }
   push(line.length);
-  return runs;
+  return line.includes('\b') ? overtyped(runs) : runs;
+}
+
+/** The runs with their backspaces replayed: what is written over takes the new letter's colour. */
+function overtyped(runs: readonly Run[]): Run[] {
+  const letters = runs.flatMap((run) => run.text.split('').map((text) => ({ ...run, text })));
+  const out: Run[] = [];
+  for (const letter of overtype(letters, (one) => one.text)) {
+    const last = out[out.length - 1];
+    if (last?.tone === letter.tone && last.bold === letter.bold) last.text += letter.text;
+    else out.push({ ...letter });
+  }
+  return out;
 }
 
 /**
