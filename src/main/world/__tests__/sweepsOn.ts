@@ -33,14 +33,18 @@ import { WorldGraph } from '../WorldGraph';
  * a sweep does not walk, so with no traveller the sweep from 12/2031 on gmud
  * reaches 270 rooms where it reached 285, and from 12/2056 on pmud 80 where
  * it reached 119; no other sampled sweep moved.
+ * A room's own spell that wounds, or a landing a carried item stops, is no way
+ * (`spellWays`, 2026-12-24): 18 of gmud's 840 sweeps and 33 of pmud's 864
+ * reach fewer rooms, around the ice cavern, the White Forest, Crystal Lake and
+ * the desert's drop into the Limestone Caverns, and none reaches one more.
  */
 const MEASURED = {
   gmud: {
-    within: '7f43cf41d811ffd3',
+    within: '50385021e9898024',
     rows: { asked: 1638, resolved: 388, digest: '6d468d89b3de62ce' }
   },
   pmud: {
-    within: '0482c77f969f33ee',
+    within: '09b0fb6cc0a298e0',
     rows: { asked: 1832, resolved: 451, digest: '7d908ffaeb9b678a' }
   }
 } as const;

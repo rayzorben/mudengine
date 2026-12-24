@@ -15,8 +15,10 @@ import {
   type Requirement,
   type RoomCommand,
   type RoomId,
-  type WorldRoom
+  type WorldRoom,
+  type WorldSpell
 } from '../../../shared/world';
+import { hurts } from './stoppers';
 
 export interface CommandWay {
   to: RoomId;
@@ -25,6 +27,11 @@ export interface CommandWay {
 
 /** What saying a command casts on the way to a room: a passage, a one-off hit (`WorldGraph.castWay`). */
 export type CastWay = Pick<Requirement, 'corridor' | 'hit'>;
+
+/** The realm's spells, for what a room's own does. */
+interface SpellRealm {
+  spellById(id: number): Pick<WorldSpell, 'hazard'> | null;
+}
 
 export function commandWays(command: RoomCommand, cast: (to: RoomId) => CastWay): CommandWay[] {
   const phrase = command.say[0]?.trim();
@@ -66,11 +73,18 @@ export function commandWays(command: RoomCommand, cast: (to: RoomId) => CastWay)
  * A room's own spell as the ways it opens (format 77): one portal per landing
  * or draw, waited out where the character stands (`room-spell`) for the
  * ticks it is expected to take, behind its line's gates. A way slower than
- * `world.spellWayTicks` is a hazard nobody waits for, and opens nothing.
+ * `world.spellWayTicks` is a hazard nobody waits for, and opens nothing. Nor
+ * does a spell that wounds, or a landing an item in the pack stops: the ice
+ * cavern's drop (spell 1144) takes 55 from whoever has no rope and grapple,
+ * and Rayzor, carrying one, stood waiting for a fall that never came
+ * (2026-12-24). Read off the whole spell, so the White Forest (1079), which
+ * burns the good and only moves the neutral, opens none either.
  */
-export function spellWays(room: WorldRoom): CommandWay[] {
+export function spellWays(room: WorldRoom, realm: SpellRealm): CommandWay[] {
   const ways = room.spellWays;
   if (ways === undefined || room.spell === undefined) return [];
+  const hazard = realm.spellById(room.spell)?.hazard;
+  if (hazard !== undefined && hurts(hazard)) return [];
   const here = roomId(room.map, room.room);
   const most = tuning().world.spellWayTicks;
   const way = (
@@ -79,7 +93,7 @@ export function spellWays(room: WorldRoom): CommandWay[] {
     drawn?: CommandDraw['landing']
   ): CommandWay[] => {
     const ticks = Math.ceil(1 / (landing.draw ?? landing.chance));
-    if (ticks > most) return [];
+    if (ticks > most || landing.gates?.some((gate) => gate.kind === 'lack') === true) return [];
     const requirement: Requirement = {
       kind: 'room-spell',
       raw: `Spell: ${room.spell}`,
@@ -100,10 +114,11 @@ export function spellWays(room: WorldRoom): CommandWay[] {
 /** Every way a room's commands and its own spell open (`WorldGraph.linkPortals`). */
 export function roomWays(
   room: WorldRoom,
+  realm: SpellRealm,
   cast: (command: RoomCommand, to: RoomId) => CastWay
 ): CommandWay[] {
   return [
     ...(room.commands ?? []).flatMap((command) => commandWays(command, (to) => cast(command, to))),
-    ...spellWays(room)
+    ...spellWays(room, realm)
   ];
 }

@@ -315,6 +315,46 @@ describe.skipIf(graph === null)(
       expect(mystic.blocked).toBe(true);
     });
 
+    // Mutant: a spell that wounds kept as a way: the fall takes 35, and only a level gates it.
+    it('opens no way by the fall in the sandstone cavern', () => {
+      // Control: the file states the fall, and its spell wounds.
+      expect(graph!.byId('12/2546')?.spellWays?.draws).toHaveLength(1);
+      expect(graph!.spellById(5788)?.hazard?.damage).toBeGreaterThan(0);
+      const ways = graph!.portalsFrom('12/2546').map((way) => way.requirement.kind);
+      expect(ways).not.toContain('room-spell');
+    });
+
+    // Mutant: the drop kept as a way, so the most direct way waits at 10/276 to fall.
+    it('walks down the ice cavern, rope or no rope, and never waits for its drop', () => {
+      const rope = graph!.itemIdNamed('rope and grapple')!;
+      // Control: the file still states the drop, and its spell wounds.
+      expect(graph!.byId('10/276')?.spellWays?.landings?.[0]?.to).toBe('10/287');
+      expect(graph!.spellById(1144)?.hazard?.damage).toBeGreaterThan(0);
+      for (const keys of [[rope], []]) {
+        const walker = { level: 60, packKnown: true, keys };
+        for (const options of [{}, { fewest: 1000 }]) {
+          const down = graph!.route('10/276', '10/287', walker, options);
+          expect(down.steps.map((step) => step.command)).toEqual(Array(11).fill('d'));
+        }
+      }
+    });
+
+    // Mutant: a landing an item in the pack stops kept, so a raft's carrier waits on the lake.
+    it('opens no way by a landing something carried stops', () => {
+      const stops = (gate: { kind: string }): boolean => gate.kind === 'lack';
+      const lake = [...graph!.everyRoom()].filter((room) => room.spell === 1076);
+      // Control: the lake's spell wounds nobody, and the file states landings a raft stops.
+      expect(graph!.spellById(1076)?.hazard?.damage).toBeUndefined();
+      expect(
+        lake.some((room) => room.spellWays?.landings?.some((way) => way.gates?.some(stops)))
+      ).toBe(true);
+      const ways = lake
+        .flatMap((room) => graph!.portalsFrom(`${room.map}/${room.room}`))
+        .filter((way) => way.requirement.kind === 'room-spell');
+      expect(ways.length).toBeGreaterThan(0);
+      expect(ways.filter((way) => way.requirement.gates?.some(stops))).toEqual([]);
+    });
+
     // Mutant: the river's sweep kept as a way, 143 ticks a try.
     it('opens no way out of a river room whose sweep is a hazard', () => {
       expect(graph!.byId('17/1072')).toBeDefined();

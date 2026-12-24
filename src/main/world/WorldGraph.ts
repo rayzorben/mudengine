@@ -1515,7 +1515,7 @@ export class WorldGraph {
 
   private linkPortals(): void {
     for (const [id, room] of this.rooms) {
-      for (const way of roomWays(room, (command, to) => this.castWay(command, to))) {
+      for (const way of roomWays(room, this, (command, to) => this.castWay(command, to))) {
         const destination = this.rooms.get(way.to);
         // A teleport out of the dataset is a hole in the data, not a route.
         if (!destination) continue;
