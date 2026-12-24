@@ -20,7 +20,7 @@ import type { TalkPage } from './talkLog';
 import type { MapAsk, MapPiece } from './mapPiece';
 import type { GameMapAsk, GameMapWindow } from './gameMap';
 import type { HudThreshold } from './gameViewConfig';
-import type { RoutePage, RoutePages, WalkPages } from './routeLegs';
+import type { RoutePage, RoutePages, RouteSheet, WalkPages } from './routeLegs';
 import type { Discovery } from './memory';
 import type { Find } from './finds';
 import type { Shelf } from './shops';
@@ -840,6 +840,8 @@ export const Invoke = {
    * for no alternatives.
    */
   routeBetween: 'world:route-between',
+  /** The way the route panel shows, drawn whole on one sheet (`wholeSheet`). Read, never walked. */
+  routeSheet: 'world:route-sheet',
   /**
    * The route this character is walking, paged as the preview is from the
    * room it stands in. The Map card's pager while walking. Empty legs when
@@ -1622,6 +1624,8 @@ export interface IpcApi {
    * pages the Map card shows it in. See `Invoke.routeBetween`.
    */
   routeBetween(session: SessionId, from: RoomId, to: RoomId): Promise<RoutePages>;
+  /** A planned way drawn whole, start to end; null where there is nothing to draw. */
+  routeSheet(session: SessionId, route: Route): Promise<RouteSheet | null>;
   /** The walk under way, in the preview's pages. See `Invoke.walkPages`. */
   walkPages(session: SessionId): Promise<WalkPages>;
   /**

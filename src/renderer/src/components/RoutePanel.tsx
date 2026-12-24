@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
 import MapView from './MapView';
+import RouteMap from './RouteMap';
 import ClearField from './ClearField';
 import PlanFights from './PlanFights';
 import FareAsk from './FareAsk';
@@ -38,12 +39,12 @@ import { percent } from '../lib/outlook';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { useListNavigation } from '../hooks/useListNavigation';
 import { useRoomSearch } from '../hooks/useRoomSearch';
+import { useRouteSheet, type LoadRouteSheet } from '../hooks/useRouteSheet';
 import RoomMatches from './RoomMatches';
 import { corridorTitle } from '../lib/corridor';
 import { healthShareWords } from '../lib/healthShare';
 import { t } from '../lib/i18n';
-import { type MapLoader } from '@shared/map';
-import { wayIn } from '@shared/routeLegs';
+import type { MapAway, MapLoader } from '@shared/map';
 import { pathOf } from '@shared/walk';
 import { errorMessage } from '@shared/values';
 import { CLIENT_KEYS } from '@shared/keys';
@@ -157,6 +158,8 @@ export interface RoutePanelProps {
    * the fetch belongs to `MapView` and not to this panel.
    */
   onLoadMap: MapLoader;
+  /** The way on screen drawn whole, for the map's pages. */
+  onLoadSheet: LoadRouteSheet;
   /** What every map draws on its rooms (`useRoomMarks`). */
   rooms: RoomMarks;
   /**
@@ -221,6 +224,7 @@ export default function RoutePanel({
   destination = null,
   search = null,
   onLoadMap,
+  onLoadSheet,
   rooms,
   onPeek,
   onPeekEnd,
@@ -603,26 +607,32 @@ export default function RoutePanel({
     [target]
   );
   /*
-   * The whole way shown is drawn as the trail, wherever the map has its
-   * corridors, and the way in is fitted, the end kept, so the picture holds
-   * the way in as well as the room it ends in. A way in of one room (it
-   * arrives by a way up or down, a portal or a typed exit) is not fitted, or
-   * a one-room fit would zoom right in. With *Stop before entering* on, the
-   * trail and the fit end where the walk does, a room short, as `walk()` trims it.
+   * The way the map draws, whole and in pages (`RouteMap`). With *Stop before
+   * entering* on it ends where the walk does, a room short, as `walk()` trims it.
    */
   const walked = useMemo(
     () =>
       // A refusal has no steps; the way a gate keeps the character off is drawn, though never walked.
-      shown === null || shown.steps.length === 0 || centre === null
-        ? null
-        : { way: stopping ? stoppedBefore(shown) : shown, from: shown.steps[0]?.from ?? centre },
-    [shown, stopping, centre]
+      shown === null || shown.steps.length === 0 ? null : stopping ? stoppedBefore(shown) : shown,
+    [shown, stopping]
   );
-  const trail = useMemo(() => (walked === null ? null : pathOf(walked.way.steps)), [walked]);
-  const fit = useMemo(() => {
-    const way = walked === null ? null : wayIn(walked.way, walked.from);
-    return way !== null && way.length > 1 ? new Set(way) : null;
-  }, [walked]);
+  const { key: sheetKey, sheet } = useRouteSheet(onLoadSheet, open ? walked : null);
+  /* The room looked at up or down some stairs, until the way changes or the reader goes back. */
+  const [looked, setLooked] = useState<{ way: string; at: RoomId } | null>(null);
+  const lookedAt = looked !== null && looked.way === sheetKey ? looked.at : null;
+  const look = useCallback(
+    (away: MapAway): void => setLooked({ way: sheetKey, at: away.to }),
+    [sheetKey]
+  );
+  const trail = useMemo(() => (walked === null ? null : pathOf(walked.steps)), [walked]);
+  /* The map over the whole panel, while the way is drawn, until it is put back or the panel closes. */
+  const [enlarged, setEnlarged] = useState(false);
+  const fullMap = enlarged && walked !== null && sheet != null;
+  useEffect(() => {
+    if (!open) setEnlarged(false);
+  }, [open]);
+  // A look is this way's and this opening's: neither another way nor a reopening brings it back.
+  useEffect(() => setLooked(null), [open, sheetKey]);
   /* One element for as long as the reason holds, so the view's memo holds too. */
   const empty = useMemo(() => <div className="empty">{t('cards.map.emptyNoWorldData')}</div>, []);
 
@@ -660,7 +670,8 @@ export default function RoutePanel({
     // panel is showing steps, and the arrows have nothing to point at.
     items: route ? [] : matches,
     onChoose: choose,
-    onCancel: onClose
+    // Escape puts a map drawn over the whole panel back first.
+    onCancel: fullMap ? () => setEnlarged(false) : onClose
   });
 
   const walk = useCallback(
@@ -850,6 +861,7 @@ export default function RoutePanel({
         aria-label={t('cards.route.dialogLabel')}
         aria-modal="true"
         className="surface route-panel"
+        data-full-map={fullMap ? 'true' : undefined}
         data-plan={route !== null && shown !== null}
         onMouseDown={(event) => event.stopPropagation()}
         role="dialog"
@@ -1038,56 +1050,58 @@ export default function RoutePanel({
                 </div>
 
                 {/*
-                 * What the place is like, from its own point of view.
+                 * The whole way, start to end, in pages (`RouteMap`); with no
+                 * way to draw, the map around the destination, where the door
+                 * that stopped a refused route is often on screen.
                  *
-                 * Under the head rather than beside the steps, and drawn for a
-                 * blocked route as well as a walkable one — for a blocked route
-                 * it is often the *answer*, because the door that stopped it is
-                 * drawn on the corridor it is on.
-                 *
-                 * **The same map as the Map card, in every respect**: the same
-                 * window (`MapView`), so the wheel zooms it, the hand pans it
-                 * and the legend under it keys what is drawn; the same quick
-                 * view, so a room pointed at or clicked answers for itself
-                 * beside the picture, with the walk a button on that panel.
-                 *
-                 * Never a chooser: this panel exists so a route is read before
-                 * it is walked, and a click that quietly re-planned to the room
-                 * next door would swap the steps under a `Walk it` button
-                 * somebody is already reaching for — so no `onChoose`, and the
-                 * click settles the panel as it does on the card. A room on the
-                 * plan offers *walk here*, the list's action; a neighbour the
-                 * plan does not pass through offers *plan route*, which re-plans
-                 * in the open, by name.
-                 *
-                 * Drawn as soon as there is a room to centre on. The realm
-                 * having nothing for it says so inside the frame, which is a
-                 * different claim from a picture of a place with no neighbours.
-                 *
-                 * No `you` ring: the loud ring here is the destination's, which
-                 * is what this picture is of. `MapPlan` spends exactly one on a
-                 * map, and a second saying *and here is where you are standing*
-                 * would be two answers to the one question it is asked under
-                 * pressure.
+                 * Never a chooser: a click that re-planned to the room next
+                 * door would swap the steps under a `Walk it` somebody is
+                 * reaching for, so it opens the quick view, as on the Map card.
                  */}
                 {centre !== null && (
                   <div className="route-map">
-                    <MapView
-                      centre={centre}
-                      empty={empty}
-                      fit={fit}
-                      walker={null}
-                      fitKeep="end"
-                      focus="destination"
-                      load={onLoadMap}
-                      name="route"
-                      onPeek={onPeek === null ? undefined : peek}
-                      onPeekEnd={onPeekEnd ?? undefined}
-                      onZoom={setZoom}
-                      rooms={rooms}
-                      {...(trail === null ? {} : { path: trail })}
-                      zoom={zoom}
-                    />
+                    {/* Kept while a room is looked at, so going back is to the page left. */}
+                    {sheet != null && walked !== null && (
+                      <div className="route-map-way" hidden={lookedAt !== null}>
+                        <RouteMap
+                          full={fullMap}
+                          key={sheetKey}
+                          onFull={setEnlarged}
+                          onLook={look}
+                          onPeek={onPeek === null ? undefined : peek}
+                          onPeekEnd={onPeekEnd ?? undefined}
+                          rooms={rooms}
+                          sheet={sheet}
+                          steps={walked.steps}
+                        />
+                      </div>
+                    )}
+                    {(sheet === null || lookedAt !== null) && (
+                      <MapView
+                        centre={lookedAt ?? centre}
+                        empty={empty}
+                        focus={lookedAt === null ? 'destination' : 'centre'}
+                        load={onLoadMap}
+                        name="route"
+                        onPeek={onPeek === null ? undefined : peek}
+                        onPeekEnd={onPeekEnd ?? undefined}
+                        onZoom={setZoom}
+                        rooms={rooms}
+                        walker={null}
+                        {...(trail === null ? {} : { path: trail })}
+                        zoom={zoom}
+                      />
+                    )}
+                    {lookedAt !== null && (
+                      <button
+                        className="chip pick map-back"
+                        onClick={() => setLooked(null)}
+                        onMouseDown={keepFocus}
+                        type="button"
+                      >
+                        {t('cards.route.map.back')}
+                      </button>
+                    )}
                   </div>
                 )}
 

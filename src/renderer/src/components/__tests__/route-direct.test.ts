@@ -54,6 +54,7 @@ describe('the route panel offering the most direct way', () => {
         onCollectThenWalk: () => Promise.resolve(null),
         destination: swamp,
         onLoadMap: () => new Promise(() => undefined),
+        onLoadSheet: () => new Promise(() => undefined),
         finds: [],
         onPeek: null,
         onPeekEnd: null

@@ -100,6 +100,7 @@ const ANSWER_FILLS: { readonly [K in keyof typeof Invoke]: Fill } = {
   routeTo: asSent,
   routeWays: asSent,
   routeBetween: asSent,
+  routeSheet: asSent,
   walkPages: asSent,
   walkPage: asSent,
   walkRoute: asSent,

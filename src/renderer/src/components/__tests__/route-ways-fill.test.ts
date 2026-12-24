@@ -65,6 +65,7 @@ describe('the route panel taking the other ways after the first', () => {
         onCollectThenWalk: () => Promise.resolve(null),
         destination: swamp,
         onLoadMap: () => new Promise(() => undefined),
+        onLoadSheet: () => new Promise(() => undefined),
         finds: [],
         onPeek: null,
         onPeekEnd: null
@@ -195,6 +196,7 @@ describe('the route panel taking the other ways after the first', () => {
             onCollectThenWalk: () => Promise.resolve(null),
             destination,
             onLoadMap: () => new Promise(() => undefined),
+            onLoadSheet: () => new Promise(() => undefined),
             finds: [],
             onPeek: null,
             onPeekEnd: null

@@ -15158,6 +15158,70 @@ button.gear-tile[data-missing='true'] {
   min-height: 120px;
 }
 
+.route-main > .route-map {
+  position: relative;
+}
+
+.route-map-way {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.route-map-way[hidden] {
+  display: none;
+}
+
+/* Back to the route, at the top: the bottom corner is the map's own way back from a look further on. */
+.route-map > .map-back {
+  bottom: auto;
+  top: calc(var(--gap) / 2);
+}
+
+/* The pager has a row of its own here: over the map it covered the room the way starts in. */
+.route-map-way > .map-finder {
+  flex: 0 0 auto;
+  margin-bottom: 4px;
+  position: static;
+}
+
+/* Where the route ends: the one ring of its hue, so it is found with the whole route on screen. */
+.route-map-end {
+  fill: none;
+  pointer-events: none;
+  stroke: var(--ok);
+}
+
+.route-map-whole {
+  align-items: center;
+  display: inline-flex;
+  gap: 4px;
+}
+
+/*
+ * The map over the whole panel, and the panel over most of the window: the
+ * ways and the detail come back with the same press.
+ */
+.route-panel[data-full-map='true'] {
+  height: 94vh;
+  max-height: 94vh;
+  width: 96vw;
+}
+
+.palette-scrim:has(> .route-panel[data-full-map='true']) {
+  padding-top: 3vh;
+}
+
+.route-panel[data-full-map='true'] :is(.route-ways, .route-detail) {
+  display: none;
+}
+
+.route-panel[data-full-map='true'] .route-main > .route-map {
+  flex: 1 1 0;
+  height: auto;
+}
+
 .route-detail {
   display: flex;
   flex: 2 1 0;

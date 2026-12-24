@@ -3611,6 +3611,13 @@ const TUNING_DEFAULTS = {
     mapRoomPixelsSparse: 40,
     mapRoomPixelsDense: 10,
     /**
+     * The fewest pixels a room is drawn at on a page of the route panel's map
+     * before the way goes on to the next page. Lower is more map to a page.
+     */
+    routeMapRoomPixels: 12,
+    /** The radius of the ring round the room the route ends in on that map, in pixels at any zoom. */
+    routeMapEndPixels: 9,
+    /**
      * How much one notch of the wheel zooms a map, as a percentage of the
      * room's size — in towards the reader, out away — about the point under
      * the pointer, between the two ends above. A whole number because a

@@ -57,6 +57,7 @@ describe('the route panel on a way through a portal', () => {
         onCollectThenWalk: () => Promise.resolve(null),
         destination: village,
         onLoadMap: () => new Promise(() => undefined),
+        onLoadSheet: () => new Promise(() => undefined),
         finds: [],
         onPeek: null,
         onPeekEnd: null

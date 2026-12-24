@@ -61,6 +61,7 @@ const QUIET: ReadonlySet<string> = new Set([
   Invoke.routeTo,
   Invoke.routeWays,
   Invoke.routeBetween,
+  Invoke.routeSheet,
   Invoke.walkPages,
   Invoke.walkPage,
   Invoke.previewAreaSearch,

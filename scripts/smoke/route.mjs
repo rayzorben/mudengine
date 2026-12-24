@@ -334,13 +334,9 @@ import {
   );
 
   /*
-   * The picture of where the route ends, under the head.
-   *
-   * A route says how to get there completely and says nothing about what the
-   * place *is* — a dead end off a corridor, or a junction with four ways out.
-   * Asserted on the rooms actually drawn rather than on the frame existing,
-   * because an empty `<svg>` in a bordered box would satisfy the frame and be
-   * exactly the picture that claims a place has no neighbours.
+   * The map of the way, under the head: the whole of it, start to end, in
+   * pages (Ray, 2026-12-23). Asserted on the rooms drawn rather than on the
+   * frame, because an empty `<svg>` would satisfy the frame.
    */
   await waitFor(
     async () => await evaluate(`!!document.querySelector('.route-panel .route-map .map-room')`)
@@ -363,7 +359,7 @@ import {
   );
   check(
     thereMap.frame && thereMap.rooms > 0,
-    'and the panel draws the realm around the destination',
+    'and the panel draws the way on a map',
     JSON.stringify(thereMap)
   );
   check(
@@ -372,18 +368,46 @@ import {
     JSON.stringify(thereMap)
   );
   /*
-   * Centred on where the route ends, not on where the character is standing —
-   * the loud ring is the map's centre, so a label saying "you" here would be
-   * the one deliberately loud element on screen claiming the character is
-   * somewhere it is not.
+   * From the first room to the last: page 1 holds the room the character
+   * stands in, and paging on to the last page brings the ring round the room
+   * the route ends in into view.
    */
+  const wayInView = () =>
+    evaluate(`
+      JSON.stringify((() => {
+        const box = document.querySelector('.route-map .map-view').getBoundingClientRect();
+        const holds = (node) => {
+          if (!node) return false;
+          const at = node.getBoundingClientRect();
+          const x = at.x + at.width / 2, y = at.y + at.height / 2;
+          return x > box.x && x < box.right && y > box.y && y < box.bottom;
+        };
+        const next = document.querySelectorAll('.route-map .map-legs-row > button')[1];
+        return {
+          start: holds(document.querySelector('.route-map .map-room[data-kind="here"]')),
+          end: holds(document.querySelector('.route-map .route-map-end')),
+          more: !!next && !next.disabled
+        };
+      })())
+    `).then(JSON.parse);
+  const firstPage = await wayInView();
   check(
-    typeof thereMap.label === 'string' &&
-      copyRx('cards.map.svgAriaLabelDestination').test(thereMap.label),
-    'from the destination’s own point of view',
-    thereMap.label
+    firstPage.start,
+    'the first page of the way holds the room it starts in',
+    JSON.stringify(firstPage)
   );
-  await capture('smoke-route-map.png', 'the destination’s neighbourhood in the route panel');
+  let lastPage = firstPage;
+  for (let pages = 0; lastPage.more && pages < 60; pages += 1) {
+    await evaluate(`document.querySelectorAll('.route-map .map-legs-row > button')[1].click()`);
+    await painted();
+    lastPage = await wayInView();
+  }
+  check(
+    lastPage.end && !lastPage.more,
+    'and paging on arrives at the room it ends in',
+    JSON.stringify(lastPage)
+  );
+  await capture('smoke-route-map.png', 'the last page of the way in the route panel');
 
   /*
    * Stopping short at a room on the way.
@@ -602,8 +626,7 @@ import {
   /*
    * And the map under the head is the Map card's map, quick view included.
    *
-   * There is one picture and one window (`MapView`) and they are drawn on
-   * every surface; a room that answered for itself on the card and stayed mute
+   * There is one picture, drawn on every surface; a room that answered for itself on the card and stayed mute
    * on the plan was them drifting apart. Clicked, as on the card: a click
    * settles the panel.
    * The action follows the room -- the destination is the last step, so it
@@ -616,11 +639,12 @@ import {
     const clicked = await evaluate(`
       (() => {
         const rooms = [...document.querySelectorAll('.route-map .map-room')];
+        const end = document.querySelector('.route-panel .route-head .chip.off').innerText.trim();
         const room = rooms.find((node) =>
           ${
             which === 'destination'
-              ? `node.getAttribute('data-kind') === 'here'`
-              : `node.getAttribute('data-kind') !== 'here'`
+              ? `node.getAttribute('data-room') === end`
+              : `node.getAttribute('data-room') !== end && node.getAttribute('data-kind') !== 'here'`
           }
         );
         if (room === undefined) return null;

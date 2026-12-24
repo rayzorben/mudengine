@@ -103,6 +103,25 @@ describe('laying out a page of several stretches', () => {
     expect(layout.box.width).toBeGreaterThan(extentOf([join!.x1, join!.x2]));
   });
 
+  it('gives the way as points a step apart, a line carried on not counted twice', () => {
+    const sheet: RouteSheet = {
+      floors: [
+        floor(0, cell('1/1', 0), cell('1/2', 1)),
+        floor(0, cell('1/2', 0), cell('1/3', 1)),
+        floor(-1, cell('1/40', 0))
+      ],
+      stretches: [
+        { floor: 0, rooms: ['1/1', '1/2'], join: null },
+        { floor: 1, rooms: ['1/2', '1/3'], join: { kind: 'onward', step: null } },
+        { floor: 2, rooms: ['1/40'], join: joined('down', '1/3', '1/40', 'd', 'd') }
+      ]
+    };
+    const layout = layoutSheet(sheet, [], 1, true);
+    expect(layout.way.map((point) => point.step)).toEqual([0, 1, 1, 2, 3]);
+    // Drawn flat, a way down tilts no floor.
+    expect(layout.floors.every((placed) => placed.transform.startsWith('translate('))).toBe(true);
+  });
+
   it('moves a floor on past one already where it would land', () => {
     // Up to a wide floor, then down to a second one level with the first:
     // straight under the room it left would put it on the first floor.

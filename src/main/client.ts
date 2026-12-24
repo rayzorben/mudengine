@@ -41,6 +41,7 @@ import { ShippedList } from './config/ShippedList';
 import { NicknameShelf, type RoomNicknames } from './world/RoomNicknames';
 import { handleRoomSearch } from './handlers/roomSearchHandlers';
 import { handleRouteReads } from './handlers/routeReadHandlers';
+import { handleRouteSheet } from './handlers/routeSheetHandlers';
 import {
   asRoomNicknames,
   refusedEntryName,
@@ -2303,11 +2304,7 @@ function registerIpc(): void {
    */
   const drafts = new Map<SessionId, LoopDraftCache>();
 
-  /*
-   * A route in the Map card's pages, cut on the same flat placement every map
-   * draws, so every page draws whole. A sheet's floors are decorated for
-   * their crop only.
-   */
+  /* A route in the Map card's pages, cut on the flat placement every map draws. */
   const pagesFor = (
     session: SessionId,
     world: WorldGraph,
@@ -2338,11 +2335,15 @@ function registerIpc(): void {
     record: (id, text) => recordAction(id, 'route', text)
   });
 
-  /*
-   * The Map card's preview between two rooms the reader named. Needs no
-   * session in the realm, so it answers while disconnected; priced as the
-   * route panel prices, without the alternatives, since nothing walks it.
-   */
+  handleRouteSheet({
+    transport: platform.transport,
+    maps: (id) => {
+      const world = worldFor(id);
+      return world === undefined ? null : pageMapsOf(world, lairLevelOf(id));
+    }
+  });
+
+  /* The Map card's preview between two named rooms: answers offline, priced as the route panel's. */
   handle(
     Invoke.routeBetween,
     (_caller, session: SessionId, from: unknown, to: unknown): RoutePages => {

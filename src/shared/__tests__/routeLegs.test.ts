@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { legsOf, pageSteps, pageWalking, pagesOf, wayIn, type PageMaps } from '../routeLegs';
+import { legsOf, pageSteps, pageWalking, pagesOf, wholeSheet, type PageMaps } from '../routeLegs';
 import { inWindow, NO_EXTENT, type LocalMap, type MapCell } from '../map';
 import type { Route, RouteStep } from '../world';
 import { flatCells } from './flatCells';
@@ -283,20 +283,66 @@ describe('finding the page a walk is on', () => {
   });
 });
 
-describe('the way into a destination', () => {
-  const up = step('1/11', '2/5', { direction: 'u', command: 'u' });
+/* The route panel's map: every room of the way on one sheet, start to end. */
+describe('the whole way on one sheet', () => {
+  /** Rooms 1 to 40 in a row on one floor, and 100 to 102 on another. */
+  const world = (centre: string): LocalMap => {
+    const number = Number(centre.split('/')[1]);
+    const [first, count] = number < 100 ? [1, 40] : [100, 3];
+    return {
+      centre,
+      cells: flatCells(
+        Array.from({ length: count }, (_, offset) => ({
+          id: `1/${first + offset}`,
+          name: `1/${first + offset}`,
+          gx: first + offset - number,
+          gy: 0,
+          exits: ['e', 'w'],
+          vertical: null,
+          shop: false,
+          lair: false
+        }))
+      ),
+      dropped: 0,
+      placed: count,
+      extent: { minX: first - number, maxX: first - number + count - 1, minY: 0, maxY: 0 }
+    };
+  };
+  const down = step('1/30', '1/100', { direction: 'd', command: 'd' });
+  const back = step('1/101', '1/31', { direction: 'u', command: 'u' });
+  const long = [
+    ...Array.from({ length: 29 }, (_, at) => step(`1/${at + 1}`, `1/${at + 2}`)),
+    down,
+    step('1/100', '1/101'),
+    back,
+    step('1/31', '1/32')
+  ];
 
-  it('runs back to the last way up', () => {
-    const way = route([step('1/10', '1/11'), up, step('2/5', '2/6'), step('2/6', '2/7')]);
-    expect(wayIn(way, '1/10')).toEqual(['2/5', '2/6', '2/7']);
+  it('holds the first room, the last and every one between, however long the way', () => {
+    const sheet = wholeSheet(route(long), '1/1', mapsOf(world));
+    expect(sheet?.stretches.flatMap((stretch) => stretch.rooms)).toEqual([
+      '1/1',
+      ...long.map((each) => each.to)
+    ]);
   });
 
-  it('is the destination alone when the way up arrives in it', () => {
-    expect(wayIn(route([step('1/10', '1/11'), up]), '1/10')).toEqual(['2/5']);
+  it('comes back to the floor it left, and places each region once', () => {
+    const placed: string[] = [];
+    const maps = mapsOf(world);
+    const sheet = wholeSheet(route(long), '1/1', {
+      ...maps,
+      placed: (centre) => {
+        placed.push(centre);
+        return maps.placed(centre);
+      }
+    });
+    expect(sheet?.stretches.map((stretch) => stretch.floor)).toEqual([0, 1, 0]);
+    expect(placed).toEqual(['1/1', '1/100']);
   });
 
-  it('is the room stood in alone with no steps, and nothing for a blocked route', () => {
-    expect(wayIn(route([]), '2/7')).toEqual(['2/7']);
-    expect(wayIn(route([step('1/10', '1/11')], true), '1/10')).toBeNull();
+  it('draws the way a gate keeps the character off, and nothing for a refusal', () => {
+    const closed = wholeSheet(route([step('1/1', '1/2')], true), '1/1', mapsOf(world));
+    expect(closed?.stretches.flatMap((stretch) => stretch.rooms)).toEqual(['1/1', '1/2']);
+    expect(wholeSheet(route([], true), '1/1', mapsOf(world))).toBeNull();
   });
 });

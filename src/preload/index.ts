@@ -59,6 +59,7 @@ const api: WireApi = {
   routeTo: (session, map, room) => ipcRenderer.invoke(Invoke.routeTo, session, map, room),
   routeWays: (session, map, room) => ipcRenderer.invoke(Invoke.routeWays, session, map, room),
   routeBetween: (session, from, to) => ipcRenderer.invoke(Invoke.routeBetween, session, from, to),
+  routeSheet: (session, route) => ipcRenderer.invoke(Invoke.routeSheet, session, route),
   walkPages: (session) => ipcRenderer.invoke(Invoke.walkPages, session),
   walkPage: (session, paging, index) => ipcRenderer.invoke(Invoke.walkPage, session, paging, index),
   walkRoute: (session, route, run) => ipcRenderer.invoke(Invoke.walkRoute, session, route, run),

@@ -52,6 +52,7 @@ describe('the route panel while a route is planned', () => {
       onCollectThenWalk: () => Promise.resolve(null),
       destination,
       onLoadMap: () => new Promise(() => undefined),
+      onLoadSheet: () => new Promise(() => undefined),
       finds: [],
       onPeek: null,
       onPeekEnd: null

@@ -477,7 +477,8 @@ export default function App() {
     ask,
     forget,
     routeTo,
-    routeWays
+    routeWays,
+    routeSheet
   } = useShownRealm({ api, session });
   /** The route panel opened on a room pointed at, by a map, a name or a quest step. */
   const { chooseOnMap, chooseRoomNamed, goToRoom } = useRouteOpeners({ api, session, openRouteOn });
@@ -1316,11 +1317,10 @@ export default function App() {
       {/* Find a room, read the way there, walk it; why it is a dialog is in `RoutePanel`. */}
       <RoutePanel
         destination={routeTarget}
-        /* The loud ring on this picture is the destination's, so no `you`: see the panel. */
         rooms={roomMarks}
         onClose={closeRoute}
         onLoadMap={loadMap}
-        /* A room on the plan pointed at opens the map's own panel (`RoutePanelProps.onPeek`). */
+        onLoadSheet={routeSheet}
         onPeek={peekPlanned}
         onPeekEnd={endPeek}
         onRoute={routeTo}

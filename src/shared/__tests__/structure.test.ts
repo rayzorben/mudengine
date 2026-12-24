@@ -162,6 +162,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the route panel's comment, condensed as its second read came (2026-12-11).
   // Held as the rail took the panes for its tab keys, by the rail splitter's comment condensed (2026-12-21).
   // Lowered by the route panel's two comments, said once in `RoutePanel`, as Don't ask again came (issue 29).
+  // Held by the route panel's two comments, said on its props, as the whole way's map came (2026-12-23).
   'src/renderer/src/App.tsx': 1400,
   // Lowered by the sneak before each step, out whole (`walk/Sneak.ts`), and by
   // the move timing, out whole (`walk/StepTimes.ts`, todo 00).
