@@ -185,6 +185,8 @@ describe('every fact the parser produces reaches something', () => {
       'src/main/session/StatScreenHold.ts',
       // A remote telepath the server refused, sent again (2026-12-05).
       'src/main/automation/TelepathResend.ts',
+      // A directed say the realm refused, taken off the sends awaiting a receipt (2026-12-24).
+      'src/main/parse/receipts.ts',
       // The leader's failed bash, helped with (todo 03).
       'src/main/automation/LeaderDoors.ts',
       // A player searching here whom the room did not list.
@@ -238,9 +240,6 @@ describe('every fact the parser produces reaches something', () => {
     // A monster's scripted words, typed so the Talk card does not take them
     // for a yell. The kill or the arrival has its own sentence (2026-12-03).
     'mob-shouts': "a monster's scripted words; the kill or arrival has its own sentence",
-    // A page is the BBS's, between accounts: the Talk card takes it by domain,
-    // and no remote or character in the game can answer one (2026-10-30).
-    'conversation-page': "the BBS's, between accounts; nothing in the game answers it",
     // The attempt, not the outcome. Consuming it would be treating "Attempting
     // to sneak..." as sneaking, which is the bug the stealth model avoids.
     'user-sneak-initiate': 'the attempt, deliberately not the outcome',

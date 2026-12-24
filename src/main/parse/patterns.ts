@@ -2415,6 +2415,8 @@ export const RULES: Rule[] = [
    * (`CommManager.cs`). Bound to its telepath by `Receipts`.
    */
   { type: 'telepath-refused', pattern: /^--- Telepath Not Sent ---/ },
+  // The same for a `>name` say: OmniverseBBS and MajorBBS, OCI's wire (`directed-refused` in `blocks.ts`).
+  { type: 'directed-refused', pattern: /^--- Message Not Sent ---/ },
   /*
    * The command was thrown away before the server even looked at it.
    *

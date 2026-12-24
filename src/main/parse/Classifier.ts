@@ -694,6 +694,7 @@ export class Classifier {
     const echoed = this.pendingEchoes.indexOf(text.trim());
     if (echoed !== -1) {
       this.pendingEchoes.splice(0, echoed + 1);
+      this.receipts.echoed(text);
       return this.build(line, 'command-echo', {}, text, 1);
     }
 

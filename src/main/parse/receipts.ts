@@ -15,11 +15,13 @@ import { tuning } from '../app/tuning';
 interface Addressed {
   sigil: '/' | '>';
   name: string;
-  /** The name as the command spelled it, for `telepath-refused`. */
+  /** The name as the command spelled it, for a refusal. */
   typed: string;
   body: string;
-  /** The whole command as sent, for `refused`. */
+  /** The whole command as sent, for `refused` and `echoed`. */
   command: string;
+  /** Whether the server has echoed it, so has read it. */
+  echoed: boolean;
 }
 
 const ADDRESSED_COMMAND = /^([/>])\s*([A-Za-z][\w'-]*)\s+(\S.*)$/;
@@ -48,9 +50,21 @@ export class Receipts {
       name: address[2]!.toLowerCase(),
       typed: address[2]!,
       body: address[3]!.trim(),
-      command
+      command,
+      echoed: false
     });
     if (this.addressed.length > tuning().parse.maxPendingEchoes) this.addressed.shift();
+  }
+
+  /**
+   * The server echoed `text`, so it has read that send and its answer is next.
+   * A send that is never echoed was swallowed: Martok's `Hit any key to
+   * continue` took Yang's `>Dimebag {ok}` (OCI, 2026-12-24, t=9220510), and
+   * left queued it made the next `>dimeb ...` look like it had a rival.
+   */
+  echoed(text: string): void {
+    const at = this.addressed.findIndex((sent) => !sent.echoed && echoes(text, sent.command));
+    this.addressed = this.addressed.map((sent, i) => (i === at ? { ...sent, echoed: true } : sent));
   }
 
   /**
@@ -79,7 +93,8 @@ export class Receipts {
    * receipt is the client misquoting its own player. So where two sends typed
    * under different names both match (`/br hi` refused as `Please be more
    * specific`, then `/brakkle hi`), the receipt stays unbound and both are
-   * dropped, so no later receipt binds a body one send early.
+   * dropped, so no later receipt binds a body one send early. A send the
+   * server has echoed is taken ahead of any it has not (`waiting`).
    *
    * Deliberately a group of its own (`sent`), never `message`. The player
    * registry's sighting, `Remotes` and the tracker's remote vitals recognise
@@ -88,8 +103,8 @@ export class Receipts {
    * the recipient speaking.
    */
   bind(type: BlockType, groups: Record<string, string | undefined>): void {
-    if (type === 'telepath-refused') {
-      this.bindRefusal(groups);
+    if (type === 'telepath-refused' || type === 'directed-refused') {
+      this.bindRefusal(type === 'telepath-refused' ? '/' : '>', groups);
       return;
     }
     if (
@@ -107,30 +122,38 @@ export class Receipts {
       return;
     }
     const sigil = type === 'conversation-telepath' ? '/' : '>';
-    const matches = (sent: Addressed): boolean =>
-      sent.sigil === sigil && !isPage(sent) && to.startsWith(sent.name);
-    const at = this.addressed.findIndex(matches);
-    if (at < 0) return;
-    const first = this.addressed[at]!;
-    const rival = this.addressed.findIndex((sent) => matches(sent) && sent.name !== first.name);
-    if (rival < 0) groups['sent'] = first.body;
-    const through = rival < 0 ? at : rival;
+    const owners = this.waiting(sigil).filter((sent) => to.startsWith(sent.name));
+    const first = owners[0];
+    if (first === undefined) return;
+    const rival = owners.find((sent) => sent.name !== first.name);
+    if (rival === undefined) groups['sent'] = first.body;
+    const through = this.addressed.indexOf(rival ?? first);
     this.addressed = this.addressed.filter((sent, i) => i > through || sent.sigil !== sigil);
   }
 
   /**
-   * `--- Telepath Not Sent ---`, which names nobody, bound to the oldest
-   * telepath still waiting, since the server answers in order. Left queued,
-   * the refused send took the next `Telepath Sent` receipt and every later
-   * one bound a body one send early (Yang to Rayzor on MajorBBS, 2026-12-06).
+   * `--- Telepath Not Sent ---` or `--- Message Not Sent ---`, which name
+   * nobody, bound to the oldest send on that sigil still waiting, since the
+   * server answers in order. Left queued, the refused send took the next
+   * `Telepath Sent` receipt and every later one bound a body one send early
+   * (Yang to Rayzor on MajorBBS, 2026-12-06).
    */
-  private bindRefusal(groups: Record<string, string | undefined>): void {
-    const at = this.addressed.findIndex((sent) => sent.sigil === '/' && !isPage(sent));
-    if (at < 0) return;
-    const refused = this.addressed[at]!;
+  private bindRefusal(sigil: Addressed['sigil'], groups: Record<string, string | undefined>): void {
+    const refused = this.waiting(sigil)[0];
+    if (refused === undefined) return;
     groups['player'] = refused.typed;
     groups['sent'] = refused.body;
-    this.addressed = this.addressed.filter((_, i) => i !== at);
+    this.addressed = this.addressed.filter((sent) => sent !== refused);
+  }
+
+  /**
+   * The sends on `sigil` the server's next answer can be for, oldest first:
+   * those it has echoed, or all of them where no echo was read.
+   */
+  private waiting(sigil: Addressed['sigil']): Addressed[] {
+    const sends = this.addressed.filter((sent) => sent.sigil === sigil && !isPage(sent));
+    const read = sends.filter((sent) => sent.echoed);
+    return read.length > 0 ? read : sends;
   }
 
   /**

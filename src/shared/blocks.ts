@@ -898,6 +898,13 @@ export type BlockType =
    */
   | 'telepath-refused'
   /**
+   * `--- Message Not Sent ---`: the same refusal for a `>name` say, printed
+   * where the player addressed is no longer in the room (OCI's wire,
+   * `2026-12-24_17-20-08_yang.mudcap.jsonl` t=9897829, the `{ok}` to a leader
+   * who had just teleported). Bound by `Receipts` as `telepath-refused` is.
+   */
+  | 'directed-refused'
+  /**
    * `Please be more specific.  You could have meant any of these:` — a look or
    * a command whose argument reached more than one thing.
    *
@@ -1312,6 +1319,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'sys-refused': 'failure',
   'autocombat-refused': 'failure',
   'telepath-refused': 'failure',
+  'directed-refused': 'failure',
   'target-missing': 'failure',
   'target-ambiguous': 'failure',
   'open-failed': 'failure',

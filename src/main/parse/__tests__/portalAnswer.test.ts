@@ -42,7 +42,9 @@ describe('when a portal’s command is answered', () => {
   it('is the first prompt after a run of echoes, with the next command’s answer on it', () => {
     const run = [alone('sys go sil'), alone('>Rayzor {ok}')];
     expect(heard(...run, PROMPT)).toEqual(go('silent'));
-    expect(heard(...run, ...onPrompt('--- Message Not Sent ---', 'unknown'))).toEqual(go('silent'));
+    expect(heard(...run, ...onPrompt('--- Message Not Sent ---', 'directed-refused'))).toEqual(
+      go('silent')
+    );
   });
 
   it('is not the prompt of a command echoed before it', () => {
