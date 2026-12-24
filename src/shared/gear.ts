@@ -66,17 +66,17 @@ export interface WornSlot {
   /** When it was last seen there. */
   at: number;
   /**
-   * Held since a death, until the item comes back or the play allowance runs
-   * out (todo 82, `gearLocks.ts`). Null is free: the slot learns what is worn.
+   * Held since a death, until the item comes back or the allowance runs out
+   * (todo 82, `gearLocks.ts`). Null is free: the slot learns what is worn.
    */
   locked: GearLock | null;
 }
 
-/** When a slot was held, by the clock and by play time (`playedFor`). */
+/** When a slot was held, and when its allowance began. */
 export interface GearLock {
   at: number;
-  /** `playedFor(tally)` at the death: the allowance counts from here. */
-  played: number;
+  /** The first command the player typed after the death; null while there has been none. */
+  from: number | null;
 }
 
 /**

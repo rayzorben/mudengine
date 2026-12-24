@@ -606,7 +606,7 @@ export interface ProfileDraft {
     recoverGearFloor: number;
     /** The gear back on after `recover corpse`. See `MovementConfig`. */
     reequipOnRecover: boolean;
-    /** Hours of play the saved gear is held after a death. See `MovementConfig`. */
+    /** Hours the saved gear is held, from the first command typed after a death. See `MovementConfig`. */
     gearLockHours: number;
     /** The death pile picked back up. See `MovementConfig`. */
     takeDeathPile: boolean;

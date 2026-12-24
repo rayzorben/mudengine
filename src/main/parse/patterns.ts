@@ -2126,6 +2126,14 @@ export const RULES: Rule[] = [
     pattern: /^The (?<barrier>door|gate|portcullis) is closed!/
   },
   /*
+   * The same refusal in another sentence: `e` at `Obvious exits: closed door
+   * east, west` got `There is a closed door in that direction!` (OCI,
+   * `2026-12-17_19-49-52_yang.log`, 20:20:47). Unread, a run waited out its
+   * eight seconds for a room and Yang was killed in them. Only a door is on
+   * the wire in these words.
+   */
+  { type: 'direction-failed', pattern: /^There is a closed (?<barrier>door) in that direction!/ },
+  /*
    * `You may not go through this exit!` — a gate on alignment or level, not a
    * wall and not a door. It consumes the pending move like the other two, and
    * carries no barrier because nothing the client can send opens it.

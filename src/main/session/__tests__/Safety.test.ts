@@ -636,7 +636,7 @@ describe('hanging up by whether anybody is at the keyboard', () => {
     return {
       ...state,
       // A death at 1000 holds the helm's slot (todo 82).
-      loadout: [{ slot: 'Head', item: 'padded helm', at: 1, locked: { at: 1000, played: 0 } }],
+      loadout: [{ slot: 'Head', item: 'padded helm', at: 1, locked: { at: 1000, from: null } }],
       inventory: { ...state.inventory, listedAt, items: [] }
     };
   };

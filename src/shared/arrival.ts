@@ -71,7 +71,13 @@ export interface ArrivalEstimate {
   seconds: number;
   low: number;
   high: number;
+  /** The stretches still ahead, the first as it stood when the walk came to it. */
   stretches: ArrivalStretch[];
+  /**
+   * What is left of the first stretch. Apart from the list, so a step changes
+   * this and leaves the list as it was, and a tab is not sent the list again.
+   */
+  underWay: ArrivalStretch | null;
 }
 
 /** The figures that are guesses until measured, from `tuning.arrival`. */
@@ -122,7 +128,8 @@ export type ArrivalLeft = Pick<ArrivalEstimate, 'seconds' | 'low' | 'high' | 'st
 export function arrivalLeft(estimate: ArrivalEstimate, now: number): ArrivalLeft {
   const gone = Math.max(0, (now - estimate.madeAt) / 1000);
   const less = (seconds: number): number => Math.max(0, seconds - gone);
-  const [first, ...rest] = estimate.stretches;
+  const [entered, ...rest] = estimate.stretches;
+  const first = estimate.underWay ?? entered;
   return {
     seconds: less(estimate.seconds),
     low: less(estimate.low),
@@ -130,6 +137,42 @@ export function arrivalLeft(estimate: ArrivalEstimate, now: number): ArrivalLeft
     stretches: first === undefined ? [] : [{ ...first, seconds: less(first.seconds) }, ...rest]
   };
 }
+
+/**
+ * The estimate made at `madeAt`, holding `before`'s list where only the first
+ * stretch has moved: the same object, so it reads as unchanged.
+ */
+export function madeAgain(
+  before: ArrivalEstimate | null,
+  made: ArrivalTotals,
+  madeAt: number
+): ArrivalEstimate {
+  const underWay = made.stretches[0] ?? null;
+  const held = before?.stretches ?? [];
+  const same =
+    underWay !== null &&
+    held[0]?.kind === underWay.kind &&
+    held[0].name === underWay.name &&
+    JSON.stringify(held.slice(1)) === JSON.stringify(made.stretches.slice(1));
+  return { ...made, madeAt, stretches: same ? held : made.stretches, underWay };
+}
+
+/**
+ * `held` while `next` is within `share` of `span` from it, else `next`: a
+ * figure that wavers a little at every step is not a new one.
+ */
+export function heldFigure(
+  held: number | null | undefined,
+  next: number,
+  span: number,
+  share: number
+): number {
+  if (held === null || held === undefined) return next;
+  return Math.abs(next - held) <= share * span ? held : next;
+}
+
+/** What the rooms come to, before the estimate is stamped (`madeAgain`). */
+export type ArrivalTotals = Omit<ArrivalEstimate, 'madeAt' | 'underWay'>;
 
 /** One room's share, before rooms are joined into stretches. */
 interface Piece {
@@ -149,7 +192,7 @@ export function estimateArrival(
   rooms: readonly RoomOnTheWay[],
   here: RoomOnTheWay | null,
   figures: ArrivalFigures
-): Omit<ArrivalEstimate, 'madeAt'> {
+): ArrivalTotals {
   const pieces: Piece[] = [];
   let hp = figures.health?.hp ?? null;
   // A corner names no area (`areaWord`): it is the road's either side, so it takes the one before.
@@ -353,7 +396,7 @@ function addMonsters(
   return [...counts].map(([name, count]) => ({ name, count }));
 }
 
-function totalled(pieces: readonly Piece[]): Omit<ArrivalEstimate, 'madeAt'> {
+function totalled(pieces: readonly Piece[]): ArrivalTotals {
   const sum = { seconds: 0, low: 0, high: 0 };
   for (const { stretch, low, high } of pieces) {
     sum.seconds += stretch.seconds;

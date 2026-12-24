@@ -33,6 +33,7 @@ import {
   placedByServer,
   fightHere,
   ledMembers,
+  shutBarrier,
   standingOf,
   type CharacterState,
   type FightSigns
@@ -2229,10 +2230,25 @@ export class Travel implements SessionModule {
    * **Doors and requirements sort, they do not disqualify.** A `closed gate` is
    * one refusal away from being an exit and every rung below is somewhere the
    * character has never been, so a plain exit is preferred within each rung and
-   * a noted one is still taken over nothing. Rung 1 ignores the sort entirely:
+   * a noted one is still taken over nothing. Rung 1 ignores the sort:
    * the character came through that passage, whatever the realm says it wants.
+   *
+   * **An exit the room lists as closed is taken only when no other is left**,
+   * the way back included: opening it costs a command the fight goes on through
+   * (Yang, 2026-12-17: `closed door east, west`, run east, killed at the door;
+   * the user, 2026-12-24).
    */
-  private wayOut(state: CharacterState, tried: ReadonlySet<Direction> = new Set()): WayOut | null {
+  private wayOut(state: CharacterState, tried: ReadonlySet<Direction>): WayOut | null {
+    const shut = state.room.exits.flatMap(({ direction, note }) => {
+      const way = shutBarrier(note) === null ? null : asDirection(direction);
+      return way === null ? [] : [way];
+    });
+    const open = shut.length === 0 ? null : this.wayOutBut(state, new Set([...tried, ...shut]));
+    return open ?? this.wayOutBut(state, tried);
+  }
+
+  /** `wayOut`'s ladder over every exit but the `tried` ones. */
+  private wayOutBut(state: CharacterState, tried: ReadonlySet<Direction>): WayOut | null {
     const here =
       state.room.map !== null && state.room.number !== null
         ? roomId(state.room.map, state.room.number)
@@ -2307,7 +2323,7 @@ export class Travel implements SessionModule {
             ?.byId(here)
             ?.exits.some((exit) => exit.direction === way && exit.requirement?.kind !== 'text') ??
           false;
-        const saidNothing = exits.length === 0 && this.world?.byId(here) === undefined;
+        const saidNothing = state.room.exits.length === 0 && this.world?.byId(here) === undefined;
         if (printed || known || saidNothing) return { direction: way, how: 'retrace' };
       }
     }

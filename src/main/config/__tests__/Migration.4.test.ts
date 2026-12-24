@@ -1982,6 +1982,31 @@ describe('the attack paragraph says a', () => {
   });
 });
 
+/* The death gear's hours start at a typed command (the user, 2026-12-24). */
+describe('the death gear paragraph says when its hours start', () => {
+  it('replaces the play-time paragraph once, and keeps the value', () => {
+    fs.mkdirSync(at.home.globalDir, { recursive: true });
+    const old = [
+      '    # the floor. Play is fighting and walking a route or loop; resting and',
+      '    # standing in a room do not count. 0 never holds the gear.'
+    ].join('\n');
+    fs.writeFileSync(
+      at.home.options,
+      `automation:\n  movement:\n    recoverGear: false\n${old}\n    gearLockHours: 5\n`,
+      'utf8'
+    );
+    migrate(true);
+    const text = fs.readFileSync(at.home.options, 'utf8');
+    expect(text).toContain('The hours start at the first command you type after the death');
+    expect(text).not.toContain('Play is fighting');
+    expect(text).toContain('gearLockHours: 5');
+    expect(notesOf(at.said, 'notices.migration.gearHoursParagraph')).toHaveLength(1);
+    migrate(true);
+    expect(fs.readFileSync(at.home.options, 'utf8')).toBe(text);
+    expect(notesOf(at.said, 'notices.migration.gearHoursParagraph')).toEqual([]);
+  });
+});
+
 /* Todo 87: a search finding a player was filed as a passing spell sentence. */
 describe('aFoundPlayerIsNoEffect', () => {
   const lore = (): Record<string, Record<string, Record<string, unknown>>> =>

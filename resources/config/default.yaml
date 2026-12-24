@@ -1101,12 +1101,12 @@ automation:
     # says what the pack no longer holds.
     reequipOnRecover: true
 
-    # Hours of play a death holds the saved gear for while the corpse is not
+    # Hours a death holds the saved gear for while the corpse is not
     # recovered. Spare gear worn meanwhile is not saved, so Re-equip Gear
     # after recover corpse puts back what the character died in. Each slot comes
     # free when its item is back in your inventory, from the corpse, a shop or
-    # the floor. Play is fighting and walking a route or loop; resting and
-    # standing in a room do not count. 0 never holds the gear.
+    # the floor. The hours start at the first command you type after the death,
+    # so none pass while you are away. 0 never holds the gear.
     gearLockHours: 3
 
     # Pick the death pile back up. On MajorMUD, which keeps no corpse, a death

@@ -1972,7 +1972,12 @@ const TUNING_DEFAULTS = {
     /** A quiet run shorter than this many steps between fights in one area is drawn as part of the fighting. */
     joinSteps: 5,
     /** How many of the walk's last steps its pace is the median of. */
-    paceSteps: 15
+    paceSteps: 15,
+    /**
+     * How far the pace, a monster's timed fight (each of itself) or health (of
+     * its maximum) moves before the stretches ahead are timed with the new figure.
+     */
+    restateShare: 0.05
   },
   /** Running a loop — `LoopRunner`. */
   loop: {

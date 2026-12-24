@@ -1579,6 +1579,11 @@ tuning:
     # How many of the walk's last steps its pace is the median of.
     paceSteps: 15
 
+    # How far the pace, a monster's timed fight (each of itself) or health (of
+    # its maximum) moves before the stretches ahead are timed with the new
+    # figure. A browser tab is sent the stretches again whenever they change.
+    restateShare: 0.05
+
   # Running a loop — `LoopRunner`.
   loop:
     # How many times a lost loop asks the realm where it is before giving up.

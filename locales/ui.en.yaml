@@ -973,6 +973,9 @@ notices:
       "tuning.walk.nudgeSamples" was added to your tuning file next to it.
     attackParagraph: 'A typed "a" now stays as the plain attack. The comment above "attack:" in
       {file} said to type "attack" instead, so it was replaced with the current one.'
+    gearHoursParagraph: 'Hold Death Gear now counts its hours from the first command you type after
+      a death, not from time fighting and walking. The comment above "gearLockHours:" in {file} was
+      replaced with the current one.'
     actionsFamilied: Actions on a carried item are now a set of separate controls. {file} had a
       rewrite using "{old}", which no longer draws anything, so it now uses
       "{new}". "{action.drop}" adds a drop control next to it.
@@ -7366,7 +7369,7 @@ settings:
     reequipOnRecoverHint: When recover corpse puts your gear back in your inventory, it presses
       Re-equip Gear for you and says what did not come back.
     gearLockHoursLabel: Hold Death Gear
-    gearLockHoursHint: For this many hours after a death, Re-equip Gear puts back what you died in, each slot until its item is back in your inventory.
+    gearLockHoursHint: Re-equip Gear puts back what you died in for this many hours after your first command since the death, each slot until its item is back in your inventory.
     takeDeathPile: Pick Up Death Pile
     takeDeathPileHint: Back where you died, takes what you died with off the floor, there and in the rooms near it, and says what is still missing.
     collectKeys: Pick Up Needed Keys
@@ -9711,11 +9714,15 @@ automation:
     reason: putting the gear from the corpse back on
     dressing: Putting your gear back on.
   gearLocks:
+    waiting: 'Keeping the gear you died in for {slots}: anything else worn there before the corpse is
+      recovered is not saved. Each slot frees when its item is back in your inventory, or {hours}
+      hours after the next command you type.'
+    started: 'The {hours} hours the gear you died in is kept for start now, for {slots}.'
     held: 'Keeping the gear you died in for {slots}: anything else worn there before the corpse is
-      recovered is not saved. Each slot frees when its item is back in your inventory, or after
-      {minutes} more minutes of fighting and walking.'
-    released: 'The hours of play ran out before the corpse was recovered: what you wear in {slots}
-      is saved again.'
+      recovered is not saved. Each slot frees when its item is back in your inventory, or in
+      {minutes} minutes.'
+    released: 'The hours ran out before the corpse was recovered: what you wear in {slots} is saved
+      again.'
   deathPile:
     reasonTaking: picking up {item} from the death pile
     taking: 'Taking from the death pile: {items}.'

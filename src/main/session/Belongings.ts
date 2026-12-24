@@ -635,7 +635,7 @@ export class Belongings
 
   private adopt(file: BelongingsFile): void {
     this.banks = file.banks;
-    this.loadout = (file.loadout ?? []).map((worn) => ({ ...worn, locked: worn.locked ?? null }));
+    this.loadout = (file.loadout ?? []).map(asWornSlot);
     this.stash = file.stash ?? [];
     this.corpses = file.corpses ?? [];
     this.deathPiles = file.deathPiles ?? [];
@@ -801,7 +801,8 @@ function sameLoadout(a: Loadout, b: Loadout): boolean {
       other !== undefined &&
       worn.slot.toLowerCase() === other.slot.toLowerCase() &&
       sameItem(worn.item, other.item) &&
-      worn.locked?.at === other.locked?.at
+      worn.locked?.at === other.locked?.at &&
+      worn.locked?.from === other.locked?.from
     );
   });
 }
@@ -1119,8 +1120,17 @@ function isDurationRecord(value: unknown): value is Record<string, number> {
   return Object.values(value).every((seconds) => typeof seconds === 'number' && seconds > 0);
 }
 
+/** A lock as the record holds it: `from` absent where it was counted in play time (before 2026-12-24). */
+type KeptLock = Pick<GearLock, 'at'> & Partial<GearLock>;
+
 /** A loadout entry as the record holds it: `locked` absent before todo 82. */
-type KeptSlot = Omit<WornSlot, 'locked'> & { locked?: GearLock | null };
+type KeptSlot = Omit<WornSlot, 'locked'> & { locked?: KeptLock | null };
+
+/** The entry as the state holds it. A lock counted in play time waits for the player's next command. */
+function asWornSlot({ slot, item, at, locked }: KeptSlot): WornSlot {
+  const lock = locked ? { at: locked.at, from: locked.from ?? null } : null;
+  return { slot, item, at, locked: lock };
+}
 
 function isKeptSlot(value: unknown): value is KeptSlot {
   if (typeof value !== 'object' || value === null) return false;
@@ -1132,14 +1142,14 @@ function isKeptSlot(value: unknown): value is KeptSlot {
     worn.item.length > 0 &&
     typeof worn.at === 'number' &&
     Number.isFinite(worn.at) &&
-    (worn.locked === undefined || worn.locked === null || isGearLock(worn.locked))
+    (worn.locked === undefined || worn.locked === null || isKeptLock(worn.locked))
   );
 }
 
-function isGearLock(value: unknown): value is GearLock {
+function isKeptLock(value: unknown): value is KeptLock {
   if (typeof value !== 'object' || value === null) return false;
   const lock = value as Partial<GearLock>;
-  return Number.isFinite(lock.at) && Number.isFinite(lock.played);
+  return Number.isFinite(lock.at) && (lock.from == null || Number.isFinite(lock.from));
 }
 
 function isBankBalance(value: unknown): value is BankBalance {

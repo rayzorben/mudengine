@@ -132,6 +132,9 @@ describe('conversation, movement, items', () => {
     expectType('There is no exit in that direction!', 'direction-failed');
     expect(expectType('The door is closed!', 'direction-failed')['barrier']).toBe('door');
     expect(expectType('The gate is closed!', 'direction-failed')['barrier']).toBe('gate');
+    // Yang's run east, OCI 2026-12-17 20:20:47.
+    const shut = expectType('There is a closed door in that direction!', 'direction-failed');
+    expect(shut['barrier']).toBe('door');
     // `l n` at a shut door (Door.cs:98): a look's refusal, not the move's.
     expectType('The door is closed in that direction!', 'peek-failed');
     // A refused *look* is not a refused move: the walker acts on the other one.

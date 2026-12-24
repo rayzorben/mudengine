@@ -288,6 +288,25 @@ describe('what this character had on', () => {
     expect(new Belongings({ file, realm: REALM }).recallLoadout()).toEqual([helm]);
   });
 
+  /* A lock counted in play time waited 39 days once the play clock was reset (Festus, 2026-12-24). */
+  it('keeps when a lock started, and reads one counted in play time as waiting for a command', () => {
+    const lock = (locked: object): unknown => ({
+      version: 1,
+      realm: REALM,
+      banks: [],
+      loadout: [{ ...helm, locked }]
+    });
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(lock({ at: 5, played: 3_794_400_000 })), 'utf8');
+    const book = new Belongings({ file, realm: REALM });
+    expect(book.recallLoadout()).toEqual([{ ...helm, locked: { at: 5, from: null } }]);
+
+    const started = { ...helm, locked: { at: 5, from: 9 } };
+    book.rememberLoadout([started]);
+    book.close();
+    expect(new Belongings({ file, realm: REALM }).recallLoadout()).toEqual([started]);
+  });
+
   /* One file, both facts: they are the same kind of thing about the same
      character and there is no reason for two. */
   it('shares one file with the balances', () => {

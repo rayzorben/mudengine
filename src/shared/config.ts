@@ -1610,7 +1610,7 @@ export interface MovementConfig extends MovementChoices {
    * player. On by default.
    */
   reequipOnRecover: boolean;
-  /** Hours of play (`playedFor`) a death holds the saved gear for, todo 82. 0 never holds. */
+  /** Hours a death holds the saved gear for, from the first command typed after it (todo 82). 0 never holds. */
   gearLockHours: number;
   /**
    * Take what a death left on the floor back off it, in the room died in and

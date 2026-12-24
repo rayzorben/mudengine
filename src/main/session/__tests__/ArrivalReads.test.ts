@@ -4,9 +4,14 @@ import { ArrivalReads, type ArrivalParts } from '../ArrivalReads';
 import { WalkPace } from '../WalkPace';
 import { WalkPush } from '../WalkPush';
 import { setTuning } from '../../app/tuning';
+import { PushPatcher } from '../../host/web/patches';
+import { Push } from '../../../shared/ipc';
+import { PushPatches } from '../../../shared/patches';
+import { asRpcFrame } from '../../../shared/rpc';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import type { RoomOnTheWay } from '../../../shared/arrival';
 import { IDLE_WALK, type WalkerProgress, type WalkProgress } from '../../../shared/walk';
+import { asRoomReference } from '../../../shared/world';
 import type { ArrivalReading } from '../../world/arrivalRead';
 
 const READING: ArrivalReading = {
@@ -136,6 +141,51 @@ describe('ArrivalReads', () => {
     expect(pushed).toHaveLength(before + 1);
     expect(pushed.at(-1)?.done).toBe(1);
     expect(pushed.at(-1)?.estimate?.seconds).toBe(1);
+  });
+
+  /* 4 KB a step to every tab on the hosted client, 2026-12-24. */
+  it('sends a tab a step as what the step changed, not the way and its stretches again', async () => {
+    const fake = held();
+    let now = 0;
+    fake.parts.now = () => now;
+    const reads = new ArrivalReads(fake.parts);
+    const rooms = Array.from({ length: 60 }, (_, index) => `1/${index + 1}`);
+    // A new area every six rooms.
+    const areas = rooms.map((room, index) => ({
+      room,
+      name: `Area ${Math.floor(index / 6)}`,
+      monsters: []
+    }));
+    const at = (done: number): WalkProgress => {
+      const walk = walking(done, rooms.slice(done), {
+        ahead: areas
+          .slice(done + 1)
+          .map(({ room, name }) => ({ command: 'n', name, room: asRoomReference(room) }))
+      });
+      return { ...walk, estimate: reads.estimateFor(walk) };
+    };
+    at(0);
+    await fake.answer(areas);
+    const patcher = new PushPatcher();
+    const tab = new PushPatches();
+    const sent = Array.from({ length: 40 }, (_, done) => {
+      // A pace that wavers, as a realm's does.
+      now += 1000 + (done % 3) * 20;
+      const walk = at(done);
+      const patched = patcher.patch({
+        k: 'push',
+        c: Push.walk,
+        p: { session: 'yang', payload: walk }
+      });
+      if (patched.k !== 'patch') throw new Error(`sent ${patched.k}`);
+      const frame = asRpcFrame(JSON.parse(`{"n":1,${patched.body}`));
+      if (frame?.k !== 'patch') throw new Error('not a patch');
+      // The tab holds the walk as it stands.
+      expect(tab.apply(frame).p).toEqual({ session: 'yang', payload: walk });
+      return patched.body.length;
+    });
+    const steps = sent.slice(1).reduce((sum, size) => sum + size, 0) / (sent.length - 1);
+    expect(steps).toBeLessThan(sent[0]! / 5);
   });
 });
 

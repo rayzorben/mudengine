@@ -7,7 +7,14 @@
  * no estimate and the card counts down from the walk's average. See
  * `mudengine-automation` › parts/walking.md › *The time to the destination*.
  */
-import { estimateArrival, type ArrivalEstimate, type RoomOnTheWay } from '../../shared/arrival';
+import {
+  estimateArrival,
+  heldFigure,
+  madeAgain,
+  type ArrivalEstimate,
+  type ArrivalHealth,
+  type RoomOnTheWay
+} from '../../shared/arrival';
 import { errorMessage } from '../../shared/values';
 import type { WalkerProgress, WalkOwed } from '../../shared/walk';
 import type { RoomId } from '../../shared/world';
@@ -41,6 +48,9 @@ export class ArrivalReads {
   private readonly rooms = new Map<RoomId, RoomOnTheWay>();
   private fightMs: ReadonlyMap<string, number> = new Map();
   private readonly pace = new WalkPace();
+  /** The pace and the health the estimate was last made with (`tuning.arrival.restateShare`). */
+  private stepMs: number | null = null;
+  private hp: number | null = null;
   private latest: WalkSansEstimate | null = null;
   /** The walk the rooms are for, moved on when one ends, so a late answer is dropped. */
   private walk = 0;
@@ -91,8 +101,9 @@ export class ArrivalReads {
     const key = `${progress.done}|${progress.hold}|${ahead.length}|${ahead.at(-1)}`;
     if (key === this.key) return false;
     this.key = key;
-    const { stepMs, roundSeconds, fights, health } = reading;
+    const { roundSeconds, fights } = reading;
     const {
+      restateShare,
       roundsLikely,
       roundsLow,
       arrivalRounds,
@@ -103,18 +114,25 @@ export class ArrivalReads {
     } = tuning().arrival;
     const unknownRounds = { low, likely, high };
     const room = (id: RoomId): RoomOnTheWay => this.rooms.get(id)!;
-    this.estimate = {
-      madeAt: this.now(),
-      ...estimateArrival(ahead.map(room), hereId === null ? null : room(hereId), {
-        stepMs: this.pace.stepMs ?? stepMs,
-        roundSeconds,
-        fights,
-        fightMs: this.fightMs,
-        health,
-        shares: { roundsLikely, roundsLow, unknownRounds, arrivalRounds, joinSteps }
-      })
-    };
+    const pace = this.pace.stepMs ?? reading.stepMs;
+    this.stepMs = heldFigure(this.stepMs, pace, this.stepMs ?? pace, restateShare);
+    const made = estimateArrival(ahead.map(room), hereId === null ? null : room(hereId), {
+      stepMs: this.stepMs,
+      roundSeconds,
+      fights,
+      fightMs: this.fightMs,
+      health: this.healthNow(reading.health, restateShare),
+      shares: { roundsLikely, roundsLow, unknownRounds, arrivalRounds, joinSteps }
+    });
+    this.estimate = madeAgain(this.estimate, made, this.now());
     return true;
+  }
+
+  /** The health the rests ahead are worked out from, held while it wavers. */
+  private healthNow(health: ArrivalHealth | null, share: number): ArrivalHealth | null {
+    if (health === null) return null;
+    this.hp = heldFigure(this.hp, health.hp, health.hpMax, share);
+    return { ...health, hp: this.hp };
   }
 
   /** An answer came back: the estimate made again, and the walk pushed where it moved. */
@@ -164,7 +182,13 @@ export class ArrivalReads {
       .fightMs([...names])
       .then((times) => {
         if (walk !== this.walk || asked !== this.fightsAsked) return;
-        this.fightMs = times;
+        const { restateShare } = tuning().arrival;
+        this.fightMs = new Map(
+          [...times].map(([name, ms]) => {
+            const held = this.fightMs.get(name);
+            return [name, heldFigure(held, ms, held ?? ms, restateShare)];
+          })
+        );
         this.key = '';
         this.answered();
       })
@@ -182,6 +206,8 @@ export class ArrivalReads {
     this.estimate = null;
     this.rooms.clear();
     this.fightMs = new Map();
+    this.stepMs = null;
+    this.hp = null;
     this.pace.reset();
   }
 

@@ -132,14 +132,14 @@ describe('learning what is in each slot', () => {
     it('saves no spare ring while both places are held since a death', () => {
       const held = learnLoadout([], rings, NOW).map((entry) => ({
         ...entry,
-        locked: { at: NOW, played: 0 }
+        locked: { at: NOW, from: null }
       }));
       expect(learnLoadout(held, [worn('pearl ring', 'Finger')], NOW + 1000)).toBe(held);
     });
 
     it('saves no spare ring on the bare finger while the other ring is held', () => {
       const held: Loadout = [
-        { slot: 'Finger', item: 'moonstone ring', at: NOW, locked: { at: NOW, played: 0 } }
+        { slot: 'Finger', item: 'moonstone ring', at: NOW, locked: { at: NOW, from: null } }
       ];
       expect(learnLoadout(held, [worn('pearl ring', 'Finger')], NOW + 1000)).toBe(held);
     });

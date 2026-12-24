@@ -22,7 +22,7 @@ import { collectPlanner, type CollectParts } from './collectPlanner';
 import type { Vocabulary } from './Vocabulary';
 
 export interface AfterDeathParts extends CollectParts {
-  tracker: Pick<CharacterTracker, 'current' | 'releaseGearLocks' | 'amendDeathPiles'>;
+  tracker: Pick<CharacterTracker, 'current' | 'amendGearLocks' | 'amendDeathPiles'>;
   vocabulary: Pick<Vocabulary, 'family'>;
   /** The character pushed to the windows again, after a write here moved it. */
   publish(): void;
@@ -51,6 +51,11 @@ export class AfterDeath implements SessionModule {
     this.pile.onBlock(block);
   }
 
+  /** The player typed a command, a key's or an alias's included. */
+  onTyped(): void {
+    this.gearLocks.onTyped(this.current());
+  }
+
   onCharacter(state: CharacterState): void {
     this.gearLocks.onCharacter(state);
     // The lists first: the pick-up reads the reach the upkeep has just had written.
@@ -74,7 +79,7 @@ export function afterDeath(
   const planner = collectPlanner(parts);
   const gearLocks = new GearLockWatch(
     automation.movement,
-    (slots, at) => written(parts.tracker.releaseGearLocks(slots, at)),
+    (change, at) => written(parts.tracker.amendGearLocks(change, at)),
     events
   );
   const pile = new DeathPile(

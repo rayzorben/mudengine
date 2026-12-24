@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   arrivalLeft,
   estimateArrival,
+  heldFigure,
+  madeAgain,
   type ArrivalFigures,
   type RoomMonster,
   type RoomOnTheWay,
@@ -160,10 +162,39 @@ describe('estimateArrival', () => {
 describe('arrivalLeft', () => {
   it('takes the time gone off the totals and the stretch being walked, never below nothing', () => {
     const rooms = [road('1/1', 'A'), lair('1/2', 'B', [monster('rat')])];
-    const estimate = { madeAt: 1_000, ...estimateArrival(rooms, null, figures()) };
+    const estimate = madeAgain(null, estimateArrival(rooms, null, figures()), 1_000);
     const left = arrivalLeft(estimate, 3_000);
     expect(left.seconds).toBe(estimate.seconds - 2);
     expect(left.stretches[0]?.seconds).toBe(0);
     expect(left.stretches[1]?.seconds).toBe(estimate.stretches[1]?.seconds);
+  });
+});
+
+/* A browser tab was sent every stretch again at every step (OCI `web.log`, 2026-12-24). */
+describe('madeAgain', () => {
+  const rooms = [road('1/1', 'A'), road('1/2', 'A'), lair('1/3', 'B', [monster('rat')])];
+  const made = (from: number) => estimateArrival(rooms.slice(from), null, figures());
+
+  it('holds the same list while a step only shortens the first stretch, which reads as it stands', () => {
+    const first = madeAgain(null, made(0), 0);
+    const next = madeAgain(first, made(1), 1_000);
+    expect(next.stretches).toBe(first.stretches);
+    expect(arrivalLeft(next, 1_000).stretches.map((stretch) => stretch.steps)).toEqual([1, 1]);
+    expect(next.seconds).toBe(made(1).seconds);
+  });
+
+  it('takes the new list once the first stretch is done, or one further on is timed anew', () => {
+    const first = madeAgain(null, made(0), 0);
+    expect(madeAgain(first, made(2), 2_000).stretches).toEqual(made(2).stretches);
+    const slower = estimateArrival(rooms, null, figures({ roundSeconds: 9 }));
+    expect(madeAgain(first, slower, 0).stretches).toEqual(slower.stretches);
+  });
+});
+
+describe('heldFigure', () => {
+  it('keeps the figure while it wavers within the share, and takes one past it', () => {
+    expect(heldFigure(null, 100, 100, 0.05)).toBe(100);
+    expect(heldFigure(100, 104, 100, 0.05)).toBe(100);
+    expect(heldFigure(100, 106, 100, 0.05)).toBe(106);
   });
 });

@@ -2056,10 +2056,9 @@ export class SessionManager {
       }
       this.sink.command?.(this.publisher.reportable(command), 'user');
       if (command.length > 0) {
-        // Auto-combat listens for two of them: `break` stands it down, an
-        // attack hands it the fight back. Every command, because both of those
-        // are things the player *typed* rather than things that happened.
+        // `break` stands auto-combat down, and an attack hands it the fight back.
         this.combat.noteUserCommand(command);
+        this.deaths.onTyped();
       }
     }
 
@@ -2096,6 +2095,7 @@ export class SessionManager {
 
   /** A talk-box line, a key's or an alias: a macro, run step by step. See `MacroRunner`. */
   sendMacro(line: string): void {
+    this.deaths.onTyped(); // A `{goto}` is walked and never reaches `send`.
     this.macros.run(line);
   }
 

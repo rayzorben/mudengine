@@ -53,7 +53,7 @@ import { NO_HARM, type HarmSink } from '../../shared/harm';
 import { NO_BELONGINGS, type BelongingsSink, type KeptRoom } from '../../shared/belongings';
 import { bareName, WORN_SLOT } from '../../shared/items';
 import { learnLoadout, type Loadout } from '../../shared/gear';
-import { freeLoadout, releaseSlots } from '../../shared/gearLocks';
+import { freeLoadout } from '../../shared/gearLocks';
 import { placeOf, withHidden } from '../../shared/stash';
 import { carriedOver, keepRecord, pickedUp, recalledPlaces, type PileChange } from './record';
 import { isWoundBand } from '../../shared/wounds';
@@ -936,11 +936,10 @@ export class CharacterTracker {
     return after !== prior;
   }
 
-  /** The play allowance ran out on these slots (`GearLockWatch`): they learn again. */
-  releaseGearLocks(slots: readonly string[], at: number): boolean {
+  /** A change to a death's locks (`GearLockWatch`): started, or released to learn again. */
+  amendGearLocks(change: (held: Loadout) => Loadout, at: number): boolean {
     const prior = this.state.loadout;
-    const freed = releaseSlots(prior, slots);
-    if (freed !== prior) this.state = { ...this.state, loadout: freed };
+    this.state = { ...this.state, loadout: change(prior) };
     return this.rememberGear(prior, at);
   }
 

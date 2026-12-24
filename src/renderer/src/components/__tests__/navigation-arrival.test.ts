@@ -48,6 +48,7 @@ const ESTIMATE: ArrivalEstimate = {
   seconds: 400,
   low: 350,
   high: 490,
+  underWay: null,
   stretches: [
     stretch({}),
     stretch({

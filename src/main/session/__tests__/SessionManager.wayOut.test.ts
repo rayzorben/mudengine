@@ -348,6 +348,33 @@ describe('which way out', () => {
   });
 
   /*
+   * Yang in the Jungle Cave (OCI, 2026-12-17 20:20:47): `closed door east,
+   * west`, run east, and killed at the door with the way west open.
+   */
+  it('leaves by an open exit before one the room lists as closed', async () => {
+    const { sink, notices } = collect();
+    manager = build(sink, { automation: escaping() });
+    underWay(manager);
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    const socket = await client();
+    const seen = wire(socket);
+    socket.write('Health: 100/100 [100%]\r\n');
+    // Come in by the door, so the way back is the one that shut.
+    socket.write('Ledge\r\nObvious exits: west\r\n');
+    await until(() => manager!.character.room.name === 'Ledge');
+    manager.send('w\r\n');
+    socket.write('Jungle Cave\r\nObvious exits: closed door east, west\r\n');
+    await until(() => manager!.character.room.name === 'Jungle Cave');
+    socket.write('*Combat Engaged*\r\n');
+    await until(() => manager!.character.inCombat);
+    socket.write('[HP=10]:\r\n');
+
+    await until(() => notices.some(composes(RUNNING, { direction: 'w' })));
+    await until(() => /\bw\r\n[\s\S]*\bw\r\n/.test(seen()));
+    expect(seen()).not.toMatch(/\be\r\n/);
+  });
+
+  /*
    * A three-room world the character can be placed in: the lair at 1/3, the
    * road at 1/2 and the haven at 1/1, in a line. The escape steps south onto
    * the road; the haven walk then plans the one step home.

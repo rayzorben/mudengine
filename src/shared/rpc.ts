@@ -224,11 +224,14 @@ export const PATCH_DEPTH = 2;
  * The pushes sent to a browser tab as patches: each a whole state per character, mostly unchanged.
  * The players book is one record per player seen, 40 to 75 KB on a busy realm and pushed whenever
  * one player's record changes (2026-11-02, `logs/web.log` on the hosted client: 1 to 2 MB a minute).
+ * The walk is the rooms ahead, by id and by name, and its estimate: about 4 KB at every step of
+ * every character (2026-12-24, 0.5 to 1 MB a minute to one tab), where a step takes one room off.
  */
 export const PATCHED_PUSHES: ReadonlySet<string> = new Set([
   Push.character,
   Push.automation,
-  Push.players
+  Push.players,
+  Push.walk
 ]);
 
 /** A message as it crosses: `n` is its place among everything sent to the tab. */

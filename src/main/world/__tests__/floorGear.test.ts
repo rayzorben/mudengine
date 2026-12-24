@@ -157,7 +157,7 @@ describe('gear on the floor against what is worn', () => {
   it('is refused in a slot a death holds, unless it is the item died in', () => {
     const state = {
       ...wearing([row(1, { equipped: true, slot: 'Feet' })]),
-      loadout: [{ slot: 'Feet', item: 'leather boots', at: 1, locked: { at: 1, played: 0 } }]
+      loadout: [{ slot: 'Feet', item: 'leather boots', at: 1, locked: { at: 1, from: null } }]
     };
     // Heavy as well: the hold is said first, being the reason it never goes on.
     expect(floorGear(row(6), state, realm, askerOf, [])).toEqual({

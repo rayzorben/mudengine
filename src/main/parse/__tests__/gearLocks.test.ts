@@ -7,6 +7,8 @@
 import { describe, expect, it } from 'vitest';
 import { Classifier } from '../Classifier';
 import { CharacterTracker } from '../CharacterTracker';
+import type { Loadout } from '../../../shared/gear';
+import { releaseSlots } from '../../../shared/gearLocks';
 
 function feeder() {
   const classifier = new Classifier();
@@ -99,7 +101,8 @@ describe('the saved gear after a death', () => {
   it('learns again once the tracker is told the allowance ran out', () => {
     const { tracker, listing, slot } = died();
     listing('club (Weapon Hand)');
-    expect(tracker.releaseGearLocks(['Weapon Hand'], 1_800_000_000_000)).toBe(true);
+    const release = (held: Loadout): Loadout => releaseSlots(held, ['Weapon Hand']);
+    expect(tracker.amendGearLocks(release, 1_800_000_000_000)).toBe(true);
     expect(slot('Weapon Hand')).toMatchObject({ item: 'club', locked: null });
     expect(slot('Head')?.locked).not.toBeNull();
   });

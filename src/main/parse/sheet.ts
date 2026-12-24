@@ -46,7 +46,6 @@ import { withCorpse } from '../../shared/corpses';
 import { withDeath } from '../../shared/deathPile';
 import { diesWithoutCorpse, type RealmFamily } from '../../shared/realm';
 import { carried } from './record';
-import { playedFor } from '../../shared/tally';
 import { keepSheet, readStatAll, statedBasis } from '../../shared/stated';
 import type { Block } from '../../shared/blocks';
 import { unmoved } from '../../shared/keptByParts';
@@ -248,7 +247,7 @@ export function died(s: CharacterState, at: number, family: RealmFamily | null):
      */
     progress: { ...s.progress, armourClass: null, damageResist: null, magicRes: null },
     // The saved gear held to what it died in until each item comes back (todo 82).
-    loadout: lockLoadout(s.loadout, at, playedFor(s.tally, at)),
+    loadout: lockLoadout(s.loadout, at),
     // Where it died, kept for the kit lying there (`GearRecovery`): the
     // room the character was standing in when the sentence arrived.
     lastDeath: {

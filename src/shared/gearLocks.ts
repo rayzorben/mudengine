@@ -4,10 +4,11 @@
  * A death locks every saved slot to what was in it, so spare gear worn on the
  * way back to the corpse is not saved, and Re-equip Gear after `recover
  * corpse` puts on what the character died in. A slot frees when its item is
- * carried again (taken from the corpse, bought, picked up), or when the play
- * allowance (`playedFor`) has run out. Pure, and in `shared/` because the
- * parser (`died`, `rememberGear`) and `GearLockWatch` both use it. See
- * `mudengine-automation` › gear.
+ * carried again (taken from the corpse, bought, picked up), or when the
+ * allowance has run out, counted from the first command the player types after
+ * the death (`startLocks`; the user, 2026-12-24). Pure, and in `shared/`
+ * because the parser (`died`, `rememberGear`) and `GearLockWatch` both use it.
+ * See `mudengine-automation` › gear.
  */
 import type { CarriedItem, CharacterState } from './character';
 import type { Loadout, WornSlot } from './gear';
@@ -16,11 +17,24 @@ import { READIED, sameItem, sameSlot } from './items';
 /**
  * The loadout a death leaves: every free slot locked at `at`. A slot still
  * locked from an earlier death keeps that lock, so a second corpse cannot
- * make the spare gear the saved gear.
+ * make the spare gear the saved gear, but its hours wait for the player again.
  */
-export function lockLoadout(held: Loadout, at: number, played: number): Loadout {
-  if (held.every((worn) => worn.locked !== null)) return held;
-  return held.map((worn) => (worn.locked === null ? { ...worn, locked: { at, played } } : worn));
+export function lockLoadout(held: Loadout, at: number): Loadout {
+  if (held.every(waiting)) return held;
+  return held.map((worn) => ({ ...worn, locked: { at: worn.locked?.at ?? at, from: null } }));
+}
+
+/** The loadout once the player types a command at `at`: every lock still waiting for one starts its hours. */
+export function startLocks(held: Loadout, at: number): Loadout {
+  if (!held.some(waiting)) return held;
+  return held.map((worn) =>
+    worn.locked?.from === null ? { ...worn, locked: { ...worn.locked, from: at } } : worn
+  );
+}
+
+/** Held, with nothing typed since the death. */
+function waiting(worn: WornSlot): boolean {
+  return worn.locked !== null && worn.locked.from === null;
 }
 
 /**
@@ -89,16 +103,21 @@ export function nakedAfterDeath(
   return !state.inventory.items.some((item) => item.equipped && item.slot?.toLowerCase() !== light);
 }
 
-/** The locked slots whose allowance has run out at `played` (`playedFor`). */
-export function expiredSlots(held: Loadout, played: number, allowanceMs: number): WornSlot[] {
-  return held.filter((worn) => worn.locked !== null && played - worn.locked.played >= allowanceMs);
+/** The locked slots whose allowance has run out at `now`. One waiting for the player runs out only at 0. */
+export function expiredSlots(held: Loadout, now: number, allowanceMs: number): WornSlot[] {
+  return held.filter(({ locked }) => {
+    if (locked === null) return false;
+    return allowanceMs <= 0 || (locked.from !== null && now - locked.from >= allowanceMs);
+  });
 }
 
-/** Play time left on the oldest lock, or null when nothing is held. */
-export function allowanceLeft(held: Loadout, played: number, allowanceMs: number): number | null {
-  const marks = held.flatMap((worn) => (worn.locked === null ? [] : [worn.locked.played]));
+/** Time left on the lock that started first, or null while every one held waits for the player. */
+export function allowanceLeft(held: Loadout, now: number, allowanceMs: number): number | null {
+  const marks = held.flatMap(({ locked }) =>
+    locked === null || locked.from === null ? [] : [locked.from]
+  );
   if (marks.length === 0) return null;
-  return Math.max(0, allowanceMs - (played - Math.min(...marks)));
+  return Math.max(0, allowanceMs - (now - Math.min(...marks)));
 }
 
 /** The loadout with the named slots freed. The same reference when none was held. */

@@ -139,7 +139,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the sight join's gate, out to `joins.sightJoined` as starlight came (2026-12-10).
   // Lowered by the record's totals, read by `recalledTally` in `parse/tally.ts` (2026-12-11).
   // Lowered by the blow's groups, read by `FightTracker.userHits` as the area landing came (2026-12-15).
-  'src/main/parse/CharacterTracker.ts': 2417,
+  // Lowered by the death's locks, changed by `GearLockWatch` through one door (2026-12-24).
+  'src/main/parse/CharacterTracker.ts': 2416,
   // Lowered by handing the settings screen its api whole (todo 03).
   // Lowered by the strips' cards and the drag's marks, out whole (`StripCards`,
   // `DragMarks`), and the rail's grid (`RailGrid`, todo 09).

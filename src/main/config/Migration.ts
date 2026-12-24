@@ -342,6 +342,7 @@ function migrateAll(options: MigrationOptions): void {
   pathFollowsStatus(home, note);
   theSheetAnswersPickAndMeditate(home, note, options.template);
   theAttackParagraphSaysA(home, note, options.template);
+  theGearHoursStartAtACommand(home, note, options.template);
   aFoundPlayerIsNoEffect(home, note);
   theRealmIsTheMenusChoice(home, note, options.worlds);
   theSightingNamesItsMap(home, note);
@@ -4128,6 +4129,30 @@ const OLD_ATTACK: StaleParagraph = {
     ' always used instead; type `attack` for the plain attack, since an `a` is\n' +
       ' read as the old default and set blank again.'
   ]
+};
+
+/** The death gear's hours run from the first command typed after it (2026-12-24), not on play time. */
+function theGearHoursStartAtACommand(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const comments = templateComments(template, 'automation');
+  for (const file of everySettingsFile(home)) {
+    let moved = false;
+    edit(
+      file,
+      (document) => (moved = freshenedParagraph(document, comments, OLD_GEAR_HOURS) !== null)
+    );
+    if (moved) note(t('notices.migration.gearHoursParagraph', { file }));
+  }
+}
+
+/** The template's paragraph above `movement.gearLockHours` from todo 82 to 2026-12-24. */
+const OLD_GEAR_HOURS: StaleParagraph = {
+  block: ['automation', 'movement'],
+  key: 'gearLockHours',
+  words: ['Play is fighting and walking a route or loop;']
 };
 
 const PARTY_BLOCK = ['automation', 'party'] as const;
