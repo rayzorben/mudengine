@@ -326,9 +326,10 @@ const ENCUMBRANCE =
  * the whole answer to `abil <id>` on a realm that prints the total alone,
  * `JumpKDmg(94)               14` (Brackle on Paradigm Game 1 PVE, debug
  * report 2026-12-22 04:21:44 UTC). Why the id is the last bracket is under
- * `user-abilities`.
+ * `user-abilities`. OmniverseBBS indents a row and pads the name and the id:
+ * `    Illu               ( 13)    50`.
  */
-export const ABILITY_ROW = /^(?<name>.+)\((?<id>\d+)\)\s+(?<value>-?\d+)\s*$/;
+export const ABILITY_ROW = /^\s*(?<name>\S(?:.*\S)?)\s*\(\s*(?<id>\d+)\)\s+(?<value>-?\d+)\s*$/;
 
 export const RULES: Rule[] = [
   /* ---------------------------------------------------------- session */
@@ -3850,6 +3851,11 @@ export const BATCH_RULES: BatchRule[] = [
      * ceiling. A listing cut short is still read for the rows it carries and
      * marked incomplete (`readAbilityListing`); what a short listing loses is
      * only the right to read an *absent* id as zero.
+     *
+     * OmniverseBBS (MajorMUD) prints `-- Abilities by Source Layer --` above
+     * `Race`, writes `Spell Effects` and `Granted Abilities`, and lists Worn
+     * Items item by item under `  oaken staff:` lines, which nothing reads
+     * (Yang, OCI `2026-12-24_16-08-59_yang`).
      */
     type: 'user-abilities',
     header: /^Race$/,
@@ -3857,7 +3863,7 @@ export const BATCH_RULES: BatchRule[] = [
     tailsLookLikeRooms: true,
     maxLines: 512,
     qualifiers: [
-      /^(?<source>Class|Worn Items|Spell effects|GrantedAbilities)$/,
+      /^(?<source>Class|Worn Items|Spell [Ee]ffects|Granted ?Abilities)$/,
       /*
        * The id is the **last** parenthesised number on the line, so the name is
        * read greedily. That is a defensive read rather than a captured shape,
@@ -3881,6 +3887,30 @@ export const BATCH_RULES: BatchRule[] = [
        * table be seen rather than inferred.
        */
       ABILITY_ROW
+    ]
+  },
+  {
+    /*
+     * `abil <id>` on OmniverseBBS: the total, then its share by source, `Race`,
+     * `Class`, `Worn Items`, `Spell Effects` and `Granted` (Yang, OCI
+     * `2026-12-24_17-20-08_yang`, 19:36:18 UTC):
+     *
+     *     GoodQuest (126)    Total: 13
+     *       Race:           0
+     *       …
+     *       Spell Effects:  0
+     *       Granted:        13
+     *
+     * Only the spells' share is read beside the total (`abilityTotalStated`).
+     */
+    type: 'user-ability-total',
+    header: /^(?<name>\S(?:.*\S)?)\s*\(\s*(?<id>\d+)\)\s+Total:\s+(?<value>-?\d+)\s*$/,
+    shape: 'object',
+    maxLines: 8,
+    last: /^\s*Granted:\s+-?\d+\s*$/,
+    qualifiers: [
+      /\(\s*\d+\)\s+Total:\s+(?<value>-?\d+)\s*$/,
+      /^\s*Spell Effects:\s+(?<spells>-?\d+)\s*$/
     ]
   },
   {

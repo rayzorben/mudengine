@@ -8771,6 +8771,7 @@ session:
   realm:
     commandUnavailable: This realm has no "{command}" command, so it was said out loud in the room
       instead of answered. Automation will not send it here again.
+    commandMissing: This realm has no "{command}" command. Automation will not send it here.
     familyDisagrees: This server is {server}, but the world data in {source} is {data}. Both are
       kept, and nothing that depends on one family's formulas is calculated from the other's.
     worldDisagrees: This realm says it is {realm}, but this session loaded the {world} world. Reopen

@@ -1135,7 +1135,7 @@ export class SessionManager {
       {
         ...legPlanner(() => legs()),
         // A listing once printed says the realm prints counters, unless the
-        // queue refuses `abil` there (stock MajorMUD, Yang, 2026-11-13).
+        // realm has refused `abil` since (MajorBBS).
         printsCounters: () =>
           !this.vocabulary.lacks('abil') &&
           (this.vocabulary.family === 'greatermud' || this.tracker.current.abilities !== null),

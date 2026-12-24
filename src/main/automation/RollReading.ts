@@ -16,7 +16,7 @@ import { manaAtLeast } from './mana';
 import { REFRESH } from './staleness';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
-import { abilityName } from '../../shared/abilities';
+import { listedAbilityName } from '../../shared/abilities';
 import type { BlessingConfig } from '../../shared/blessings';
 import {
   abilityAsk,
@@ -40,8 +40,8 @@ export interface RollReadingDeps {
 }
 
 /** The server's word for an ability where this client knows it, else its number. */
-function abilityWord(id: number): string {
-  return abilityName(id, 'greatermud') ?? `#${id}`;
+function abilityWord(id: number, listing: CharacterState['abilities']): string {
+  return listedAbilityName(id, listing) ?? `#${id}`;
 }
 
 export class RollReading {
@@ -138,7 +138,7 @@ export class RollReading {
     if (until === undefined || !readsAbility(until)) return;
     const words = {
       spell: entry.spell,
-      ability: abilityWord(until.ability),
+      ability: abilityWord(until.ability, state.abilities),
       wanted: until.atLeast
     };
     const most = this.most(entry, state);

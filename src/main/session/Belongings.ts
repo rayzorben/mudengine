@@ -1009,6 +1009,7 @@ function isAbilitySums(value: unknown): value is AbilitySums {
     !(Array.isArray(worn) && worn.every((name) => typeof name === 'string'))
   )
     return false;
+  if (sums.stock !== undefined && typeof sums.stock !== 'boolean') return false;
   return [sums.sums, sums.spells ?? {}, sums.rowsAt ?? {}].every((section) =>
     Object.values(section as Record<string, unknown>).every(
       (entry) => typeof entry === 'number' && Number.isFinite(entry)

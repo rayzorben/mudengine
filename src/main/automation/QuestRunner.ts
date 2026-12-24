@@ -65,8 +65,8 @@ export interface QuestRunPlanner {
   /** Where the character stands, or null while unplaced. */
   here(): RoomId | null;
   /**
-   * Whether this realm prints its quest counters — GreaterMUD's `abil`, the
-   * one command anywhere that states one. Where it does not, the pack is the
+   * Whether this realm prints its quest counters: `abil`, on GreaterMUD and
+   * the MajorMUD boards that added it. Where it does not, the pack is the
    * only outcome the client can read.
    */
   printsCounters(): boolean;

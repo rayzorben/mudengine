@@ -343,6 +343,18 @@ export function abilityWords(realm: RealmFamily | null): 'greatermud' | 'other' 
 }
 
 /**
+ * The name for an id an `abil` list states. The list is GreaterMUD's unless it
+ * says it is a MajorMUD board's (`stock`), where id 200 is `Coin Handling` and
+ * not GreaterMUD's `Mandos Quest` (OmniverseBBS, 2026-12-24): null there.
+ */
+export function listedAbilityName(
+  id: number,
+  listing: Pick<AbilitySums, 'stock'> | null | undefined
+): string | null {
+  return abilityName(id, listing?.stock === true ? 'other' : 'greatermud');
+}
+
+/**
  * `MinLevel` — the level the realm requires before a thing may be used.
  *
  * Named here because this file is where the numbering is stated, and read by
@@ -671,11 +683,13 @@ export const MEDITATE_ABILITY = 187;
 /**
  * Whether the character holds Meditate, as far as the client can tell (todo
  * 50). No class or race row on a shipped realm grants it: the `Meditate`
- * quest does (`50-ability-census.mjs`), so only an `abil` list states it,
- * and that is GreaterMUD's alone. Null everywhere else, where the realm's
- * own answer to `med` is what settles it (`Recovery.noteNoEffect`).
+ * quest does (`50-ability-census.mjs`), so only an `abil` list states it.
+ * Null before one, and where a MajorMUD board's list leaves it out (`stock`):
+ * the ability is GreaterMUD's, and there the realm's own answer to `med` is
+ * what settles it (`Recovery.noteNoEffect`).
  */
 export function holdsMeditate(listing: AbilitySums | null): boolean | null {
+  if (listing?.stock === true && listing.sums[MEDITATE_ABILITY] === undefined) return null;
   const sum = listedSum(listing, MEDITATE_ABILITY);
   return sum === null ? null : sum > 0;
 }

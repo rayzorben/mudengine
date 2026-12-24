@@ -16,6 +16,7 @@ import {
   listedSum,
   promptExpBehind,
   wornNames,
+  type AbilitySums,
   type Affliction,
   type Afflictions,
   type CharacterState,
@@ -97,8 +98,10 @@ function statusFields(fields: string | undefined): {
  * *absence* is only readable as zero in a listing that ran to its end.
  */
 const LAST_ABILITY_SECTION = 'GrantedAbilities';
-/** The section a spell on the character is listed under, kept beside the sums (`AbilitySums.spells`). */
-const SPELL_ABILITY_SECTION = 'Spell effects';
+/** The same section as OmniverseBBS writes it, which tells a MajorMUD board's list (`AbilitySums.stock`). */
+const STOCK_LAST_ABILITY_SECTION = 'Granted Abilities';
+/** The section a spell on the character is listed under, lower case, kept beside the sums (`AbilitySums.spells`). */
+const SPELL_ABILITY_SECTION = 'spell effects';
 
 /**
  * The `abil` listing, read into one sum per ability id.
@@ -123,16 +126,19 @@ function readAbilityListing(rows: Rows): {
   sums: Record<number, number>;
   spells: Record<number, number>;
   complete: boolean;
+  stock: boolean;
 } {
   const sums: Record<number, number> = {};
   const spells: Record<number, number> = {};
   let complete = false;
+  let stock = false;
   let section: string | null = null;
   for (const row of rows) {
     const source = row['source'];
     if (source !== undefined) {
-      section = source;
-      if (source === LAST_ABILITY_SECTION) complete = true;
+      section = source.toLowerCase();
+      if (source === STOCK_LAST_ABILITY_SECTION) stock = true;
+      if (source === LAST_ABILITY_SECTION || stock) complete = true;
       continue;
     }
     const id = figure(row['id']);
@@ -141,7 +147,7 @@ function readAbilityListing(rows: Rows): {
     sums[id] = (sums[id] ?? 0) + value;
     if (section === SPELL_ABILITY_SECTION) spells[id] = (spells[id] ?? 0) + value;
   }
-  return { sums, spells, complete };
+  return { sums, spells, complete, stock };
 }
 
 /** One affliction flag moved, or null when the server said what was already known. */
@@ -487,10 +493,17 @@ export function abilitiesListed(
   at: number,
   record: Pick<BelongingsSink, 'rememberAbilities'>
 ): CharacterState | null {
-  const { sums, spells, complete } = readAbilityListing(rows);
+  const { sums, spells, complete, stock } = readAbilityListing(rows);
   if (Object.keys(sums).length === 0) return null;
   const worn = wornNames(s.inventory);
-  const abilities = { sums, spells, complete, at, ...(worn === null ? {} : { worn }) };
+  const abilities = {
+    sums,
+    spells,
+    complete,
+    at,
+    ...(worn === null ? {} : { worn }),
+    ...(stock ? { stock } : {})
+  };
   record.rememberAbilities(abilities);
   return { ...s, abilities };
 }
@@ -537,7 +550,8 @@ export function abilityRowStated(
  * without a list that held both figures or with other gear worn than when
  * it was read: a ring taken off since would move the share by its own
  * figure. That sum is not the list's, so the list's gear goes with it and
- * no later total is split until the next `abil`.
+ * no later total is split until the next `abil`. OmniverseBBS prints the
+ * share itself (`spells`), and nothing is worked out.
  */
 export function abilityTotalStated(
   s: CharacterState,
@@ -548,22 +562,39 @@ export function abilityTotalStated(
   const id = figure(g['id']);
   const value = figure(g['value']);
   if (id === null || value === null) return null;
-  const list = s.abilities ?? { sums: {}, complete: false, at };
-  const spell = spellEffectSum(list, id);
-  const sum = listedSum(list, id);
+  const stated = figure(g['spells']);
+  // Only a MajorMUD board prints the share beside the total, list or no list.
+  const list: AbilitySums = {
+    ...(s.abilities ?? { sums: {}, complete: false, at }),
+    ...(stated === null ? {} : { stock: true })
+  };
+  const share = stated ?? spellShareOf(value, list, id, wornNames(s.inventory));
   const sums = { ...list.sums, [id]: value };
   const { worn: _worn, ...unworn } = list;
   const abilities =
-    spell === null || sum === null || !sameGear(list.worn, wornNames(s.inventory))
+    share === null
       ? { ...unworn, sums }
       : {
           ...list,
           sums,
-          spells: { ...list.spells, [id]: value - (sum - spell) },
+          spells: { ...list.spells, [id]: share },
           rowsAt: { ...list.rowsAt, [id]: at }
         };
   record.rememberAbilities(abilities);
   return { ...s, abilities };
+}
+
+/** The spells' share of `total` by the list's other sources; null where they are unread or the gear moved. */
+function spellShareOf(
+  total: number,
+  list: AbilitySums,
+  id: number,
+  worn: readonly string[] | null
+): number | null {
+  const spell = spellEffectSum(list, id);
+  const sum = listedSum(list, id);
+  if (spell === null || sum === null || !sameGear(list.worn, worn)) return null;
+  return total - (sum - spell);
 }
 
 /** Whether two readings of the worn gear are known and name the same items. */

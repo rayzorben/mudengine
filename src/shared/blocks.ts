@@ -283,8 +283,8 @@ export type BlockType =
   /**
    * `abil` — every ability this character has, summed per source.
    *
-   * GreaterMUD's own command (`Commands.cs` registers `abil` and `abilities`;
-   * neither MajorMUD nor Paradigm has it), and the *only* thing on the wire
+   * GreaterMUD's own command (`Commands.cs` registers `abil` and `abilities`),
+   * which OmniverseBBS has added to MajorMUD, and the *only* thing on the wire
    * that states a quest counter. `AbilitiesCommand` prints each of the five
    * containers in a fixed order — `Race`, `Class`, `Worn Items`, `Spell
    * effects`, `GrantedAbilities` — with one `Name(id)  sum` row per distinct
@@ -306,7 +306,9 @@ export type BlockType =
    * The whole answer to `abil <id>` on a realm that prints one total with no
    * source: `JumpKDmg(94)               14` (Brackle on Paradigm Game 1 PVE,
    * 2026-12-22). Retyped from the echo it answers, since a row of the whole
-   * `abil` list reads the same. Carries `name`, `id` and `value`.
+   * `abil` list reads the same. OmniverseBBS prints `GoodQuest (126)    Total:
+   * 13` over its sources, read as a batch with the spells' share in `spells`.
+   * Carries `name`, `id` and `value`.
    */
   | 'user-ability-total'
   /**

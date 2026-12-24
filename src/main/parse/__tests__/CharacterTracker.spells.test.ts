@@ -1800,6 +1800,70 @@ describe('the ability listing', () => {
     expect(abilities?.sums[94]).toBe(15);
   });
 
+  /*
+   * OmniverseBBS's own `abil`, rows left out but none changed: Yang, OCI
+   * `2026-12-24_16-08-59_yang`, 16:17:35 UTC, and `abil 126` from
+   * `2026-12-24_17-20-08_yang`, 19:36:18.
+   */
+  const omniverse = [
+    '[HP=310/KAI=13]:abil',
+    '-- Abilities by Source Layer --',
+    'Race',
+    '    Illu               ( 13)    50',
+    '    Rcol               (  3)   -10',
+    'Class',
+    '    Dodge              ( 34)    25',
+    'Worn Items',
+    '  oaken staff:',
+    '    ClassOk            ( 59)    12',
+    '  mithril earrings:',
+    '    Crits              ( 58)     5',
+    '  head of the orc warlord:',
+    '    Del@Maint          (119)     0',
+    '    Max Damage         (  4)     1',
+    'Spell Effects',
+    '    Max Damage         (  4)     5',
+    'Granted Abilities',
+    '    Coin Handling      (200)    99',
+    '    GoodQuest          (126)    13',
+    '    Max Damage         (  4)     1',
+    '    S.C.               ( 70)     3',
+    '[HP=310/KAI=13]:'
+  ];
+  const omniverseOne = (id: number, name: string, total: number, spells: number) => [
+    `${name} (${id})    Total: ${total}`,
+    '  Race:           0',
+    '  Class:          0',
+    '  Worn Items:     0',
+    `  Spell Effects:  ${spells}`,
+    '  Granted:        13',
+    '[HP=313/KAI=18]:'
+  ];
+
+  it("reads OmniverseBBS's list, item by item and padded", () => {
+    const tracker = play(omniverse);
+    expect(tracker.current.abilities).toMatchObject({
+      sums: { 13: 50, 3: -10, 34: 25, 59: 12, 58: 5, 119: 0, 4: 7, 200: 99, 126: 13, 70: 3 },
+      spells: { 4: 5 },
+      complete: true,
+      stock: true
+    });
+    expect(tracker.current.room.name).toBeNull();
+  });
+
+  it("reads OmniverseBBS's `abil <id>`: the total, and the spells' share it prints", () => {
+    const fresh = play(['[HP=313/KAI=18]:', ...omniverseOne(126, 'GoodQuest', 13, 0)]);
+    expect(fresh.current.abilities?.sums).toEqual({ 126: 13 });
+    expect(fresh.current.abilities).toMatchObject({ complete: false, stock: true });
+    expect(fresh.current.room.name).toBeNull();
+
+    const after = play([...omniverse, ...omniverseOne(4, 'Max Damage', 9, 7)]).current.abilities;
+    expect(after?.sums[4]).toBe(9);
+    expect(after?.spells?.[4]).toBe(7);
+    expect(after?.rowsAt?.[4]).toBeGreaterThanOrEqual(after?.at ?? Infinity);
+    expect(after?.sums[126]).toBe(13);
+  });
+
   it('keeps a row printed at zero, which is not the same as an absent id', () => {
     // `failability` turns on whether a modifier exists at all, not on its sum.
     const sums = play(abil).current.abilities?.sums;

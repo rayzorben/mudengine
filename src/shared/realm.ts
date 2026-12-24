@@ -1,5 +1,5 @@
 import type { Block } from './blocks';
-import { commandOf, GREATERMUD_ONLY } from './commands';
+import { argumentOf, commandOf, GREATERMUD_ONLY } from './commands';
 
 /**
  * Which formula family a realm belongs to, and where that was read from.
@@ -309,7 +309,8 @@ export function familyToldBy(block: Block, answering: string | null = null): Fam
     }
   }
   if (block.type === 'command-no-effect') {
-    const refused = commandOf(answering ?? '');
+    // With an argument it is the argument that did nothing: `abil 999` (`Vocabulary`).
+    const refused = argumentOf(answering ?? '') === '' ? commandOf(answering ?? '') : null;
     if (refused !== null && GREATERMUD_ONLY.has(refused)) {
       return { family: 'majormud', tell: 'gmud-command-refused' };
     }

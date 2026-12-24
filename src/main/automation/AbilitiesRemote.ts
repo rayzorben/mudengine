@@ -10,7 +10,7 @@
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
-import { abilityName } from '../../shared/abilities';
+import { listedAbilityName } from '../../shared/abilities';
 import type { Block } from '../../shared/blocks';
 import { abilityAsk } from '../../shared/castUntil';
 import { listedSum, type AbilitySums, type CharacterState } from '../../shared/character';
@@ -150,7 +150,7 @@ function tell(id: number, listing: AbilitySums, quests: readonly Quest[]): ToldA
   const quest = quests.find((each) => each.id === id);
   return {
     id,
-    name: abilityName(id, 'greatermud'),
+    name: listedAbilityName(id, listing),
     value,
     setBy: setBy(quest, value),
     next: nextOf(quest, value, id in listing.sums)

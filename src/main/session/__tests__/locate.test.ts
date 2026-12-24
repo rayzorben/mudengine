@@ -10,6 +10,7 @@ import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character'
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import type { StaleProbe } from '../../parse/expectations';
+import type { Block } from '../../../shared/blocks';
 import type { LocateWord } from '../../../shared/locate';
 
 /**
@@ -203,24 +204,43 @@ describe('a word the server lineage lacks', () => {
     for (const queue of queues.splice(0)) queue.dispose();
   });
 
-  it('says a MajorMUD server lacks `abil` without retiring it or saying so', () => {
+  const MAJORMUD_MENU: Block = {
+    seq: 1,
+    at: 0,
+    type: 'prompt-menu',
+    domain: 'session',
+    groups: { realm: 'MAJORMUD' },
+    text: '',
+    terminator: 'newline',
+    confidence: 1
+  };
+
+  it('says a MajorMUD server lacks `death` without retiring it or saying so', () => {
     const { vocabulary, notice } = rig('rm');
-    expect(vocabulary.lacks('abil')).toBe(false);
-    vocabulary.noteFamily({
-      seq: 1,
-      at: 0,
-      type: 'prompt-menu',
-      domain: 'session',
-      groups: { realm: 'MAJORMUD' },
-      text: '',
-      terminator: 'newline',
-      confidence: 1
-    });
+    expect(vocabulary.lacks('death')).toBe(false);
+    vocabulary.noteFamily(MAJORMUD_MENU);
     notice.mockClear();
-    expect(vocabulary.lacks('abil')).toBe(true);
+    expect(vocabulary.lacks('death')).toBe(true);
     expect(vocabulary.lacks('st')).toBe(false);
     expect(notice).not.toHaveBeenCalled();
-    expect(vocabulary.wordUnavailable('abil')).toBe(true);
+    expect(vocabulary.wordUnavailable('death')).toBe(true);
+    expect(notice).toHaveBeenCalledTimes(1);
+  });
+
+  /*
+   * OmniverseBBS answers `abil` (Yang, 2026-12-24) and MajorBBS says `Your
+   * command had no effect.` (yangmajor, 2026-12-18): both print `[MAJORMUD]:`.
+   */
+  it('lets a MajorMUD server be asked `abil`, until it refuses the bare word', () => {
+    const { vocabulary, notice } = rig('rm');
+    vocabulary.noteFamily(MAJORMUD_MENU);
+    expect(vocabulary.wordUnavailable('abil')).toBe(false);
+    // One id with no answer says nothing about the word.
+    vocabulary.noteNoEffectMissing('abil 999');
+    expect(vocabulary.wordUnavailable('abil 126')).toBe(false);
+    expect(notice).not.toHaveBeenCalled();
+    vocabulary.noteNoEffectMissing('abil');
+    expect(vocabulary.wordUnavailable('abil 126')).toBe(true);
     expect(notice).toHaveBeenCalledTimes(1);
   });
 });

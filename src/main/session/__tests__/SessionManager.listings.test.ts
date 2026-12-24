@@ -904,7 +904,8 @@ describe('@abil answered off the list it asked for', () => {
       ''
     ].join('\r\n');
 
-  it('answers with the figures of the list that followed the ask', async () => {
+  /** A session that answers Soul's `@abil`, dialled. */
+  async function allowing(): Promise<net.Socket> {
     const { sink } = collect();
     manager = build(sink, {
       automation: {
@@ -929,7 +930,57 @@ describe('@abil answered off the list it asked for', () => {
       }
     });
     await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
-    const socket = await client();
+    return client();
+  }
+
+  /*
+   * OmniverseBBS runs MajorMUD and has `abil`: Miserable's `@abil 126` was
+   * refused as a word the realm lacks (Yang, 2026-12-24 19:36:35 UTC). The
+   * answer is that session's, 19:36:18.
+   */
+  it('asks a MajorMUD board, and answers with the total it prints over its sources', async () => {
+    const socket = await allowing();
+    const written = wire(socket);
+    socket.write('[MAJORMUD]: ');
+    socket.write('\r\n[HP=313/KAI=18]:' + PROMPT_REPAINT);
+    await until(() => manager!.character.phase === 'in-game');
+
+    socket.write('Soul telepaths: @abil 126\r\n');
+    await until(() => /(^|\n)abil 126\r/.test(written()));
+    socket.write(
+      'abil 126\r\n' +
+        PROMPT_REPAINT +
+        [
+          'GoodQuest (126)    Total: 13',
+          '  Race:           0',
+          '  Class:          0',
+          '  Worn Items:     0',
+          '  Spell Effects:  0',
+          '  Granted:        13',
+          ''
+        ].join('\r\n') +
+        PROMPT_REPAINT +
+        '[HP=313/KAI=18]:'
+    );
+    await until(() => written().includes('/Soul {'));
+    expect(written()).toContain('/Soul {GoodQuest(126) - 13}');
+
+    // Its id 200 is Coin Handling, and GreaterMUD's name for 200 is a quest.
+    socket.write('\r\nSoul telepaths: @abil 200\r\n');
+    await until(() => /(^|\n)abil 200\r/.test(written()));
+    socket.write(
+      'abil 200\r\n' +
+        PROMPT_REPAINT +
+        'Coin Handling (200)    Total: 99\r\n  Spell Effects:  0\r\n  Granted:        99\r\n' +
+        PROMPT_REPAINT +
+        '[HP=313/KAI=18]:'
+    );
+    await until(() => written().includes('(200) - 99'));
+    expect(written()).toContain('/Soul {(200) - 99}');
+  });
+
+  it('answers with the figures of the list that followed the ask', async () => {
+    const socket = await allowing();
     const written = wire(socket);
     socket.write('[HP=100/MA=50]:' + PROMPT_REPAINT);
     await until(() => manager!.character.phase === 'in-game');

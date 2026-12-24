@@ -835,6 +835,14 @@ export const GREATERMUD_ONLY: ReadonlySet<CommandName> = new Set([
 ]);
 
 /**
+ * Words above that some MajorMUD boards have added, so the lineage does not
+ * say the word is missing: the first ask does. OmniverseBBS answers `abil`
+ * with a layout of its own (Yang, 2026-12-19); MajorBBS answers `Your command
+ * had no effect.`, to the asker alone (yangmajor, 2026-12-18).
+ */
+export const SOME_MAJORMUD: ReadonlySet<CommandName> = new Set(['Abilities']);
+
+/**
  * Words that look like commands, are not in the table above, and have been
  * sent by this client anyway.
  *

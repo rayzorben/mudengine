@@ -646,6 +646,12 @@ describe('holdsMeditate (todo 50)', () => {
     expect(holdsMeditate({ sums: { [MEDITATE_ABILITY]: 1 }, complete: false, at: 1 })).toBe(true);
     expect(holdsMeditate({ sums: { [MEDITATE_ABILITY]: 0 }, complete: true, at: 1 })).toBe(false);
   });
+
+  it("is unknown from a MajorMUD board's list that leaves it out, so `med` is still tried", () => {
+    const stock = { complete: true, at: 1, stock: true };
+    expect(holdsMeditate({ ...stock, sums: { 126: 13 } })).toBeNull();
+    expect(holdsMeditate({ ...stock, sums: { [MEDITATE_ABILITY]: 1 } })).toBe(true);
+  });
 });
 
 /*

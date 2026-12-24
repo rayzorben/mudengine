@@ -769,13 +769,15 @@ export class Remotes implements SessionModule {
   /**
    * A block has been applied to `state`: an `abil` listing (`batch`) or an
    * `abil <id>` total answers `@abil`, and the total `@party`'s quest step.
+   * The total is one line, or a batch where the realm prints its sources too.
    */
   onAbilities(block: Block, batch: Block | null | undefined, state: CharacterState): void {
     if (batch?.type === 'user-abilities') this.abilities.onListing(state);
-    if (block.type !== 'user-ability-total') return;
-    const id = Number(block.groups['id']);
-    this.abilities.onTotal(state, id, block.at);
-    this.partySteps.onTotal(state, id, block.at);
+    const total = batch?.type === 'user-ability-total' ? batch : block;
+    if (total.type !== 'user-ability-total') return;
+    const id = Number(total.groups['id']);
+    this.abilities.onTotal(state, id, total.at);
+    this.partySteps.onTotal(state, id, total.at);
   }
 
   /**

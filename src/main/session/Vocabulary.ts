@@ -13,7 +13,13 @@ import type { WorldGraph } from '../world/WorldGraph';
 import type { Errands } from './Errands';
 import { t } from '../app/i18n';
 import type { Block } from '../../shared/blocks';
-import { argumentOf, commandOf, GREATERMUD_ONLY, type CommandName } from '../../shared/commands';
+import {
+  argumentOf,
+  commandOf,
+  GREATERMUD_ONLY,
+  SOME_MAJORMUD,
+  type CommandName
+} from '../../shared/commands';
 import { coinReader, type CoinNames, type CoinReader } from '../../shared/coins';
 import { locateCommand } from '../../shared/locate';
 import { UNSTATED_REALM_WORDS, type RealmWords } from '../../shared/profiles';
@@ -91,7 +97,8 @@ export class Vocabulary {
    *   about the next.
    * - **The lineage.** Once a tell has said the server is MajorMUD, every
    *   `GREATERMUD_ONLY` command is unavailable *without being tried*, which is
-   *   the whole point: the first try is the broadcast.
+   *   the whole point: the first try is the broadcast. A `SOME_MAJORMUD` word
+   *   is tried, because some of those boards have it.
    *
    * Command **names**, so every spelling the server accepts is covered by one
    * entry — the server does no prefix matching and `rm`, `roo` and `room` are
@@ -192,7 +199,7 @@ export class Vocabulary {
     if (spoken === undefined || argumentOf(spoken) !== '') return;
     const name = commandOf(spoken);
     if (name === null || this.unavailable.has(name)) return;
-    this.retire(name, spoken);
+    this.retire(name, spoken, true);
   }
 
   /**
@@ -215,21 +222,25 @@ export class Vocabulary {
    *
    * The sentence names nothing, so the command is the status line's own echo
    * (`answering`), which is the slot `Recovery` already reads for exactly this.
+   *
+   * With an argument it retires nothing, as in `noteWordMissing`: one id
+   * `abil` has no answer for would cost the realm's quest counters.
    */
   noteNoEffectMissing(spoken: string | null): void {
+    if (argumentOf(spoken ?? '') !== '') return;
     const name = commandOf(spoken ?? '');
     if (name === null || !GREATERMUD_ONLY.has(name)) return;
     if (this.unavailable.has(name)) return;
-    this.retire(name, spoken ?? name);
+    this.retire(name, spoken ?? name, false);
   }
 
   /** A word the realm answered as one it does not have, retired and said once. */
-  private retire(name: CommandName, spoken: string): void {
+  private retire(name: CommandName, spoken: string, aloud: boolean): void {
     this.unavailable.add(name);
     // `rm` refused is an ordered answer all the same: what was sent before it
     // is not coming (todo 10).
     if (name === 'Room') this.session.locateRefused();
-    this.sayUnavailable(name, spoken);
+    this.sayUnavailable(name, spoken, aloud);
   }
 
   /**
@@ -238,9 +249,10 @@ export class Vocabulary {
    *
    * Two sources, and the second is the one that saves the broadcast: a word
    * the realm has already spoken aloud, and — once a tell has said this server
-   * is MajorMUD — every `GREATERMUD_ONLY` command, refused **before** it is
-   * tried. The first try is the broadcast, so a client that has been told
-   * which lineage it is talking to must not spend it.
+   * is MajorMUD — every `GREATERMUD_ONLY` command no MajorMUD board has added
+   * (`SOME_MAJORMUD`), refused **before** it is tried. The first try is the
+   * broadcast, so a client that has been told which lineage it is talking to
+   * must not spend it.
    *
    * A word the realm's table does not name is never refused here. It is a text
    * exit or a typo, and `Walker` and the errand both legitimately send phrases
@@ -251,7 +263,7 @@ export class Vocabulary {
     if (name === null || !this.lacks(command)) return false;
     if (this.unavailable.has(name) || this.locateOff(name)) return true;
     this.unavailable.add(name);
-    this.sayUnavailable(name, command);
+    this.sayUnavailable(name, command, false);
     return true;
   }
 
@@ -263,7 +275,9 @@ export class Vocabulary {
     const name = commandOf(command);
     if (name === null) return false;
     if (this.unavailable.has(name) || this.locateOff(name)) return true;
-    return this.serverFamily === 'majormud' && GREATERMUD_ONLY.has(name);
+    return (
+      this.serverFamily === 'majormud' && GREATERMUD_ONLY.has(name) && !SOME_MAJORMUD.has(name)
+    );
   }
 
   /**
@@ -275,7 +289,8 @@ export class Vocabulary {
   }
 
   /**
-   * Says a word is not available here, once.
+   * Says a word is not available here, once, and that the room heard it only
+   * where the realm said it back (`aloud`).
    *
    * The locate keeps its own sentence, because it is the one whose absence
    * changes what the client can do rather than merely what it will send: a
@@ -283,13 +298,17 @@ export class Vocabulary {
    * stands is dead reckoning, and somebody watching a loop needs to be told
    * that rather than left to infer it from a missing command.
    */
-  private sayUnavailable(name: CommandName, spoken: string): void {
+  private sayUnavailable(name: CommandName, spoken: string, aloud: boolean): void {
     if (this.saidUnavailable.has(name)) return;
     this.saidUnavailable.add(name);
+    if (name === 'Room') {
+      this.session.notice(t('session.loop.locateUnavailable', { command: spoken }));
+      return;
+    }
     this.session.notice(
-      name === 'Room'
-        ? t('session.loop.locateUnavailable', { command: spoken })
-        : t('session.realm.commandUnavailable', { command: spoken })
+      aloud
+        ? t('session.realm.commandUnavailable', { command: spoken })
+        : t('session.realm.commandMissing', { command: spoken })
     );
   }
 

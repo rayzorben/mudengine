@@ -126,8 +126,8 @@ describe('a command this realm has no word for', () => {
     socket.write('Your command had no effect.\r\n');
     await until(() => notices.includes(t('session.loop.locateUnavailable', { command: 'rm' })));
 
-    // And that is the lineage as well, so `ab` is never tried either.
-    expect(manager.queue.enqueue({ command: 'ab', priority: 'probe' })).toBe(false);
+    // And that is the lineage as well, so `death` is never tried either.
+    expect(manager.queue.enqueue({ command: 'death', priority: 'probe' })).toBe(false);
     // `pro` is not on the list — MajorMUD answers it, it just carries no
     // coordinates — so it is left alone.
     expect(manager.queue.enqueue({ command: 'pro', priority: 'probe' })).toBe(true);
@@ -261,14 +261,15 @@ describe('a command this realm has no word for', () => {
     /*
      * `rm` spoken aloud is both facts at once: this realm has no `rm`, and a
      * realm with no `rm` is the MajorMUD lineage. The second is the one under
-     * test — `ab` is never sent at all, so the refusal that would have taught
+     * test — `death` is never sent at all, so the refusal that would have taught
      * it is never spent.
      */
     socket.write('You say "rm"\r\n');
     await until(() => notices.includes(t('session.loop.locateUnavailable', { command: 'rm' })));
 
-    expect(manager.queue.enqueue({ command: 'ab', priority: 'probe' })).toBe(false);
-    expect(notices).toContain(t('session.realm.commandUnavailable', { command: 'ab' }));
+    expect(manager.queue.enqueue({ command: 'death', priority: 'probe' })).toBe(false);
+    // Never sent, so the notice does not say the room heard it.
+    expect(notices).toContain(t('session.realm.commandMissing', { command: 'death' }));
     // A command both lineages have is untouched, and so is `pro` — measured
     // present on MajorMUD, carrying no coordinates rather than no answer.
     expect(manager.queue.enqueue({ command: 'st', priority: 'probe' })).toBe(true);

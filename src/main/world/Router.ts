@@ -24,7 +24,7 @@ import { hitWalls } from './navigation/castChain';
 import { RealmJoins } from './RealmJoins';
 import { TravellerKept } from './travellerKept';
 import type { PortalExit, RoomIndex } from './RoomIndex';
-import { abilityName } from '../../shared/abilities';
+import { listedAbilityName } from '../../shared/abilities';
 import type { Alignment } from '../../shared/alignment';
 import type { RealmFamily } from '../../shared/realm';
 import { equipBlock, UNKNOWN_WEARER, type Wearer } from '../../shared/gear';
@@ -179,7 +179,11 @@ export interface Traveller {
    * which stays out of `src/shared/world.ts` so the realm types keep no
    * dependency on the character's.
    */
-  counters?: { sums: Readonly<Record<number, number>>; complete: boolean } | null;
+  counters?: {
+    sums: Readonly<Record<number, number>>;
+    complete: boolean;
+    stock?: boolean;
+  } | null;
   /**
    * The spells the server has stated up on this character with a countdown
    * still running (todo 105) — a room spell one of them stops is priced as a
@@ -3735,15 +3739,13 @@ export class Router {
            * so an id the listing did not name is zero because a complete
            * listing enumerates.
            *
-           * **Named as GreaterMUD's**, because `abil` is GreaterMUD's command:
-           * a listing is the one thing that puts a block here, so a realm that
-           * cannot state the counters cannot reach this line. An id the enum
-           * does not hold leaves the name off and the number stands.
+           * Named as the list's own server names it (`listedAbilityName`). An
+           * id the enum does not hold leaves the name off and the number stands.
            */
           const gate = (requirement.abilities ?? [])[0];
           const id = gate?.id ?? requirement.abilityId;
           if (id !== undefined) {
-            const named = abilityName(id, 'greatermud');
+            const named = listedAbilityName(id, traveller.counters);
             blocks.unshift({
               kind: 'quest',
               at: prev,

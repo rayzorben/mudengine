@@ -215,8 +215,8 @@ export interface KnownSpell {
  * What `abil` said this character's abilities sum to, keyed by the realm's own
  * ability id.
  *
- * The listing is GreaterMUD's alone — `AbilitiesCommand.cs`, registered as
- * `abil` and `abilities`, and absent from MajorMUD and Paradigm — and it is
+ * The listing is GreaterMUD's — `AbilitiesCommand.cs`, registered as `abil`
+ * and `abilities` — and OmniverseBBS has added one to MajorMUD. It is
  * the only place on the wire a **quest counter** is ever stated. The quest
  * book said in as many words that a character's progress through a chain
  * could not be known; on this realm it can, and this is how.
@@ -289,6 +289,11 @@ export interface AbilitySums {
    * the spells' share only while the same gear is worn (`abilityTotalStated`).
    */
   worn?: readonly string[];
+  /**
+   * The list is a MajorMUD board's own (OmniverseBBS). An id GreaterMUD added,
+   * left out of it, is unknown and not zero (`holdsMeditate`).
+   */
+  stock?: boolean;
 }
 
 /** The names of everything worn, wielded or lit, sorted; null before an `i` listing. */
