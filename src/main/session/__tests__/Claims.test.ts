@@ -223,6 +223,29 @@ describe('Claims.settle', () => {
     expect(notices).toHaveLength(2);
   });
 
+  it('says a teleport nobody asked the room of ran, never that nothing answered it', () => {
+    const notices: string[] = [];
+    const claims = new Claims(
+      {
+        tracker: {
+          takeSettledByLocate: () => [],
+          takeLateWords: () => [],
+          staleProbe: () => null,
+          expireStaleClaims: () => [{ command: 'sys go sil', moved: true, landed: true }],
+          pendingMoves: 0,
+          locateRefused: () => []
+        },
+        queue: { offer: () => 'queued' },
+        combat: { noteMovePending: () => undefined },
+        search: { movesSettled: () => undefined },
+        vocabulary: { locateWord: null }
+      },
+      { notice: (message) => void notices.push(message) }
+    );
+    claims.settle('tick');
+    expect(notices).toEqual([t('session.walk.landedUnasked', { command: 'sys go sil' })]);
+  });
+
   it('says a room came too late to be the way a typed word led', () => {
     const notices: string[] = [];
     const late = [{ command: 'pull rope', afterMs: 24_240 }];

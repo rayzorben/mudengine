@@ -36,8 +36,10 @@ import {
 import type { Block } from '../../shared/blocks';
 import { AnswerTimes } from '../../shared/answerTimes';
 import { tuning } from '../app/tuning';
-import { answeringAfter, EchoSince, echoedCommand } from './echo';
+import { answeringAfter, EchoSince } from './echo';
 import { ROOM_EXITS_HEADER } from './patterns';
+import { PortalAnswer, type PortalAnswered } from './portalAnswer';
+import { SentEchoes } from './sentEchoes';
 
 /**
  * What the next room block is expected to be an answer to.
@@ -171,6 +173,8 @@ export interface LapsedClaim {
   command: string;
   /** Whether it was a **move** — the only kind `pendingMoves` counts. */
   moved: boolean;
+  /** A `sys` teleport the server ran, whose landing no Enter has asked for (`unseen`). */
+  landed?: true;
 }
 
 /** A word that might have been a text exit, and how long after it the room came. */
@@ -445,8 +449,10 @@ export class Expectations {
   private unseen: Claim | null = null;
   /** Whether `unseen` is `moved`; see `UnseenLanding`. */
   private unseenMoved = false;
-  /** Whether the last block heard carried a command's echo, so a bare prompt next is that command's whole answer. */
-  private echoedLast = false;
+  /** When the realm has finished answering a portal's command. */
+  private readonly portalAnswer = new PortalAnswer();
+  /** What was sent lately, for the echoes that say the server has not reached the head claim. */
+  private readonly sentEchoes = new SentEchoes();
   /**
    * What the last `Location:` settled ahead of itself, until the session
    * takes it to say (`takeSettledByLocate`). An outbox, not a claim about the
@@ -543,6 +549,7 @@ export class Expectations {
    */
   observeCommand(command: string, context: CommandContext): boolean {
     const trimmed = command.trim();
+    if (trimmed.length > 0) this.sentEchoes.sent(trimmed, Date.now());
     const space = trimmed.indexOf(' ');
     this.aimedAt = space < 0 ? null : mobKey(trimmed.slice(space + 1));
 
@@ -811,6 +818,19 @@ export class Expectations {
    * until the write-off. No log shows one.
    */
   pushFollow(direction: Direction): void {
+    /*
+     * A teleport landed and no Enter was sent for its room, so the leader's
+     * step is out of a room never seen. Its room answers the teleport, a move
+     * with no direction, and is placed by its own name and exits: from the
+     * room on the books, `w` would be saved as a way that does not exist.
+     */
+    if (this.landedUnseen === 'moved') {
+      this.teleport = null;
+      this.unseen = null;
+      this.looking = [];
+      this.unmodelled = null;
+      return;
+    }
     this.move(direction, null, 'ahead');
   }
 
@@ -911,7 +931,12 @@ export class Expectations {
       now - this.reachedAt(this.pending[0]) >= lifeOf(this.pending[0])
     ) {
       const claim = this.pending[0];
-      dropped.push({ command: claim.command ?? '', moved: claim.kind === 'move' });
+      const landed = claim === this.unseen && this.unseenMoved;
+      dropped.push({
+        command: claim.command ?? '',
+        moved: claim.kind === 'move',
+        ...(landed ? { landed } : {})
+      });
       this.spendPromise(claim);
       this.pending.shift();
     }
@@ -931,6 +956,8 @@ export class Expectations {
   staleProbe(now: number): StaleProbe | null {
     const head = this.pending[0];
     if (head === undefined || head.probedAt !== undefined) return null;
+    // Answered, with no room: it is not late (`unseen`).
+    if (this.landedUnseen === 'moved') return null;
     if (this.typingHolds(now)) return null;
     const afterMs = this.probeAfterMs();
     if (now - this.reachedAt(head) < afterMs) return null;
@@ -1059,6 +1086,23 @@ export class Expectations {
   /** The command the next room block answers, left in place. */
   head(): Expectation | null {
     return this.pending[0] ?? null;
+  }
+
+  /** The step waiting straight behind re-reads at the head, or null. */
+  get stepBehindRereads(): Expectation | null {
+    if (this.pending[0]?.kind !== 'reread') return null;
+    const next = this.pending.find((claim) => claim.kind !== 'reread');
+    return next?.kind === 'move' ? next : null;
+  }
+
+  /**
+   * The re-reads at the head go: the room that came answers the step behind
+   * them (`RoomTracker.answersStep`), and rooms come in order, so none is
+   * coming for them.
+   */
+  dropRereads(): void {
+    const next = this.pending.findIndex((claim) => claim.kind !== 'reread');
+    this.pending.splice(0, next < 0 ? this.pending.length : next);
   }
 
   /** Whether `claim` is still waiting on the queue for its answer. */
@@ -1325,33 +1369,53 @@ export class Expectations {
       const moments = block.type === 'command-no-effect' || block.type === 'autocombat-refused';
       if (block.type === 'sys-refused' || (moments && go.echo.answers)) this.dropGo(go);
     }
-    const head = this.pending[0];
-    if (
-      block.type === 'status-line' &&
-      echoedCommand(block.text) === null &&
-      isPortalClaim(head) &&
-      head?.command != null &&
-      this.answering !== null &&
-      asEchoed(this.answering) === asEchoed(head.command)
-    ) {
-      const moved = this.echoedLast && movementEffect(head.command) === 'teleports';
-      const behind = this.pending[1];
-      if (moved && behind?.kind === 'reread') {
-        // An Enter or a look already sent behind a go that moved prints the
-        // landing, so its room is the go's answer and nothing more is asked.
-        this.pending.splice(1, 1);
-        if (this.rereadFor?.claim === behind) this.rereadFor.claim = head;
-      } else {
-        this.unseen = head;
-        this.unseenMoved = moved;
-      }
+    const answered = this.portalAnswer.heard(block, (command) => this.owesPortal(command));
+    if (answered !== null) this.portalAnswered(answered);
+    /*
+     * The server is still running what was sent before the head claim, so it
+     * has not reached that claim and its clock starts here. Rayzor's `e`
+     * waited eight seconds at login behind `gb`, `bank` and `pro`, and was
+     * written off 370 ms after the server ran it
+     * (OCI `2026-12-23_02-15-04_rayzormajor.mudcap.jsonl`, t=18966).
+     */
+    // An echo on a prompt comes again as a block of its own, so the prompt is not read.
+    const sentAt = block.type === 'status-line' ? null : this.sentEchoes.heard(block.text);
+    const waiting = this.pending[0];
+    if (sentAt !== null && waiting !== undefined && sentAt < waiting.at) {
+      this.answeredAt = Date.now();
     }
     const slot = this.unmodelled;
     if (slot !== null && echoes(answeringAfter(block, null), slot.text)) {
       this.unmodelled = { ...slot, since: Date.now() };
     }
-    this.echoedLast = answeringAfter(block, null) !== null;
     this.answering = answeringAfter(block, this.answering);
+  }
+
+  /** Whether `command`, as echoed, is a portal's still waiting on its room. */
+  private owesPortal(command: string): boolean {
+    return this.pending.some((claim) => isPortalClaim(claim) && echoes(claim.command, command));
+  }
+
+  /** The realm finished with a portal's command and printed no room (`unseen`). */
+  private portalAnswered({ command, outcome }: PortalAnswered): void {
+    if (outcome === 'refused') {
+      const go = this.owedGo;
+      if (go !== null && echoes(go.claim.command, command)) this.dropGo(go);
+      return;
+    }
+    const head = this.pending[0];
+    if (head?.command == null || !isPortalClaim(head) || !echoes(head.command, command)) return;
+    const moved = outcome === 'silent' && movementEffect(head.command) === 'teleports';
+    const behind = this.pending[1];
+    if (moved && behind?.kind === 'reread') {
+      // An Enter or a look already sent behind a go that moved prints the
+      // landing, so its room is the go's answer and nothing more is asked.
+      this.pending.splice(1, 1);
+      if (this.rereadFor?.claim === behind) this.rereadFor.claim = head;
+      return;
+    }
+    this.unseen = head;
+    this.unseenMoved = moved;
   }
 
   /** The typed `sys go` whose claim is still on the queue, or null. */
@@ -1456,6 +1520,8 @@ export class Expectations {
   /** A new session, or the realm left: nothing sent is still waiting on anything. */
   forget(): void {
     this.pending = [];
+    this.portalAnswer.forget();
+    this.sentEchoes.forget();
     this.moveTimes.reset();
     this.reread = null;
     this.leaving = false;

@@ -209,7 +209,7 @@ export class Claims {
     for (const lost of lapsed) {
       const seconds = this.staleMoveSeconds;
       /*
-       * Five literal keys rather than one composed sentence, because
+       * Literal keys rather than one composed sentence, because
        * `i18n-coverage.test.ts` reads the key straight after `t(` — and
        * because only a **move** held anything. `pendingMoves` counts moves
        * alone, so a lapsed peek or bare Enter gated neither the escape nor the
@@ -217,7 +217,10 @@ export class Claims {
        * about once a session (a bare Enter goes unanswered about once in three
        * thousand).
        */
-      if (lost.moved) {
+      if (lost.landed) {
+        // The teleport ran, and the Enter that asks for its room was not sent (automation off).
+        this.session.notice(t('session.walk.landedUnasked', { command: lost.command }));
+      } else if (lost.moved) {
         this.session.notice(
           lost.command.length === 0
             ? t('session.walk.claimLapsedUntyped', { seconds })

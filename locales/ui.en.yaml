@@ -8869,6 +8869,8 @@ session:
     claimLapsedUntyped: Nothing answered the last move in {seconds}s, so the client stopped waiting
       and is treating the room on screen as where you are. Running away, walking a route and walking
       a loop all wait for a step, so they were held until now.
+    landedUnasked: The game took "{command}" and printed no room, so the client still shows the room
+      you left. Press Enter to read where you are.
     claimProbed: 'Nothing has answered "{command}" in {seconds}s. Asking the game where you are: if
       that is answered first, the step is not coming; if not, the game is just slow and the step
       waits.'

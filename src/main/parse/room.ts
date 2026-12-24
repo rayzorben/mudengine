@@ -43,7 +43,7 @@ import { resolveByDeadReckoning, resolveRoom, type ResolveGraph } from '../world
 import { namedStoppers } from '../world/stoppers';
 import type { WorldGraph } from '../world/WorldGraph';
 import { RoomDraft } from './draft';
-import { isPortalClaim, MOVE_COMMANDS, type Expectations } from './expectations';
+import { isPortalClaim, MOVE_COMMANDS, type Expectation, type Expectations } from './expectations';
 import { floorEntries, list, mostSeen } from './inventory';
 import { leavesRoom } from './departs';
 import { LookArrivals } from './lookArrivals';
@@ -87,6 +87,8 @@ export type RoomClaims = Pick<
   | 'portalOwed'
   | 'goOwed'
   | 'answerRereadBehind'
+  | 'stepBehindRereads'
+  | 'dropRereads'
 >;
 
 /** What the room reads from the rest of the character, handed in as `FightSources` are. */
@@ -409,6 +411,36 @@ export function cannotBe(
 }
 
 /**
+ * Whether a room block answers `step`, queued behind an Enter still owed its
+ * reprint: it is not the room the character is in, by its name or by a way out
+ * that room listed and this one lacks, and it can be the one the step leads to.
+ *
+ * The server answers some Enters with no room: at login it throws away what
+ * reaches it while it prints a long listing. Such an Enter took the next
+ * step's room as its reprint, and the step was called unanswered with its room
+ * on screen (Yang's `nw`, OCI `2026-12-24_16-02-54_yang.mudcap.jsonl`,
+ * t=149505). Where the block fits both rooms it stays the Enter's.
+ */
+function answersStep(
+  world: RoomWorld,
+  at: Room,
+  name: string | null,
+  exits: readonly RoomExit[],
+  step: Expectation
+): boolean {
+  if (step.kind !== 'move' || name === null || at.map === null || at.number === null) return false;
+  const here = world.byId(roomId(at.map, at.number));
+  const exit = here?.exits.find((entry) => entry.direction === step.direction);
+  const to = exit ? world.byId(roomId(exit.map, exit.room)) : undefined;
+  if (!here || !to) return false;
+  const fits = (room: WorldRoom): boolean =>
+    room.name.trim().toLowerCase() === name.trim().toLowerCase() && !cannotBe(room, exits);
+  // One more way out than last time is a search's find, so only one fewer says it is another room.
+  const oneFewer = at.exits.some((was) => !exits.some((now) => now.direction === was.direction));
+  return fits(to) && (!fits(here) || oneFewer);
+}
+
+/**
  * What a confirmed step says about being held: that the character is not.
  *
  * The one release that needs no sentence. Every hold ends in the realm's own
@@ -529,6 +561,14 @@ export class RoomTracker {
     const exits = printedExitWords(text).map(parseExit);
     const room = this.draft.complete(this.exitEntities(exits, null));
 
+    const behind = this.expect.stepBehindRereads;
+    if (
+      behind !== null &&
+      this.world &&
+      answersStep(this.world, s.room, room.name, exits, behind)
+    ) {
+      this.expect.dropRereads();
+    }
     let expectation = this.expect.head();
     /*
      * The client asked for this one, so nothing about the room has to be

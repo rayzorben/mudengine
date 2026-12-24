@@ -94,6 +94,14 @@ function rig(
     answerRereadBehind: () => {
       log.push('rereadBehind');
       queue.answerRereadBehind();
+    },
+    // Read on every block and spends nothing, so only the drop is written down.
+    get stepBehindRereads() {
+      return queue.stepBehindRereads;
+    },
+    dropRereads: () => {
+      log.push('dropRereads');
+      queue.dropRereads();
     }
   };
   const room = new RoomTracker({
@@ -319,6 +327,62 @@ describe('the spell the realm says the placed room casts (todo 72)', () => {
     expect(shore.room.number).toBe(1);
     expect(shore.room.spell).toBeNull();
     expect(shore.room.spellStoppedBy).toBeUndefined();
+  });
+});
+
+/*
+ * An Enter the server answered with no room, still owed when the next step's
+ * room comes. The rooms are the Lagoon's: Yang's `nw` out of 16/598 (OCI
+ * `2026-12-24_16-02-54_yang.mudcap.jsonl`, t=149505), and one more of the name.
+ */
+describe('a room that comes with an Enter owed ahead of a step', () => {
+  const FROM = { m: 16, r: 598, n: 'Lagoon', x: { n: { m: 16, r: 599 }, nw: { m: 16, r: 591 } } };
+  const TO = {
+    m: 16,
+    r: 591,
+    n: 'Lagoon',
+    x: { n: { m: 16, r: 592 }, se: { m: 16, r: 598 }, sw: { m: 16, r: 590 } }
+  };
+  const ALIKE = { m: 16, r: 599, n: 'Lagoon', x: { n: { m: 16, r: 1 }, nw: { m: 16, r: 2 } } };
+
+  const arrives = (step: string, printed: string, last: readonly string[] = ['n', 'nw']) => {
+    const { log, queue, room } = rig('seen', worldOf([FROM, TO, ALIKE]));
+    queue.noteReread(true);
+    queue.noteReread(true);
+    queue.observeCommand(step, IN_GAME);
+    room.begin('Lagoon');
+    const exits = last.map((one) => wireExit(one));
+    const out = room.exits(at(16, 598, 'Lagoon', { exits }), printed, 5);
+    return { out, queue, dropped: log.includes('dropRereads') };
+  };
+
+  it('answers the step where it is not the room left, and the Enters go', () => {
+    const { out, queue, dropped } = arrives('nw', 'north, southeast, southwest');
+    expect(dropped).toBe(true);
+    expect(out.room.number).toBe(591);
+    expect(queue.count).toBe(0);
+  });
+
+  it('answers the Enter where it is the room left', () => {
+    const { out, queue, dropped } = arrives('nw', 'north, northwest');
+    expect(dropped).toBe(false);
+    expect(out.room.number).toBe(598);
+    expect(queue.moves).toBe(1);
+  });
+
+  it('answers the Enter where the two rooms list the same ways out', () => {
+    const { queue, dropped } = arrives('n', 'north, northwest');
+    expect(dropped).toBe(false);
+    expect(queue.moves).toBe(1);
+    // The room left last listed another way out, so this is not its reprint.
+    expect(arrives('n', 'north, northwest', ['n', 'nw', 'e']).dropped).toBe(true);
+  });
+
+  it('answers the Enter where a search has just found the way the step takes', () => {
+    const { out, queue, dropped } = arrives('n', 'north, northwest', ['nw']);
+    expect(dropped).toBe(false);
+    expect(out.room.number).toBe(598);
+    expect(queue.moves).toBe(1);
   });
 });
 

@@ -2465,6 +2465,18 @@ describe('learning what the realm data does not have', () => {
     expect(tracker.pendingMoves).toBe(0);
   });
 
+  it('learns nothing from the leader’s step after a `sys go` no Enter asked about', () => {
+    const { tracker, found, feed, send } = learner();
+    feed(['Location:            1,10', ...AT_CLIFF]);
+    send('sys go ledge');
+    feed(['sys go ledge', '[HP=100]:']);
+    expect(tracker.landedUnseen).toBe('moved');
+    feed([' -- Following your Party leader down --', ...AT_LEDGE]);
+    expect(found).toEqual([]);
+    expect(tracker.current.room.number).toBe(12);
+    expect(tracker.pendingMoves).toBe(0);
+  });
+
   it('learns a compass exit the data does not have', () => {
     const { found, feed, send } = learner();
     feed(['Location:            1,10', ...AT_CLIFF]);

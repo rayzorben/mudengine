@@ -2788,9 +2788,10 @@ describe('a scripted teleport the walker hinted', () => {
           plain,
           terminator: 'newline'
         };
-        const { block, batch } = classifier.classify(line);
+        const { block, batch, tails } = classifier.classify(line);
         tracker.apply(block);
         if (batch) tracker.apply(batch);
+        for (const tail of tails ?? []) tracker.apply(tail);
       }
     };
     const send = (command: string): void => {
@@ -2912,6 +2913,58 @@ describe('a scripted teleport the walker hinted', () => {
     feed(['', 'Far Cavern', 'Obvious exits: west', '[HP=62]:']);
     expect(tracker.current.room.number).toBe(1);
     expect(tracker.current.room.resolvedBy).toBe('coordinates');
+    expect(tracker.pendingMoves).toBe(0);
+  });
+
+  /*
+   * Dimebag's `@party sys goto sil`: the `{ok}` went out right behind the
+   * teleport, so the prompt that answered it carried the `{ok}`'s echo. No
+   * Enter was sent, and with the rooms Yang then followed through on screen
+   * the client said nothing had answered (OmniverseBBS,
+   * `2026-12-24_17-20-08_yang.mudcap.jsonl` t=8663800 to t=8695152).
+   */
+  const OK_BEHIND = ['[HP=62]:sys goto far', '[HP=62]:>Dimebag {ok}'];
+  const asked = (): ReturnType<typeof session> => {
+    const it = session();
+    it.send('sys goto far');
+    it.send('>Dimebag {ok}');
+    it.feed(OK_BEHIND);
+    return it;
+  };
+
+  it('reads a sys go as landed when the next command’s echo is on its prompt', () => {
+    const { tracker, feed } = asked();
+    expect(tracker.landedUnseen).toBe('moved');
+    tracker.observeReread();
+    feed(['--- Message Directed to Dimebag ---', '[HP=62]:']);
+    feed(['', 'Far Cavern', 'Obvious exits: west', '[HP=62]:']);
+    expect(tracker.current.room.number).toBe(1);
+    expect(tracker.current.room.map).toBe(2);
+    expect(tracker.pendingMoves).toBe(0);
+  });
+
+  // Constructed: no capture has a refusal on the prompt behind a run of echoes.
+  it('lets a refused sys go go, with another command echoed ahead of the refusal', () => {
+    const { tracker, feed, send } = session();
+    feed(["The room is pitch black - you can't see anything", '[HP=62]:']);
+    send('sys goto 2 2');
+    send('>Dimebag {ok}');
+    const refused = '[HP=62]:You may not be in autocombat when you do that.';
+    feed(['sys goto 2 2', '>Dimebag {ok}', refused]);
+    expect(tracker.landedUnseen).toBeNull();
+    expect(tracker.pendingMoves).toBe(0);
+    feed(["The room is pitch black - you can't see anything"]);
+    expect(tracker.current.room.number).not.toBe(2);
+  });
+
+  it('ends a landed sys go no Enter asked about when the leader walks on', () => {
+    const { tracker, feed } = asked();
+    expect(tracker.pendingMoves).toBe(1);
+    feed([' -- Following your Party leader west --']);
+    // One room is owed, the leader's, and no second one for the teleport.
+    expect(tracker.pendingMoves).toBe(1);
+    expect(tracker.landedUnseen).toBeNull();
+    feed(['Hollow', 'Obvious exits: none']);
     expect(tracker.pendingMoves).toBe(0);
   });
 

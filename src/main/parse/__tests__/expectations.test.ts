@@ -452,6 +452,40 @@ describe('a claim nothing ever answers', () => {
   it('does nothing at all with an empty queue', () => {
     expect(new Expectations().expire(Date.now())).toEqual([]);
   });
+
+  /*
+   * MajorBBS at login, busy: each command echoed as it arrives and again when
+   * it runs (`2026-12-23_02-15-04_rayzormajor.mudcap.jsonl`, `pro` sent at
+   * t=9378 and run at 17589, `e` sent at 10618 and run at 18599).
+   */
+  it('starts its clock again while the server runs what was sent before it', () => {
+    const memory = new Expectations();
+    memory.observeCommand('pro', inGame);
+    vi.advanceTimersByTime(1000);
+    memory.observeCommand('e', inGame);
+    vi.advanceTimersByTime(life - 1);
+    memory.heard({ type: 'command-echo', text: 'pro' });
+    memory.heard({ type: 'unknown', text: 'pro' });
+    vi.advanceTimersByTime(life - 1);
+    expect(memory.expire(Date.now())).toEqual([]);
+    // Its own echo does not, nor a later command's, though the same was sent before it.
+    memory.observeCommand('pro', inGame);
+    memory.heard({ type: 'command-echo', text: 'e' });
+    memory.heard({ type: 'command-echo', text: 'pro' });
+    vi.advanceTimersByTime(1);
+    expect(memory.expire(Date.now())).toEqual([{ command: 'e', moved: true }]);
+  });
+
+  it('is marked landed where it is a teleport that ran and no Enter asked for its room', () => {
+    const memory = new Expectations();
+    memory.observeCommand('sys go sil', inGame);
+    memory.heard({ type: 'command-echo', text: 'sys go sil' });
+    memory.heard({ type: 'status-line', text: '[HP=34]:' });
+    vi.advanceTimersByTime(life);
+    expect(memory.expire(Date.now())).toEqual([
+      { command: 'sys go sil', moved: true, landed: true }
+    ]);
+  });
 });
 
 /**
