@@ -6,6 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LoopRunner } from '../LoopRunner';
 import type { CharacterState } from '../../../shared/character';
+import { DEFAULT_CONFIG } from '../../../shared/config';
 import type { Loop, LoopStop } from '../../../shared/loops';
 import type { RoomId, Route } from '../../../shared/world';
 import { planner, reachNext, state, useLoopRunnerHarness } from './LoopRunner.harness';
@@ -71,19 +72,44 @@ describe('a stop that says stop before entering', () => {
 describe('a stop that says rest up here', () => {
   const camp: Loop = { name: 'Camp', stops: [{ room: 'Arena', rest: 'full' }, { room: 'Road' }] };
 
-  it('holds the dwell and asks for a rest to full until health is whole', () => {
+  it('holds the dwell and asks for a rest to full where no Rest To line is set', () => {
     const { planner: p, walked } = planner();
     const runner = new LoopRunner(p, {});
+    runner.configure({ ...DEFAULT_CONFIG.automation.health, restTo: 0 });
     runner.start(camp, state());
     runner.onWalkEnded(true, null, hurt);
-    expect(runner.restFullWait()).toEqual({ name: 'Arena', wait: { health: 1, mana: 1 } });
+    expect(runner.restUpWait()).toEqual({ name: 'Arena', wait: { health: 1, mana: 1 } });
     vi.advanceTimersByTime(60_000);
     runner.onCharacter(hurt);
     expect(walked).toEqual(['Arena']);
     runner.onCharacter(whole);
-    expect(runner.restFullWait()).toBeNull();
+    expect(runner.restUpWait()).toBeNull();
     vi.advanceTimersByTime(3_000);
     runner.onCharacter(whole);
+    expect(walked).toEqual(['Arena', 'Road']);
+  });
+
+  const vitals = (hp: number, mana: number): CharacterState =>
+    state({ vitals: { ...state().vitals, hp, hpMax: 100, mana, manaMax: 100 } });
+
+  /* The user, 2026-12-24: the rest goes to Rest To HP % and Rest To Mana %, not to full. */
+  it('walks on once health and mana are both at their lines', () => {
+    const { planner: p, walked } = planner();
+    const runner = new LoopRunner(p, {});
+    const { health } = DEFAULT_CONFIG.automation;
+    runner.configure({ ...health, restBelow: 0.3, restTo: 0.9, restToMana: 0.77 });
+    runner.start(camp, state());
+    runner.onWalkEnded(true, null, vitals(50, 50));
+    expect(runner.restUpWait()).toEqual({ name: 'Arena', wait: { health: 0.9, mana: 0.77 } });
+    vi.advanceTimersByTime(60_000);
+    // Positive control: one vital at its line and the other short still holds the lap.
+    runner.onCharacter(vitals(90, 76));
+    runner.onCharacter(vitals(89, 77));
+    expect(walked).toEqual(['Arena']);
+    runner.onCharacter(vitals(90, 77));
+    expect(runner.restUpWait()).toBeNull();
+    vi.advanceTimersByTime(3_000);
+    runner.onCharacter(vitals(90, 77));
     expect(walked).toEqual(['Arena', 'Road']);
   });
 });

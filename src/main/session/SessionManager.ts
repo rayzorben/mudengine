@@ -935,9 +935,9 @@ export class SessionManager {
         poisonRefusesRest(this.errands.capabilities(), this.vocabulary.family),
       beforeRest: (state, restTo) => this.restSpell.beforeRest(state, restTo),
       roomHurts: (state) => this.roomHazards.hurtsHere(state),
-      // A Rest Up Here stop first (`LoopRunner.restFullWait`), then a monster's wait.
+      // A Rest Up Here stop first (`LoopRunner.restUpWait`), then a monster's wait.
       waitingOn: (state) =>
-        this.loops.restFullWait() ?? this.combat.waitingOn(state) ?? this.walker.waitingFor,
+        this.loops.restUpWait() ?? this.combat.waitingOn(state) ?? this.walker.waitingFor,
       decided: reports.decided,
       chunk: this.chunk,
       ...{ signs, stateNow: () => this.tracker.current, followed: () => this.restAway.followed },

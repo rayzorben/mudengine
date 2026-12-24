@@ -1707,7 +1707,7 @@ const joinedRooms = async () =>
     JSON.stringify(state)
   );
 
-  // The start's options from its panel on the map: a stash point that rests to full.
+  // The start's options from its panel on the map: a stash point with Rest up here.
   const tileIn = (scope, flag) =>
     evaluate(`
       (() => {
@@ -1718,7 +1718,7 @@ const joinedRooms = async () =>
       })()
     `);
   check(await tileIn('.builder-stop-panel', 'stash'), 'the stop panel carries Stash point');
-  check(await tileIn('.builder-stop-panel', 'restFull'), 'and Rest to full here');
+  check(await tileIn('.builder-stop-panel', 'restFull'), 'and Rest up here');
   check(
     await waitFor(() =>
       evaluate(
@@ -1802,7 +1802,7 @@ const joinedRooms = async () =>
     'and the file states both stops made stash points',
     builtBody
   );
-  check(/rest: full/.test(builtBody), 'and the start resting to full', builtBody);
+  check(/rest: full/.test(builtBody), 'and the start with rest: full', builtBody);
   check(!/bounce/.test(builtBody), 'and saved as a loop that goes round', builtBody);
   const offered = await evaluate(
     `window.mudengine.editableLoops('${SESSION}').then((loops) => JSON.stringify(loops.filter((l) => l.scope === 'profile').map((l) => l.loop.name)))`

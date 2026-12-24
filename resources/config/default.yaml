@@ -1692,8 +1692,9 @@ automation:
   # MegaMUD's path step options are keys on a stop. `stash: true` is a stash
   # point: everything marked to stash (automation.stash, and supplies rows with
   # `stash: true`) is hidden there before the lap walks on; a list,
-  # `stash: [giant crab shell]`, hides only those. `rest: full` rests to full
-  # before leaving (Rest Up Here); `rest: never` never rests in that room
+  # `stash: [giant crab shell]`, hides only those. `rest: full` rests to
+  # health.restTo and health.restToMana before leaving, to full where one is 0
+  # (Rest Up Here); `rest: never` never rests in that room
   # (Don't Rest Here). `attack: false` opens no fight there, though one the
   # room starts is still fought (Don't Attack Here). `stopBefore: true` stops
   # the loop in the room before this one until you press Resume (Stop Before
@@ -1840,10 +1841,11 @@ automation:
     # meditateFirst.
     useMeditate: true
 
-    # Before every rest for health, meditate until mana is full, then rest.
-    # The mana pays for the heal spells. useMeditate and the mana lines above
-    # do not apply to it. Off rests first, and meditates after only where those
-    # say so. The switch from one to the other is made without standing up.
+    # Before every rest for health, meditate up to restToMana, then rest; to
+    # full where restToMana is 0. The mana pays for the heal spells. useMeditate
+    # and restBelowMana do not apply to it. Off rests first, and meditates after
+    # only where those say so. The switch from one to the other is made without
+    # standing up.
     meditateFirst: false
 
     # A spell cast just before sitting down to rest for health, MegaMUD's

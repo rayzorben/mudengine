@@ -190,6 +190,7 @@ export const DECISION_SETTINGS = {
   ],
   'med-before-rest': [
     'automation.health.meditateFirst',
+    'automation.health.restToMana',
     'automation.health.restBelow',
     'automation.health.restTo'
   ],
@@ -202,7 +203,8 @@ export const DECISION_SETTINGS = {
     'automation.health.meditateFirst',
     'automation.health.useMeditate',
     'automation.health.restBelow',
-    'automation.health.restBelowMana'
+    'automation.health.restBelowMana',
+    'automation.health.restToMana'
   ],
   'rest-idle': [
     'automation.health.restBelow',
@@ -540,7 +542,7 @@ export const DECISION_SETTINGS = {
   // A refill loop's stop found empty, looked at again soon; or cleared on a leg (`StopClocks`).
   'loop-refill-empty': ['loop.byRefill', 'loop.every'],
   'loop-refill-leg': ['loop.byRefill', 'loop.every'],
-  // A stop's own options (issue 11): rest to full, never rest, no fight opened, stop short.
+  // A stop's own options (issue 11): rest up here, never rest, no fight opened, stop short.
   'loop-stop-option': ['loop.rest', 'loop.attack', 'loop.stopBefore', 'loop.commands'],
   // A leg walked through a room the loop avoids, there being no way round.
   'loop-avoid': ['loop.avoid'],

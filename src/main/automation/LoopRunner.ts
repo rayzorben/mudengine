@@ -34,6 +34,8 @@ import {
 } from '../../shared/character';
 import {
   DEFAULT_CONFIG,
+  holdsForVital,
+  restUpTo,
   stillFor,
   resumeAfterManaRun,
   resumeAfterTeleportMana,
@@ -61,7 +63,7 @@ import { manaFraction, percentText } from '../../shared/automation';
 import type { SessionModule } from './Module';
 import { LegSteps } from './LegSteps';
 import { StopOptions } from './StopOptions';
-import type { MobWaited } from '../../shared/mobRules';
+import type { MobWait, MobWaited } from '../../shared/mobRules';
 import { LoopArrival } from './LoopArrival';
 import { LapPassing, type Passing, type PassingFigures } from './LapPassing';
 import { LoopStay } from './LoopStay';
@@ -238,8 +240,8 @@ export class LoopRunner implements SessionModule {
   private stopRooms: Array<RoomId | null> = [];
   /** The loop's avoided, restless and peaceful rooms, resolved with `stopRooms`. */
   private readonly options = new StopOptions();
-  /** At a `rest: full` stop, held until health and mana are full (Rest Up Here). */
-  private restingFull = false;
+  /** At a `rest: full` stop, held until health and mana are at their Rest To lines (Rest Up Here). */
+  private restingUp = false;
   /** The leg under way stops a step short of a `stopBefore` stop. */
   private stoppingBefore = false;
   /** The stop the lap last stopped short of, so Resume walks into it rather than stopping again. */
@@ -547,7 +549,7 @@ export class LoopRunner implements SessionModule {
           ? 'offline'
           : this.fighting
             ? 'fight'
-            : this.hurt || this.restingFull
+            : this.hurt || this.restingUp
               ? 'health'
               : this.drained
                 ? 'mana'
@@ -722,7 +724,7 @@ export class LoopRunner implements SessionModule {
     this.errand = false;
     this.offline = false;
     this.lingering = false;
-    this.restingFull = false;
+    this.restingUp = false;
     this.stoppingBefore = false;
     this.waiting = false;
     this.stay.forget();
@@ -1370,9 +1372,9 @@ export class LoopRunner implements SessionModule {
     const fraction =
       state.vitals.hp !== null && state.vitals.hpMax ? state.vitals.hp / state.vitals.hpMax : null;
     if (this.holdForVitals(state)) return;
-    if (this.restingFull) {
-      if (!restedFull(state)) return;
-      this.restingFull = false;
+    if (this.restingUp) {
+      if (!restedUp(state, restUpTo(this.health))) return;
+      this.restingUp = false;
       this.events.notice?.(t('automation.loops.restedHere'), 'loop-vitals-hold');
       this.publish();
     }
@@ -1779,8 +1781,8 @@ export class LoopRunner implements SessionModule {
     this.cameRound = false;
     const stop = loop.stops[this.index];
     this.leftFrom = this.index;
-    // Rest Up Here holds the dwell until full; Recovery rests to it (`restFullWait`).
-    this.restingFull = stop?.rest === 'full';
+    // Rest Up Here holds the dwell until rested; Recovery rests to it (`restUpWait`).
+    this.restingUp = stop?.rest === 'full';
     if (stop !== undefined) this.events.arrivedAt?.(stop);
     const dwell =
       this.stay.arrive(
@@ -1857,7 +1859,7 @@ export class LoopRunner implements SessionModule {
     // *started* by the character standing still — `Supplies.consider` refuses
     // while anything else has it — so a dwell is where it always begins.
     if (this.fighting && !this.leavesFight()) return;
-    if (this.hurt || this.drained || this.restingFull || this.escaped || this.standingAside()) {
+    if (this.hurt || this.drained || this.restingUp || this.escaped || this.standingAside()) {
       return;
     }
     this.lingering = false;
@@ -2048,7 +2050,7 @@ export class LoopRunner implements SessionModule {
     }
     if (reached) this.legs.leaving(this.index);
     else this.legs.lost();
-    this.restingFull = false;
+    this.restingUp = false;
     this.passedBefore = null;
     this.saidRestless = null;
     // Leaving: the clock on the stop being left starts now, if this visit
@@ -2356,12 +2358,12 @@ export class LoopRunner implements SessionModule {
   }
 
   /**
-   * What Recovery rests up to at a Rest Up Here stop: full health and mana,
-   * named for the stop, the way a monster's wait is (`AutoCombat.waitingOn`).
+   * What Recovery rests up to at a Rest Up Here stop: the character's own
+   * Rest To lines (`restUpTo`), named for the stop, the way a monster's wait is (`AutoCombat.waitingOn`).
    */
-  restFullWait(): MobWaited | null {
-    if (!this.restingFull || this.status !== 'running') return null;
-    return { name: this.stopName() ?? '', wait: { health: 1, mana: 1 } };
+  restUpWait(): MobWaited | null {
+    if (!this.restingUp || this.status !== 'running') return null;
+    return { name: this.stopName() ?? '', wait: restUpTo(this.health) };
   }
 
   /** The stop's name where the running lap never rests in the room the character is in. */
@@ -2432,10 +2434,11 @@ function legHeldFor(vital: 'health' | 'mana'): string {
     : t('automation.loops.reasonDrained');
 }
 
-/** Health and mana at their maxima; an unknown figure counts as full, as unknown is not low. */
-function restedFull(state: CharacterState): boolean {
+/** Health and mana both at the shares `to` names; an unknown figure counts as there, as unknown is not low. */
+function restedUp(state: CharacterState, to: MobWait): boolean {
   const { hp, hpMax, mana, manaMax } = state.vitals;
-  const short = (value: number | null, max: number | null): boolean =>
-    value !== null && max !== null && max > 0 && value < max;
-  return !short(hp, hpMax) && !short(mana, manaMax);
+  return (
+    !holdsForVital(hp, hpMax, to.health, to.health, true) &&
+    !holdsForVital(mana, manaMax, to.mana, to.mana, true)
+  );
 }

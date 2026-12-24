@@ -4415,10 +4415,10 @@ cards:
     flags:
       stash: Stash point
       stashTitle: Hide the items marked to stash here before walking on.
-      restFull: Rest to full here
+      restFull: Rest up here
       restFullTitle:
-        The lap waits in this room until health and mana are full, meditating first where the
-        character can and then resting, and only then walks on.
+        The lap waits in this room until health and mana are back to Rest To HP % and Rest To Mana %,
+        then walks on. One that is set to 0 is rested to full.
       restNever: Don't rest here
       restNeverTitle: Never stop to rest in this room, whatever health says; the loop rests in the next room that allows it.
       noAttack: Don't attack here
@@ -4568,7 +4568,7 @@ cards:
     destinationGlobal: Every character
     emptyHint: Click a room to start. Each room you click is the next stop, numbered on the map.
       Click stop 1 again to close the loop. Click any other stop to set its options, such as Stash
-      point or Rest to full here. The arrows beside a room look up or down a level; the teleport ring adds that teleport to the
+      point or Rest up here. The arrows beside a room look up or down a level; the teleport ring adds that teleport to the
       path. Drag to pan, scroll to zoom.
     findAria: Center the map on a room
     findPlaceholder: Center on a room, or 1/2150
@@ -7111,9 +7111,9 @@ settings:
       lacking: The abil list has no Meditate, so the character rests for mana with rest.
       unknown: 'Meditate not known yet: the character tries med, and rests instead if the game refuses.'
     meditateFirst: Meditate Before Resting
-    meditateFirstHint: Before every rest for health, meditates until mana is full and then rests,
-      whatever Use Meditate and the mana percentages say. The mana pays for heal spells. When off,
-      it rests first.
+    meditateFirstHint: Before every rest for health, meditates up to Rest To Mana % and then rests,
+      even with Use Meditate off or mana above Rest If Below Mana %. With Rest To Mana % at 0 it
+      meditates to full. The mana pays for heal spells. When off, it rests first.
     restSpell: Cast Before Resting
     restSpellHint: A spell that speeds up regeneration, cast just before resting for health when the
       rest time it saves is more than its mana takes to come back. Casting stands a resting
@@ -9990,7 +9990,7 @@ automation:
     giveUpReason: 'could not reach {stopName}: {why}'
     giveUpFrom: 'could not reach {stopName} from {from}: {why}'
     mended: Fixed; the loop continues.
-    restedHere: Rested to full; the loop continues.
+    restedHere: Rested up; the loop continues.
     stopCommand: 'sent on arriving at {stop}, as the loop says'
     stashNothing: 'Stash point {stop}: nothing marked to stash is over what you keep.'
     stashing: 'Stash point {stop}: hiding what is marked to stash before walking on.'

@@ -46,8 +46,8 @@ import { asSupplyItems, supplyRecord, type SupplyItem } from './packConfig';
 export const LINGER_MAX_SECONDS = 600;
 
 /**
- * MegaMUD's Rest Up Here (`full`: rest to full before leaving the stop) and
- * Don't Rest Here (`never`: no rest in this room whatever health says).
+ * MegaMUD's Rest Up Here (`full`: rest to the character's Rest To lines before
+ * leaving the stop, `restUpTo`) and Don't Rest Here (`never`: no rest in this room whatever health says).
  */
 export const REST_HERE = ['full', 'never'] as const;
 export type RestHere = (typeof REST_HERE)[number];
@@ -105,7 +105,7 @@ export interface LoopStop {
   stay?: true;
   /** Hide what is marked to stash here before walking on (MegaMUD's Stash Point). */
   stash?: StashAt;
-  /** Rest to full before leaving, or never rest in this room. */
+  /** Rest to the Rest To lines before leaving, or never rest in this room. */
   rest?: RestHere;
   /** `false`: no fight is opened in this room; one the room starts is still fought (Don't Attack Here). */
   attack?: false;

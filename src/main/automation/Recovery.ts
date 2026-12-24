@@ -108,6 +108,7 @@ import {
 import type { RestFor } from '../../shared/gear';
 import {
   membersStill,
+  restUpTo,
   type AutomationConfig,
   type CombatConfig,
   type HealthConfig,
@@ -831,7 +832,7 @@ export class Recovery implements SessionModule {
    * Down already: the other of `rest` and `med` to switch to, or null to stay
    * as it is. Resting goes to `med` once health needs no more rest and mana is
    * short, or at once under `meditateFirst` (`medBeforeRest`); meditating goes
-   * to `rest` only for health, once mana is full under `meditateFirst` or at
+   * to `rest` only for health, once mana is at its line under `meditateFirst` or at
    * once without it. A `med` the player typed is never swapped for a rest
    * for mana, which adds none. A poisoned character is not switched to a rest
    * it cannot take.
@@ -866,13 +867,14 @@ export class Recovery implements SessionModule {
 
   /**
    * Whether a rest for health waits behind a `med`: `meditateFirst`, with mana
-   * short of full. `useMeditate` and the mana pair do not apply to it (the
+   * under `restToMana` (the user, 2026-12-24; full where that is 0,
+   * `restUpTo`). `useMeditate` and `restBelowMana` do not apply to it (the
    * user, 2026-12-11): the mana meditated back is what the heal spells are
    * cast from. An unknown mana figure meditates for nothing.
    */
   private medBeforeRest(state: CharacterState): boolean {
     if (!this.config.meditateFirst || !this.canMeditate(state)) return false;
-    return this.below(state.vitals.mana, state.vitals.manaMax, 1);
+    return this.below(state.vitals.mana, state.vitals.manaMax, restUpTo(this.config).mana);
   }
 
   /**

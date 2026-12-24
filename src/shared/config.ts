@@ -116,7 +116,7 @@ import {
 } from './notifications';
 import { isRemoteName, NO_GRANT, type RemoteGrant, type RemoteName } from './remotes';
 import { ENCODINGS, type ConnectionTarget, type StreamEncoding } from './types';
-import { normalizeMobRules, type MobRule } from './mobRules';
+import { normalizeMobRules, type MobRule, type MobWait } from './mobRules';
 import { normalizeAliases, type Aliases } from './aliases';
 import { MEGAMUD_KEYS, normalizeKeys, type KeyBindings } from './keys';
 import { loopingIn } from './macroBook';
@@ -1375,7 +1375,7 @@ export interface HealthConfig {
    * had no effect.` goes back to `rest` for the session.
    */
   useMeditate: boolean;
-  /** `med` until mana is full ahead of every rest for health, whatever `useMeditate` and the mana pair say (the user, 2026-12-11). */
+  /** `med` up to `restToMana` ahead of every rest for health, whatever `useMeditate` and `restBelowMana` say (the user, 2026-12-24; `restUpTo`). */
   meditateFirst: boolean;
   /** Cast just before a `rest` for health, MegaMUD's `RegenCmd`; empty none (`RestSpell`). */
   restSpell: string;
@@ -4333,6 +4333,16 @@ export function resumeAtHealth(health: HealthConfig, marginWhenUncapped: number)
 /** The mana a journey held for mana walks on again at: the same pair, `restBelowMana`/`restToMana`. */
 export function resumeAtMana(health: HealthConfig, marginWhenUncapped: number): number {
   return resumeAt(health.restBelowMana, health.restToMana, marginWhenUncapped);
+}
+
+/**
+ * The shares a rest taken on purpose goes up to: `restTo` and `restToMana`, or
+ * full where a line is 0 and names no share. Rest Up Here holds the lap to
+ * them and Meditate Before Resting meditates to the mana one (the user,
+ * 2026-12-24).
+ */
+export function restUpTo(health: Pick<HealthConfig, 'restTo' | 'restToMana'>): MobWait {
+  return { health: health.restTo || 1, mana: health.restToMana || 1 };
 }
 
 /**

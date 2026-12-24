@@ -883,16 +883,38 @@ describe('meditating', () => {
         meditateFirst: true
       })
     );
-    recovery.onCharacter(state({ hp: 10, hpMax: 100, mana: 50, manaMax: 100, meditating: true }));
+    recovery.onCharacter(state({ hp: 10, hpMax: 100, mana: 89, manaMax: 100, meditating: true }));
     drain();
     expect(sent).toEqual([]);
-    // Past restToMana and short of full: Meditate Before Resting goes on to full.
-    recovery.onCharacter(state({ hp: 10, hpMax: 100, mana: 95, manaMax: 100, meditating: true }));
-    drain();
-    expect(sent).toEqual([]);
-    recovery.onCharacter(state({ hp: 10, hpMax: 100, mana: 100, manaMax: 100, meditating: true }));
+    // At restToMana, short of full (the user, 2026-12-24).
+    recovery.onCharacter(state({ hp: 10, hpMax: 100, mana: 90, manaMax: 100, meditating: true }));
     drain();
     expect(sent).toEqual(['rest']);
+  });
+
+  /* Cretin, 2026-12-24: 140/406 and 250/270 with Rest To Mana at 77%, and a typed `rest` went back to `med`. */
+  it('rests at once, and stays resting, with mana over its line and short of full', () => {
+    const cretin = health({
+      useMeditate: true,
+      restBelow: 0.65,
+      restTo: 0.9,
+      restBelowMana: 0.4,
+      restToMana: 0.77,
+      meditateFirst: true
+    });
+    const vitals = { hp: 140, hpMax: 406, manaMax: 270 };
+    make(cretin).onCharacter(state({ ...vitals, mana: 250 }));
+    drain();
+    expect(sent).toEqual(['rest']);
+    sent.length = 0;
+    const down = make(cretin);
+    down.onCharacter(state({ ...vitals, mana: 250, resting: true }));
+    drain();
+    expect(sent).toEqual([]);
+    // Positive control: under the line, the rest goes over to `med`.
+    down.onCharacter(state({ ...vitals, mana: 200, resting: true }));
+    drain();
+    expect(sent).toEqual(['med']);
   });
 
   /*
