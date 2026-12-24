@@ -7,8 +7,8 @@
  * neither. See `mudengine-world` › `parts/routing.md`.
  */
 import type {
-  Corridor,
   Landing,
+  PassageRoom,
   RemoteLever,
   Requirement,
   RoomId,
@@ -19,7 +19,9 @@ import type {
   WorldSpell
 } from '../../shared/world';
 import type { SpellWard } from '../../shared/spellWard';
+import type { Wearer } from '../../shared/gear';
 import type { GateFacts } from '../../shared/gates';
+import type { WearerRows } from './wearer';
 
 /**
  * A room-script teleport the router may walk — `dive pool`, `go vortex`.
@@ -53,7 +55,9 @@ export interface RoomIndex {
   /** What a room's own spell does to whoever stands in it, for this character and what is worn. */
   hazardOf(room: WorldRoom, who?: GateFacts | null, ward?: SpellWard): SpellHazard | null;
   /** The passage a room is under (`WorldGraph.spellOver`), for a walk that stops inside one. */
-  spellOver(room: RoomId): Corridor | null;
+  spellOver(room: RoomId): PassageRoom | null;
+  /** Who these row ids are to the equip check, with the class row's own limits (`wearerByRow`). */
+  wearer(who: WearerRows): Wearer;
   item(id: number): WorldItem | undefined;
   /** The items whose use casts this spell: a ward the pack carries (`Traveller.usesWards`). */
   itemsCasting(spell: number): readonly WorldItem[];

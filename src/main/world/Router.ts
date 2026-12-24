@@ -18,7 +18,7 @@ import { sweep, type SweepRooms, type SweepRules } from './navigation/sweep';
 import { CostHeap } from './navigation/costHeap';
 import { AskMemo, MoveAnswers, RoomAnswers } from './navigation/askMemo';
 import { flatRealm, GoalMoves, type FlatRealm } from './navigation/flatRealm';
-import { passagesOn } from './navigation/passages';
+import { passageHazards, wearableStoppers } from './navigation/passages';
 import { hurtsWithout } from './navigation/stoppers';
 import { hitWalls } from './navigation/castChain';
 import { RealmJoins } from './RealmJoins';
@@ -1278,10 +1278,12 @@ function ranFrom(traveller: Traveller, room: WorldRoom): boolean {
  * A passage with no way out this side of the spell's end, or one whose
  * length the realm states no duration against, is a wall — unknown is never
  * the reassuring answer, and here the reassuring answer drowns somebody.
+ * One a worn item stops is no wall: the plan fetches the item (`hurtsWithout`).
  */
 function corridorCost(requirement: Requirement | null): number | null {
   const corridor = requirement?.corridor;
   if (corridor === undefined) return 0;
+  if (corridor.stoppers !== undefined) return corridor.rooms;
   if (!corridor.ends || corridor.ticks === undefined) return null;
   return corridor.rooms > corridor.ticks ? null : corridor.rooms;
 }
@@ -2305,10 +2307,14 @@ export class Router {
     traveller: Traveller,
     draws: DrawAsk
   ): Route | null {
-    const spells = new Set((route.hazards ?? []).filter(hurtsWithout).map((hazard) => hazard.id));
-    if (spells.size === 0) return null;
+    const hurting = (route.hazards ?? []).filter(hurtsWithout);
+    if (hurting.length === 0) return null;
     const avoid = new Set(traveller.avoid ?? []);
-    for (const spell of spells) for (const room of this.castingRooms(spell)) avoid.add(room);
+    for (const { id, corridor, first } of hurting) {
+      // A passage is kept out of at the room its way in lands in.
+      if (corridor !== undefined && first !== undefined) avoid.add(first.room);
+      for (const room of this.castingRooms(id)) avoid.add(room);
+    }
     avoid.delete(to);
     const round = this.search(from, to, goal, { ...traveller, avoid }, true, draws).found;
     if (round === null) return null;
@@ -4084,28 +4090,17 @@ export class Router {
     );
     /*
      * And the passages the way in puts the character under (todo 104), said
-     * as the plan says them: nothing carried stops one, so `needs` is empty
-     * and `share` null, and the chip reads *run through* off `corridor`.
+     * as the plan says them: the chip reads *run through* off `corridor`,
+     * or names what must be worn where the walk outlasts the spell.
      */
-    for (const passage of passagesOn(steps, (room) => this.index.spellOver(room))) {
-      hazards.push({
-        id: passage.spell,
-        spell: passage.name,
-        rooms: passage.rooms,
-        share: null,
-        unread: false,
-        summons: false,
-        relocates: false,
-        needs: [],
-        needsSpell: [],
-        corridor: {
-          ends: passage.ends,
-          ...(passage.ticks === undefined ? {} : { ticks: passage.ticks }),
-          ...(passage.then === undefined ? {} : { then: passage.then })
-        }
-      });
-    }
-    return hazards;
+    const passages = passageHazards(
+      steps,
+      (room) => this.index.spellOver(room),
+      traveller.keys,
+      (corridor) =>
+        wearableStoppers(corridor, (id) => this.index.item(id), this.index.wearer(traveller))
+    );
+    return [...hazards, ...passages];
   }
 
   /**

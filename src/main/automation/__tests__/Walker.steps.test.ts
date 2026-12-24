@@ -7,6 +7,7 @@ import { CommandQueue } from '../CommandQueue';
 import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import { Walker } from '../Walker';
+import type { PassageAhead } from '../walk/ports';
 import type { WalkerProgress } from '../../../shared/walk';
 import {
   CONFIG as config,
@@ -1532,6 +1533,39 @@ describe('a teleport that is due', () => {
     walk.start(ROUTE, at(1, 1));
     await vi.advanceTimersByTimeAsync(TUNING.walk.holdMs * 2);
     expect(notices.filter((said) => said === holding)).toHaveLength(2);
+    walk.dispose();
+  });
+});
+
+/* Cretin drowned on the way to the Ice Jewel Cave, 2026-12-24: the fish-helm is seen on before the step in. */
+describe('a timed passage ahead', () => {
+  const walkerAt = (ahead: () => PassageAhead): Walker =>
+    new Walker(config, queue, {
+      notice: (m) => notices.push(m),
+      stateNow: () => at(1, 1),
+      passageAhead: ahead
+    });
+
+  it('holds the step in until its stopper is worn, said once', async () => {
+    let ahead: PassageAhead = { kind: 'wait', why: 'waiting on the helm' };
+    const walk = walkerAt(() => ahead);
+    walk.start(ROUTE, at(1, 1));
+    await vi.advanceTimersByTimeAsync(TUNING.walk.holdMs * 3);
+    expect(moves(sent)).toEqual([]);
+    expect(notices.filter((said) => said === 'waiting on the helm')).toHaveLength(1);
+    // The positive control: worn, the step goes on the next beat.
+    ahead = { kind: 'go' };
+    await vi.advanceTimersByTimeAsync(TUNING.walk.holdMs * 2);
+    expect(moves(sent)).toEqual(['e']);
+    walk.dispose();
+  });
+
+  it('ends the walk outside it where none will be', () => {
+    const walk = walkerAt(() => ({ kind: 'stop', why: 'no helm' }));
+    walk.start(ROUTE, at(1, 1));
+    expect(moves(sent)).toEqual([]);
+    expect(walk.progress.status).not.toBe('walking');
+    expect(notices.some((said) => said.includes('no helm'))).toBe(true);
     walk.dispose();
   });
 });

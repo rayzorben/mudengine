@@ -932,7 +932,7 @@ describe('collecting before a walk', () => {
     };
     const items = [{ id: 690, name: 'log raft' }];
     expect(moving.collectThenWalk(items, route)).toBeNull();
-    expect(parts.roomHazards.stoppersAlong).toHaveBeenCalledWith(['1/1815']);
+    expect(parts.roomHazards.stoppersAlong).toHaveBeenCalledWith(['1/1815'], []);
     expect(notices).toContain(
       t('automation.stoppers.asking', {
         who: 'Brakkle',

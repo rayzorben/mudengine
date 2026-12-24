@@ -15,7 +15,7 @@
  */
 import { t } from '../app/i18n';
 import type { CharacterState } from '../../shared/character';
-import type { PlaceKept, PlaceLayer, PlaceSource } from '../../shared/gear';
+import { NO_PLACE, type PlaceKept, type PlaceLayer, type PlaceSource } from '../../shared/gear';
 import { tradeWords, type GearWeighing } from '../../shared/gearWeighing';
 import { sameItem } from '../../shared/items';
 import {
@@ -41,6 +41,11 @@ export interface PlaceGearSources {
    * studded main-gauche and it went on over his golden chalice (2026-12-06).
    */
   carrying?(): boolean;
+  /**
+   * The items that, worn, stop the timed passage this room is under or has a
+   * way into (`passageAt`); none where there is no passage.
+   */
+  passageStoppers(room: RoomId): readonly string[];
 }
 
 export class PlaceGear {
@@ -61,6 +66,10 @@ export class PlaceGear {
   private read: { pack: CharacterState['inventory']['items']; items: PlaceItem[] } | null = null;
   /** The last room's exposure: realm data, asked once a room and company rather than once a line. */
   private exposed: { key: string; exposure: PlaceExposure | null } | null = null;
+  /** Slot → the passage's stopper worn there, as last read in a placed room (`held`). */
+  private holding: ReadonlyMap<string, string> = new Map();
+  /** Slot → what was worn there before the character came to a passage: what goes back after it. */
+  private outside: ReadonlyMap<string, string> = new Map();
 
   constructor(private readonly sources: PlaceGearSources) {}
 
@@ -70,6 +79,38 @@ export class PlaceGear {
     this.dressed.clear();
     this.exposed = null;
     this.read = null;
+    this.holding = new Map();
+    this.outside = new Map();
+  }
+
+  /**
+   * What is worn against the timed passage here or a step ahead, slot → item:
+   * `StopperWear` puts it on before the step in, and no set takes it off until
+   * the character is out. What it replaced is the place's to put back.
+   */
+  held(state: CharacterState): ReadonlyMap<string, string> {
+    const here = roomAddress(state.room);
+    // An unplaced room says nothing about the passage, so what is held stays held.
+    if (here === null) return this.holding;
+    const stoppers = this.sources.passageStoppers(here);
+    const worn = this.itemsOf(state.inventory.items).filter((item) => item.equipped);
+    if (stoppers.length === 0) {
+      this.holding = new Map();
+      this.outside = new Map(worn.map((item) => [item.slot, item.name]));
+      return this.holding;
+    }
+    this.holding = new Map(
+      worn
+        .filter((item) => stoppers.some((name) => sameItem(item.name, name)))
+        .map((item) => [item.slot, item.name])
+    );
+    for (const [slot, item] of this.holding) {
+      const was = this.outside.get(slot);
+      if (was === undefined || sameItem(was, item) || this.replaced.has(slot)) continue;
+      this.replaced.set(slot, was);
+      this.dressed.set(slot, { item, seen: true });
+    }
+    return this.holding;
   }
 
   private itemsOf(pack: CharacterState['inventory']['items']): PlaceItem[] {
@@ -177,9 +218,25 @@ export class PlaceGear {
     }
     // An unplaced room or a running fight keeps what is on: neither undresses.
     if (exposure === null || fighting) return { wear, putBack: new Map(), against, kept };
+    return { wear, putBack: this.owedBack(items, wear), against, kept };
+  }
+
+  /** The layer with the room's armour switched off: what a passage's stopper replaced, put back after it. */
+  putBackOnly(state: CharacterState, fighting: boolean): PlaceLayer {
+    const items = this.itemsOf(state.inventory.items);
+    this.followChanges(items);
+    if (fighting || roomAddress(state.room) === null) return NO_PLACE;
+    return { ...NO_PLACE, putBack: this.owedBack(items, NO_PLACE.wear) };
+  }
+
+  /** Slot → what this module replaced there and nothing here calls for now, less what is back on. */
+  private owedBack(
+    items: readonly PlaceItem[],
+    wear: ReadonlyMap<string, string>
+  ): ReadonlyMap<string, string> {
     const putBack = new Map<string, string>();
     for (const [slot, name] of this.replaced) {
-      if (wear.has(slot)) continue;
+      if (wear.has(slot) || this.holding.has(slot)) continue;
       const back = items.find((item) => sameItem(item.name, name) && item.equipped);
       if (back === undefined) putBack.set(slot, name);
       // Back on, and nothing of this module's still on its way to the slot.
@@ -188,7 +245,7 @@ export class PlaceGear {
         this.dressed.delete(slot);
       }
     }
-    return { wear, putBack, against, kept };
+    return putBack;
   }
 }
 

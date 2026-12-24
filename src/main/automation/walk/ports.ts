@@ -31,6 +31,9 @@ export const wayOf = (step: Pick<RouteStep, 'from' | 'direction'>): string =>
 /** What the walk opened: a door shuts both sides at once, a hidden exit only its own. */
 export type OpenedKind = 'door' | 'hidden';
 
+/** The step may go, waits a beat for a `wear` or a listing to show, or ends the walk; the last two say why. */
+export type PassageAhead = { kind: 'go' } | { kind: 'wait' | 'stop'; why: string };
+
 export interface WalkerEvents {
   /** The session's figure for the realm's speed (`RealmSpeed`), which sets the rounds a run steps between. */
   realmSpeed?(): number;
@@ -109,6 +112,12 @@ export interface WalkerEvents {
    * tables and the pack.
    */
   wardFor?(to: RoomId, state: CharacterState): void;
+  /**
+   * Whether the step at the head of `steps` may go into a timed passage the
+   * rest of the walk outlasts, whose stopper has to be seen worn first
+   * (Cretin drowned on the way to the Ice Jewel Cave, 2026-12-24).
+   */
+  passageAhead?(steps: readonly RouteStep[], state: CharacterState): PassageAhead;
   /**
    * Whether auto-combat will actually fight here (`AutoCombat.wouldFight`),
    * where the switches say only what could. A declined journey reads on and

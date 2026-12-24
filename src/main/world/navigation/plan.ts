@@ -44,7 +44,7 @@ import { movesOf, skillOpens, type RouteOptions, type Traveller } from '../Route
 import { routePrices } from '../../../shared/walkChoices';
 import { carriedFor, namedItem, shutBy, type ItemSource } from './sources';
 import { standingRequirement } from './exitFamily';
-import { hurtsWithout } from './stoppers';
+import { hurtsWithout, killsOnTheWay } from './stoppers';
 import { portalRound } from './portalRound';
 
 /** Which stopper a way buys for a room spell, and at which counter (`PlanRealm.stopperPlace`). */
@@ -147,7 +147,12 @@ function keysWanted(
   return [];
 }
 
-/** Whether a fetch gets the stoppers a way wants first; a quest's plan buys its own (`QuestPlanner.supplyFor`). */
+/**
+ * Whether a fetch gets what stops a room's spell first; a quest's plan buys
+ * its own (`QuestPlanner.supplyFor`). What a timed passage wants worn is
+ * fetched either way: it is asked for as often as sold, and without it the
+ * walk ends in the character's death.
+ */
 export interface Fetching {
   stoppers: boolean;
 }
@@ -161,19 +166,22 @@ const FETCHES_ALL: Fetching = { stoppers: true };
  * stops it. The one a counter least off the way sells, pinned to that
  * counter (`stopperPlace`), else the first the realm names, so the refusal
  * names it. The router already priced the way round: a way still through
- * the river is one with no cheaper way round.
+ * the river is one with no cheaper way round. What a timed passage wants is
+ * pinned to no counter: the fish-helm is the gnome inventor's for the asking.
  */
 function stoppersWanted(
   realm: PlanRealm,
   way: Route,
   from: RoomId,
-  traveller: Traveller
+  traveller: Traveller,
+  fetching: Fetching
 ): PlannedItem[] {
   const wanted = new Map<number, PlannedItem>();
   for (const hazard of way.hazards ?? []) {
-    if (!hurtsWithout(hazard)) continue;
+    const passage = hazard.corridor !== undefined;
+    if (!hurtsWithout(hazard) || !(passage || fetching.stoppers)) continue;
     if (hazard.needs.some((item) => wanted.has(item.id))) continue;
-    const place = realm.stopperPlace(hazard.id, from, way.steps, traveller);
+    const place = passage ? null : realm.stopperPlace(hazard.id, from, way.steps, traveller);
     const item =
       place === null
         ? { id: hazard.needs[0]!.id, name: hazard.needs[0]!.name }
@@ -183,6 +191,20 @@ function stoppersWanted(
   return [...wanted.values()];
 }
 
+/** A timed passage the walk outlasts, in words: what to wear, or that nothing this character can wear stops it. */
+function passageWords(hazard: RouteHazard, items: string): string {
+  const figures = {
+    spell: hazard.spell,
+    room: hazard.first?.name ?? '',
+    address: hazard.first?.room ?? '',
+    count: hazard.rooms,
+    items
+  };
+  return hazard.needs.length === 0
+    ? t('navigation.passageKills', figures)
+    : t('navigation.passageNeeds', figures);
+}
+
 /** The stoppers a walkable way still wants, in words, for the walk's refusal. */
 function stopperWords(direct: Route): string {
   return (direct.hazards ?? [])
@@ -190,6 +212,7 @@ function stopperWords(direct: Route): string {
     .map((hazard) => {
       const items = hazard.needs.map((item) => item.name).join(', ');
       const first = hazard.first;
+      if (hazard.corridor !== undefined) return passageWords(hazard, items);
       if (first === undefined) return t('navigation.needsStopper', { spell: hazard.spell, items });
       const more = hazard.rooms - 1;
       const figures = {
@@ -239,12 +262,13 @@ function legStoppers(
   realm: PlanRealm,
   leg: Extract<Leg, { kind: 'leg' }>,
   from: RoomId,
-  traveller: Traveller
+  traveller: Traveller,
+  fetching: Fetching
 ): PlannedItem[] {
   const wanted = new Map<number, PlannedItem>();
   for (const step of leg.steps) {
     if (step.kind !== 'walk') continue;
-    for (const item of stoppersWanted(realm, step.route, from, traveller)) {
+    for (const item of stoppersWanted(realm, step.route, from, traveller, fetching)) {
       wanted.set(item.id, item);
     }
   }
@@ -346,6 +370,10 @@ function walk(
   if (from === to) return { kind: 'leg', steps: [], cost: 0 };
   const route = known ?? realm.route(from, to, traveller);
   if (!walkable(route)) return { kind: 'refused', refusal: noWay(route) };
+  const kills = route.hazards?.find(killsOnTheWay);
+  if (kills !== undefined) {
+    return { kind: 'refused', refusal: { kind: 'no-way', why: passageWords(kills, '') } };
+  }
   // A slice is its steps and its share of the cost; the walls and hazards are the whole route's.
   const part = (start: number, end: number): PlanStep => ({
     kind: 'walk',
@@ -841,9 +869,9 @@ function planAfter(
   fetching: Fetching = FETCHES_ALL
 ): Plan {
   if (walkable(direct)) {
-    const stoppers = fetching.stoppers ? stoppersWanted(realm, direct, from, traveller) : [];
+    const stoppers = stoppersWanted(realm, direct, from, traveller, fetching);
     if (stoppers.length === 0) return finish(realm, oracle, from, to, traveller, [], 0, direct);
-    const fetched = planKeys(realm, oracle, from, to, traveller, stoppers);
+    const fetched = planKeys(realm, oracle, from, to, traveller, stoppers, fetching);
     if (fetched.kind !== 'refused' || !unobtainable(fetched.refusals)) return fetched;
     return keyedRound(realm, oracle, from, to, traveller) ?? fetched;
   }
@@ -874,7 +902,7 @@ function keyedRound(
     to,
     traveller,
     undefined,
-    (way) => stoppersWanted(realm, way, from, traveller).length === 0
+    (way) => stoppersWanted(realm, way, from, traveller, FETCHES_ALL).length === 0
   );
 }
 
@@ -1066,7 +1094,7 @@ function acquire(
        * the realm gives one, so the raft is bought before the key across the
        * water; a counter across the water is out of reach.
        */
-      const crossed = fetching.stoppers ? legStoppers(realm, leg, at, holding) : [];
+      const crossed = legStoppers(realm, leg, at, holding, fetching);
       const fresh = crossed.filter(
         (item) =>
           !held.includes(item.id) &&

@@ -141,6 +141,7 @@ beforeEach(() => {
     opensWithBackstab: () => false,
     blessSwap: () => ({ yieldHand: () => null, weaponAwaited: null }),
     exposureAt: () => ({ hits: {}, from: {}, roomSpell: null }),
+    passageStoppers: () => [],
     weighing: () => ({ weights: DEFAULT_GEAR_WEIGHTS, casts: true, sneaks: false }),
     placeItem: () => null,
     restFor: (now) => recovery.restFor(now),

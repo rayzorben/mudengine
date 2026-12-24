@@ -1455,8 +1455,8 @@ export class Walker implements SessionModule {
     if (now !== undefined) this.followSettle.noteRoomBehind(now);
     if (fresh && now !== undefined) {
       this.events.beforeStep?.({ name: step.name, light: step.light }, now);
-      // And the ward the room ahead wants, in the same band, after the light.
-      this.events.wardFor?.(step.to, now);
+      this.events.wardFor?.(step.to, now); // the ward the room ahead wants, after the light
+      if (this.holds.holdForPassage(this.route?.steps.slice(this.index) ?? [], now)) return;
       // The shut door in place of the step (`Barriers.openShutWayFirst`), then a search's floor before it.
       if (this.barriers.openShutWayFirst(step, now) || this.holds.holdForFloor(now)) return;
       // A hidden exit not opened yet: its lever or item first (`Levers.pullLeversFirst`).

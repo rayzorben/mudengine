@@ -2279,6 +2279,11 @@ export class LoopRunner implements SessionModule {
     return this.stopRooms[this.index] ?? null;
   }
 
+  /** The rooms of the running lap's stops; none for a lap not running. */
+  get lapStops(): readonly RoomId[] {
+    return this.status === 'running' ? this.stopRooms.filter((room) => room !== null) : [];
+  }
+
   /**
    * Where the character stood when this lap stopped, for the one caller that
    * measures how far it has wandered since. Null while it is running, and

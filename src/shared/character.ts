@@ -28,7 +28,7 @@ import type {
 } from './entities';
 import type { ExperienceTable } from './experience';
 import type {
-  Corridor,
+  PassageRoom,
   Direction,
   RoomCommand,
   SpellStoppers,
@@ -650,7 +650,7 @@ export interface Room {
    * The timed passage this room is inside (`WorldGraph.spellOver`, todo 104):
    * the way in put a spell on the character that runs out in here.
    */
-  passage?: Corridor | null;
+  passage?: PassageRoom | null;
   /**
    * The realm's own light level, which is a **different claim** from `light`:
    * that is the phrase the server printed, this is what the data records.

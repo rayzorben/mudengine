@@ -4,13 +4,14 @@
  */
 import type { CharacterState } from '../../shared/character';
 import type { NoticeSink } from '../../shared/decisionSettings';
-import { roomAddress, type Corridor } from '../../shared/world';
+import { roomAddress, type PassageRoom } from '../../shared/world';
 import { t } from '../app/i18n';
+import { stopperWorn } from '../world/navigation/passages';
 import type { WorldGraph } from '../world/WorldGraph';
 
 export class TimedPassage {
   /** The passage last said, so going in and coming out are each said once. */
-  private said: Corridor | null = null;
+  private said: PassageRoom | null = null;
 
   constructor(
     private readonly world: Pick<WorldGraph, 'spellOver'> | undefined,
@@ -21,21 +22,37 @@ export class TimedPassage {
    * The passage here, or null: the realm's own reading
    * (`WorldGraph.spellOver`) of the room, never the spell list, which records
    * what the wire confirmed and the dive's *holding breath* is confirmed by
-   * nothing readable.
+   * nothing readable. None with something worn that stops the spell: nothing
+   * is running out, so the character fights and heals there as anywhere.
    */
-  over(state: CharacterState): Corridor | null {
-    const here = roomAddress(state.room);
-    if (here === null || this.world === undefined) return null;
-    return this.world.spellOver(here);
+  over(state: CharacterState): PassageRoom | null {
+    const passage = this.at(state);
+    return passage !== null && stopperWorn(passage, state.inventory.items) ? null : passage;
   }
 
-  /** Says the passage when it changes: entered, or left. */
-  note(passage: Corridor | null): void {
-    if (passage === this.said) return;
+  private at(state: CharacterState): PassageRoom | null {
+    const here = roomAddress(state.room);
+    return here === null ? null : (this.world?.spellOver(here) ?? null);
+  }
+
+  /** Says the passage when it changes: entered, left, or stopped by what is worn while still inside. */
+  note(state: CharacterState): void {
+    const passage = this.over(state);
+    if (passage?.spell === this.said?.spell) return;
     if (passage !== null) {
-      this.notice(t('session.corridor.entered', { spell: passage.name, rooms: passage.rooms }));
+      const { name: spell, out } = passage;
+      this.notice(
+        out === undefined
+          ? t('session.corridor.enteredNoWayOut', { spell })
+          : t('session.corridor.entered', { spell, moves: out })
+      );
     } else if (this.said !== null) {
-      this.notice(t('session.corridor.left', { spell: this.said.name }));
+      const spell = this.said.name;
+      this.notice(
+        this.at(state) === null
+          ? t('session.corridor.left', { spell })
+          : t('session.corridor.stopped', { spell })
+      );
     }
     this.said = passage;
   }

@@ -2853,6 +2853,14 @@ const TUNING_DEFAULTS = {
      */
     alternativeMinSteps: 10,
     /**
+     * How many moves in from its way in a passage under a timed spell is
+     * followed for its rooms (`passageFrom`, `navigation/passages.ts`): the
+     * water under the Icy Lake is 45 deep, to the Ice Jewel Cave. An area
+     * still open there has no way out the realm states, and only the rooms the
+     * spell lasts for are taken as under it.
+     */
+    passageReach: 64,
+    /**
      * How many of the places an item is had are asked for the keys to the way
      * there, when the item is wanted to be given for another and every place
      * is shut off (`doorKeys`, `navigation/plan.ts`): the dark blue orb behind

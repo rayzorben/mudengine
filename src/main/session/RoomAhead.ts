@@ -14,14 +14,25 @@ import { tuning } from '../app/tuning';
 import type { CommandQueue } from '../automation/CommandQueue';
 import type { SessionModule } from '../automation/Module';
 import { StopperWear } from '../automation/StopperWear';
+import type { PassageAhead } from '../automation/walk/ports';
 import { Wards, type WardSources } from '../automation/Wards';
+import { wearableStoppers } from '../world/navigation/passages';
 import type { WorldGraph } from '../world/WorldGraph';
 import type { Priority } from '../../shared/automation';
 import { fightIsRunning, type CharacterState } from '../../shared/character';
 import type { HealthConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
+import type { Wearer } from '../../shared/gear';
 import { wayTyped } from '../../shared/typedWay';
-import { asSpokenDirection, commandRooms, roomAddress, type RoomId } from '../../shared/world';
+import {
+  asSpokenDirection,
+  commandRooms,
+  roomAddress,
+  type Corridor,
+  type RoomId,
+  type RouteStep
+} from '../../shared/world';
+import { PassageGate } from './PassageGate';
 
 export interface RoomAheadParts {
   health: HealthConfig;
@@ -31,18 +42,25 @@ export interface RoomAheadParts {
   /** What `Wards` reads of the realm and the character, less the two the world answers. */
   errands: Pick<WardSources, 'hazardAt' | 'spellsUp'> & {
     gearSlotOf(name: string): string | null;
+    /** Who this character is to the equip check (`Errands.wearer`). */
+    wearer(): Wearer;
     /** Every room the character can walk to within `steps` moves (`Errands.reachNow`). */
     reachNow(from: RoomId, steps: number): ReadonlyMap<RoomId, number>;
   };
-  world(): Pick<WorldGraph, 'byId' | 'beyond' | 'itemsCasting' | 'spellById' | 'item'> | undefined;
+  world():
+    | Pick<WorldGraph, 'byId' | 'beyond' | 'itemsCasting' | 'spellById' | 'item' | 'spellOver'>
+    | undefined;
   realmSpeed(): number;
   /** The moves sent and still unanswered: with any, the room stood in is not the one a line leaves. */
   pendingMoves(): number;
+  /** The rooms of the running lap's stops; none without one (`LoopRunner.lapStops`). */
+  lapStops(): readonly RoomId[];
 }
 
 export class RoomAhead implements SessionModule {
   readonly wards: Wards;
   private readonly wear: StopperWear;
+  private readonly gate: PassageGate;
   /** The rooms within `steps` that cast a spell, nearest first, for the room stood in. */
   private near: { from: RoomId; steps: number; rooms: RoomId[] } | null = null;
   /** The room a follower was last readied in, so one standing still is readied once. */
@@ -69,14 +87,23 @@ export class RoomAhead implements SessionModule {
         hazardAt: (room) => errands.hazardAt(room),
         item: (id) => world()?.item(id),
         slotOf: (name) => errands.gearSlotOf(name),
-        using: () => this.wards.using()
+        using: () => this.wards.using(),
+        passage: (room) => this.passageOver(room)
       },
       notice
     );
+    this.gate = new PassageGate({
+      queue,
+      wear: this.wear,
+      spellOver: (room) => world()?.spellOver(room) ?? null,
+      wearable: (room) => (this.passageOver(room)?.stoppers ?? []).map(({ name }) => name),
+      lapStops: () => parts.lapStops()
+    });
   }
 
   reset(): void {
     this.wear.reset();
+    this.gate.reset();
     this.near = null;
     this.followedInto = null;
   }
@@ -91,6 +118,20 @@ export class RoomAhead implements SessionModule {
   step(to: RoomId, state: CharacterState, band: Priority = 'movement'): boolean {
     const worn = this.wear.beforeStep(to, state, band);
     return this.wards.beforeStep(to, state, band) || worn;
+  }
+
+  /** The timed passage a room is under, with only the stoppers this character can wear. */
+  private passageOver(room: RoomId): Corridor | null {
+    const world = this.parts.world();
+    const over = world?.spellOver(room) ?? null;
+    if (world === undefined || over === null) return null;
+    const wearer = this.parts.errands.wearer();
+    return { ...over, stoppers: wearableStoppers(over, (id) => world.item(id), wearer) };
+  }
+
+  /** Whether the walk's next step may go into a timed passage, `steps` being what is left of it (`PassageGate`). */
+  passage(steps: readonly RouteStep[], state: CharacterState): PassageAhead {
+    return this.gate.ahead(steps, state);
   }
 
   /** Whether a line the player is sending moves into a room that wants something first. */

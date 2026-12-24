@@ -4,9 +4,13 @@ import { CommandQueue } from '../../automation/CommandQueue';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import { wireItem } from '../../../shared/entities';
+import { UNKNOWN_WEARER } from '../../../shared/gear';
+import { tuning } from '../../app/tuning';
 import {
   roomId,
+  type Corridor,
   type RoomId,
+  type RouteStep,
   type SpellHazard,
   type WorldItem,
   type WorldRoom,
@@ -29,6 +33,18 @@ const HAZARDS: Record<RoomId, { spell: WorldSpell; hazard: SpellHazard }> = {
 };
 const WATERSKIN: WorldItem = { id: 283, name: 'waterskin', uses: 3, abilities: [[43, 711]] };
 const WRISTBAND: WorldItem = { id: 1180, name: 'sunstone wristband' };
+const HELM: WorldItem = { id: 929, name: 'gnomish fish-helm' };
+/** The water under a lake at 12/2: three rooms of a spell that lasts two ticks. */
+const UNDER_WATER: RoomId[] = ['12/3', '12/4', '12/5'];
+const BREATH: Corridor = {
+  spell: 512,
+  name: 'holding breath',
+  rooms: 1,
+  ends: true,
+  ticks: 2,
+  then: 'drowning',
+  stoppers: [{ id: HELM.id, name: HELM.name }]
+};
 
 const room = (number: number, exits: Record<string, number>, over: Partial<WorldRoom> = {}) => ({
   map: 12,
@@ -82,18 +98,24 @@ const parts = (): RoomAheadParts => ({
   errands: {
     hazardAt: (at) => HAZARDS[at] ?? null,
     spellsUp: () => [],
-    gearSlotOf: (name) => (name === WRISTBAND.name ? 'Wrist' : null),
-    reachNow: within
+    gearSlotOf: (name) => (name === WRISTBAND.name ? 'Wrist' : name === HELM.name ? 'Head' : null),
+    reachNow: within,
+    wearer: () => UNKNOWN_WEARER
   },
   world: () => ({
     byId: (at) => byId.get(at),
     beyond: (exit) => roomId(exit.map, exit.room),
     itemsCasting: (spell) => (spell === 711 ? [WATERSKIN] : []),
     spellById: (id) => (id === 711 ? { id, name: 'waterskin', duration: 600 } : null),
-    item: (id) => (id === WRISTBAND.id ? WRISTBAND : id === WATERSKIN.id ? WATERSKIN : undefined)
+    item: (id) => [WRISTBAND, WATERSKIN, HELM].find((item) => item.id === id),
+    spellOver: (at) => {
+      const deep = UNDER_WATER.indexOf(at);
+      return deep < 0 ? null : { ...BREATH, in: deep, out: deep + 1 };
+    }
   }),
   realmSpeed: () => 1,
-  pendingMoves: () => pending
+  pendingMoves: () => pending,
+  lapStops: () => []
 });
 
 const standing = (number: number, over: Partial<CharacterState> = {}): CharacterState => {
@@ -236,6 +258,89 @@ describe('what the room ahead wants before the move in', () => {
     // Positive control for the refusal: the same line where no room in reach offers it.
     expect(ahead.lineOwes('jump down', standing(7))).toBe(false);
     expect(ahead.lineOwes('jump down', standing(2453))).toBe(true);
+  });
+
+  /* Cretin drowned in the water under the Icy Lake, 2026-12-24. */
+  describe('a timed passage the walk outlasts', () => {
+    const steps = (...rooms: number[]): RouteStep[] =>
+      rooms.map((to, at) => ({
+        from: `12/${at === 0 ? 2 : rooms[at - 1]!}`,
+        to: `12/${to}`,
+        name: 'Underwater Passage',
+        command: 'd',
+        direction: 'd',
+        requirement: null
+      })) as RouteStep[];
+    const down = steps(3, 4, 5);
+    const pack = (number: number, helm: 'worn' | 'carried' | 'none'): CharacterState => {
+      const base = standing(number);
+      const items =
+        helm === 'none'
+          ? []
+          : [wireItem(HELM.name, helm === 'worn' ? { equipped: true, slot: 'Head' } : {})];
+      return { ...base, inventory: { ...base.inventory, items } };
+    };
+
+    it('wears the helm and waits until the pack shows it on, whatever the switch says', () => {
+      const off = parts();
+      const ahead = new RoomAhead({ ...off, health: { ...off.health, useWards: false } });
+      ahead.step('12/3', pack(2, 'carried'));
+      expect(sent).toEqual(['wear gnomish fish-helm']);
+      expect(ahead.passage(down, pack(2, 'carried'))).toEqual({
+        kind: 'wait',
+        why: expect.stringContaining('gnomish fish-helm')
+      });
+      expect(ahead.passage(down, pack(2, 'worn'))).toEqual({ kind: 'go' });
+    });
+
+    it('ends the walk where the helm would not go on, or none is carried', () => {
+      const ahead = new RoomAhead(parts());
+      expect(ahead.passage(down, pack(2, 'none'))).toEqual({
+        kind: 'stop',
+        why: expect.stringContaining('gnomish fish-helm')
+      });
+      ahead.step('12/3', pack(2, 'carried'));
+      vi.advanceTimersByTime(tuning().spells.blessRetryMs);
+      expect(ahead.passage(down, pack(2, 'carried')).kind).toBe('stop');
+    });
+
+    it('asks for an unlisted inventory once and waits for it, then ends the walk saying so', () => {
+      const ahead = new RoomAhead(parts());
+      const carrying = pack(2, 'carried');
+      const unread = { ...carrying, inventory: { ...carrying.inventory, listedAt: null } };
+      expect(ahead.passage(down, unread).kind).toBe('wait');
+      expect(ahead.passage(down, unread).kind).toBe('wait');
+      expect(sent).toEqual(['i']);
+      vi.advanceTimersByTime(tuning().queue.unreadRetryMs);
+      expect(ahead.passage(down, unread).kind).toBe('stop');
+      // Positive control: the same inventory read has the helm in it.
+      expect(ahead.passage(down, carrying).kind).toBe('wait');
+    });
+
+    /* A lap taken up again never passes the check at its start. */
+    it('keeps a lap that goes round inside out, with no helm and with one that would not go on', () => {
+      const lap = new RoomAhead({ ...parts(), lapStops: () => ['12/3', '12/4'] });
+      const short = steps(3);
+      expect(lap.passage(short, pack(2, 'none')).kind).toBe('stop');
+      lap.step('12/3', pack(2, 'carried'));
+      vi.advanceTimersByTime(tuning().spells.blessRetryMs);
+      expect(lap.passage(short, pack(2, 'carried')).kind).toBe('stop');
+      expect(lap.passage(short, pack(2, 'worn'))).toEqual({ kind: 'go' });
+      // The same step as a walk, and for a lap with a stop outside.
+      expect(new RoomAhead(parts()).passage(short, pack(2, 'none'))).toEqual({ kind: 'go' });
+      const out = new RoomAhead({ ...parts(), lapStops: () => ['12/3', '12/2'] });
+      expect(out.passage(short, pack(2, 'none'))).toEqual({ kind: 'go' });
+      // Its later legs would count the helm in the pack, so one that will not go on ends it too.
+      out.step('12/3', pack(2, 'carried'));
+      vi.advanceTimersByTime(tuning().spells.blessRetryMs);
+      expect(out.passage(short, pack(2, 'carried')).kind).toBe('stop');
+    });
+
+    it('lets a walk out in time go, and one already under it', () => {
+      const ahead = new RoomAhead(parts());
+      expect(ahead.passage(steps(3, 2), pack(2, 'none'))).toEqual({ kind: 'go' });
+      expect(ahead.passage(steps(4, 5), pack(3, 'none'))).toEqual({ kind: 'go' });
+    });
   });
 
   it('forgets a worn stopper’s ask and the ward’s clock on a death', () => {

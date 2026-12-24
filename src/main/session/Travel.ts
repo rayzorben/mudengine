@@ -909,15 +909,20 @@ export class Travel implements SessionModule {
    * Before a route or a lap: what its rooms' spells want carried, and whether
    * everyone walking it has one (`StopperOutfit.consider`). Null where the
    * walk may go; else the outfit has the character and `retry` is called
-   * once it is done.
+   * once it is done. `lap` is a lap's stops; null is a route, whose own copy
+   * is the plan's.
    */
-  private outfitFor(rooms: readonly RoomId[], self: boolean, retry: () => void): OutfitVerdict {
-    const way = this.roomHazards.stoppersAlong(rooms).map(stopperWant);
-    return this.outfit.consider(way, this.tracker.current, self, retry);
+  private outfitFor(
+    rooms: readonly RoomId[],
+    lap: readonly RoomId[] | null,
+    retry: () => void
+  ): OutfitVerdict {
+    const way = this.roomHazards.stoppersAlong(rooms, lap ?? []).map(stopperWant);
+    return this.outfit.consider(way, this.tracker.current, lap !== null, retry);
   }
 
-  /** A lap's steps, through every stop from here, as it would walk them (`legsThrough`); null unplanned. */
-  private lapSteps(loop: Loop): RouteStep[] | null {
+  /** A lap's stops, and its steps through them from here, as it would walk them (`legsThrough`); null unplanned. */
+  private lapSteps(loop: Loop): { steps: RouteStep[]; stops: RoomId[] } | null {
     const stops: RoomId[] = [];
     for (const stop of loop.stops) {
       const found = this.errands.findStop(splitStop(stop));
@@ -925,7 +930,7 @@ export class Travel implements SessionModule {
       stops.push(roomId(found.map, found.room));
     }
     const legs = this.errands.legsThrough(stops, true);
-    return legs === null ? null : legs.flatMap((leg) => leg.steps);
+    return legs === null ? null : { steps: legs.flatMap((leg) => leg.steps), stops };
   }
 
   /**
@@ -2843,7 +2848,7 @@ export class Travel implements SessionModule {
     again: () => void
   ): string | null {
     const rooms = way.steps.map((step) => step.to);
-    const outfitted = this.outfitFor(rooms, false, again);
+    const outfitted = this.outfitFor(rooms, null, again);
     if (outfitted.kind === 'refused') return outfitted.why;
     if (outfitted.kind === 'held') return null;
     const { current } = this.tracker;
@@ -3271,7 +3276,7 @@ export class Travel implements SessionModule {
      */
     const outfitted = this.outfitFor(
       route.steps.map((step) => step.to),
-      false,
+      null,
       () => this.walkOnAfterErrand()
     );
     if (outfitted.kind === 'refused') return outfitted.why;
@@ -3686,7 +3691,7 @@ export class Travel implements SessionModule {
      * lacks (the user, 2026-10-21): this character's own copy is bought with
      * the members', and the lap is asked for again once everyone has one.
      */
-    const steps = this.lapSteps(loop);
+    const lap = this.lapSteps(loop);
     const again = (): void => {
       const next = this.startLoop(loop, run);
       if ('refused' in next) this.session.notice(next.refused, 'loop-advance');
@@ -3697,16 +3702,16 @@ export class Travel implements SessionModule {
      * player to get them one. A lap's stops fix its ways, so no other is offered.
      */
     const keyed =
-      steps === null
+      lap === null
         ? null
-        : this.partyKeys.consider(this.keysAlong(steps), this.tracker.current, false, again);
+        : this.partyKeys.consider(this.keysAlong(lap.steps), this.tracker.current, false, again);
     if (keyed !== null && keyed.kind !== 'go') return { started: true };
     const outfitted: OutfitVerdict =
-      steps === null
+      lap === null
         ? { kind: 'go' }
         : this.outfitFor(
-            steps.map((step) => step.to),
-            true,
+            lap.steps.map((step) => step.to),
+            lap.stops,
             again
           );
     if (outfitted.kind === 'refused') return { refused: outfitted.why };

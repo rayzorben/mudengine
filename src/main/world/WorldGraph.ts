@@ -62,6 +62,7 @@ import {
   type WorldNames,
   type RoomCommand,
   type Corridor,
+  type PassageRoom,
   type RemoteLever,
   type WorldRoom,
   type ShopKind,
@@ -74,7 +75,6 @@ import {
   HAZARD_ABILITY,
   abilityShape,
   abilityWound,
-  spellWounds,
   type ReferredNames
 } from '../../shared/abilities';
 import { tuning } from '../app/tuning';
@@ -110,6 +110,8 @@ import { QuestPlanner } from './QuestPlanner';
 import type { PlannerRooms } from './PlannerRooms';
 import { roomWays, type CastWay } from './navigation/commandWays';
 import { castChain, commandHit } from './navigation/castChain';
+import { exitCasts, passageFrom } from './navigation/passages';
+import { wearerByRow } from './wearer';
 import { spellLanding } from './navigation/spellLanding';
 
 // Read only by `WorldGraph.*.test.ts`, which todo 710 kept unchanged; goes when a router-only test exists.
@@ -238,7 +240,7 @@ export class WorldGraph {
    * that puts them there — the eleven Muddy Underwater Passage rooms under
    * *holding breath*. Built by `linkPortals`; read by `spellOver`.
    */
-  private readonly underSpell = new Map<RoomId, Corridor>();
+  private readonly underSpell = new Map<RoomId, PassageRoom>();
   /**
    * `roomId|name` → the row that room resolves the name to. Bounded.
    *
@@ -321,6 +323,7 @@ export class WorldGraph {
       leversFor: (room, direction) => this.leversFor(room, direction),
       hazardOf: (room, who, ward) => catalogue.hazardOf(room, who, ward),
       spellOver: (room) => this.spellOver(room),
+      wearer: (who) => wearerByRow(who, this),
       item: (id) => catalogue.item(id),
       itemsCasting: (spell) => catalogue.itemsCasting(spell),
       spellById: (id) => catalogue.spellById(id),
@@ -1426,6 +1429,7 @@ export class WorldGraph {
     }
 
     graph.linkPortals();
+    graph.linkPassages();
     graph.linkItemLandings();
     graph.linkLevers();
     return graph;
@@ -1529,19 +1533,7 @@ export class WorldGraph {
   /**
    * What a room command's own `cast` does on the way to `landing`: the
    * one-off hit of a spell that lands once (`commandHit`), and the timed
-   * passage it opens (todo 104).
-   *
-   * Where that spell lasts and it, or what it ends in (`EndCast`), carries
-   * harm, the passage is one to run through. A 0 damage column is the roll
-   * (`spellWounds`): `drowning` is `DamageNoMR 0` at 5–20. A spell with no
-   * duration lands once and is gone (`fall`, `fire portal`), so it is no
-   * passage. From the landing `Router.sweepFrom` walks the exits up to the
-   * spell's duration in moves, stopping at each exit whose cast kills the
-   * chain (`Catalogue.killsAny`): a way out. Every room reached is in
-   * `underSpell`, and the passage is as long as its furthest way out, since
-   * the nearest is often the way back: the oasis pool's is one room up, the
-   * well's eleven rooms on. No duration, or no way out within it, is
-   * `ends: false`, which `corridorCost` walls.
+   * passage it opens (todo 104, `passageFrom`).
    */
   private castWay(command: RoomCommand, landing: RoomId): CastWay {
     const chain = castChain(command.casts ?? 0, (id) => this.spellById(id));
@@ -1551,44 +1543,35 @@ export class WorldGraph {
   }
 
   private corridorFrom(chain: readonly WorldSpell[], landing: RoomId): Corridor | null {
-    const first = chain[0];
-    if (first === undefined) return null;
-    if (!chain.some((spell, at) => (at > 0 || (spell.duration ?? 0) > 0) && spellWounds(spell)))
-      return null;
-    const lifts = new Set(chain.map((spell) => spell.id));
-    const ticks = first.duration;
-    // Bounded by the ticks where the realm states them, and by a stride
-    // beyond any passage the shipped realms hold where it does not.
-    const reach = ticks ?? 64;
-    let endAt = 0;
-    // The exit table's rooms and no teleport: the portals are being linked as
-    // this runs, and a passage is left by its exits.
-    const depth = this.router.sweepFrom(landing, {
-      lands: 'table',
-      portals: false,
-      walks: (exit, here) => {
-        const casts = [exit.requirement?.castPre, exit.requirement?.castPost].filter(
-          (spell): spell is number => spell !== undefined && spell > 0
-        );
-        if (!casts.some((spell) => this.catalogue.killsAny(spell, lifts))) return here + 1 < reach;
-        endAt = Math.max(endAt, here + 1);
-        return false;
-      }
+    const found = passageFrom(chain, landing, {
+      sweepFrom: (from, rules) => this.router.sweepFrom(from, rules),
+      killsAny: (spell, spells) => this.catalogue.killsAny(spell, spells),
+      items: () => this.catalogue.everyItem()
     });
-    const ends = endAt > 0;
-    const rooms = ends ? endAt : depth.size;
-    const corridor: Corridor = {
-      spell: first.id,
-      name: first.name,
-      rooms,
-      ends,
-      ...(ticks === undefined ? {} : { ticks }),
-      ...(chain[1] === undefined ? {} : { then: chain[1].name })
-    };
-    for (const id of depth.keys()) {
-      if (!this.underSpell.has(id)) this.underSpell.set(id, corridor);
+    if (found === null) return null;
+    // Two ways into one passage, the oasis pool and the well: the nearer counts.
+    for (const [id, room] of found.under) {
+      if (room.in < (this.underSpell.get(id)?.in ?? Infinity)) this.underSpell.set(id, room);
     }
-    return corridor;
+    return found.corridor;
+  }
+
+  /**
+   * The passages an exit's own cast opens: the Icy Lake's way down (6/1138)
+   * casts *holding breath* before the move, as `dive pool` does said.
+   */
+  private linkPassages(): void {
+    for (const room of this.rooms.values()) {
+      for (const { requirement, map, room: to } of room.exits) {
+        // A cast that moves whoever takes it lands them elsewhere, under nothing here.
+        if (requirement === null || requirement.landing !== undefined) continue;
+        for (const cast of exitCasts(requirement)) {
+          const chain = castChain(cast, (id) => this.spellById(id));
+          const corridor = this.corridorFrom(chain, roomId(map, to));
+          if (corridor !== null) requirement.corridor = corridor;
+        }
+      }
+    }
   }
 
   /**
@@ -1632,7 +1615,7 @@ export class WorldGraph {
    * The timed passage a room is under, or null: what the session reads to
    * stand every routine down and keep the character moving (todo 104).
    */
-  spellOver(room: RoomId): Corridor | null {
+  spellOver(room: RoomId): PassageRoom | null {
     return this.underSpell.get(room) ?? null;
   }
 

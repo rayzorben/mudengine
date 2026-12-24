@@ -58,9 +58,18 @@ export function hurts(hazard: Pick<SpellHazard, 'damage'>): boolean {
   return hazard.damage !== undefined && hazard.damage > 0;
 }
 
-/** A room spell on a way that hurts (`hurts`) and that an item the pack lacks stops. */
+/**
+ * A room spell on a way that hurts (`hurts`), or a timed passage the walk
+ * outlasts, that an item the pack lacks stops.
+ */
 export function hurtsWithout(hazard: RouteHazard): boolean {
-  return hazard.corridor === undefined && hazard.needs.length > 0 && hurts(hazard);
+  if (hazard.needs.length === 0) return false;
+  return hazard.corridor === undefined ? hurts(hazard) : hazard.corridor.outlasts === true;
+}
+
+/** A timed passage the walk outlasts with nothing this character can wear to stop it. */
+export function killsOnTheWay(hazard: RouteHazard): boolean {
+  return hazard.corridor?.outlasts === true && hazard.needs.length === 0;
 }
 
 /**

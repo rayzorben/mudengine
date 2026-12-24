@@ -87,6 +87,7 @@ export type HoldsEvents = Pick<
   | 'combatOn'
   | 'restInFlight'
   | 'floorInFlight'
+  | 'passageAhead'
   | 'teleportDue'
   | 'lightComing'
   | 'regrouping'
@@ -136,6 +137,8 @@ export class Holds {
   private floorHeld = false;
   /** Whether the step already stands for the teleport, so the stretch is recorded once. */
   private teleportHeld = false;
+  /** What the walk last said it waits on at a timed passage, or null while it does not. */
+  private passageSaid: string | null = null;
   /**
    * Whether this walk is one the walker itself decides fitness for.
    *
@@ -429,6 +432,7 @@ export class Holds {
     this.onsetAnsweredStep = null;
     this.floorHeld = false;
     this.teleportHeld = false;
+    this.passageSaid = null;
     // An escape belongs to the walk that ran away. A fresh route is the player
     // asking again, from here, with that already taken into account.
     this.escaped = false;
@@ -453,6 +457,7 @@ export class Holds {
     this.onsetAnsweredStep = null;
     this.floorHeld = false;
     this.teleportHeld = false;
+    this.passageSaid = null;
     this.escaped = false;
     this.otherMove = null;
     this.locatedFor = null;
@@ -1056,6 +1061,32 @@ export class Holds {
 
     this.walk.retryAfter(tuning().walk.holdMs, state);
     return true;
+  }
+
+  /**
+   * Stand still at the mouth of a timed passage until its stopper is seen
+   * worn, or end the walk there where none will be (`WalkerEvents.passageAhead`).
+   * No hold word: what it waits on is said once a stretch.
+   */
+  holdForPassage(steps: readonly RouteStep[], state: CharacterState): boolean {
+    const ahead = this.events.passageAhead?.(steps, state) ?? { kind: 'go' };
+    const said = this.passageSaid;
+    this.passageSaid = ahead.kind === 'wait' ? ahead.why : null;
+    switch (ahead.kind) {
+      case 'go':
+        return false;
+      case 'wait':
+        if (said !== ahead.why) this.events.notice?.(ahead.why, 'ward-use');
+        this.walk.retryAfter(tuning().walk.holdMs, state);
+        return true;
+      case 'stop':
+        this.walk.stop(ahead.why, 'ward-use');
+        return true;
+      default: {
+        const never: never = ahead;
+        return never;
+      }
+    }
   }
 
   /**

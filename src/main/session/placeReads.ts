@@ -7,10 +7,14 @@
  */
 import type { PlaceGearSources } from '../automation/PlaceGear';
 import { exposureAt } from '../../shared/placeGear';
+import { passageAt } from '../world/navigation/passages';
 import type { WorldGraph } from '../world/WorldGraph';
 import type { Errands } from './Errands';
 
-type PlaceWorld = Pick<WorldGraph, 'byId' | 'spellById' | 'itemsNamed'>;
+type PlaceWorld = Pick<
+  WorldGraph,
+  'byId' | 'spellById' | 'itemsNamed' | 'spellOver' | 'portalsFrom'
+>;
 
 export function placeReads(
   world: () => PlaceWorld | undefined,
@@ -25,6 +29,11 @@ export function placeReads(
       if (realm === undefined || found === undefined) return null;
       const spell = found.spell === undefined ? null : realm.spellById(found.spell);
       return exposureAt(spell, monsters, (id) => realm.spellById(id));
+    },
+    passageStoppers: (room) => {
+      const realm = world();
+      const passage = realm === undefined ? null : passageAt(realm, room);
+      return (passage?.stoppers ?? []).map((item) => item.name);
     },
     weighing: () => errands.gearWeighing(),
     placeItem: (item) => {

@@ -97,13 +97,13 @@ describe('the Room card says what the room casts', () => {
         items: [{ id: 1180, name: 'waterskin' }],
         spells: [{ id: 711, name: 'quench' }]
       },
-      passage: { spell: 711, name: 'quench', rooms: 4, ends: true }
+      passage: { spell: 711, name: 'quench', rooms: 4, ends: true, in: 2, out: 3 }
     });
     expect(copied).toHaveLength(3);
     expect(copied[0]).toContain('waterskin');
     expect(copied[1]).toContain('quench');
     expect(copied[2]).toContain(
-      t('cards.roomSpell.passageValue', { spellName: 'quench', roomCount: 4 })
+      t('cards.roomSpell.passageValue', { spellName: 'quench', moveCount: 3 })
     );
   });
 

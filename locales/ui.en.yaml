@@ -5520,7 +5520,8 @@ cards:
     # Everything it does is gated on level, alignment, class or a monster here, and this character fails it.
     notToYou: does nothing to you
     passage: Passage
-    passageValue: '{spellName} for {roomCount} rooms'
+    passageValue: '{spellName}, moves to the way out: {moveCount}'
+    passageNoWayOut: '{spellName}, no way out known'
     stoppedBy: Stopped by
     stoppedBySpell: Or the spell
     stopsPart: Stops part of it
@@ -5612,9 +5613,11 @@ cards:
     hazardUnread: this client cannot read what it does
     hazardSummons: it may summon something
     hazardSpell: 'Or be under: {spellList}'
-    # A passage the way in puts a timed spell on you for (todo 104): nothing
-    # carried stops it, and the answer is to keep moving.
+    # A passage the way in puts a timed spell on you for (todo 104): the answer
+    # is to keep moving, or to wear what stops it where the walk outlasts it.
     corridor: '{spellName} for {roomCount} rooms · run through'
+    corridorOutlasts: '{spellName} for {roomCount} rooms · longer than it lasts'
+    corridorWear: 'Worn, one of these stops it: {items}.'
     corridorOpen: '{spellName} for {roomCount} rooms, with no way out on this path'
     corridorTitle: The way in puts it on you for {ticks} ticks; it ends in {then}. Inside, the walk
       only moves.
@@ -8206,9 +8209,12 @@ session:
   # Under a timed spell the way in cast (todo 104): said once going in and
   # once coming out, because every routine stands down in between.
   corridor:
-    entered: 'Under {spell}: moving only, {rooms} rooms to the way out. No resting, healing,
+    entered: 'Under {spell}: moving only. Moves to the way out: {moves}. No resting, healing,
+      looting, searching or fighting until it wears off.'
+    enteredNoWayOut: 'Under {spell}: moving only, with no way out known. No resting, healing,
       looting, searching or fighting until it wears off.'
     left: No longer under {spell}.
+    stopped: 'What you are wearing blocks {spell}: resting, healing, looting and fighting as usual.'
   # A room the realm runs a timer on (the Great Pyramid's first floor): said
   # once coming in and once going out.
   keptMoving:
@@ -8975,6 +8981,22 @@ automation:
     wearing: 'Wearing {item}: the rooms ahead cast {hazard}, and it blocks that.'
     wearNotAgain: '{item} is still not worn after one wear, so it is not asked for again until a
       death or a reconnect. Carried, it still blocks {hazard}.'
+    wearNotAgainPassage:
+      '{item} is still not worn after one wear, so it is not asked for again until
+      a death or a reconnect. Carried and not worn, it does not block {hazard}.'
+    # A walk stopped outside a passage whose spell ends before the way out (holding breath).
+    passageNoneCarried: 'Stopped before {room}: the way is under {spell} for {rooms} rooms, longer
+      than it lasts. Wear one of these first: {items}.'
+    passageNotWorn: 'Stopped before {room}: the way is under {spell} for {rooms} rooms, longer than
+      it lasts, and {item} did not go on.'
+    passageUnlisted: 'Stopped before {room}: the way is under {spell} for {rooms} rooms, longer than
+      it lasts, and the inventory did not come back to say what you carry against it.'
+    # The walk standing outside one, and what it waits for.
+    passageWaiting: 'Waiting outside {room} until {item} is worn against {spell}.'
+    passageListing: 'Checking the inventory outside {room} for something to wear against {spell}.'
+    passageListReason: 'checking inventory for something to wear against {spell}'
+    passageNothing: 'Stopped before {room}: the way is under {spell} for {rooms} rooms, longer than
+      it lasts, and nothing this character can wear blocks it.'
     nothingCarried: The rooms ahead cast {hazard}, which {spells} would block, and you carry nothing
       that casts one of them.
     lentForRun: 'Using wards for the quest run: the plan bought them to be used, even though "Follow
@@ -11367,6 +11389,11 @@ navigation:
       without {items}; collect one first'
     only: 'the way crosses {spell} at {room} ({address}), which hurts without {items}; collect
       one first'
+  # A passage under a timed spell (holding breath) that the walk is still in when the spell ends.
+  passageNeeds: 'the way in at {room} ({address}) puts {spell} on you for {count} rooms, longer than
+    it lasts, and you die there without {items} worn; collect one first'
+  passageKills: 'the way in at {room} ({address}) puts {spell} on you for {count} rooms, longer than
+    it lasts, and nothing this character can wear stops it'
   # The same, where nothing that stops it can be had and a way through a door goes round it:
   # each spell, then the keys that open the way round.
   crossesSpell: 'the way crosses {spell}, which hurts without {items}'

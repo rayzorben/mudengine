@@ -94,7 +94,7 @@ export function sweepsOn(name: keyof typeof MEASURED): void {
       expect(hash.digest('hex').slice(0, 16)).toBe(measured.within);
     });
 
-    it('puts the oasis pool and well dives under holding breath, and nothing else', () => {
+    it('puts the two oasis dives and the Icy Lake under holding breath, and nothing else', () => {
       const world = worlds.get(name)!;
       const passages = roomsOf(world).flatMap((at) =>
         world.portalsFrom(at).flatMap((way) => {
@@ -102,14 +102,31 @@ export function sweepsOn(name: keyof typeof MEASURED): void {
           return corridor === undefined ? [] : [{ at, to: `${way.map}/${way.room}`, ...corridor }];
         })
       );
-      const dive = { spell: 512, name: 'holding breath', rooms: 11, ends: true, ticks: 25 };
+      const stoppers = [expect.objectContaining({ id: 929, name: 'gnomish fish-helm' })];
+      if (name === 'pmud') stoppers.push(expect.objectContaining({ name: 'coral fetish' }));
+      const breath = { spell: 512, name: 'holding breath', ends: true, ticks: 25, stoppers };
+      const dive = { ...breath, rooms: 11, then: 'drowning' };
       expect(passages).toEqual([
-        { at: '12/73', to: '12/121', ...dive, then: 'drowning' },
-        { at: '12/118', to: '12/131', ...dive, then: 'drowning' }
+        { at: '12/73', to: '12/121', ...dive },
+        { at: '12/118', to: '12/131', ...dive }
+      ]);
+      // The lake's way down casts it itself (6/1138): 70 rooms of water and the cave.
+      const casting = [...world.everyRoom()].flatMap((room) =>
+        room.exits.flatMap(({ requirement, map, room: to }) =>
+          requirement?.corridor === undefined
+            ? []
+            : [{ at: `${room.map}/${room.room}`, to: `${map}/${to}`, ...requirement.corridor }]
+        )
+      );
+      expect(casting).toEqual([
+        { at: '6/1138', to: '6/1139', ...breath, rooms: 1, then: 'drowning' }
       ]);
       const under = roomsOf(world).filter((at) => world.spellOver(at) !== null);
       expect(under.sort()).toEqual(
-        Array.from({ length: 11 }, (_, index) => `12/${121 + index}`).sort()
+        [
+          ...Array.from({ length: 11 }, (_, index) => `12/${121 + index}`),
+          ...Array.from({ length: 71 }, (_, index) => `6/${1139 + index}`)
+        ].sort()
       );
       // The way through costs its eleven rooms on top of the steps.
       const route = world.route('12/73', '12/118', {});

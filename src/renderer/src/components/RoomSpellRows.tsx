@@ -14,7 +14,7 @@ import {
   hazardEffects,
   hazardFor,
   stopperEffects,
-  type Corridor,
+  type PassageRoom,
   type HazardEffect,
   type HazardStopper,
   type SpellHazard,
@@ -30,7 +30,7 @@ export interface RoomSpellRowsProps {
   hazard: SpellHazard | undefined;
   stoppedBy: SpellStoppers | undefined;
   /** The timed passage the room is inside, where it is one. */
-  passage?: Corridor | null;
+  passage?: PassageRoom | null;
   /** The reader's maximum health, for the damage's share; null or absent is unknown. */
   hpMax?: number | null;
   /** Opens the spell's Reference entry; absent where nothing can open one. */
@@ -160,8 +160,10 @@ export function roomSpellCopyLines({
   return lines;
 }
 
-function passageValue(passage: Corridor): string {
-  return t('cards.roomSpell.passageValue', { spellName: passage.name, roomCount: passage.rooms });
+function passageValue({ name, out }: PassageRoom): string {
+  return out === undefined
+    ? t('cards.roomSpell.passageNoWayOut', { spellName: name })
+    : t('cards.roomSpell.passageValue', { spellName: name, moveCount: out });
 }
 
 export default function RoomSpellRows({

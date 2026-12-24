@@ -5,6 +5,7 @@ import RouteMap from './RouteMap';
 import ClearField from './ClearField';
 import PlanFights from './PlanFights';
 import FareAsk from './FareAsk';
+import PassageChip from './PassageChip';
 import PortalAsk from './PortalAsk';
 import Icon from './Icon';
 import { agreedTo, portalsAskedOn, type PortalPass } from '@shared/portals';
@@ -42,7 +43,6 @@ import { useListNavigation } from '../hooks/useListNavigation';
 import { useRoomSearch } from '../hooks/useRoomSearch';
 import { useRouteSheet, type LoadRouteSheet } from '../hooks/useRouteSheet';
 import RoomMatches from './RoomMatches';
-import { corridorTitle } from '../lib/corridor';
 import { healthShareWords } from '../lib/healthShare';
 import { t } from '../lib/i18n';
 import type { MapAway, MapLoader } from '@shared/map';
@@ -1311,24 +1311,11 @@ export default function RoutePanel({
                     along and never said. */}
                       {(shown.hazards ?? []).map((hazard) =>
                         hazard.corridor !== undefined ? (
-                          /* A passage the way in puts a timed spell on you for:
-                           nothing carried stops it, and the chip says to keep
-                           moving — or that this way has no way out of it. */
-                          <span
-                            className={hazard.corridor.ends ? 'chip info' : 'chip warn'}
+                          <PassageChip
                             key={`corridor:${hazard.spell}`}
-                            title={corridorTitle(hazard.corridor)}
-                          >
-                            {hazard.corridor.ends
-                              ? t('cards.route.corridor', {
-                                  spellName: hazard.spell,
-                                  roomCount: hazard.rooms
-                                })
-                              : t('cards.route.corridorOpen', {
-                                  spellName: hazard.spell,
-                                  roomCount: hazard.rooms
-                                })}
-                          </span>
+                            hazard={hazard}
+                            corridor={hazard.corridor}
+                          />
                         ) : (
                           <span
                             className={hazard.unread || hazard.summons ? 'chip warn' : 'chip bad'}

@@ -615,7 +615,9 @@ export class QuestPlanner {
             snags.push(snag);
           }
         }
-        for (const way of [...hunts, ...ways]) snags.push(...this.corridorsAlong(way.steps));
+        const gathered = [...bought, ...keys, ...[...huntKeys.values()].flat()];
+        const held = new Set([...inHand, ...gathered.map((item) => item.id)]);
+        for (const way of [...hunts, ...ways]) snags.push(...this.corridorsAlong(way.steps, held));
         // The step is every way it walks and the way out to each counter and
         // back: a figure that left the hunt out, or the tavern's three
         // hundred rooms, would be a plan nobody could keep to. What the fight
@@ -718,8 +720,8 @@ export class QuestPlanner {
    */
   private worthNaming(hazard: RouteHazard): boolean {
     // A passage the way in opens is the route's own entry for what
-    // `corridorsAlong` names on the plan; naming it here would say it twice
-    // and buy nothing for it, since nothing carried stops one.
+    // `corridorsAlong` names on the plan; naming it here would say it twice.
+    // What one wants worn, the engine fetches (`Fetching`).
     if (hazard.corridor !== undefined) return false;
     const facts = this.catalogue.spellById(hazard.id)?.hazard;
     if (facts === undefined) return true;
@@ -929,16 +931,19 @@ export class QuestPlanner {
    * The timed passages a route walks into (`passagesOn`), *holding breath*
    * into *drowning*, said as the passage record says them: the rooms to the
    * furthest way out and the ticks, and `ends` false for a leg that stops
-   * inside. Nothing carried stops one.
+   * inside. One an item in `held` stops is not named.
    */
-  private corridorsAlong(steps: readonly RouteStep[]): PlanSnag[] {
-    return passagesOn(steps, (room) => this.index.spellOver(room)).map(
-      ({ spell: _spell, name, ...snag }) => ({
+  private corridorsAlong(steps: readonly RouteStep[], held: ReadonlySet<number>): PlanSnag[] {
+    return passagesOn(steps, (room) => this.index.spellOver(room))
+      .filter(({ stoppers }) => !(stoppers ?? []).some((item) => held.has(item.id)))
+      .map(({ name, rooms, ends, ticks, then }) => ({
         kind: 'corridor',
         spell: name,
-        ...snag
-      })
-    );
+        rooms,
+        ends,
+        ...(ticks === undefined ? {} : { ticks }),
+        ...(then === undefined ? {} : { then })
+      }));
   }
 
   /**

@@ -2652,8 +2652,8 @@ export function firstAnswering<T extends { name: string }>(
  * A passage walked under a timed spell: `dive pool` casts *holding breath* (25
  * ticks) into *drowning*, and the way up casts the spell that kills both.
  * `rooms` is the moves from the landing to the furthest exit within `ticks`
- * that lifts it; `ends` false is none within them, which the router walls.
- * Nothing carried stops one; `Walker`'s move-only rule keeps moving inside.
+ * that lifts it; `ends` false is none within them, which the router walls
+ * unless something worn stops it. With none worn, the walk only moves inside.
  */
 export interface Corridor {
   /** The spell the way in casts, and its name. */
@@ -2665,7 +2665,11 @@ export interface Corridor {
   ticks?: number;
   /** What it ends in, named. */
   then?: string;
+  /** The items that stop it, worn: the realm's `Negate` columns. Absent is none. */
+  stoppers?: ReadonlyArray<{ id: number; name: string }>;
 }
+/** A passage from one room under it: the fewest moves in from a way in, and to a way out (absent: none). */
+export type PassageRoom = Corridor & { in: number; out?: number };
 
 /**
  * The hit of a room command's spell that lands once (`fall` 5–15), its mean
@@ -2859,7 +2863,7 @@ export interface RoomBrief {
   /** What stops `hazard`, named where the realm can name it. See {@link SpellStoppers}. */
   stoppedBy?: SpellStoppers;
   /** The timed passage this room is inside (`WorldGraph.spellOver`), where it is one. */
-  passage?: Corridor;
+  passage?: PassageRoom;
   /** The realm's own light level, where it records one. Negative is dark. */
   light?: number;
   /** The words the room answers to, from its own script. */
@@ -3777,8 +3781,10 @@ export interface RouteHazard {
    * Set where this is not a room's own spell but a passage the way *in* puts
    * on the character (todo 104): `rooms` to its furthest way out, `ends` false
    * where the route stops inside, `share` null. See {@link Corridor}.
+   * `outlasts` is a walk still under it when it ends, with `rooms` the ones
+   * walked: one of `needs` worn, or the character dies there.
    */
-  corridor?: { ends: boolean; ticks?: number; then?: string };
+  corridor?: { ends: boolean; outlasts?: true; ticks?: number; then?: string };
   /** The first room on the way that casts it, for a refusal to name where (todo 20261105-1440-01). */
   first?: { room: RoomId; name: string };
 }

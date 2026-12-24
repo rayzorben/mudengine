@@ -224,7 +224,7 @@ describe('the per-line order in act()', () => {
     socket.write('Health: 100/100 [100%]\r\n');
     socket.write('Location:            1,2\r\nPassage\r\nObvious exits: east\r\n');
     await until(() =>
-      notices.includes(t('session.corridor.entered', { spell: 'holding breath', rooms: 3 }))
+      notices.includes(t('session.corridor.entered', { spell: 'holding breath', moves: 3 }))
     );
     socket.write('[HP=10]:\r\n');
     await settled(10);

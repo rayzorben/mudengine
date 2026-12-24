@@ -87,6 +87,7 @@ const sources = (over: Partial<EquipmentSources> = {}): EquipmentSources => ({
   opensWithBackstab: () => false,
   blessSwap: () => ({ yieldHand: () => null, weaponAwaited: null }),
   exposureAt: () => ({ hits: {}, from: {}, roomSpell: null }),
+  passageStoppers: () => [],
   weighing: () => ({ weights: DEFAULT_GEAR_WEIGHTS, casts: true, sneaks: false }),
   placeItem: () => null,
   restFor: () => null,
@@ -1284,6 +1285,63 @@ describe('the armour the room calls for', () => {
       false
     );
     expect(sent).toEqual(['wear swamp boots', 'wear starsteel boots']);
+  });
+
+  /*
+   * Cretin, 2026-12-24: the Icy Lake (6/1138) and the water under it, where the
+   * gnomish fish-helm has to stay on. The default and resting sets both name a hat.
+   */
+  describe('under a timed passage', () => {
+    const HATS = ["dented wizard's hat", 'gnomish fish-helm'];
+    const lake = (): Partial<EquipmentSources> => ({
+      slotOf: (name) => (HATS.includes(name) ? 'Head' : (SLOTS[name] ?? null)),
+      restFor: () => 'hp',
+      passageStoppers: (room) =>
+        room === '6/1138' || room === '6/1139' ? ['gnomish fish-helm'] : [],
+      placeItem: (item) =>
+        HATS.includes(item.name)
+          ? {
+              name: item.name,
+              slot: 'head',
+              equipped: item.equipped,
+              abilities: [],
+              armour: null,
+              negates: []
+            }
+          : null
+    });
+    const hatOn = [worn(HATS[0]!, 'Head'), carried(HATS[1]!)];
+    const helmOn = [carried(HATS[0]!), worn(HATS[1]!, 'Head')];
+    const sets: GearSet[] = [
+      { name: 'Default', when: 'default', mob: '', wear: [HATS[0]!] },
+      { name: 'Hit Point Regen', when: 'resting-hp', mob: '', wear: [HATS[0]!] }
+    ];
+
+    it.each([
+      ['with the room’s armour on', gear({ sets })],
+      ['with it off', gear({ sets, resists: false })]
+    ])('no set takes the fish-helm off until the character is out, %s', (_, config) => {
+      const manager = make(config, lake());
+      manager.onCharacter(at(6, 1137, hatOn), true);
+      manager.onCharacter(at(6, 1138, helmOn), true);
+      manager.onCharacter(at(6, 1139, helmOn), true);
+      expect(sent).toEqual([]);
+      // Positive control: the same hat goes back on a room away from the lake.
+      manager.onCharacter(at(6, 1137, helmOn), true);
+      expect(sent).toEqual([`wear ${HATS[0]!}`]);
+    });
+
+    it.each([
+      ['with the room’s armour on', noSets],
+      ['with it off', gear({ sets: [], resists: false })]
+    ])('puts the hat back after it with no set written, %s', (_, config) => {
+      const manager = make(config, lake());
+      manager.onCharacter(at(6, 1137, hatOn), true);
+      manager.onCharacter(at(6, 1139, helmOn), true);
+      expect(sent).toEqual([]);
+      manager.onCharacter(at(6, 1137, helmOn), true);
+      expect(sent).toEqual([`wear ${HATS[0]!}`]);
+    });
   });
 
   it('keeps the resisting tunic on while it stands in the room', () => {

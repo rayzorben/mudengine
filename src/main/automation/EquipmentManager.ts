@@ -49,7 +49,6 @@ import {
   type RestFor,
   type TakenOff,
   type Wearer,
-  NO_PLACE,
   placeKey
 } from '../../shared/gear';
 import { sameItem } from '../../shared/items';
@@ -267,9 +266,14 @@ export class EquipmentManager implements SessionModule {
       target: fight?.target ?? null
     };
     const set = overlayFor(sets, now);
-    const layer = this.placing
-      ? this.place.layer(state, now.fighting, this.config.resistMinSaved)
-      : NO_PLACE;
+    // Read first, and with the room's armour switched off too: the layer puts back what it replaced.
+    const held = this.place.held(state);
+    const layer = {
+      ...(this.placing
+        ? this.place.layer(state, now.fighting, this.config.resistMinSaved)
+        : this.place.putBackOnly(state, now.fighting)),
+      held
+    };
     /*
      * A missing item is said again only once the pack has held it since:
      * cleared at every change of set, Cretin's meditating set said its sold
@@ -299,7 +303,8 @@ export class EquipmentManager implements SessionModule {
     const items = state.inventory.items;
     // A weapon wielded for a monster is `reachedBack`'s to return and the room's
     // armour is the place layer's, so neither is owed back as the character's own.
-    const lent = [...layer.wear.values(), ...(this.reached === null ? [] : [this.reached.weapon])];
+    const reached = this.reached === null ? [] : [this.reached.weapon];
+    const lent = [...layer.wear.values(), ...held.values(), ...reached];
     const displaced = displacedBy(sets, now, items, slotOf, handsOf).filter(
       (each) => !lent.some((item) => sameItem(item, each.item))
     );

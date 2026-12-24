@@ -861,8 +861,7 @@ export class SessionManager {
       spellsHold: (spells) => this.errands.spellsHold(spells),
       // The beat is re-asked on a timer, when the state it began with is 1.5 s old.
       stateNow: () => this.tracker.current,
-      // A light, and a member's class (`sneakersHere`), are realm data, so they are answered
-      // here where the world graph is, not in the walker, which holds a route and a queue.
+      // A light, and a member's class (`sneakersHere`), are realm data, answered where the world is.
       lightSource: (state) => this.errands.lightSource(state),
       beforeStep: (ahead, state) => {
         this.search.beforeStep(state);
@@ -871,6 +870,7 @@ export class SessionManager {
       },
       // And what the room ahead wants first, off the pack (todo 105).
       wardFor: (to, state) => void this.ahead.step(to, state),
+      passageAhead: (steps, state) => this.ahead.passage(steps, state),
       // Whether a fight here is one auto-combat will fight: the walk waits out
       // nothing else (`Holds.canEndAFight`), and never past an escape's move.
       willFight: () => this.combat.wouldFight,
@@ -958,7 +958,7 @@ export class SessionManager {
     this.ahead = new RoomAhead({
       ...{ health: automation.health, enabled: automation.enabled, queue: this.queue, notice },
       ...{ errands: this.errands, world: () => this.world, realmSpeed },
-      pendingMoves: () => this.tracker.pendingMoves
+      ...{ pendingMoves: () => this.tracker.pendingMoves, lapStops: () => this.loops.lapStops }
     });
     this.wards = this.ahead.wards;
     this.light = new AutoLight(automation.movement, automation.enabled, this.queue, {
@@ -2706,7 +2706,7 @@ export class SessionManager {
        * hold it, for auto-combat and the toolbar. A passage is said once in and once out.
        */
       const passage = this.passage.over(state);
-      this.passage.note(passage);
+      this.passage.note(state);
       this.keptMoving.note(state);
       const moveOnly = passage !== null || this.loops.runsThrough(state);
       this.switches.noteMoveOnly(moveOnly);

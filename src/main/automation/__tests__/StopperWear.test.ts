@@ -45,7 +45,8 @@ const sources = (): StopperWearSources => ({
   hazardAt: (room) => (room === '12/985' ? { spell: DESERT_2, hazard: HAZARD } : null),
   item: (id) => ITEMS[id],
   slotOf: (name) => (name === 'sunstone wristband' ? 'Wrist' : null),
-  using: () => using
+  using: () => using,
+  passage: () => null
 });
 
 const make = (): StopperWear => new StopperWear(queue, sources(), log.notice);

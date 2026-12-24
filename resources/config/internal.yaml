@@ -2259,6 +2259,12 @@ tuning:
     # shorter is the same way with a corner cut.
     alternativeMinSteps: 10
 
+    # How many moves in from its way in a passage under a timed spell is
+    # followed for its rooms: the water under the Icy Lake is 45 deep, to the
+    # Ice Jewel Cave. An area still open there has no way out the world data
+    # states, and only the rooms the spell lasts for are taken as under it.
+    passageReach: 64
+
     # How many of the places an item is had are asked for the keys to the way
     # there, when the item is wanted to be given for another and every place is
     # shut off: the dark blue orb behind the glowing key's door on Paradigm.

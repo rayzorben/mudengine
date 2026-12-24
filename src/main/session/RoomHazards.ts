@@ -11,6 +11,7 @@
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { CharacterTracker } from '../parse/CharacterTracker';
+import { passagesThrough, wearableStoppers } from '../world/navigation/passages';
 import {
   hurtsUnstopped,
   stopperHeld,
@@ -23,6 +24,7 @@ import type { Block } from '../../shared/blocks';
 import type { GateFacts } from '../../shared/gates';
 import {
   buffNames,
+  ledMembers,
   monstersListed,
   packRows,
   type CharacterState,
@@ -60,6 +62,7 @@ export interface RoomHazardsParts {
         | 'spellById'
         | 'spellNamed'
         | 'item'
+        | 'spellOver'
         | 'stockingPlaces'
       >
     | undefined;
@@ -73,6 +76,7 @@ export interface RoomHazardsParts {
     | 'roomHazard'
     | 'wardNow'
     | 'wardsUsed'
+    | 'wearer'
   >;
   /** A monster's blow the state does not show as a fight yet, for `RoomDamageSeen`. */
   signs: FightSigns;
@@ -121,12 +125,37 @@ export class RoomHazards implements SessionModule {
     this.seen.forget();
   }
 
-  /** The room spells along a way that hurt and an item stops, whatever the pack holds (`stoppersAlong`). */
-  stoppersAlong(rooms: Iterable<RoomId>): WayStopper[] {
-    return stoppersAlong(rooms, {
+  /**
+   * The room spells along a way that hurt and an item stops, whatever the pack
+   * holds (`stoppersAlong`), and the timed passages it outlasts: every member
+   * walks under those too. `lap` is the stops of a lap (`passagesThrough`).
+   */
+  stoppersAlong(rooms: readonly RoomId[], lap: readonly RoomId[] = []): WayStopper[] {
+    const spells = stoppersAlong(rooms, {
       roomSpell: (room) => this.roomSpell(room),
       itemName: (item) => this.parts.world?.item(item)?.name,
       itemsCasting: (spell) => this.castingWards(spell)
+    });
+    return [...spells, ...this.passagesAlong(rooms, lap)];
+  }
+
+  /**
+   * The timed passages these rooms outlast from where the character stands,
+   * each with its stoppers. Walking alone, the ones this character can wear;
+   * a member may wear what the leader cannot, and `PassageGate` keeps the
+   * leader out where none of its own will go on.
+   */
+  private passagesAlong(rooms: readonly RoomId[], lap: readonly RoomId[]): WayStopper[] {
+    const { world, tracker, errands } = this.parts;
+    if (world === undefined) return [];
+    const from = roomAddress(tracker.current.room);
+    const alone = ledMembers(tracker.current).length === 0;
+    const over = passagesThrough(from, rooms, (room) => world.spellOver(room), lap);
+    return over.flatMap((passage) => {
+      if (!passage.outlasts || passage.stoppers === undefined) return [];
+      const own = wearableStoppers(passage, (id) => world.item(id), errands.wearer());
+      const items = alone && own.length > 0 ? own : passage.stoppers;
+      return [{ spell: passage.spell, name: passage.name, items: [...items] }];
     });
   }
 
