@@ -564,6 +564,21 @@ describe('the monster list, which replaces the weighing rather than ranking agai
     expect(order).toEqual([0, 1]);
   });
 
+  /* Issue 32: MegaMUD's Attack In Reverse Order. */
+  it('reversed, breaks a tie within a band on the last listed first', () => {
+    const order = rankByPriority(
+      ['rat', 'gnoll', 'imp', 'dragon'],
+      rows(['rat', 'high'], ['gnoll', 'high'], ['dragon', 'last']),
+      true
+    );
+    expect(order).toEqual([1, 0, 2, 3]);
+  });
+
+  it('reversed, ranks a room no row names by the last listed first', () => {
+    expect(rankByPriority(['rat', 'gnoll', 'imp'], [], true)).toEqual([2, 1, 0]);
+    expect(rankByPriority(['rat', 'gnoll'], rows(['dragon', 'first']), true)).toEqual([1, 0]);
+  });
+
   /*
    * The wire spells a monster four ways and the config file a fifth. A row
    * written `The Giant Rat` has to rank the `giant rat` the room printed, or

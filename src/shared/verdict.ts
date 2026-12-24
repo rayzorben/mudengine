@@ -37,10 +37,8 @@ import type { MobEntity } from './entities';
 import type { MonsterNature } from './spellReach';
 import {
   DEFAULT_MOB_PRIORITY,
-  isBanded,
   MOB_PRIORITIES,
-  mobRuleFor,
-  type MobPriorityBand,
+  rowBand,
   type MobRule,
   type RowNamed,
   type RowPeace
@@ -686,26 +684,32 @@ export function rankByVerdict(verdicts: ReadonlyArray<Verdict>): number[] {
  * skipped outright: such a monster was declined long before this, so a row
  * for it says nothing about the order of what is left — and counting it as *listed* would take the whole room off
  * the realm's arithmetic on the strength of a monster nobody is fighting.
+ *
+ * `reversed` is MegaMUD's *Attack In Reverse Order* (`party.attackReverse`):
+ * the last listed first within a band, and a room no row names ranked as one
+ * band, so a partner on a script that attacks that way can predict it.
  */
 export function rankByPriority(
   names: readonly RowNamed[],
-  rows: readonly MobRule[]
+  rows: readonly MobRule[],
+  reversed = false
 ): number[] | null {
-  if (rows.length === 0) return null;
+  if (rows.length === 0 && !reversed) return null;
   // `mobRuleFor` keys both sides, so a row still being typed on the settings
   // screen ranks before the normalizer has seen it.
   const middle = MOB_PRIORITIES.indexOf(DEFAULT_MOB_PRIORITY);
   let listed = false;
   const scored = names.map((name, index) => {
-    const row = mobRuleFor(rows, name);
-    const band: MobPriorityBand | undefined =
-      row !== undefined && isBanded(row) ? row.treat : undefined;
+    const band = rowBand(rows, name);
     if (band !== undefined) listed = true;
     return { index, rank: band === undefined ? middle : MOB_PRIORITIES.indexOf(band) };
   });
-  if (!listed) return null;
+  if (!listed && !reversed) return null;
   // Ties break on the room's listing order, which `index` already is.
-  return scored.sort((a, b) => a.rank - b.rank || a.index - b.index).map((entry) => entry.index);
+  const listing = reversed ? -1 : 1;
+  return scored
+    .sort((a, b) => a.rank - b.rank || listing * (a.index - b.index))
+    .map((entry) => entry.index);
 }
 
 /** Re-exported so a caller that only has menaces still has one ranking to reach for. */

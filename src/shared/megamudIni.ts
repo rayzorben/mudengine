@@ -137,6 +137,7 @@ const ROWS: readonly Row[] = [
   row('Combat', 'MinMstrs', 'combat.minMobs', wholeOf),
   row('Combat', 'PoliteAttacks', 'combat.politeAttacks', switchOf),
   row('Party', 'AttackLast', 'party.attackLast', switchOf),
+  row('Party', 'AttackReverse', 'party.attackReverse', switchOf),
   row('Party', 'DefendParty', 'party.defendParty', switchOf),
   row('Party', 'AttLeaderMstr', 'party.assistLeader', switchOf),
   row('Party', 'PartyAskHeal%', 'party.askForHealBelow', shareOf),

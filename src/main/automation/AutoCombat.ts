@@ -86,6 +86,7 @@ import {
   healthLeft,
   standingOf,
   sameVisit,
+  withAParty,
   type CharacterState,
   type RoomOccupant
 } from '../../shared/character';
@@ -108,6 +109,7 @@ import {
   leavesAlone,
   mobListed,
   mobRuleFor,
+  rowBand,
   rowListed,
   rowName,
   LEAVING_STANCES,
@@ -119,6 +121,7 @@ import {
   waitOf,
   waitShort,
   type LeavingStance,
+  type MobPriorityBand,
   type MobStance,
   type MobWait,
   type MobWaited,
@@ -1622,7 +1625,21 @@ export class AutoCombat implements SessionModule {
    * way. Names the band, which is the thing the player wrote down and the only
    * fact that chose this monster.
    */
-  private whyRanked(target: RoomOccupant, count: number, others: readonly RoomOccupant[]): string {
+  private whyRanked(
+    target: RoomOccupant,
+    count: number,
+    others: readonly RoomOccupant[],
+    reversed: boolean
+  ): string {
+    // The reversed listing decided only where another shares the winner's band.
+    if (reversed) {
+      const bandOf = (who: RoomOccupant): MobPriorityBand =>
+        rowBand(this.config.mobRules, who) ?? DEFAULT_MOB_PRIORITY;
+      const alike = others.filter((who) => bandOf(who) === bandOf(target)).length + 1;
+      if (alike > 1) {
+        return t('automation.combat.whyReversed', { target: target.name, count: alike });
+      }
+    }
     const band = mobRuleFor(this.config.mobRules, target)?.treat;
     if (band !== undefined) {
       return count <= 1
@@ -2259,9 +2276,11 @@ export class AutoCombat implements SessionModule {
      * room. It replaces the weighing rather than ranking against it — see
      * `CombatConfig.mobRules` — so `rankByVerdict` is not consulted at
      * all on this path, and the trace says the band rather than a menace
-     * figure that did not make the decision.
+     * figure that did not make the decision. In a party with Attack In Reverse
+     * Order it decides every room, the last listed first, as MegaMUD does.
      */
-    const ranked = rankByPriority(candidates, this.config.mobRules);
+    const reversed = this.party.attackReverse && withAParty(state);
+    const ranked = rankByPriority(candidates, this.config.mobRules, reversed);
     // Weighed only where the order is the weighing's: the whole pool, guards included.
     const kept = ranked === null ? this.verdictsOf(state, pool, candidates) : [];
     /*
@@ -2290,7 +2309,8 @@ export class AutoCombat implements SessionModule {
         ? this.whyRanked(
             pick,
             candidates.length,
-            candidates.filter((_, at) => at !== index)
+            candidates.filter((_, at) => at !== index),
+            reversed
           )
         : this.explain(pick.name, kept[index] ?? null, candidates.length, false);
     return {

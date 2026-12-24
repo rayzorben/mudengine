@@ -2662,6 +2662,13 @@ automation:
     # this one stops attacking last on that monster until the next.
     attackLast: false
 
+    # In a party, attack the monster named last in "Also here:" first, among
+    # those your monster rules rank alike. With no rule for anything in the
+    # room, this replaces attacking the most dangerous first. MegaMUD's Attack
+    # In Reverse Order: use it when a partner's script attacks that way, so you
+    # both hit the same monster.
+    attackReverse: false
+
     # Sit down when the leader does, out of combat.
     restWithLeader: false
 

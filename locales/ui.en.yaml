@@ -619,6 +619,9 @@ notices:
     sneakWait:
       many: 'Wait For Sneak ({ms} ms) was added to {count} files: {fileList}'
       one: 'Wait For Sneak ({ms} ms) was added to {fileList}'
+    attackReverse:
+      many: 'Attack in Reverse Order was added, off, to {count} files: {fileList}'
+      one: 'Attack in Reverse Order was added, off, to {fileList}'
     reinviteADay:
       many: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {count} files: {fileList}'
       one: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {fileList}'
@@ -7605,6 +7608,11 @@ settings:
       set to attack last answer each other; after a few re-attacks with no round between, this one
       stops attacking last on that monster until the next.
     attackLastLabel: Attack Last in Party
+    attackReverseHint: In a party, attack the monster named last in "Also here:" first, among those
+      your monster rules rank alike. With no rule for anything in the room, this replaces attacking
+      the most dangerous first. Use it when a partner's script attacks that way, so you both hit the
+      same monster.
+    attackReverseLabel: Attack in Reverse Order
     assistHint: Attack what the leader (whoever this character follows) was last seen attacking,
       while it is still in the room. When the leader attacks everyone in the room, pick a monster
       the way auto-combat would. Never a player.
@@ -9401,6 +9409,9 @@ automation:
     whyRanked: 'first of {count} here: your monster rules rank {target} {band}'
     whyRankedAlone: your monster rules rank {target} {band}
     whyRankedOver: 'first of {count} here: your monster rules rank {other} {band}'
+    # Issue 32: MegaMUD's Attack In Reverse Order, while in a party.
+    whyReversed: '{target} is named last of the {count} here your monster rules rank alike, and
+      Attack in Reverse Order is on in a party'
     whyMostDangerous: 'the most dangerous of {count} here ({perRound} hp a round against you, {costs}{hazards})'
     costByHealth: '{hp} hp'
     costBound: 'up to {rounds} rounds and {cost} hp to kill'

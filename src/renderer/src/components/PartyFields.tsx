@@ -61,6 +61,7 @@ export default function PartyFields({
       | 'assistLeader'
       | 'defendParty'
       | 'attackLast'
+      | 'attackReverse'
       | 'restWithLeader'
       | 'ignoreParty'
       | 'sayPanic'
@@ -204,6 +205,13 @@ export default function PartyFields({
             hint: t('settings.party.defendHint'),
             name: 'defend',
             setting: 'automation.party.defendParty'
+          })}
+          {check({
+            key: 'attackReverse',
+            label: t('settings.party.attackReverseLabel'),
+            hint: t('settings.party.attackReverseHint'),
+            name: 'attack-reverse',
+            setting: 'automation.party.attackReverse'
           })}
         </div>
       </fieldset>

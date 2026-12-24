@@ -1105,6 +1105,7 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
       assistLeader: party['assistLeader'] === true,
       defendParty: party['defendParty'] === true,
       attackLast: party['attackLast'] === true,
+      attackReverse: party['attackReverse'] === true,
       restWithLeader: party['restWithLeader'] === true,
       askForHealBelow: unit(party['askForHealBelow']),
       waitBelow: unit(party['waitBelow']),

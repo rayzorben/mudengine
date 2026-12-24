@@ -2160,6 +2160,12 @@ export interface PartyConfig {
    */
   attackLast: boolean;
   /**
+   * While in a party, open on the last listed monster within a band and skip the weighing
+   * (MegaMUD's *Attack In Reverse Order*, `AttackReverse`; issue 32), to match a partner whose
+   * script attacks that way. `rankByPriority`.
+   */
+  attackReverse: boolean;
+  /**
    * Sit down when the leader does. The party listing and `stops to rest` say who is resting; a
    * follower that keeps walking while its leader mends is a follower a lair finds alone. Out of
    * combat only, like every rest.
@@ -2705,6 +2711,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       assistLeader: false,
       defendParty: false,
       attackLast: false,
+      attackReverse: false,
       restWithLeader: false,
       askForHealBelow: 0,
       waitBelow: 0,
@@ -4180,6 +4187,7 @@ function normalizeParty(value: unknown): PartyConfig {
     assistLeader: bool(raw['assistLeader'], d.assistLeader),
     defendParty: bool(raw['defendParty'], d.defendParty),
     attackLast: bool(raw['attackLast'], d.attackLast),
+    attackReverse: bool(raw['attackReverse'], d.attackReverse),
     restWithLeader: bool(raw['restWithLeader'], d.restWithLeader),
     askForHealBelow: fraction(raw['askForHealBelow'], d.askForHealBelow),
     waitBelow: fraction(raw['waitBelow'], d.waitBelow),

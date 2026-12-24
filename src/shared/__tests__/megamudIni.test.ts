@@ -107,6 +107,16 @@ describe('a MegaMUD character file', () => {
     expect(at(writes, 'loot.stopAtGrade')).toBe('never');
   });
 
+  it('reads Attack In Reverse Order as party.attackReverse', () => {
+    const reverse = (on: string): unknown =>
+      at(
+        megamudWrites(readIni(`[MegaMud]\n[Party]\nAttackReverse=${on}\n`)),
+        'party.attackReverse'
+      );
+    expect(reverse('1')).toBe(true);
+    expect(reverse('0')).toBe(false);
+  });
+
   it('leaves a blank field, the default attack and an ambiguous key alone', () => {
     const writes = megamudWrites(readIni(SAMPLE));
     const paths = writes.map(([path]) => path.join('.'));

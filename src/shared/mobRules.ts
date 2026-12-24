@@ -348,6 +348,12 @@ export function isBanded(row: MobRule): row is BandedRule {
   return !isStance(row.treat);
 }
 
+/** The band a row puts `who` in, or undefined where no banded row names it. */
+export function rowBand(rules: readonly MobRule[], who: RowNamed): MobPriorityBand | undefined {
+  const row = mobRuleFor(rules, who);
+  return row !== undefined && isBanded(row) ? row.treat : undefined;
+}
+
 /** Whether a row leaves its monster unopened on: every stance. */
 export function leavesAlone(row: MobRule | undefined): boolean {
   return row !== undefined && isStance(row.treat);

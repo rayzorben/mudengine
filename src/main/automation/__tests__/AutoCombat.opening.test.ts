@@ -12,7 +12,12 @@ import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import { ANY, sentence } from '../../app/copyMatch';
 import { DEFAULT_CONFIG, type CombatConfig } from '../../../shared/config';
-import { EMPTY_CHARACTER, type CharacterState, type RoomOccupant } from '../../../shared/character';
+import {
+  EMPTY_CHARACTER,
+  type CharacterState,
+  type PartyMember,
+  type RoomOccupant
+} from '../../../shared/character';
 import { laidFromTable, mergeMobRules } from '../../../shared/mobRules';
 import type { ItemEntity, MobEntity } from '../../../shared/entities';
 import { GUARDED_BY_ABILITY } from '../../../shared/guards';
@@ -469,6 +474,83 @@ describe('which one to go for', () => {
     const auto = make(combat({ mobRules: [{ mob: 'The Giant Rat', treat: 'never' }] }));
     auto.onCharacter(state({ room }));
     drain();
+    expect(sent).toEqual(['a wererat shaman']);
+  });
+});
+
+/* Issue 32: MegaMUD's Attack In Reverse Order, for a partner on another script. */
+describe('attacking in reverse order', () => {
+  // The weighing takes the shaman, listed first; reversed, the kobold is.
+  const occupants = [
+    fighter('wererat shaman', 40, [bite(10, 30, 60)]),
+    fighter('kobold thief', 30, [bite(1, 8, 15)])
+  ];
+  const following = { ...EMPTY_CHARACTER.party, following: 'Brackle' };
+  const joined = {
+    ...EMPTY_CHARACTER.party,
+    members: [{ name: 'Soul', invited: false } as PartyMember]
+  };
+
+  function fightIn(
+    attackReverse: boolean,
+    party: CharacterState['party'] | null,
+    config = combat(),
+    room = occupants
+  ): void {
+    const auto = make(config);
+    auto.configure(config, true, undefined, { ...DEFAULT_CONFIG.automation.party, attackReverse });
+    const here = { ...EMPTY_CHARACTER.room, occupants: room };
+    auto.onCharacter(state(party === null ? { room: here } : { party, room: here }));
+    drain();
+  }
+
+  const because = (): string | undefined => decisions.find((decision) => decision.acted)?.because;
+
+  it('takes the last listed first while following or joined, and says why', () => {
+    fightIn(true, following);
+    fightIn(true, joined);
+    expect(sent).toEqual(['a kobold thief', 'a kobold thief']);
+    expect(because()).toBe(
+      t('automation.combat.whyReversed', { target: 'kobold thief', count: 2 })
+    );
+  });
+
+  it('weighs the room as before out of a party, or with the option off', () => {
+    fightIn(true, null);
+    fightIn(false, following);
+    expect(sent).toEqual(['a wererat shaman', 'a wererat shaman']);
+  });
+
+  it('keeps a band ahead of the reversed order, and names the band', () => {
+    fightIn(true, following, combat({ mobRules: [{ mob: 'wererat shaman', treat: 'high' }] }));
+    expect(sent).toEqual(['a wererat shaman']);
+    expect(because()).toBe(
+      t('automation.combat.whyRanked', { target: 'wererat shaman', band: 'high', count: 2 })
+    );
+  });
+
+  it('says the reversal decided a tie inside a written band', () => {
+    const rules = combat({
+      mobRules: [
+        { mob: 'wererat shaman', treat: 'high' },
+        { mob: 'kobold thief', treat: 'high' }
+      ]
+    });
+    fightIn(true, following, rules);
+    expect(sent).toEqual(['a kobold thief']);
+    expect(because()).toBe(
+      t('automation.combat.whyReversed', { target: 'kobold thief', count: 2 })
+    );
+  });
+
+  it('still goes for a guard before what it protects', () => {
+    const [shaman, kobold] = occupants as [RoomOccupant, RoomOccupant];
+    const ward = {
+      ...kobold,
+      mob: { ...kobold.mob!, abilities: [[GUARDED_BY_ABILITY, 20] as [number, number]] }
+    };
+    const guard = { ...shaman, mob: { ...shaman.mob!, ids: [20] } };
+    fightIn(true, following, combat(), [guard, ward]);
     expect(sent).toEqual(['a wererat shaman']);
   });
 });

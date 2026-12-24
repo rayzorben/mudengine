@@ -389,6 +389,7 @@ function migrateAll(options: MigrationOptions): void {
   theSilenceKeptOurClient(home, note);
   statedThePortalAsk(home, note, options.template);
   thePalettePinsAreOneList(home, note, options.internalTemplate);
+  statedTheReverseOrder(home, note, options.template);
 }
 
 /**
@@ -6044,6 +6045,26 @@ function statedTheSneakWait(
     stated.length === 1
       ? t('notices.migration.sneakWait.one', params)
       : t('notices.migration.sneakWait.many', params)
+  );
+}
+
+/**
+ * `automation.party.attackReverse` (issue 32, MegaMUD's Attack In Reverse
+ * Order) into every file stating `party:` without it, off, after `attackLast`.
+ */
+function statedTheReverseOrder(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const off = DEFAULT_CONFIG.automation.party.attackReverse;
+  const stated = stateKeysIn(home, template, PARTY_BLOCK, 'attackLast', [['attackReverse', off]]);
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', ') };
+  note(
+    stated.length === 1
+      ? t('notices.migration.attackReverse.one', params)
+      : t('notices.migration.attackReverse.many', params)
   );
 }
 

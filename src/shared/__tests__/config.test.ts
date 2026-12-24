@@ -753,6 +753,7 @@ describe('following somebody', () => {
       assistLeader: false,
       defendParty: false,
       attackLast: false,
+      attackReverse: false,
       restWithLeader: false,
       askForHealBelow: 0,
       waitBelow: 0,
