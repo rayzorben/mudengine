@@ -9,6 +9,7 @@
  * asks about unless the press agreed to it. See
  * `mudengine-ui` › `parts/map.md`, *A way through a portal is agreed to*.
  */
+import type { PortalsShut } from './portalsShut';
 import { isRecord } from './values';
 import { asRoomReference, phraseKey, type RoomId, type Route, type RouteStep } from './world';
 
@@ -94,13 +95,31 @@ export function portalsToAsk(
   startName: string | undefined
 ): RoutePortal[] {
   const passed = new Set(asking.portalsWithoutAsking.map(portalKey));
+  return vortexesAlong(steps, towns, startName).filter((portal) => !passed.has(portalKey(portal)));
+}
+
+/** The portals `steps` go through that are a vortex or the Negative Power Plane's (`isVortexOrPlane`). */
+function vortexesAlong(
+  steps: readonly PortalStep[],
+  towns: ReadonlySet<string>,
+  startName: string | undefined
+): RoutePortal[] {
   const saidIn = (step: number): string | undefined =>
     step === 0 ? startName : steps[step - 1]?.name;
-  return portalsAlong(steps, towns).filter(
-    (portal) =>
-      isVortexOrPlane(portal.say, saidIn(portal.step), portal.lands) &&
-      !passed.has(portalKey(portal))
+  return portalsAlong(steps, towns).filter((portal) =>
+    isVortexOrPlane(portal.say, saidIn(portal.step), portal.lands)
   );
+}
+
+/** What the way around `steps` shuts; null where they go through no room portal. */
+export function portalsShutBy(
+  steps: readonly PortalStep[],
+  towns: ReadonlySet<string>,
+  startName: string | undefined
+): PortalsShut | null {
+  if (vortexesAlong(steps, towns, startName).length > 0) return { kind: 'vortex' };
+  const phrases = [...portalPhrasesOf(steps, towns)];
+  return phrases.length === 0 ? null : { kind: 'phrases', phrases };
 }
 
 /** What the vortex says (`go vortex`), and the room name the Negative Power Plane's rooms carry in both shipped realms. */

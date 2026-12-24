@@ -80,7 +80,6 @@ import type { SpellWard } from '../../shared/spellWard';
 import type { SysGoWay } from '../../shared/sysGo';
 import { SysGoWays } from './navigation/sysGoWays';
 import { closedWay } from './navigation/closedWay';
-import { portalRound } from './navigation/portalRound';
 import {
   isPinned,
   linksOf,
@@ -411,12 +410,15 @@ export interface Traveller {
   avoidEdges?: ReadonlySet<string>;
   /**
    * Phrases (`phraseKey`) no portal this search takes may say: the plan's own
-   * portal phrases (`go vortex`), set only while asking for the way around
-   * them (`Route.roundPortal`, `navigation/portalRound.ts`). Read only by
-   * `search`'s exit loop; that asker leaves item landings and `sys go` out itself.
+   * portal phrases (`go hole`), set only for the way around them and the walks
+   * made for it (`shutPortals`, `navigation/portalRound.ts`), which leaves item
+   * landings and `sys go` out itself. Read by `shutPortal`.
    */
   unsaid?: ReadonlySet<string>;
-  /** *Do not use vortex or NPP* (`movement.avoidVortex`, issue 29): no portal `isVortexOrPlane` reads as one. */
+  /**
+   * No portal `isVortexOrPlane` reads as one (issue 29): *Do not use vortex or
+   * NPP* (`movement.avoidVortex`), and the way around a vortex. Read by `shutPortal`.
+   */
   noVortex?: boolean;
   /**
    * Edges of the plan a *different* way is being asked for, as `from|to`
@@ -1605,11 +1607,23 @@ export class Router {
     return this.portals.get(id) ?? [];
   }
 
-  /** Whether a portal from `from` to `to` is a vortex or the Negative Power Plane's (`Traveller.noVortex`). */
-  private vortexWay(from: RoomId, exit: WorldExit | PortalExit, to: RoomId): boolean {
+  /**
+   * Whether a portal is shut to this traveller (`Traveller.noVortex`,
+   * `unsaid`). Asked where a step is priced, so every search and sweep reads
+   * it: skipped by the search alone, a jump off the Silvermere bridge was
+   * priced as walking on from the river by the vortex the walk went around.
+   */
+  private shutPortal(
+    { traveller, realm }: Pricing,
+    from: RoomId,
+    exit: WorldExit | PortalExit,
+    entered: number
+  ): boolean {
     if (exit.direction !== 'portal') return false;
+    if (traveller.unsaid !== undefined && saysAny(exit, traveller.unsaid)) return true;
+    if (traveller.noVortex !== true) return false;
     const saidIn = this.rooms.get(from)?.name;
-    const lands = this.rooms.get(to)?.name;
+    const lands = entered === -1 ? undefined : realm.rooms[entered]!.name;
     return (exit.requirement?.commands ?? []).some((said) => isVortexOrPlane(said, saidIn, lands));
   }
 
@@ -2010,17 +2024,6 @@ export class Router {
       // over, and defined by what it is not rather than by what it assumes.
       // See `Route.another`.
       const different = rest ? this.another(from, to, goal, route, traveller, taken) : null;
-      // And the way around a portal the plan takes. See `Route.roundPortal`.
-      const roundPortal = rest
-        ? portalRound(
-            {
-              round: (walker) => this.search(from, to, goal, walker, false, false).found,
-              way: (one) => this.buildRoute(one.cameFrom, to, one.cost, traveller, false)
-            },
-            route,
-            traveller
-          )
-        : null;
       // And the fewest moves, whenever the plan takes more. See `Route.direct`.
       const direct =
         options.alternatives === true ? this.direct(from, to, route, traveller, taken) : null;
@@ -2053,7 +2056,6 @@ export class Router {
         ...(equipped === null ? {} : { carrying: equipped }),
         ...(invoked === null ? {} : { viaItem: invoked }),
         ...(differing === null ? {} : { another: differing }),
-        ...(roundPortal === null ? {} : { roundPortal }),
         ...(direct === null ? {} : { direct }),
         ...(closed === null ? {} : { closed }),
         ...(dry === null ? {} : { withoutStopper: dry }),
@@ -3227,6 +3229,7 @@ export class Router {
   ): number | null {
     // An exit a pinned way guards is taken only as part of it: alone, it can send you anywhere.
     if (this.pins().only.has(exit as WorldExit)) return null;
+    if (this.shutPortal(pricing, from, exit, entered)) return null;
     return this.priceStep(pricing, from, exit, entered, invoked);
   }
 
@@ -3530,7 +3533,6 @@ export class Router {
       const leads = flat.leads[current]!;
       for (let way = 0; way < ways.length; way += 1) {
         const exit = ways[way]!;
-        if (traveller.unsaid !== undefined && saysAny(exit, traveller.unsaid)) continue;
         // A way with no requirement demands nothing, and most have none.
         if (!keysAhead && exit.requirement !== null && exit.requirement !== undefined) {
           const items = itemsDemanded(
@@ -3571,9 +3573,6 @@ export class Router {
         // only while it is answering *is there another way*. See `avoid`.
         if (traveller.avoid !== undefined && traveller.avoid.has(flat.ids[next]!)) continue;
         if (traveller.avoidEdges?.has(`${currentId}|${exit.direction}`) === true) continue;
-        if (traveller.noVortex === true && this.vortexWay(currentId, exit, flat.ids[next]!)) {
-          continue;
-        }
 
         const price = this.stepCost(pricing, currentId, exit, next);
         if (price === null) continue;

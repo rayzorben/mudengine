@@ -45,6 +45,7 @@ import { routePrices } from '../../../shared/walkChoices';
 import { carriedFor, namedItem, shutBy, type ItemSource } from './sources';
 import { standingRequirement } from './exitFamily';
 import { hurtsWithout } from './stoppers';
+import { portalRound } from './portalRound';
 
 /** Which stopper a way buys for a room spell, and at which counter (`PlanRealm.stopperPlace`). */
 export interface StopperPlace {
@@ -480,8 +481,56 @@ export function leg(
   return realm.asking(() => legAsked(realm, oracle, from, to, traveller, options, fetching));
 }
 
-/** `leg`, inside its one ask of the realm. */
+/** Whether a read carries every other way: not the one the panel opens on, which leaves them to the next. */
+function readsWhole(options: RouteOptions): boolean {
+  return options.alternatives === true && options.first !== true;
+}
+
+/** `leg`, inside its one ask of the realm: the answer, and for a reader the way around its portals. */
 function legAsked(
+  realm: PlanRealm,
+  oracle: NavigationOracle,
+  from: RoomId,
+  to: RoomId,
+  traveller: Traveller,
+  options: RouteOptions,
+  fetching: Fetching
+): Route {
+  const answer = legAnswer(realm, oracle, from, to, traveller, options, fetching);
+  if (!readsWhole(options)) return answer;
+  // What a refused walk offers in its place is the way whose portals are gone around.
+  const shown = answer.blocked ? (answer.unlocks ?? answer.direct) : answer;
+  if (shown === undefined) return answer;
+  const round = portalRound(
+    (walker) => roundPlan(realm, oracle, from, to, walker),
+    shown,
+    traveller,
+    realm.roomName(from)
+  );
+  return round === null ? answer : { ...answer, roundPortal: round };
+}
+
+/**
+ * The trip for `walker`, some portals shut to it (`portalRound`): walked with
+ * what is held, its hazards on it for the reader to tick, else its keys and
+ * items fetched first. Null where neither can be. No draw is weighed against
+ * a way that arrives, since a way ending at the dice is not offered.
+ */
+function roundPlan(
+  realm: PlanRealm,
+  oracle: NavigationOracle,
+  from: RoomId,
+  to: RoomId,
+  walker: Traveller
+): Route | null {
+  const direct = realm.route(from, to, walker, { keepWayFound: true });
+  if (walkable(direct)) return direct;
+  const made = planAfter(realm, oracle, direct, from, to, walker);
+  return made.kind === 'refused' ? null : keyedRoute(realm, made);
+}
+
+/** What `leg` answers but for the way around a portal (`legAsked`). */
+function legAnswer(
   realm: PlanRealm,
   oracle: NavigationOracle,
   from: RoomId,
@@ -493,7 +542,7 @@ function legAsked(
   const direct = realm.route(from, to, traveller, options);
   const reads = options.alternatives === true;
   // The read the panel opens on leaves the counters and the way through keys to the next.
-  const whole = reads && options.first !== true;
+  const whole = readsWhole(options);
   const made = planAfter(realm, oracle, direct, from, to, traveller, fetching);
   const keyed = made.kind === 'refused' ? null : keyedRoute(realm, made);
   // For a reader, the most direct way rides on every answer, a refusal too: it is the way shown.

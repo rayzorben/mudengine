@@ -257,6 +257,8 @@ const ACTION = 'collect';
 
 export class ItemErrand implements SessionModule {
   private phase: Phase = { kind: 'idle' };
+  /** The way owed while an item is started on: its first leg is planned before the phase holds it. */
+  private starting: Route | null = null;
   /** The monsters this errand has combat fight whatever the odds: a planned source's. See `give`. */
   private fought: readonly string[] = [];
   private readonly combat: CombatForFetch;
@@ -278,6 +280,11 @@ export class ItemErrand implements SessionModule {
   /** Whether an errand of this kind is running. */
   get running(): boolean {
     return this.phase.kind !== 'idle';
+  }
+
+  /** The way walked once the pack holds the items; null while idle or fetching for no walk. */
+  get owed(): Route | null {
+    return this.phase.kind === 'idle' ? this.starting : this.phase.owes;
   }
 
   /**
@@ -385,8 +392,17 @@ export class ItemErrand implements SessionModule {
       : this.planner.sourcesFrom(item.from);
   }
 
-  /** Start on one item, with `rest` still to come after it. */
+  /** Start on one item, with `rest` still to come after it, its first leg planned for the way owed (`owed`). */
   private fetch(item: Wanted, rest: Wanted[], owes: Route | null, run: boolean): string | null {
+    this.starting = owes;
+    try {
+      return this.startOn(item, rest, owes, run);
+    } finally {
+      this.starting = null;
+    }
+  }
+
+  private startOn(item: Wanted, rest: Wanted[], owes: Route | null, run: boolean): string | null {
     const sources = this.sourcesFor(item, owes);
     if (sources === null) return this.refusePlanGone(item);
     /*

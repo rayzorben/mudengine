@@ -565,7 +565,7 @@ export class SessionManager {
         backstabWeapon: () => this.gear.backstabWeapon(this.tracker.current),
         spent: () => this.charges.spent(),
         roomCoded: (code) => sink.roomCoded?.(code) ?? null,
-        notice
+        ...{ portalsShut: () => this.itemErrand.owed?.portalsShut ?? null, notice }
       }
     );
     const signs = fightSigns(this.hangUp, (state) => this.combat.quarry(state));

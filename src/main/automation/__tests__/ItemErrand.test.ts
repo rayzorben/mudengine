@@ -233,6 +233,48 @@ describe('collecting what a route needs', () => {
     expect(decisions.at(-1)).toMatchObject({ action: 'collect', acted: true });
   });
 
+  /*
+   * Issue 29: a fetch's legs go around what the way goes around, and the first
+   * leg is planned as the item is started on, before anything is under way.
+   */
+  it('names the way owed as each leg is planned, asked for or bought, first item and next', () => {
+    const owed: Array<Route | null> = [];
+    const auto: ItemErrand = errand({
+      walkTo: () => {
+        owed.push(auto.owed);
+        return null;
+      },
+      buy: () => {
+        owed.push(auto.owed);
+        return null;
+      }
+    });
+    const ask = {
+      room: '8/459',
+      roomName: "Commander's Office",
+      say: 'ask commander orb',
+      steps: 9
+    };
+    sources = { shops: [], ...dropped([]), asks: [ask] };
+    expect(auto.owed).toBeNull();
+    expect(auto.collect([KEY, ROPE], OWED, ready())).toBeNull();
+    expect(owed).toEqual([OWED]);
+    expect(auto.owed).toBe(OWED);
+    sources = { shops: [counter()], ...dropped([]) };
+    auto.onCharacter(carrying());
+    expect(owed).toEqual([OWED, OWED]);
+    auto.onCharacter(carrying(KEY.name, ROPE.name));
+    expect(walked).toEqual([OWED]);
+    expect(auto.owed).toBeNull();
+  });
+
+  it('owes no way once the first leg is refused', () => {
+    sources = { shops: [counter()], ...dropped([]) };
+    const auto = errand({ buy: () => 'no way there' });
+    expect(auto.collect([KEY], OWED, ready())).not.toBeNull();
+    expect(auto.owed).toBeNull();
+  });
+
   /* *Acquire item*: the same fetch with no way owed, and a pack that holds it is said. */
   it('acquires one item and walks nowhere after', () => {
     sources = { shops: [counter()], ...dropped([]) };

@@ -10,12 +10,14 @@ import type { CharacterTracker } from '../parse/CharacterTracker';
 import { boughtOffer, leg, plan } from '../world/navigation/plan';
 import { leverTurnRealmOf, leverTurns } from '../world/navigation/leverTurn';
 import { planRealmOf } from '../world/navigation/realm';
+import { shutPortals } from '../world/navigation/portalRound';
 import { nearestAhead } from '../world/navigation/rejoin';
 import type { RouteOptions, Traveller, WorldGraph } from '../world/WorldGraph';
 import { affordsWith, purseOf } from '../world/navigation/purse';
 import { fightOdds } from '../world/fightOdds';
 import type { CharacterState } from '../../shared/character';
 import type { NavigationOracle, Plan } from '../../shared/navigation';
+import type { PortalsShut } from '../../shared/portalsShut';
 import type { LeverTurn } from '../../shared/walk';
 import {
   roomAddress,
@@ -68,13 +70,17 @@ export class Navigation {
 
   constructor(private readonly parts: NavigationParts) {}
 
-  /** The plan from where the character stands to `to`, or null while unplaced or worldless. */
-  planTo(to: RoomId): Plan | null {
+  /**
+   * The plan from where the character stands to `to`, or null while unplaced
+   * or worldless; `shut` are the portals the way it is for goes around.
+   */
+  planTo(to: RoomId, shut?: PortalsShut): Plan | null {
     const world = this.parts.world();
     const state = this.parts.tracker.current;
     const here = roomAddress(state.room);
     if (world === undefined || here === null) return null;
-    const traveller = this.parts.errands.travellerNow(state);
+    const now = this.parts.errands.travellerNow(state);
+    const traveller = shut === undefined ? now : shutPortals(now, shut);
     return plan(planRealmOf(world), this.oracle(world), here, to, traveller);
   }
 
@@ -92,7 +98,8 @@ export class Navigation {
   /**
    * The way to where `direct` ends through doors it goes round, every key on
    * it bought (`boughtOffer`); null where none, or where `direct` is not a
-   * route from the room stood in, which the walker refuses as stale.
+   * route from the room stood in, which the walker refuses as stale. Where
+   * `direct` goes around portals, so does the way bought.
    */
   boughtTo(direct: Route): ReturnType<typeof boughtOffer> {
     const world = this.parts.world();
@@ -101,8 +108,13 @@ export class Navigation {
     const to = direct.steps.at(-1)?.to;
     if (world === undefined || here === null || to === undefined) return null;
     if (direct.steps[0]?.from !== here) return null;
-    const traveller = this.parts.errands.travellerNow(state);
-    return boughtOffer(planRealmOf(world), this.oracle(world), here, to, traveller, direct);
+    const { portalsShut } = direct;
+    const now = this.parts.errands.travellerNow(state);
+    const traveller = portalsShut === undefined ? now : shutPortals(now, portalsShut);
+    const realm = planRealmOf(world);
+    const bought = boughtOffer(realm, this.oracle(world), here, to, traveller, direct);
+    if (bought === null || portalsShut === undefined) return bought;
+    return { ...bought, way: { ...bought.way, portalsShut } };
   }
 
   /**

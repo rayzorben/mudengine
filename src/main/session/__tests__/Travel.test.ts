@@ -886,11 +886,15 @@ describe('collecting before a walk', () => {
       { id: 2, name: 'torch' }
     ];
     expect(moving.collectThenWalk(items, route)).toBeNull();
-    expect(parts.errands.planTo).toHaveBeenCalledWith('1/5');
+    expect(parts.errands.planTo).toHaveBeenCalledWith('1/5', undefined);
     expect(vi.mocked(parts.itemErrand.collect).mock.calls[0]?.[0]).toEqual([
       { id: 1, name: 'rope', from: { step, moves: 1 } },
       { id: 2, name: 'torch' }
     ]);
+    // A way around the vortex has its fetches planned around it too (issue 29).
+    const portalsShut = { kind: 'vortex' as const };
+    expect(moving.collectThenWalk(items, { ...route, portalsShut })).toBeNull();
+    expect(parts.errands.planTo).toHaveBeenLastCalledWith('1/5', portalsShut);
   });
 
   /*
@@ -2537,6 +2541,23 @@ describe('a replan of the route the player chose', () => {
     const { travel: moving, notices } = walking(5);
     expect(stepsOf(moving.replan('7/9', 'walk'))).toEqual(['7/5>7/2', '7/2>7/8', '7/8>7/9']);
     expect(notices).toContain(t('session.walk.chosenRejoined', { room: '7/2', steps: 1 }));
+  });
+
+  it('walks back to a way around the vortex round the vortex (issue 29)', () => {
+    const portalsShut = { kind: 'vortex' as const };
+    const { travel: moving, parts, state } = walking(1);
+    expect(moving.walkChosen({ ...round, portalsShut })).toBeNull();
+    state.room = { ...state.room, number: 5 };
+    vi.mocked(parts.errands.nearestAhead).mockReturnValue({ room: '7/2', at: 1 });
+    const on = moving.replan('7/9', 'walk');
+    expect(stepsOf(on)).toEqual(['7/5>7/2', '7/2>7/8', '7/8>7/9']);
+    expect(vi.mocked(parts.errands.nearestAhead).mock.lastCall?.[1]).toEqual(portalsShut);
+    expect(vi.mocked(parts.errands.planFromHere).mock.lastCall?.slice(0, 2)).toEqual([
+      '7/2',
+      { portalsShut }
+    ]);
+    // And what is walked still says so, for the next replan.
+    expect(typeof on === 'string' ? on : on.portalsShut).toEqual(portalsShut);
   });
 
   it('walks on from a room of the route a fight carried it to, asking nothing', () => {

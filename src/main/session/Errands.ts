@@ -69,6 +69,7 @@ import {
   portalsUnagreed,
   type RoutePortal
 } from '../../shared/portals';
+import type { PortalsShut } from '../../shared/portalsShut';
 import { oddsLevels } from '../../shared/survival';
 import type { RunRisk } from '../../shared/runPass';
 import type { HuntLearned } from './huntExtra';
@@ -147,6 +148,7 @@ import { statedNow } from '../../shared/stated';
 import { carriedCount, namesNoShop, stockCeiling, type SupplyCounter } from '../../shared/supplies';
 import { trainingCost, type StatLimits, type TrainedAttribute } from '../../shared/training';
 import { keptByParts } from '../../shared/keptByParts';
+import { shutPortals } from '../world/navigation/portalRound';
 import { counterLine, priceAt, purseOf } from '../world/navigation/purse';
 import { stepOutOf } from '../world/navigation/stepOut';
 import { lapFunctions, plainTraveller, type FightAsked, type LapLegsAsk } from '../world/lapLegs';
@@ -216,8 +218,10 @@ export type RouteReads = Pick<
  * `planFromHere`'s options. `onFoot` leaves every `sys go` town out, for a
  * walk counted in rooms: one `sys go sil` was one step of Rayzor's 15-room
  * walk back for Soul, Goblin caves to Silvermere (OmniverseBBS, 2026-12-18).
+ * `portalsShut` are the portals the way the walk is for goes around, carried
+ * on the plan as they were on that way (`Route.portalsShut`).
  */
-export type PlanOptions = RouteOptions & { onFoot?: boolean };
+export type PlanOptions = RouteOptions & { onFoot?: boolean; portalsShut?: PortalsShut };
 
 /**
  * The realm's answers these read, and no more: the router's, the catalogue's
@@ -318,6 +322,8 @@ export interface ErrandsSession {
   spent(): readonly string[];
   /** The room a MegaMUD code names on this realm (`RoomNicknames`), or null. */
   roomCoded(code: string): RoomReference | null;
+  /** The portals gone around by the way an item is being fetched for (`ItemErrand.owed`), or null. */
+  portalsShut(): PortalsShut | null;
   notice: NoticeSink;
 }
 
@@ -530,9 +536,9 @@ export class Errands implements SessionModule {
     return this.navigation.nearestRoom(want, steps);
   }
 
-  /** The plan from where the character stands to a room, keys and fights included, or null while unplaced. */
-  planTo(to: RoomId): Plan | null {
-    return this.navigation.planTo(to);
+  /** The plan from where the character stands to a room, keys and fights included (`Navigation.planTo`). */
+  planTo(to: RoomId, shut?: PortalsShut): Plan | null {
+    return this.navigation.planTo(to, shut);
   }
 
   /** The way through doors `route` goes round, every key bought (`Navigation.boughtTo`). */
@@ -584,9 +590,17 @@ export class Errands implements SessionModule {
     });
   }
 
-  /** The room of `ahead` nearest from here, walked as the player's walk (`Navigation.nearestAhead`). */
-  nearestAhead(ahead: ReadonlyMap<RoomId, number>): { room: RoomId; at: number } | null {
-    return this.navigation.nearestAhead(ahead, this.travellerFor('walk', this.tracker.current));
+  /**
+   * The room of `ahead` nearest from here, walked as the player's walk
+   * (`Navigation.nearestAhead`), round the portals their way goes around.
+   */
+  nearestAhead(
+    ahead: ReadonlyMap<RoomId, number>,
+    shut?: PortalsShut
+  ): { room: RoomId; at: number } | null {
+    const walk = this.travellerFor('walk', this.tracker.current);
+    const traveller = shut === undefined ? walk : shutPortals(walk, shut);
+    return this.navigation.nearestAhead(ahead, traveller);
   }
 
   /** The exits the realm refused this character, those refused for now included, by `edgeKey`. */
@@ -786,8 +800,9 @@ export class Errands implements SessionModule {
      */
     without: readonly WayLeftOut[] = []
   ): Route | string {
-    const { avoided, onFoot, ...routeOptions } = options;
-    const traveller = this.travellerFor(kind, this.tracker.current, to);
+    const { avoided, onFoot, portalsShut, ...routeOptions } = options;
+    const walker = this.travellerFor(kind, this.tracker.current, to);
+    const traveller = portalsShut === undefined ? walker : shutPortals(walker, portalsShut);
     const left = without.map((way) => edgeKey(way.from, way.direction));
     const avoidEdges =
       left.length === 0 ? {} : { avoidEdges: new Set([...(traveller.avoidEdges ?? []), ...left]) };
@@ -798,7 +813,9 @@ export class Errands implements SessionModule {
       { ...traveller, ...avoidEdges, ...rooms, ...towns },
       routeOptions
     );
-    return typeof plan === 'string' ? plan : this.asked(this.withFare(plan, kind, routeOptions));
+    if (typeof plan === 'string') return plan;
+    const asked = this.asked(this.withFare(plan, kind, routeOptions));
+    return portalsShut === undefined ? asked : { ...asked, portalsShut };
   }
 
   /**
@@ -960,9 +977,18 @@ export class Errands implements SessionModule {
    * to a loop's stop `to` as a walk past the monsters waiting there
    * (`soughtRooms`), and any other walk as the character stands
    * (`travellerNow`). Todo 19: a lap that inherited the rooms run from walked
-   * a different way for fifteen minutes.
+   * a different way for fifteen minutes. Every leg but the player's own walk
+   * is an errand's while one fetches for a way that goes around portals
+   * (`ErrandsSession.portalsShut`), and goes around them too.
    */
   private travellerFor(kind: WalkKind, state: CharacterState, to: RoomId | null = null): Traveller {
+    const traveller = this.travellerAs(kind, state, to);
+    const shut = kind === 'walk' ? null : this.session.portalsShut();
+    return shut === null ? traveller : shutPortals(traveller, shut);
+  }
+
+  /** `travellerFor`, whatever portals an errand's way goes around. */
+  private travellerAs(kind: WalkKind, state: CharacterState, to: RoomId | null): Traveller {
     // A walk nobody is asked about never pays past the fare share, and pays
     // from the purse: it draws no cash (todo 20261024-0804-01).
     const fares = { fareCeiling: this.fareCeiling(state), wealth: state.inventory.wealth };

@@ -12,6 +12,7 @@
 import { t } from '../app/i18n';
 import { packRows, type CharacterState } from '../../shared/character';
 import type { DecisionKind } from '../../shared/decisionSettings';
+import type { PortalsShut } from '../../shared/portalsShut';
 import {
   edgeKey,
   roomAddress,
@@ -24,8 +25,14 @@ import { roomsAhead } from '../world/navigation/rejoin';
 import type { WayLeftOut } from '../automation/walk/ports';
 
 export interface ChosenRouteParts {
-  /** The room of `ahead` nearest from where the character stands, and its step (`Errands.nearestAhead`). */
-  nearestAhead(ahead: ReadonlyMap<RoomId, number>): { room: RoomId; at: number } | null;
+  /**
+   * The room of `ahead` nearest from where the character stands, and its step,
+   * round the portals the way goes around (`Errands.nearestAhead`).
+   */
+  nearestAhead(
+    ahead: ReadonlyMap<RoomId, number>,
+    shut?: PortalsShut
+  ): { room: RoomId; at: number } | null;
   /** The exits the realm has refused this character (`Traveller.refused`), by `edgeKey`. */
   refused(): ReadonlySet<string>;
   /** The items `steps` ask for at an exit or against a room's spell (`itemsDemanded`, `stoppersAlong`). */
@@ -105,16 +112,17 @@ export class ChosenRoute {
   }
 
   /**
-   * The rest of the chosen way to `to` from where `state` stands, `plan`
-   * planning a walk from here: joined again at its nearest room ahead, or the
-   * shorter way an item new since the choice opens. `left` are ways this
-   * replan may not take (a chance that keeps failing). Null where no way to
-   * `to` is chosen; why, where the chosen way cannot be walked on from here.
+   * The rest of the chosen way to `to` from where `state` stands, `planned`
+   * planning a walk from here round the portals the way goes around: joined
+   * again at its nearest room ahead, or the shorter way an item new since the
+   * choice opens. `left` are ways this replan may not take (a chance that
+   * keeps failing). Null where no way to `to` is chosen; why, where the chosen
+   * way cannot be walked on from here.
    */
   planOn(
     to: RoomId,
     state: CharacterState,
-    plan: (room: RoomId) => Route | string,
+    planned: (room: RoomId, shut?: PortalsShut) => Route | string,
     left: readonly WayLeftOut[] = []
   ): Route | string | null {
     if (!this.isTo(to)) return null;
@@ -122,6 +130,7 @@ export class ChosenRoute {
     const chosen = this.chosen!;
     // A route the router refused is refused still, with its own reason: a join never walks a wall.
     if (chosen.route.blocked) return chosen.route.reason ?? t('automation.walk.refusalNoRoute');
+    const plan = (room: RoomId): Route | string => planned(room, chosen.route.portalsShut);
     const on = this.joined(chosen, state, plan, left);
     if (typeof on === 'string') return t('session.walk.chosenNoWay', { reason: on });
     const shorter = this.opened(chosen, on, state, () => plan(destinationOf(chosen.route)!));
@@ -138,7 +147,8 @@ export class ChosenRoute {
     plan: (room: RoomId) => Route | string,
     left: readonly WayLeftOut[]
   ): Route | string {
-    const join = this.parts.nearestAhead(roomsAhead(chosen.route.steps, chosen.next));
+    const { steps, portalsShut } = chosen.route;
+    const join = this.parts.nearestAhead(roomsAhead(steps, chosen.next), portalsShut);
     if (join === null) return t('session.walk.chosenUnreached');
     const tail = chosen.route.steps.slice(join.at);
     const refused = this.parts.refused();

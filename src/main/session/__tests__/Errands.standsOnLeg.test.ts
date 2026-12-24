@@ -70,7 +70,8 @@ function book(): {
       watched: () => ({}),
       backstabWeapon: () => null,
       spent: () => [],
-      roomCoded: () => null
+      roomCoded: () => null,
+      portalsShut: () => null
     } as unknown as ErrandsSession
   );
   return { errands, tracker, searches: () => route.mock.calls.length };

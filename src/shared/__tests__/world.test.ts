@@ -80,6 +80,14 @@ describe('asRoute', () => {
     expect(asRoute({ ...good, portalsAgreed: 'all' })).toBeNull();
   });
 
+  it('accepts the portals a way goes around, and refuses anything else (issue 29)', () => {
+    expect(asRoute({ ...good, portalsShut: { kind: 'vortex' } })).not.toBeNull();
+    const hole = { kind: 'phrases', phrases: ['go hole'] };
+    expect(asRoute({ ...good, portalsShut: hole })).not.toBeNull();
+    expect(asRoute({ ...good, portalsShut: { kind: 'phrases', phrases: [7] } })).toBeNull();
+    expect(asRoute({ ...good, portalsShut: 'vortex' })).toBeNull();
+  });
+
   it('accepts a blocked route with no steps', () => {
     expect(asRoute({ blocked: true, cost: 0, steps: [], reason: 'nope' })).not.toBeNull();
   });

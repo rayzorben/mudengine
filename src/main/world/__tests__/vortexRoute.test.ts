@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { worldOf } from './realmFile';
 import { DEFAULT_MOVEMENT_CHOICES } from '../../../shared/walkChoices';
+import type { NavigationOracle } from '../../../shared/navigation';
 import type { Route, WorldRoom } from '../../../shared/world';
+import { leg } from '../navigation/plan';
+import { planRealmOf } from '../navigation/realm';
+import type { RouteOptions, Traveller } from '../Router';
 import { WorldGraph } from '../WorldGraph';
 
 /*
@@ -263,9 +267,22 @@ describe('the most direct way', () => {
  * Issue 20, 2026-12-18: Silvermere to Dreary Village planned 59 steps by
  * `go vortex`, offered 83 by the other `go vortex`, and never the 386-step
  * walk, which drops down a `go hole`. A plan that takes a portal carries the
- * way that says none of its portal phrases.
+ * way round it, its keys and items fetched first (issue 29).
  */
 describe('the way around the portal', () => {
+  const oracle: NavigationOracle = {
+    fight: () => ({ kind: 'win', survives: 1 }),
+    affords: () => true
+  };
+  /** The route panel's read of a trip. */
+  const read = (
+    graph: WorldGraph,
+    from: string,
+    to: string,
+    traveller: Traveller = {},
+    options: RouteOptions = { alternatives: true }
+  ): Route => leg(planRealmOf(graph), oracle, from, to, traveller, options);
+
   /** A town with two vortexes to the swamp, and a road there past a hole. */
   const world = () =>
     worldOf([
@@ -295,36 +312,37 @@ describe('the way around the portal', () => {
   const commands = (route: Route | undefined) => route?.steps.map((step) => step.command) ?? [];
 
   it('is offered beside a plan through the vortex, however long, down any other portal', () => {
-    const route = world().route('1/1', '7/1', {}, { alternatives: true });
+    const route = read(world(), '1/1', '7/1');
     // Positive control: the plan is the vortex.
     expect(commands(route)).toEqual(['go vortex']);
     expect(route.roundPortal?.steps).toHaveLength(31);
+    expect(route.roundPortal?.portalsShut).toEqual({ kind: 'vortex' });
     expect(commands(route.roundPortal).at(-1)).toBe('go hole');
     expect(commands(route.roundPortal)).not.toContain('go vortex');
   });
 
   it('is not looked for on the read the panel opens on, or on a walk nobody reads', () => {
     const graph = world();
-    const first = graph.route('1/1', '7/1', {}, { alternatives: true, first: true });
+    const first = read(graph, '1/1', '7/1', {}, { alternatives: true, first: true });
     // Positive control: the same plan, by the vortex.
     expect(commands(first)).toEqual(['go vortex']);
     expect(first.roundPortal).toBeUndefined();
-    expect(graph.route('1/1', '7/1', {}).roundPortal).toBeUndefined();
+    expect(read(graph, '1/1', '7/1', {}, {}).roundPortal).toBeUndefined();
   });
 
   it('is absent where nothing else arrives, and on a plan that takes no portal', () => {
-    const route = world().route('4/1', '7/1', {}, { alternatives: true });
+    const route = read(world(), '4/1', '7/1');
     // The plan's one portal is the hole, and nothing else arrives.
     expect(commands(route).at(-1)).toBe('go hole');
     expect(route.roundPortal).toBeUndefined();
-    const walked = world().route('4/1', '4/30', {}, { alternatives: true });
+    const walked = read(world(), '4/1', '4/30');
     expect(walked.steps).toHaveLength(29);
     expect(walked.roundPortal).toBeUndefined();
   });
 
   it('is not looked for beside a sys go, which is no portal in the room', () => {
     const sysGo = [{ command: 'sys go swamp', map: 7, room: 1 }];
-    const route = world().route('4/1', '7/1', { sysGo }, { alternatives: true });
+    const route = read(world(), '4/1', '7/1', { sysGo });
     // Positive control: the plan is the sys go, a portal step.
     expect(commands(route)).toEqual(['sys go swamp']);
     expect(route.steps[0]?.direction).toBe('portal');
@@ -332,13 +350,14 @@ describe('the way around the portal', () => {
   });
 
   it('walks back out of a room whose own way on is a vortex, and is absent where only a vortex arrives', () => {
-    const route = world().route('1/2', '7/1', {}, { alternatives: true });
+    const route = read(world(), '1/2', '7/1');
     expect(commands(route)).toEqual(['go vortex']);
     expect(route.roundPortal?.steps).toHaveLength(32);
-    const island = worldOf([
+    const isle = worldOf([
       { m: 1, r: 1, n: 'Isle', x: {}, cmd: [{ say: ['go vortex'], to: '7/1' }] },
       { m: 7, r: 1, n: 'Hazy Swamp', x: {} }
-    ]).route('1/1', '7/1', {}, { alternatives: true });
+    ]);
+    const island = read(isle, '1/1', '7/1');
     expect(commands(island)).toEqual(['go vortex']);
     expect(island.roundPortal).toBeUndefined();
   });
@@ -361,16 +380,80 @@ describe('the way around the portal', () => {
       { m: 7, r: 1, n: 'Hazy Swamp', x: {} }
     ]);
     // Positive control: a character who can force the door is offered the road.
-    const strong = gated.route(
-      '1/1',
-      '7/1',
-      { strength: 200, pickSkill: 200 },
-      { alternatives: true }
-    );
+    const strong = read(gated, '1/1', '7/1', { strength: 200, pickSkill: 200 });
     expect(commands(strong)).toEqual(['go vortex']);
     expect(strong.roundPortal?.steps).toHaveLength(21);
-    const weak = gated.route('1/1', '7/1', { strength: 0, pickSkill: 0 }, { alternatives: true });
+    const weak = read(gated, '1/1', '7/1', { strength: 0, pickSkill: 0 });
     expect(commands(weak)).toEqual(['go vortex']);
     expect(weak.roundPortal).toBeUndefined();
+  });
+
+  /*
+   * Issue 29, 2026-12-24 UTC: from Dhelvanen (7/1008) to the Dark-Elf City the
+   * panel offered two ways, both by the vortex and the Negative Power Plane.
+   * The walk through the Fungus Forest wants the gnome commander's bloodstone
+   * orb and the gate key, and a way behind an item the pack lacks was thrown
+   * away. From Silvermere a jump off the bridge was offered instead, priced as
+   * walking on from the river by the vortex.
+   */
+  describe.each(['majormud', 'paradigm'])('to the Dark-Elf City on %s', (realm) => {
+    const graph = WorldGraph.load(`resources/world/${realm}.jsonl.gz`);
+    const walker = (keys: number[]): Traveller => ({
+      level: 45,
+      strength: 80,
+      pickSkill: 0,
+      keys,
+      packKnown: true,
+      wealth: 1_000_000,
+      purse: 1_000_000,
+      shareOfHealth: (points) => points / 300
+    });
+    const CITY = '8/559';
+
+    it.each([
+      ['Dhelvanen', '7/1008'],
+      ['Silvermere', '1/1']
+    ])('fetches the orb and the gate key from %s and takes no vortex', (_name, from) => {
+      const route = read(graph, from, CITY, walker([]));
+      // Positive control: the plan is by the vortex and the plane.
+      expect(commands(route)).toContain('go vortex');
+      expect(commands(route)).toContain('go portal');
+      const round = route.roundPortal;
+      expect(round?.needs?.map((item) => item.name)).toEqual(['bloodstone orb', 'gate key']);
+      expect(round?.steps.at(-1)?.to).toBe(CITY);
+      expect(commands(round)).not.toContain('go vortex');
+      expect(commands(round)).not.toContain('go portal');
+      expect(commands(round)).not.toContain('jump west');
+    });
+
+    it('fetches only the gate key with the orb in the pack', () => {
+      const round = read(graph, '7/1008', CITY, walker([807])).roundPortal;
+      expect(round?.needs?.map((item) => item.name)).toEqual(['gate key']);
+    });
+
+    /* *Do Not Use Vortex or NPP* on: the walk that fetches is the way the panel opens on. */
+    it.each([
+      ['Dhelvanen', '7/1008'],
+      ['Silvermere', '1/1']
+    ])('is the one way from %s with the vortex turned off', (_name, from) => {
+      const route = read(graph, from, CITY, { ...walker([]), noVortex: true });
+      expect(route.unlocks?.needs?.map((item) => item.name)).toEqual([
+        'bloodstone orb',
+        'gate key'
+      ]);
+      for (const way of [route, route.unlocks, route.direct, route.another, route.roundPortal]) {
+        expect(commands(way)).not.toContain('go vortex');
+        expect(commands(way)).not.toContain('jump west');
+      }
+    });
+
+    it('prices a jump in the river by no vortex that is shut', () => {
+      const jump = { command: 'jump west', from: '1/178' };
+      const open = graph.route('1/178', CITY, walker([]));
+      const shut = graph.route('1/178', CITY, { ...walker([]), noVortex: true });
+      // Positive control: the city is a walk away by the vortex.
+      expect(open.blocked).toBe(false);
+      expect(shut.steps[0]).not.toMatchObject(jump);
+    });
   });
 });

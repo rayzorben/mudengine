@@ -68,6 +68,7 @@ import { backLeg, settleBack } from './trailBack';
 import { inviteIntent } from '../automation/PartyRegroup';
 import { ParWhileWaiting } from '../automation/ParWhileWaiting';
 import { recordOf } from '../../shared/players';
+import type { PortalsShut } from '../../shared/portalsShut';
 import { KeptResume, deadlySteps, keptWords } from './KeptResume';
 import { KeyBuying } from './KeyBuying';
 import { lapFetch, retryHeld } from './lapRetry';
@@ -785,7 +786,7 @@ export class Travel implements SessionModule {
       }
     });
     this.chosen = new ChosenRoute({
-      nearestAhead: (ahead) => this.errands.nearestAhead(ahead),
+      nearestAhead: (ahead, shut) => this.errands.nearestAhead(ahead, shut),
       refused: () => this.errands.refusedWays(),
       uses: (steps) => this.itemsUsed(steps, false),
       everyone: (steps) => this.itemsUsed(steps, true),
@@ -1163,7 +1164,8 @@ export class Travel implements SessionModule {
       ...(without === undefined ? [] : [without]),
       ...(asked ? this.round.for(to) : [])
     ];
-    const plan = (room: RoomId): Route | string => this.errands.planFromHere(room, {}, kind, left);
+    const plan = (room: RoomId, portalsShut?: PortalsShut): Route | string =>
+      this.errands.planFromHere(room, { portalsShut }, kind, left);
     return (asked ? this.chosen.planOn(to, this.tracker.current, plan, left) : null) ?? plan(to);
   }
 
@@ -1767,8 +1769,8 @@ export class Travel implements SessionModule {
   /** The way the player chose to `to`, joined again from here (`ChosenRoute.planOn`); null where none is held. */
   private joinChosen(to: RoomId): Route | string | null {
     const left = this.round.for(to);
-    const plan = (room: RoomId): Route | string =>
-      this.errands.planFromHere(room, {}, 'walk', left);
+    const plan = (room: RoomId, portalsShut?: PortalsShut): Route | string =>
+      this.errands.planFromHere(room, { portalsShut }, 'walk', left);
     return this.chosen.planOn(to, this.tracker.current, plan, left);
   }
 
@@ -2795,7 +2797,7 @@ export class Travel implements SessionModule {
     run: boolean,
     walkIt: boolean
   ): string | null {
-    const wanted = this.fetchesFor(items, route.steps.at(-1)?.to);
+    const wanted = this.fetchesFor(items, route.steps.at(-1)?.to, route.portalsShut);
     return this.switchedOnFor(() => {
       const destination = route.steps.at(-1)?.name;
       const owed = { route, run, walkIt };
@@ -2811,9 +2813,16 @@ export class Travel implements SessionModule {
     });
   }
 
-  /** A way's items, each fetched where the engine's plan to `to` gets it, else as named. */
-  private fetchesFor(items: readonly WantedItem[], to: RoomId | undefined): Wanted[] {
-    const made = to === undefined ? null : this.errands.planTo(to);
+  /**
+   * A way's items, each fetched where the engine's plan to `to` gets it, else
+   * as named; `shut` are the portals the way goes around.
+   */
+  private fetchesFor(
+    items: readonly WantedItem[],
+    to: RoomId | undefined,
+    shut?: PortalsShut
+  ): Wanted[] {
+    const made = to === undefined ? null : this.errands.planTo(to, shut);
     const planned = new Map(
       wantedFrom(made === null ? [] : plannedFetches(made)).map((item) => [item.id, item])
     );

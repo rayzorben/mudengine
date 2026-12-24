@@ -32,6 +32,7 @@ export {
 } from './routeBlocks';
 import type { Verdict } from './verdict';
 import type { RoutePortal } from './portals';
+import { isPortalsShut, type PortalsShut } from './portalsShut';
 import type { RoomNickname } from './roomNicknames';
 import type { SurvivalLevel } from './survival';
 import type { RowPeace } from './mobRules';
@@ -4020,13 +4021,18 @@ export interface Route {
    */
   another?: Route;
   /**
-   * The way that says none of the plan's portal phrases and takes no item
-   * landing or `sys go`, where the plan takes a portal (issue 20, 2026-12-18:
-   * Silvermere to Dreary Village was 59 steps by `go vortex` and the 386-step
-   * walk was never shown). Any length; never walled or deadly. Absent on any
-   * route not planned for a reader, and on the read the panel opens on.
+   * The way around the portals the way shown goes through (`portalsShut`),
+   * with no item landing or `sys go` (issue 20, 2026-12-18: Silvermere to
+   * Dreary Village was 59 steps by `go vortex` and the 386-step walk was never
+   * shown). Where it is behind a door or an item the pack lacks, its fetches
+   * come first (`needs`, `fetches`; issue 29: Dhelvanen to the Dark-Elf City
+   * wants the gnome commander's orb and offered only the vortex). Any length;
+   * never walled or deadly. Absent on any route not planned for a reader, and
+   * on the read the panel opens on.
    */
   roundPortal?: Route;
+  /** The portals this way goes around (`roundPortal`): every walk made for it goes around them too. */
+  portalsShut?: PortalsShut;
   /**
    * The way a gate keeps this character off, where it is shorter than every
    * way that walks by `tuning.world.alternativeMinSteps` (Ray, 2026-12-14:
@@ -4463,6 +4469,8 @@ export function asRoute(value: unknown): Route | null {
   ) {
     return null;
   }
+  // The portals the way goes around: absent, or which.
+  if (candidate.portalsShut !== undefined && !isPortalsShut(candidate.portalsShut)) return null;
   // The mark that the keyed way was weighed: absent, or set.
   if (candidate.keysWeighed !== undefined && candidate.keysWeighed !== true) return null;
   // The mark of the most direct way: absent, or set.
