@@ -14,7 +14,7 @@ import type { LoopChoice, LoopJoining } from '../lib/loops';
 import type { IpcApi, SessionId } from '@shared/ipc';
 
 export interface LoopJoinInputs {
-  api: Pick<IpcApi, 'loopJoin'>;
+  api: Pick<IpcApi, 'loopJoin' | 'loopLap'>;
   /** The character on screen, whose loop it is. */
   session: SessionId;
   /** Starts the loop (`useMovement`). */
@@ -44,7 +44,8 @@ export function useLoopJoin({ api, session, runChosenLoop, openToJoin, say }: Lo
             return;
           }
           if ('joins' in join) {
-            openToJoin({ loopName, at: join.joins, route: join.route, start });
+            const lap = () => api.loopLap(session, loop);
+            openToJoin({ loopName, at: join.joins, route: join.route, lap, start });
             return;
           }
           /*

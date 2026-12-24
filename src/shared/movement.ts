@@ -23,7 +23,7 @@
  */
 import type { LoopProgress } from './loops';
 import type { WalkProgress } from './walk';
-import type { Route, WorldRoom } from './world';
+import type { Route, RouteStep, WorldRoom } from './world';
 
 /** What the character is going about, when it is going about anything. */
 export type MovementKind = 'route' | 'loop';
@@ -219,6 +219,21 @@ export type LoopJoin =
   | { joins: WorldRoom; route: Route }
   | { unshown: string | null }
   | { refused: string };
+
+/**
+ * One lap of a loop, for the route panel's map (`loop:lap`): every leg from
+ * the stop it joins at round to it again, planned as the lap walks it, or
+ * from the first stop to the last for one that goes there and back. `stops`
+ * says where each is along the steps, by its place in the loop from 1.
+ * `broken` is the stop the lap could not be planned to, and why; the steps
+ * end before it.
+ */
+export interface LoopLap {
+  steps: RouteStep[];
+  stops: Array<{ place: number; at: number }>;
+  bounce: boolean;
+  broken: { place: number; reason: string } | null;
+}
 
 /**
  * The loops whose lap walks through the room the character stands in, stops

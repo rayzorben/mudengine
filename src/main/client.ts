@@ -41,7 +41,8 @@ import { ShippedList } from './config/ShippedList';
 import { NicknameShelf, type RoomNicknames } from './world/RoomNicknames';
 import { handleRoomSearch } from './handlers/roomSearchHandlers';
 import { handleRouteReads } from './handlers/routeReadHandlers';
-import { handleRouteSheet } from './handlers/routeSheetHandlers';
+import { handleRouteBoxes } from './handlers/routeBoxHandlers';
+import { handleLoopPreview } from './handlers/loopPreviewHandlers';
 import {
   asRoomNicknames,
   refusedEntryName,
@@ -81,7 +82,7 @@ import { LearnedLoginFile } from './session/LearnedLoginFile';
 import { bareName, wornOfWord } from '../shared/items';
 import { invokeChoices } from '../shared/invoke';
 import { handleGearSets } from './handlers/gearSetHandlers';
-import { NO_LOOKUP, nameAnswersTo, roomAddress, shopsNamedIn, unrouted } from '../shared/world';
+import { NO_LOOKUP, nameAnswersTo, shopsNamedIn, unrouted } from '../shared/world';
 import { asCardCommand, withAskQuests } from '../shared/asking';
 import { asPlaceKind } from '../shared/places';
 import { asQuestMarks } from '../shared/quests';
@@ -152,7 +153,7 @@ import { NO_ROOM_ART } from '../shared/roomArt';
 import { SlicedSimulator } from './session/slicedSimulator';
 import { LogSweep } from './session/LogSweep';
 import type { MobLoreEntry } from '../shared/lore';
-import type { LoopJoin, LoopsThrough, MovementStart, WalkStart } from '../shared/movement';
+import type { LoopsThrough, MovementStart, WalkStart } from '../shared/movement';
 import { areaLimits, type AreaSearchPreview } from '../shared/areaSearch';
 import { asCashRunAsk, type CashRunToken } from '../shared/cashRun';
 import type { FightSummary } from '../shared/fights';
@@ -2335,7 +2336,7 @@ function registerIpc(): void {
     record: (id, text) => recordAction(id, 'route', text)
   });
 
-  handleRouteSheet({
+  handleRouteBoxes({
     transport: platform.transport,
     maps: (id) => {
       const world = worldFor(id);
@@ -2686,35 +2687,10 @@ function registerIpc(): void {
     const answer = slot.manager.startLoop(parsed);
     return 'refused' in answer ? answer.refused : null;
   });
-  /*
-   * The way to a loop before it starts, for the route panel. The stop is the
-   * one `LoopRunner.start` would head for and the leg is priced as the lap's
-   * own, so what is drawn is what the lap walks once the panel starts it.
-   */
-  handle(Invoke.loopJoin, async (_caller, session: SessionId, loop: unknown): Promise<LoopJoin> => {
-    const slot = await placedFirst(session);
-    if (!slot) return { refused: t('app.session.notConnected') };
-    const { manager } = slot;
-    const parsed = typeof loop === 'string' ? (manager.loopNamed(loop) ?? null) : asLoop(loop);
-    if (parsed === null) {
-      return {
-        refused:
-          typeof loop === 'string'
-            ? t('app.loop.notFound', { name: loop })
-            : t('app.loop.invalidLoop')
-      };
-    }
-    const { stop, standing } = manager.loops.joining(parsed);
-    if (standing) return { standing: true };
-    const here = roomAddress(manager.character.room);
-    if (here === null) return { unshown: t('app.route.unknownRoom') };
-    const at = manager.loops.stopRoom(parsed, stop);
-    if (at === null) return { unshown: null };
-    const joins = worldFor(session)?.byId(at);
-    if (joins === undefined) return { unshown: t('app.route.noRealmData') };
-    // Planned as the lap will walk it: the way out to a loop is priced.
-    const route = manager.leg(here, at, { kind: manager.loops.legKind(parsed, stop) });
-    return typeof route === 'string' ? { unshown: route } : { joins, route };
+  handleLoopPreview({
+    transport: platform.transport,
+    placed: async (id) => (await placedFirst(id))?.manager,
+    room: (id, room) => worldFor(id)?.byId(room)
   });
   /*
    * The loops whose lap walks through the room the character stands in. One

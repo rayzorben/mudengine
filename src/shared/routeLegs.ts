@@ -172,13 +172,13 @@ export interface PageMaps {
 }
 
 /** A map as the paging reads it: which rooms it places and which steps it draws. */
-interface Drawn {
+export interface Drawn {
   map: LocalMap;
   placed: ReadonlySet<RoomId>;
   corridors: ReturnType<typeof corridorsOf>;
 }
 
-function drawnBy(draw: (centre: RoomId) => LocalMap): (centre: RoomId) => Drawn {
+export function drawnBy(draw: (centre: RoomId) => LocalMap): (centre: RoomId) => Drawn {
   const cache = new Map<RoomId, Drawn>();
   return (centre) => {
     const known = cache.get(centre);
@@ -194,11 +194,12 @@ function drawnBy(draw: (centre: RoomId) => LocalMap): (centre: RoomId) => Drawn 
   };
 }
 
-const drawsStep = (drawn: Drawn, step: RouteStep): boolean =>
+/** Whether that map draws the corridor of this step. */
+export const drawsStep = (drawn: Drawn, step: RouteStep): boolean =>
   corridorBetween(drawn.corridors, step.from, step.to) !== undefined;
 
 /** A piece of a leg, and the room the map that draws it is placed around. */
-interface RoutePiece extends RouteLeg {
+export interface RoutePiece extends RouteLeg {
   centre: RoomId;
 }
 
@@ -208,10 +209,10 @@ interface RoutePiece extends RouteLeg {
  * drawn, so the line carries on from where the reader left it. A step no map
  * around its own start can draw is kept whole on one piece rather than
  * looped on. With `reuse` a map already drawn for an earlier piece serves
- * where it draws the rest of the leg: a sheet puts both on one floor, and
+ * where it draws the rest of the leg: a box puts both on one floor, and
  * placing a region again costs 5 to 15 ms (Paradigm, 2026-12-23).
  */
-function piecesOf(
+export function piecesOf(
   route: Route,
   from: RoomId,
   drawn: (centre: RoomId) => Drawn,
@@ -261,16 +262,14 @@ const FLOOR_MARGIN = 1;
 /**
  * The part of the map round `centre` around `rooms`: their bounding box and
  * a ring past it, decorated for that crop only. The ways up and down are
- * dropped, since the sheet draws them as its joins, unless `looks` keeps them
- * for a surface that answers a look through them.
+ * dropped, since the sheet draws them as its joins.
  */
 function cropped(
   maps: PageMaps,
   placed: LocalMap,
   rooms: ReadonlySet<RoomId>,
   centre: RoomId,
-  shownCentre: RoomId | null,
-  looks: boolean
+  shownCentre: RoomId | null
 ): LocalMap {
   const on = placed.cells.filter((cell) => rooms.has(cell.id));
   const xs = on.map((cell) => cell.gx);
@@ -282,7 +281,6 @@ function cropped(
     maxY: Math.max(...ys) + FLOOR_MARGIN
   };
   const cells = maps.window(centre, crop).cells.map((cell) => {
-    if (looks) return cell;
     const copy = { ...cell };
     delete copy.away;
     return copy;
@@ -299,8 +297,7 @@ function cropped(
 function sheetOf(
   pieces: readonly RoutePiece[],
   drawn: (centre: RoomId) => Drawn,
-  maps: PageMaps,
-  looks = false
+  maps: PageMaps
 ): RoutePage {
   const floors: Array<{ centre: RoomId; level: number; rooms: Set<RoomId> }> = [];
   const stretches: RouteStretch[] = [];
@@ -341,27 +338,13 @@ function sheetOf(
           drawn(floor.centre).map,
           floor.rooms,
           floor.centre,
-          index === 0 ? floor.centre : null,
-          looks
+          index === 0 ? floor.centre : null
         ),
         level: floor.level
       })),
       stretches
     }
   };
-}
-
-/**
- * The whole route on one sheet, start to end, for the route panel: the panel
- * pages by what fits its own box (`framesOf`), so nothing is packed here.
- * A way a gate keeps the character off (`Route.closed`, blocked with its
- * steps) is drawn too; null for a refusal, which has none.
- */
-export function wholeSheet(route: Route, from: RoomId, maps: PageMaps): RouteSheet | null {
-  const drawn = drawnBy((centre) => maps.placed(centre));
-  if (route.steps.length === 0) return null;
-  const pieces = piecesOf({ ...route, blocked: false }, from, drawn, true);
-  return sheetOf(pieces, drawn, maps, true).sheet;
 }
 
 /**

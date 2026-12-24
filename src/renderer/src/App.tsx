@@ -478,7 +478,7 @@ export default function App() {
     forget,
     routeTo,
     routeWays,
-    routeSheet
+    routeBoxes
   } = useShownRealm({ api, session });
   /** The route panel opened on a room pointed at, by a map, a name or a quest step. */
   const { chooseOnMap, chooseRoomNamed, goToRoom } = useRouteOpeners({ api, session, openRouteOn });
@@ -1320,7 +1320,7 @@ export default function App() {
         rooms={roomMarks}
         onClose={closeRoute}
         onLoadMap={loadMap}
-        onLoadSheet={routeSheet}
+        onLoadBoxes={routeBoxes}
         onPeek={peekPlanned}
         onPeekEnd={endPeek}
         onRoute={routeTo}

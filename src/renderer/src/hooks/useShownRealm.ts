@@ -32,7 +32,7 @@ export interface ShownRealmInputs {
     | 'forget'
     | 'routeTo'
     | 'routeWays'
-    | 'routeSheet'
+    | 'routeBoxes'
   >;
   /** The character on screen. */
   session: SessionId;
@@ -119,8 +119,8 @@ export function useShownRealm({ api, session }: ShownRealmInputs) {
     [api, session]
   );
 
-  /** The way the route panel shows, drawn whole. */
-  const routeSheet = useCallback((way: Route) => api.routeSheet(session, way), [api, session]);
+  /** The way the route panel shows, in boxes. */
+  const routeBoxes = useCallback((way: Route) => api.routeBoxes(session, way), [api, session]);
 
   return {
     searchRooms,
@@ -135,6 +135,6 @@ export function useShownRealm({ api, session }: ShownRealmInputs) {
     forget,
     routeTo,
     routeWays,
-    routeSheet
+    routeBoxes
   };
 }

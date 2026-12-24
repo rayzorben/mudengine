@@ -20,7 +20,8 @@ import type { TalkPage } from './talkLog';
 import type { MapAsk, MapPiece } from './mapPiece';
 import type { GameMapAsk, GameMapWindow } from './gameMap';
 import type { HudThreshold } from './gameViewConfig';
-import type { RoutePage, RoutePages, RouteSheet, WalkPages } from './routeLegs';
+import type { RoutePage, RoutePages, WalkPages } from './routeLegs';
+import type { RouteBox } from './routeBoxes';
 import type { Discovery } from './memory';
 import type { Find } from './finds';
 import type { Shelf } from './shops';
@@ -132,7 +133,7 @@ import type { UpdateState } from './update';
 import type { ApiStatus } from './apiConfig';
 import type { Loop, LoopProgress, LoopScope, MegamudPath, ScopedLoop } from './loops';
 import type { PartyShortChoice, WalkProgress } from './walk';
-import type { LoopJoin, LoopsThrough, MovementStart, WalkStart } from './movement';
+import type { LoopJoin, LoopLap, LoopsThrough, MovementStart, WalkStart } from './movement';
 import type { RoomVerdict } from './verdict';
 import type { PortalPass } from './portals';
 import type { CombatTally } from './tally';
@@ -840,8 +841,8 @@ export const Invoke = {
    * for no alternatives.
    */
   routeBetween: 'world:route-between',
-  /** The way the route panel shows, drawn whole on one sheet (`wholeSheet`). Read, never walked. */
-  routeSheet: 'world:route-sheet',
+  /** The way the route panel shows, cut into the boxes its map draws (`routeBoxes`). Read, never walked. */
+  routeBoxes: 'world:route-boxes',
   /**
    * The route this character is walking, paged as the preview is from the
    * room it stands in. The Map card's pager while walking. Empty legs when
@@ -957,6 +958,8 @@ export const Invoke = {
    * modal shows the way in the route panel first (`LoopJoin`).
    */
   loopJoin: 'loop:join',
+  /** Every leg of one lap of a loop, planned as the lap walks it, for the route panel's map (`LoopLap`). */
+  loopLap: 'loop:lap',
   /**
    * The loops whose lap walks through the room the character stands in, for
    * the Loops modal's Passes through here (`LoopsThrough`).
@@ -1629,8 +1632,8 @@ export interface IpcApi {
    * pages the Map card shows it in. See `Invoke.routeBetween`.
    */
   routeBetween(session: SessionId, from: RoomId, to: RoomId): Promise<RoutePages>;
-  /** A planned way drawn whole, start to end; null where there is nothing to draw. */
-  routeSheet(session: SessionId, route: Route): Promise<RouteSheet | null>;
+  /** A planned way in boxes, start to end; empty where there is nothing to draw. */
+  routeBoxes(session: SessionId, route: Route): Promise<RouteBox[]>;
   /** The walk under way, in the preview's pages. See `Invoke.walkPages`. */
   walkPages(session: SessionId): Promise<WalkPages>;
   /**
@@ -1795,6 +1798,8 @@ export interface IpcApi {
    * game. See `LoopJoin`.
    */
   loopJoin(session: SessionId, loop: Loop | string): Promise<LoopJoin>;
+  /** One lap of this loop from the stop it joins at; null with no loop to plan. See `LoopLap`. */
+  loopLap(session: SessionId, loop: Loop | string): Promise<LoopLap | null>;
   /**
    * The loops, shipped and this character's own, whose lap walks through the
    * room it stands in. The first ask plans every lap (about 14 s on the

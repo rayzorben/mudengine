@@ -65,7 +65,7 @@ describe('the route panel stopping before a boss room', () => {
         onCollectThenWalk: () => Promise.resolve(null),
         destination,
         onLoadMap: () => new Promise(() => undefined),
-        onLoadSheet: () => new Promise(() => undefined),
+        onLoadBoxes: () => new Promise(() => undefined),
         finds: [],
         onPeek: null,
         onPeekEnd: null
@@ -155,7 +155,7 @@ describe('the route panel stopping before a room on a redrawn plan', () => {
         onCollectThenWalk: () => Promise.resolve(null),
         destination: lair,
         onLoadMap: () => new Promise(() => undefined),
-        onLoadSheet: () => new Promise(() => undefined),
+        onLoadBoxes: () => new Promise(() => undefined),
         finds: [],
         onPeek: null,
         onPeekEnd: null

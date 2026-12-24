@@ -9,6 +9,7 @@
 import { useMemo } from 'react';
 import RouteSteps, { type RouteStepsProps } from './RouteSteps';
 import { t } from '../lib/i18n';
+import { stepWords } from '../lib/stepWords';
 import { gateWord, lairGrade, stepDanger, type LairGrade } from '../lib/route';
 import { areasOf, factsOf, wayName, waysOf, type Way } from '../lib/routeViews';
 import type { Route, RouteStep } from '@shared/world';
@@ -90,7 +91,7 @@ export default function RouteLines({ plan, shown, chosen, onChoose, steps }: Rou
         </text>
         <text className="route-lane-figures" textAnchor="end" x={RIGHT} y={top + 11}>
           {[
-            t('cards.route.routeSummary', { stepCount: route.steps.length }),
+            stepWords(route.steps.length),
             facts.deadly
               ? t('cards.route.stepDeadly')
               : facts.worst === null

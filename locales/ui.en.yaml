@@ -117,6 +117,8 @@ app:
   loop:
     invalidName: Invalid path/loop name.
     invalidLoop: Invalid loop definition.
+    stopNotPlaced: the world data has no single room for it
+    noWay: no route to it
     invalidPicks: The loop builder sent something other than a list of up to {max} rooms.
     importNoRealm: This character has no realm data to read a path against.
     importTooMany: 'At most {max} path files can be imported at once.'
@@ -5646,8 +5648,27 @@ cards:
       back: Back to the route
       enlarge: 'Enlarge: the map over the whole panel'
       reduce: Put the map back
-      whole: Whole route
-      wholeTooltip: Show the route from start to end at once
+      # The boxes it is drawn in, left to right, and the pager along them.
+      boxAria: 'Box {place}: {name}, steps {from} to {to}'
+      boxShown: 'Box {place} of {count}'
+      boxesShown: 'Boxes {from} to {to} of {count}'
+      carriesOn: Carries straight on
+      down: down
+      end: END
+      inBoxes: 'in {count} boxes'
+      lap: 'The whole lap, {steps}'
+      lapBroken: 'Drawn as far as stop {place}: {reason}'
+      next: Next
+      nextTooltip: Next part of the route (Page Down)
+      oneWay: 'There and back, {steps} each way'
+      page: '{page} / {count}'
+      previous: Previous
+      previousTooltip: Previous part of the route (Page Up)
+      step: 'step {step}'
+      stepsFromTo: '{from}–{to}'
+      up: up
+      walkIn: '{steps} to get to it'
+      you: YOU
     destination:
       exits: 'exits: {exitList}'
       lairChip: lair
@@ -5662,7 +5683,6 @@ cards:
       noneFewer: no way with fewer moves
       unknownDestinationRoom: Unknown destination {roomId}
       unknownStartRoom: Unknown start room {roomId}
-    routeSummary: '{stepCount} steps'
     scatter: 'then {spellName}: one of {roomCount} rooms at random, about {moves} more moves'
     searchAria: Find a room
     trapDamage: up to {damage} damage

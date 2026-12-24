@@ -64,7 +64,7 @@ describe('the route panel on a way through a vortex', () => {
         onCollectThenWalk: () => Promise.resolve(null),
         destination: village,
         onLoadMap: () => new Promise(() => undefined),
-        onLoadSheet: () => new Promise(() => undefined),
+        onLoadBoxes: () => new Promise(() => undefined),
         finds: [],
         onPeek: null,
         onPeekEnd: null

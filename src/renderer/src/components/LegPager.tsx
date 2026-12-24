@@ -1,20 +1,21 @@
 /**
  * The pager through a route's pages on the Map card: back and on, which page
  * of how many, the steps on it, and the jump that ends it. Drawn for the
- * route preview, for the route panel's way, and for the route being walked,
- * where it counts from the page the character is on. See `mudengine-ui` › `parts/map.md` ›
+ * route preview and for the route being walked, where it counts from the
+ * page the character is on. See `mudengine-ui` › `parts/map.md` ›
  * *The route preview*.
  */
-import { memo, type ReactNode } from 'react';
+import { memo } from 'react';
 
 import Icon from './Icon';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
-import type { RouteLeg } from '@shared/routeLegs';
+import { stepWords } from '../lib/stepWords';
+import type { RoutePage } from '@shared/routeLegs';
 
 export interface LegPagerProps {
   /** Every page; one not yet sent (a walk's, todo 20261102-1008-02) is undefined. */
-  legs: ReadonlyArray<RouteLeg | undefined>;
+  legs: ReadonlyArray<RoutePage | undefined>;
   /** The page on screen. */
   at: number;
   /** The first page the pager goes back to: 0, or the page being walked. */
@@ -24,11 +25,9 @@ export interface LegPagerProps {
   destination: string;
   /** Ends the route shown; null where the pager has no close (a walk). */
   close: (() => void) | null;
-  /** The surface's own presses, at the pager's end. */
-  children?: ReactNode;
 }
 
-function LegPager({ legs, at, first, page, destination, close, children }: LegPagerProps) {
+function LegPager({ legs, at, first, page, destination, close }: LegPagerProps) {
   const leg = legs[at];
   if (leg === undefined) return null;
   const count = leg.steps.length;
@@ -73,12 +72,7 @@ function LegPager({ legs, at, first, page, destination, close, children }: LegPa
         >
           <Icon name="next" />
         </button>
-        <span className="map-leg-steps">
-          {count === 1
-            ? t('cards.map.preview.steps.one', { count })
-            : t('cards.map.preview.steps.many', { count })}
-        </span>
-        {children}
+        <span className="map-leg-steps">{stepWords(count)}</span>
         {close !== null && (
           <button
             aria-label={t('cards.map.preview.close')}

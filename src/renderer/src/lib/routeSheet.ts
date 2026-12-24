@@ -33,8 +33,7 @@ interface Point {
   y: number;
 }
 
-/** A rectangle on the sheet. */
-export interface Area {
+interface Area {
   left: number;
   top: number;
   right: number;
@@ -62,16 +61,7 @@ export interface SheetJoin {
   y2: number;
 }
 
-/** A room of the way where the sheet draws it, `step` steps into the route. */
-export interface WayPoint {
-  x: number;
-  y: number;
-  step: number;
-}
-
 export interface SheetLayout {
-  /** The way in walking order. A line cut at a map's edge has its room twice, at one step. */
-  way: WayPoint[];
   /** Floors bottom first, so a floor above is painted over one below. */
   floors: SheetFloor[];
   joins: SheetJoin[];
@@ -91,18 +81,16 @@ const moved = (extent: Area, by: Point): Area => ({
 
 /**
  * Lays a sheet out. `stops` are rooms to ring (the page's last), `bands` the
- * trail's colour count, as the live map takes them. `flat` tilts no floor: a
- * whole way is mostly flat ground, and one way down on it would squash it all.
+ * trail's colour count, as the live map takes them.
  */
 export function layoutSheet(
   sheet: RouteSheet,
   stops: readonly RoomId[],
-  bands: number,
-  flat = false
+  bands: number
 ): SheetLayout {
-  const tilted =
-    !flat &&
-    sheet.stretches.some((stretch) => stretch.join?.kind === 'up' || stretch.join?.kind === 'down');
+  const tilted = sheet.stretches.some(
+    (stretch) => stretch.join?.kind === 'up' || stretch.join?.kind === 'down'
+  );
   const project = (x: number, y: number): Point =>
     tilted ? { x: x + TILT.skew * y, y: TILT.squash * y } : { x, y };
 
@@ -189,18 +177,6 @@ export function layoutSheet(
     });
   });
 
-  const way: WayPoint[] = [];
-  let step = -1;
-  for (const stretch of sheet.stretches) {
-    // A line carried on starts in the room the last stretch ended in.
-    if (stretch.join?.kind === 'onward') step -= 1;
-    for (const room of stretch.rooms) {
-      step += 1;
-      const at = onSheet(stretch.floor, room);
-      if (at !== null) way.push({ ...at, step });
-    }
-  }
-
   const floors = sheet.floors
     .map((floor, index): SheetFloor => {
       const drawing = drawings[index]!;
@@ -222,7 +198,6 @@ export function layoutSheet(
   const right = Math.max(...placed.map((box) => box.right));
   const bottom = Math.max(...placed.map((box) => box.bottom));
   return {
-    way,
     floors,
     joins,
     box:

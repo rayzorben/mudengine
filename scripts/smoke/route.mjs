@@ -254,7 +254,7 @@ import {
   );
   check(plan !== null, 'a name and Enter plans a route to the highlighted room', plan);
   check(
-    typeof plan === 'string' && copyShape('cards.route.routeSummary', '[1-9]\\d*').test(plan),
+    typeof plan === 'string' && copyShape('cards.map.preview.steps.many', '[1-9]\\d*').test(plan),
     'and the plan has steps to walk',
     plan
   );
@@ -348,7 +348,7 @@ import {
         rooms: document.querySelectorAll('.route-panel .route-map .map-room').length,
         // The picture's own SVG, named: the legend beside it is svgs too, and a
         // selector that took whichever came first would pass on a key.
-        label: document.querySelector('.route-panel .route-map .map-plan')?.getAttribute('aria-label') ?? null,
+        label: document.querySelector('.route-panel .route-map .route-box')?.getAttribute('aria-label') ?? null,
         // Panned and zoomed like every other map, and keyed like every other
         // map: this strip drew the picture fitted and bare until 2026-09-14.
         // (No backticks in here -- this is inside a template literal.)
@@ -382,10 +382,10 @@ import {
           const x = at.x + at.width / 2, y = at.y + at.height / 2;
           return x > box.x && x < box.right && y > box.y && y < box.bottom;
         };
-        const next = document.querySelectorAll('.route-map .map-legs-row > button')[1];
+        const next = document.querySelector('.route-map .route-map-next');
         return {
-          start: holds(document.querySelector('.route-map .map-room[data-kind="here"]')),
-          end: holds(document.querySelector('.route-map .route-map-end')),
+          start: holds(document.querySelector('.route-map .route-tag[data-kind="start"] circle')),
+          end: holds(document.querySelector('.route-map .route-tag[data-kind="end"] circle')),
           more: !!next && !next.disabled
         };
       })())
@@ -398,7 +398,7 @@ import {
   );
   let lastPage = firstPage;
   for (let pages = 0; lastPage.more && pages < 60; pages += 1) {
-    await evaluate(`document.querySelectorAll('.route-map .map-legs-row > button')[1].click()`);
+    await evaluate(`document.querySelector('.route-map .route-map-next').click()`);
     await painted();
     lastPage = await wayInView();
   }

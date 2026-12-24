@@ -19,7 +19,15 @@ import {
   type RefObject
 } from 'react';
 
-import { dragged, wheelFactor, within, zoomedAt, type Extent, type MapView } from '../lib/mapView';
+import {
+  dragged,
+  wheelFactor,
+  within,
+  zoomedAt,
+  type Extent,
+  type MapView,
+  type Point
+} from '../lib/mapView';
 import { tuning } from '../lib/tuning';
 
 export interface MapHandOptions {
@@ -30,7 +38,8 @@ export interface MapHandOptions {
   /** Whether there is a picture to move. */
   drawn: boolean;
   onPan(pan: MapView['pan']): void;
-  onZoom(perRoom: number): void;
+  /** The wheel's new zoom, about `at`, in pixels from the box's corner. Called after `onPan`. */
+  onZoom(perRoom: number, at: Point): void;
   /** The hand took the view over: called before the first move of each gesture. */
   onTouch(): void;
 }
@@ -67,10 +76,11 @@ export function useMapHand(
       if (!current.drawn) return;
       event.preventDefault();
       const rect = node.getBoundingClientRect();
+      const at = { x: event.clientX - rect.left, y: event.clientY - rect.top };
       const next = zoomedAt(
         current.view,
         { width: rect.width, height: rect.height },
-        { x: event.clientX - rect.left, y: event.clientY - rect.top },
+        at,
         wheelFactor(event.deltaY, tuning().mapZoomStepPercent),
         current.bounds
       );
@@ -80,7 +90,7 @@ export function useMapHand(
       // Both in one event, so React commits them together: the pan alone at
       // the old zoom would draw one frame with the pointer's room elsewhere.
       current.onPan(kept.pan);
-      current.onZoom(kept.perRoom);
+      current.onZoom(kept.perRoom, at);
     };
     node.addEventListener('wheel', onWheel, { passive: false });
     return () => node.removeEventListener('wheel', onWheel);

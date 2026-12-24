@@ -9,6 +9,7 @@
  */
 import { loopCategory, splitStop, UNCATEGORISED, type Loop, type LoopScope } from '@shared/loops';
 import { record, type History } from './history';
+import type { LoopLap } from '@shared/movement';
 import type { ProfileSummary, SessionId } from '@shared/ipc';
 import type { Route, WorldRoom } from '@shared/world';
 
@@ -56,6 +57,8 @@ export interface LoopJoining {
   /** The stop the lap walks to first: the panel's destination. */
   at: WorldRoom;
   route: Route;
+  /** The lap itself, for the map: asked once the panel is open. Null where it cannot be planned. */
+  lap(): Promise<LoopLap | null>;
   start(): void;
 }
 

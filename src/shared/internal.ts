@@ -2657,6 +2657,8 @@ const TUNING_DEFAULTS = {
      * for as the pager turns to them.
      */
     walkPagesSent: 2,
+    /** Rooms of map sent past the way on every side of a box of the route panel's map, for the window to show what fits. */
+    routeBoxMargin: 9,
     /**
      * The pagings of a walk kept per character for those later pages, so a
      * second view paging the walk again leaves the first one's pages there.
@@ -3608,11 +3610,17 @@ const TUNING_DEFAULTS = {
     mapRoomPixelsSparse: 40,
     mapRoomPixelsDense: 10,
     /**
-     * The fewest pixels a room is drawn at on a page of the route panel's map
-     * before the way goes on to the next page. Lower is more map to a page.
+     * The fewest pixels a room is drawn at in a box of the route panel's map
+     * before a tall box is cut in two. Lower is more map to a box. A loop's
+     * lap goes smaller first, so the whole of it stays together.
      */
     routeMapRoomPixels: 12,
-    /** The radius of the ring round the room the route ends in on that map, in pixels at any zoom. */
+    routeMapLapRoomPixels: 9,
+    /** What a room there gets where the boxes run on past the window, if they are not too tall for it. */
+    routeMapUsualPixels: 14,
+    /** The most rooms of map shown either side of the way in a box, where all the boxes still fit. */
+    routeMapMargin: 9,
+    /** The least radius of the ring round the rooms the route starts and ends in on that map, in pixels. */
     routeMapEndPixels: 9,
     /**
      * How much one notch of the wheel zooms a map, as a percentage of the

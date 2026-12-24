@@ -5,7 +5,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import RoutePanel from '../RoutePanel';
 import { mount } from '../../hooks/__tests__/mount';
 import { stubRouteWindow } from './routeWindow';
-import type { RouteSheet } from '@shared/routeLegs';
+import type { LoopJoining } from '../../lib/loops';
+import type { LoopLap } from '@shared/movement';
+import type { RouteBox } from '@shared/routeBoxes';
 import type { Route, RouteStep, WorldRoom } from '@shared/world';
 
 /* The panel's map is the whole way on screen, and the destination's own map only with no way to draw. */
@@ -31,9 +33,14 @@ describe('the route panel drawing the whole way', () => {
     cost: 3,
     blocked: false
   };
-  const sheet: RouteSheet = { floors: [], stretches: [] };
+  const boxes: RouteBox[] = [{ entry: null, floors: [] }];
 
-  async function drawn(route: Route, answer: RouteSheet | null, stopShort = false) {
+  async function drawn(
+    route: Route,
+    answer: RouteBox[],
+    stopShort = false,
+    joining: LoopJoining | null = null
+  ) {
     const load = vi.fn((_way: Route) => Promise.resolve(answer));
     const plan = Promise.resolve(route);
     panel.render(
@@ -46,8 +53,9 @@ describe('the route panel drawing the whole way', () => {
         onWalk: () => new Promise(() => undefined),
         onCollectThenWalk: () => Promise.resolve(null),
         destination: hall,
+        joining,
         onLoadMap: () => new Promise(() => undefined),
-        onLoadSheet: load,
+        onLoadBoxes: load,
         rooms: { finds: [], corpses: [] },
         onPeek: null,
         onPeekEnd: null
@@ -61,7 +69,7 @@ describe('the route panel drawing the whole way', () => {
       await act(async () => chip.props.onClick());
     }
     // Both maps are memoised, so each is found by what only it is handed.
-    const maps = panel.root().findAll((node) => node.props.sheet === sheet && 'full' in node.props);
+    const maps = panel.root().findAll((node) => node.props.boxes === boxes && 'full' in node.props);
     const place = panel
       .root()
       .findAll((node) => node.props.name === 'route' && 'load' in node.props);
@@ -69,7 +77,7 @@ describe('the route panel drawing the whole way', () => {
   }
 
   it('asks for the way on screen whole and draws it from its first step', async () => {
-    const { load, map, place } = await drawn(way, sheet);
+    const { load, map, place } = await drawn(way, boxes);
     expect(load.mock.lastCall?.[0].steps).toEqual(way.steps);
     expect(map?.props.steps).toEqual(way.steps);
     expect(place).toBeNull();
@@ -77,27 +85,45 @@ describe('the route panel drawing the whole way', () => {
 
   it('asks once for a way answered again with the same steps', async () => {
     // `onRoute` and `onWays` both answered above; the second is the same way.
-    expect((await drawn(way, sheet)).load).toHaveBeenCalledTimes(1);
+    expect((await drawn(way, boxes)).load).toHaveBeenCalledTimes(1);
   });
 
   it('ends a room short with Stop before entering on, where the walk ends', async () => {
-    const { map } = await drawn(way, sheet, true);
+    const { map } = await drawn(way, boxes, true);
     expect(map?.props.steps).toEqual(way.steps.slice(0, -1));
   });
 
+  it('draws a loop’s whole lap after the walk to it', async () => {
+    const lap: LoopLap = {
+      steps: [step('2/7', '2/8', 'e'), step('2/8', '2/7', 'w')],
+      stops: [{ place: 1, at: 0 }],
+      bounce: false,
+      broken: null
+    };
+    const { map } = await drawn(way, boxes, false, {
+      loopName: 'Ropers',
+      at: hall,
+      route: way,
+      lap: () => Promise.resolve(lap),
+      start: () => undefined
+    });
+    expect(map?.props.steps).toEqual([...way.steps, ...lap.steps]);
+    expect(map?.props.lap).toEqual({ of: lap, walkIn: 3 });
+  });
+
   it('draws the map around the destination where the way cannot be drawn', async () => {
-    const { map, place } = await drawn(way, null);
+    const { map, place } = await drawn(way, []);
     expect(map).toBeNull();
     expect(place?.props.centre).toBe('2/7');
   });
 
   it('draws the way a gate keeps the character off', async () => {
-    const { load } = await drawn({ ...way, blocked: true }, sheet);
+    const { load } = await drawn({ ...way, blocked: true }, boxes);
     expect(load.mock.lastCall?.[0].steps).toEqual(way.steps);
   });
 
   it('looks up some stairs and comes back to the way as it was left', async () => {
-    const { map } = await drawn(way, sheet);
+    const { map } = await drawn(way, boxes);
     act(() => map?.props.onLook({ to: '3/1' }));
     const looking = panel
       .root()
@@ -113,7 +139,7 @@ describe('the route panel drawing the whole way', () => {
   });
 
   it('gives the map the whole panel and takes it back', async () => {
-    const { map } = await drawn(way, sheet);
+    const { map } = await drawn(way, boxes);
     const form = () => panel.root().find((node) => node.type === 'form');
     act(() => map?.props.onFull(true));
     expect(form().props['data-full-map']).toBe('true');

@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormE
 
 import MapView from './MapView';
 import RouteMap from './RouteMap';
+import { stepWords } from '../lib/stepWords';
 import ClearField from './ClearField';
 import PlanFights from './PlanFights';
 import FareAsk from './FareAsk';
@@ -41,7 +42,8 @@ import { percent } from '../lib/outlook';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { useListNavigation } from '../hooks/useListNavigation';
 import { useRoomSearch } from '../hooks/useRoomSearch';
-import { useRouteSheet, type LoadRouteSheet } from '../hooks/useRouteSheet';
+import { useLoopLap } from '../hooks/useLoopLap';
+import { useRouteBoxes, type LoadRouteBoxes } from '../hooks/useRouteBoxes';
 import RoomMatches from './RoomMatches';
 import { healthShareWords } from '../lib/healthShare';
 import { t } from '../lib/i18n';
@@ -164,8 +166,8 @@ export interface RoutePanelProps {
    * the fetch belongs to `MapView` and not to this panel.
    */
   onLoadMap: MapLoader;
-  /** The way on screen drawn whole, for the map's pages. */
-  onLoadSheet: LoadRouteSheet;
+  /** The way on screen cut into the boxes the map draws. */
+  onLoadBoxes: LoadRouteBoxes;
   /** What every map draws on its rooms (`useRoomMarks`). */
   rooms: RoomMarks;
   /**
@@ -230,7 +232,7 @@ export default function RoutePanel({
   destination = null,
   search = null,
   onLoadMap,
-  onLoadSheet,
+  onLoadBoxes,
   rooms,
   onPeek,
   onPeekEnd,
@@ -609,32 +611,40 @@ export default function RoutePanel({
     [target]
   );
   /*
-   * The way the map draws, whole and in pages (`RouteMap`). With *Stop before
-   * entering* on it ends where the walk does, a room short, as `walk()` trims it.
+   * The way the map draws, whole (`RouteMap`). With *Stop before entering* on
+   * it ends where the walk does, a room short, as `walk()` trims it. A loop's
+   * leg is drawn with the lap after it, since the lap is what the press starts
+   * (Ray, 2026-12-24: one step of a 24-step lap was all it showed).
    */
-  const walked = useMemo(
+  const lap = useLoopLap(open ? forLoop : null);
+  const walked = useMemo((): Route | null => {
+    // A refusal has no steps; the way a gate keeps the character off is drawn, though never walked.
+    if (shown === null || shown.steps.length === 0 || lap === undefined) return null;
+    if (lap !== null) return { ...shown, steps: [...shown.steps, ...lap.steps] };
+    return stopping ? stoppedBefore(shown) : shown;
+  }, [shown, stopping, lap]);
+  const lapShown = useMemo(
     () =>
-      // A refusal has no steps; the way a gate keeps the character off is drawn, though never walked.
-      shown === null || shown.steps.length === 0 ? null : stopping ? stoppedBefore(shown) : shown,
-    [shown, stopping]
+      lap === null || lap === undefined ? null : { of: lap, walkIn: shown?.steps.length ?? 0 },
+    [lap, shown]
   );
-  const { key: sheetKey, sheet } = useRouteSheet(onLoadSheet, open ? walked : null);
+  const { key: wayKey, boxes } = useRouteBoxes(onLoadBoxes, open ? walked : null);
   /* The room looked at up or down some stairs, until the way changes or the reader goes back. */
   const [looked, setLooked] = useState<{ way: string; at: RoomId } | null>(null);
-  const lookedAt = looked !== null && looked.way === sheetKey ? looked.at : null;
+  const lookedAt = looked !== null && looked.way === wayKey ? looked.at : null;
   const look = useCallback(
-    (away: MapAway): void => setLooked({ way: sheetKey, at: away.to }),
-    [sheetKey]
+    (away: MapAway): void => setLooked({ way: wayKey, at: away.to }),
+    [wayKey]
   );
   const trail = useMemo(() => (walked === null ? null : pathOf(walked.steps)), [walked]);
   /* The map over the whole panel, while the way is drawn, until it is put back or the panel closes. */
   const [enlarged, setEnlarged] = useState(false);
-  const fullMap = enlarged && walked !== null && sheet != null;
+  const fullMap = enlarged && walked !== null && boxes != null;
   useEffect(() => {
     if (!open) setEnlarged(false);
   }, [open]);
   // A look is this way's and this opening's: neither another way nor a reopening brings it back.
-  useEffect(() => setLooked(null), [open, sheetKey]);
+  useEffect(() => setLooked(null), [open, wayKey]);
   /* One element for as long as the reason holds, so the view's memo holds too. */
   const empty = useMemo(() => <div className="empty">{t('cards.map.emptyNoWorldData')}</div>, []);
 
@@ -1086,22 +1096,23 @@ export default function RoutePanel({
                 {centre !== null && (
                   <div className="route-map">
                     {/* Kept while a room is looked at, so going back is to the page left. */}
-                    {sheet != null && walked !== null && (
+                    {boxes != null && walked !== null && (
                       <div className="route-map-way" hidden={lookedAt !== null}>
                         <RouteMap
                           full={fullMap}
-                          key={sheetKey}
+                          boxes={boxes}
+                          key={wayKey}
+                          lap={lapShown}
                           onFull={setEnlarged}
                           onLook={look}
                           onPeek={onPeek === null ? undefined : peek}
                           onPeekEnd={onPeekEnd ?? undefined}
                           rooms={rooms}
-                          sheet={sheet}
                           steps={walked.steps}
                         />
                       </div>
                     )}
-                    {(sheet === null || lookedAt !== null) && (
+                    {((boxes === null && lap !== undefined) || lookedAt !== null) && (
                       <MapView
                         centre={lookedAt ?? centre}
                         empty={empty}
@@ -1178,9 +1189,7 @@ export default function RoutePanel({
                       {/* How far, and nothing else. The router's cost is the
                     number it sorted the ways by, not a number anybody walks
                     on, and beside it *57 steps* read as one of a pair. */}
-                      <span>
-                        {t('cards.route.routeSummary', { stepCount: shown.steps.length })}
-                      </span>
+                      <span>{stepWords(shown.steps.length)}</span>
                       {/* Which route this is, when it is not the plan, or the
                     plan is not what the panel opened on. The cards say it
                     where they are drawn. */}

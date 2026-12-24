@@ -15347,29 +15347,251 @@ button.gear-tile[data-missing='true'] {
   top: calc(var(--gap) / 2);
 }
 
-/* The pager has a row of its own here: over the map it covered the room the way starts in. */
-.route-map-way > .map-finder {
+/*
+ * The way in boxes, read left to right (Ray, 2026-12-24, from the mockup). The
+ * strip is moved under a still window; where its boxes, floors and lines go is
+ * `lib/routeBoxes.ts`, in pixels.
+ */
+.route-map-bar {
+  align-items: center;
+  color: var(--text-lo);
+  display: flex;
   flex: 0 0 auto;
+  font-size: var(--font-micro);
+  gap: 8px;
   margin-bottom: 4px;
-  position: static;
 }
 
-/* Where the route ends: the one ring of its hue, so it is found with the whole route on screen. */
-.route-map-end {
-  fill: none;
+.route-map-bar > button {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.route-map-says {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.route-map-says > strong,
+.route-map-page {
+  color: var(--text-hi);
+}
+
+.route-strip {
+  left: 0;
+  position: absolute;
+  top: 0;
+}
+
+.route-strip[data-gliding='true'] {
+  transition: transform var(--dur-surface) var(--ease-out);
+}
+
+.route-box {
+  background: color-mix(in srgb, var(--text-lo) 9%, var(--ink-card));
+  border: var(--rule) solid color-mix(in srgb, var(--text-lo) 32%, transparent);
+  border-radius: 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+  position: absolute;
+}
+
+.route-box > header {
+  align-items: center;
+  background: color-mix(in srgb, var(--text-lo) 14%, transparent);
+  box-sizing: border-box;
+  display: flex;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  gap: 8px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.route-box-place {
+  background: var(--accent);
+  border-radius: 9px;
+  color: var(--on-accent);
+  display: grid;
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  height: 18px;
+  min-width: 18px;
+  place-items: center;
+}
+
+.route-box-name {
+  color: var(--text-hi);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.route-box-steps {
+  color: var(--text-lo);
+  margin-left: auto;
+}
+
+/* Inside the box's border, which its own place on the strip counts. */
+.route-box-floor {
+  margin: calc(-1 * var(--rule)) 0 0 calc(-1 * var(--rule));
+  position: absolute;
+}
+
+.route-box-floor[data-stacked='true'] {
+  background: color-mix(in srgb, var(--text-lo) 8%, transparent);
+  border-radius: 8px;
+  box-shadow: 0 0 0 var(--rule) color-mix(in srgb, var(--text-lo) 26%, transparent);
+  overflow: hidden;
+}
+
+.route-box-title {
+  background: color-mix(in srgb, var(--text-lo) 26%, transparent);
+  color: var(--text-hi);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+/* The size the strip gives it: `.map-plan` fills and centres in its box everywhere else. */
+.route-box-picture {
+  display: block;
+  margin: 0;
+  max-width: none;
+}
+
+.route-lines {
+  left: 0;
+  overflow: visible;
   pointer-events: none;
+  position: absolute;
+  top: 0;
+}
+
+.route-lines text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.route-link path,
+.route-hop {
+  fill: none;
+  stroke: var(--accent);
+  stroke-dasharray: 6 5;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.route-hop {
+  stroke-dasharray: 3 4;
+}
+
+.route-link polygon {
+  fill: var(--accent);
+}
+
+.route-link-word {
+  background: var(--accent);
+  border-radius: 8px;
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  max-width: 112px;
+  overflow: hidden;
+  padding: 4px 8px;
+  position: absolute;
+  text-overflow: ellipsis;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+
+.route-link-word[data-carry='true'] {
+  background: var(--ink-raised);
+  color: var(--text-lo);
+}
+
+/* White, because the way's own line takes the accent and then the pending hue as it crosses itself. */
+.route-stairs :is(path, line) {
+  fill: none;
+  stroke: var(--text-hi);
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.route-stairs line {
+  opacity: 0.7;
+  stroke-dasharray: 2 4;
+  stroke-width: 1.5;
+}
+
+.route-stairs rect {
+  fill: var(--text-hi);
+  stroke: var(--ink-void);
+}
+
+.route-stairs text {
+  fill: var(--ink-void);
+}
+
+.route-lines .route-stairs-word {
+  fill: var(--text-hi);
+  text-anchor: start;
+}
+
+.route-walk-in {
+  stroke: var(--text-hi);
+  stroke-dasharray: 3 5;
+  stroke-width: 4;
+}
+
+.route-pin rect {
+  fill: var(--accent);
+  stroke: var(--ink-void);
+  stroke-width: 1.5;
+}
+
+.route-pin[data-first='true'] rect {
+  fill: var(--ok);
+}
+
+.route-pin text,
+.route-tag text {
+  fill: var(--on-accent);
+}
+
+.route-tag circle {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.route-tag rect {
+  fill: var(--accent);
+}
+
+.route-tag[data-kind='end'] circle {
   stroke: var(--ok);
 }
 
-.route-map-whole {
-  align-items: center;
-  display: inline-flex;
-  gap: 4px;
+.route-tag[data-kind='end'] rect {
+  fill: var(--ok);
 }
 
 /*
  * The map over the whole panel, and the panel over most of the window: the
- * ways and the detail come back with the same press.
+ * ways and the steps come back with the same press, and the presses stay.
  */
 .route-panel[data-full-map='true'] {
   height: 94vh;
@@ -15381,7 +15603,7 @@ button.gear-tile[data-missing='true'] {
   padding-top: 3vh;
 }
 
-.route-panel[data-full-map='true'] :is(.route-ways, .route-detail) {
+.route-panel[data-full-map='true'] :is(.route-ways, .route-detail > :not(.route-summary)) {
   display: none;
 }
 
@@ -15390,10 +15612,12 @@ button.gear-tile[data-missing='true'] {
   height: auto;
 }
 
+/* As tall as what it holds, up to two fifths: the map has the rest (Ray, 2026-12-24). */
 .route-detail {
   display: flex;
-  flex: 2 1 0;
+  flex: 0 1 auto;
   flex-direction: column;
+  max-height: 40%;
   min-height: 0;
   overflow-y: auto;
 }
@@ -15753,11 +15977,12 @@ button.gear-tile[data-missing='true'] {
 
   .route-main > .route-map {
     flex: 0 0 auto;
-    height: clamp(120px, calc(60vh - 440px), 210px);
+    height: clamp(220px, 45vh, 420px);
   }
 
   .route-detail {
     flex: 0 0 auto;
+    max-height: none;
     overflow: visible;
   }
 
