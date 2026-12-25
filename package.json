@@ -46,6 +46,7 @@
     "verify": "node scripts/gate.mjs --narrow",
     "gate": "node scripts/gate.mjs",
     "gate:all": "node scripts/gate.mjs --all",
+    "land": "node scripts/land.mjs",
     "web": "node scripts/web.mjs",
     "smoke:web": "npm run build && node --import ./scripts/lib/register.mjs scripts/web-smoke.mjs",
     "check:live:web": "npm run build && node --import ./scripts/lib/register.mjs scripts/web-smoke.mjs --live",

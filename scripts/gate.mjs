@@ -10,7 +10,7 @@
  * (`<git common dir>/gate/state.json`), so nothing is checked twice over the
  * same bytes in any checkout; `--since <ref>` moves the report, never what
  * runs. Output goes to `.gate/logs/`; `--verbose` streams it, `--only=<step>`
- * runs one.
+ * runs one, `--without=<step>` leaves one out.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,10 +33,16 @@ const NARROW = flag('--narrow');
 const ALL = flag('--all');
 const DRY = flag('--dry-run');
 const VERBOSE = flag('--verbose');
-const ONLY_GIVEN = args.some((a) => a === '--only' || a.startsWith('--only='));
-const ONLY = (value('--only') ?? args.find((a) => a.startsWith('--only='))?.slice(7) ?? '')
-  .split(',')
-  .filter(Boolean);
+/** A flag that takes step names, as `--only a,b` or `--only=a,b`. */
+const given = (name) => args.some((a) => a === name || a.startsWith(`${name}=`));
+const stepsOf = (name) =>
+  (value(name) ?? args.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1) ?? '')
+    .split(',')
+    .filter(Boolean);
+const ONLY_GIVEN = given('--only');
+const ONLY = stepsOf('--only');
+const WITHOUT_GIVEN = given('--without');
+const WITHOUT = stepsOf('--without');
 const SINCE = value('--since') ?? 'HEAD';
 
 // ------------------------------------------------------------ what changed
@@ -568,21 +574,24 @@ if (NARROW) {
 const COVERED = [...SMOKE_PATHS, ...WEB_SMOKE_PATHS, ...REALM_PATHS, ...CORPUS_PATHS];
 for (const c of changed)
   if (isTest(c) || /\.(ts|tsx)$/.test(c) || COVERED.some((p) => under(c, p))) claimed.add(c);
-if (ONLY_GIVEN) {
+/** Stands down the steps a flag's names do (`--without`) or do not (`--only`) cover. */
+function standDown(flagName, named, whenNamed, skipped) {
   const names = plan.map((s) => s.name);
-  const unknown = ONLY.filter((o) => !names.some((n) => n.startsWith(o)));
-  if (ONLY.length === 0 || unknown.length > 0) {
+  const unknown = named.filter((o) => !names.some((n) => n.startsWith(o)));
+  if (named.length === 0 || unknown.length > 0) {
     console.error(
-      `gate: --only ${ONLY.length === 0 ? 'needs a step name' : `names no step: ${unknown.join(', ')}`}. This run has: ${names.join(', ')}`
+      `gate: ${flagName} ${named.length === 0 ? 'needs a step name' : `names no step: ${unknown.join(', ')}`}. This run has: ${names.join(', ')}`
     );
     process.exit(2);
   }
   for (const s of plan)
-    if (!ONLY.some((o) => s.name.startsWith(o))) {
+    if (named.some((o) => s.name.startsWith(o)) === whenNamed) {
       s.run = false;
-      s.skipped = 'not named by --only';
+      s.skipped = skipped;
     }
 }
+if (ONLY_GIVEN) standDown('--only', ONLY, false, 'not named by --only');
+if (WITHOUT_GIVEN) standDown('--without', WITHOUT, true, 'left out by --without');
 const unclaimed = [...changed].filter((c) => !claimed.has(c));
 
 // ------------------------------------------------------------ say it, do it
