@@ -271,8 +271,8 @@ export class EquipmentManager implements SessionModule {
     const own = defaultSet(sets)?.wear ?? [];
     const lentBySets = setItems(sets).filter((item) => !own.some((each) => sameItem(each, item)));
     const layer = this.placing
-      ? this.place.layer(state, now.fighting, this.config.resistMinSaved, lentBySets)
-      : this.place.putBackOnly(state, now.fighting, lentBySets);
+      ? this.place.layer(state, now, this.config.resistMinSaved, lentBySets)
+      : this.place.putBackOnly(state, now, lentBySets);
     /*
      * A missing item is said again only once the pack has held it since:
      * cleared at every change of set, Cretin's meditating set said its sold

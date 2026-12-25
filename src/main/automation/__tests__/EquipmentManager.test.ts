@@ -87,6 +87,7 @@ const sources = (over: Partial<EquipmentSources> = {}): EquipmentSources => ({
   opensWithBackstab: () => false,
   blessSwap: () => ({ yieldHand: () => null }),
   exposureAt: () => ({ hits: {}, from: {}, roomSpell: null }),
+  foes: (state) => state.room.occupants,
   passageStoppers: () => [],
   weighing: () => ({ weights: DEFAULT_GEAR_WEIGHTS, casts: true, sneaks: false }),
   placeItem: () => null,
@@ -1664,27 +1665,28 @@ describe('the armour the room calls for', () => {
    * Rayzor, 2026-12-09: a sapphire emblem went on in an empty lair room for a
    * spirit assassin the lair could spawn. Only a monster standing there counts.
    */
+  const imp = {
+    ...classifyOccupant('fire imp', { players: new Set<string>(), mob: () => undefined }),
+    kind: 'mob' as const,
+    mob: { profiles: [] } as Partial<MobEntity> as MobEntity
+  };
+  const impSources = (): Partial<EquipmentSources> => ({
+    ...placeSources(0),
+    exposureAt: (_room, monsters) =>
+      monsters.some((mob) => mob.name === 'fire imp')
+        ? {
+            hits: { fire: 20 },
+            from: { fire: [{ kind: 'mob', name: 'fire imp' }] },
+            roomSpell: null
+          }
+        : { hits: {}, from: {}, roomSpell: null }
+  });
+  const withImp = (items: CarriedItem[]): CharacterState => {
+    const state = at(1, 5, items);
+    return { ...state, room: { ...state.room, occupants: [imp] } };
+  };
   it('dresses for a monster once it is in the room, names it, and undresses when it is gone', () => {
-    const imp = {
-      ...classifyOccupant('fire imp', { players: new Set<string>(), mob: () => undefined }),
-      kind: 'mob' as const,
-      mob: { profiles: [] } as Partial<MobEntity> as MobEntity
-    };
-    const manager = make(noSets, {
-      ...placeSources(0),
-      exposureAt: (_room, monsters) =>
-        monsters.some((mob) => mob.name === 'fire imp')
-          ? {
-              hits: { fire: 20 },
-              from: { fire: [{ kind: 'mob', name: 'fire imp' }] },
-              roomSpell: null
-            }
-          : { hits: {}, from: {}, roomSpell: null }
-    });
-    const withImp = (items: CarriedItem[]): CharacterState => {
-      const state = at(1, 5, items);
-      return { ...state, room: { ...state.room, occupants: [imp] } };
-    };
+    const manager = make(noSets, impSources());
     manager.onCharacter(
       at(1, 5, [worn('leather tunic', 'Torso'), carried('skirts of flame')]),
       false
@@ -1701,5 +1703,189 @@ describe('the armour the room calls for', () => {
       false
     );
     expect(sent).toEqual(['wear skirts of flame', 'wear leather tunic']);
+  });
+
+  /* Cretin, 2026-12-25: a passive aged titan his Min Monsters in Room had left alone. */
+  describe('against a monster nobody here will fight', () => {
+    const plain = (): CarriedItem[] => [worn('leather tunic', 'Torso'), carried('skirts of flame')];
+
+    it('wears nothing for it until it is fought', () => {
+      const manager = make(noSets, { ...impSources(), foes: () => [] });
+      manager.onCharacter(withImp(plain()), false);
+      expect(sent).toEqual([]);
+      const state = withImp(plain());
+      manager.onCharacter(
+        { ...state, inCombat: true, combat: { ...state.combat, attackers: ['fire imp'] } },
+        false
+      );
+      expect(sent).toEqual(['wear skirts of flame']);
+    });
+
+    it('keeps the armour on through the *Combat Off* its own wear causes, until the room is left', () => {
+      const manager = make(noSets, { ...impSources(), foes: () => [] });
+      const state = withImp(plain());
+      manager.onCharacter(
+        { ...state, inCombat: true, combat: { ...state.combat, attackers: ['fire imp'] } },
+        false
+      );
+      const dressed = [carried('leather tunic'), worn('skirts of flame', 'Torso')];
+      manager.onCharacter(withImp(dressed), false);
+      expect(sent).toEqual(['wear skirts of flame']);
+      const next = withImp(dressed);
+      manager.onCharacter({ ...next, room: { ...next.room, number: 6 } }, false);
+      expect(sent).toEqual(['wear skirts of flame', 'wear leather tunic']);
+    });
+  });
+
+  /* The two places of a hand are filed under one slot, so the ring weighed
+     against and the ring that comes off could differ, and the swap never ended. */
+  describe('with two rings on', () => {
+    const rings = (acs: Record<string, number>): Partial<EquipmentSources> => ({
+      ...impSources(),
+      slotOf: (name) => (name in acs ? 'Finger' : null),
+      placeItem: (item) => ({
+        name: item.name,
+        slot: 'finger',
+        equipped: item.equipped,
+        abilities: item.name === 'ruby ring' ? [[RESIST_FIRE, 50]] : [],
+        armour: { ac: acs[item.name] ?? 0, dr: 0 },
+        negates: []
+      })
+    });
+    /** Plays the server: applies each `wear` and `remove` a line at a time until nothing is sent. */
+    const play = (
+      manager: EquipmentManager,
+      items: CarriedItem[],
+      inRoom: boolean
+    ): CarriedItem[] => {
+      let pack = items;
+      const read = (): void => manager.onCharacter(inRoom ? withImp(pack) : at(1, 5, pack), false);
+      const set = (name: string, on: boolean): void => {
+        pack = pack.map((item) =>
+          item.name === name ? (on ? worn(name, 'Finger') : carried(name)) : item
+        );
+        read();
+      };
+      let next = sent.length;
+      read();
+      for (; next < sent.length && next < 20; next += 1) {
+        clock += 1_000;
+        const [verb, ...rest] = sent[next]!.split(' ');
+        const on = pack.filter((item) => item.equipped);
+        if (verb === 'wear' && on.length === 2) set(on[0]!.name, false);
+        set(rest.join(' '), verb === 'wear');
+      }
+      return pack;
+    };
+    const wearing = (items: CarriedItem[]): string[] =>
+      items.flatMap((item) => (item.equipped ? [item.name] : [])).sort();
+    const pack = (first: string, second: string): CarriedItem[] => [
+      worn(first, 'Finger'),
+      worn(second, 'Finger'),
+      carried('ruby ring')
+    ];
+    const both: GearSet[] = [
+      { name: 'Default', when: 'default', mob: '', wear: ['jade ring', 'onyx ring'] }
+    ];
+
+    it.each([
+      ['jade ring', 'onyx ring', both],
+      ['onyx ring', 'jade ring', both],
+      ['jade ring', 'onyx ring', []],
+      ['onyx ring', 'jade ring', []]
+    ])('leaves %s and %s on where the swap would cost one of them', (first, second, sets) => {
+      const manager = make(
+        gear({ sets }),
+        rings({ 'jade ring': 1, 'onyx ring': 9, 'ruby ring': 3 })
+      );
+      play(manager, pack(first, second), true);
+      expect(sent).toEqual([]);
+    });
+
+    it.each([
+      ['jade ring', 'onyx ring', both],
+      ['onyx ring', 'jade ring', both],
+      ['jade ring', 'onyx ring', []],
+      ['onyx ring', 'jade ring', []]
+    ])('swaps one of %s and %s once, and puts that one back', (first, second, sets) => {
+      const manager = make(
+        gear({ sets }),
+        rings({ 'jade ring': 1, 'onyx ring': 1, 'ruby ring': 3 })
+      );
+      const dressed = play(manager, pack(first, second), true);
+      expect(wearing(dressed)).toContain('ruby ring');
+      expect(sent.filter((command) => command.startsWith('wear'))).toEqual(['wear ruby ring']);
+      expect(wearing(play(manager, dressed, false))).toEqual(['jade ring', 'onyx ring']);
+      expect(sent.filter((command) => command.startsWith('wear'))).toHaveLength(2);
+    });
+  });
+
+  /* `You have removed` is a line ahead of `You are now wearing`: Cretin's
+     phoenix feather and Crest of Arlysia changed places several times a second. */
+  describe('while a swap in the slot is half read', () => {
+    const trading = (ac: number): Partial<EquipmentSources> => {
+      const base = impSources();
+      return {
+        ...base,
+        placeItem: (item) => {
+          const read = base.placeItem!(item);
+          return read?.name === 'leather tunic' ? { ...read, armour: { ac, dr: 0 } } : read;
+        }
+      };
+    };
+    const off = (): CarriedItem[] => [
+      carried('chainmail'),
+      carried('leather tunic'),
+      carried('skirts of flame')
+    ];
+
+    it('chooses nothing against the slot as if it were bare', () => {
+      const sets: GearSet[] = [
+        { name: 'Default', when: 'default', mob: '', wear: ['leather tunic'] }
+      ];
+      const manager = make(gear({ sets }), trading(40));
+      manager.onCharacter(
+        withImp([worn('leather tunic', 'Torso'), carried('skirts of flame')]),
+        false
+      );
+      manager.onCharacter(withImp(off()), false);
+      expect(sent).not.toContain('wear skirts of flame');
+      expect(notices.filter((line) => line.startsWith('Wearing skirts'))).toEqual([]);
+    });
+
+    it('reads the slot as bare once a listing shows it so', () => {
+      const manager = make(noSets, trading(40));
+      manager.onCharacter(
+        withImp([worn('leather tunic', 'Torso'), carried('skirts of flame')]),
+        false
+      );
+      const state = withImp(off());
+      manager.onCharacter(state, false);
+      expect(sent).toEqual([]);
+      manager.onCharacter({ ...state, inventory: { ...state.inventory, listedAt: 2_000 } }, false);
+      expect(sent).toEqual(['wear skirts of flame']);
+    });
+
+    // The positive control: in a slot bare since before the room, the same item goes on.
+    it('still dresses a slot that was bare on arrival', () => {
+      make(noSets, trading(40)).onCharacter(withImp(off()), false);
+      expect(sent).toEqual(['wear skirts of flame']);
+    });
+
+    it('owes back what came off, chosen on the line between', () => {
+      const manager = make(noSets, trading(20));
+      manager.onCharacter(
+        at(1, 5, [worn('leather tunic', 'Torso'), carried('skirts of flame')]),
+        false
+      );
+      expect(sent).toEqual([]);
+      manager.onCharacter(withImp([carried('leather tunic'), carried('skirts of flame')]), false);
+      expect(sent).toEqual(['wear skirts of flame']);
+      manager.onCharacter(
+        at(1, 5, [carried('leather tunic'), worn('skirts of flame', 'Torso')]),
+        false
+      );
+      expect(sent).toEqual(['wear skirts of flame', 'wear leather tunic']);
+    });
   });
 });

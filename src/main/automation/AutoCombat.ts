@@ -1749,26 +1749,48 @@ export class AutoCombat implements SessionModule {
    * across an unanswered move.
    */
   quarry(state: CharacterState): boolean {
-    if (!this.acting) return false;
+    return state.combat.target === null && (this.opensOn(state)?.target ?? null) !== null;
+  }
+
+  /**
+   * The monsters here that are, or would be, in a fight with this character:
+   * every one that attacks first, an unread alignment counted as one that
+   * does, and every one auto-combat would open on (`quarry`'s guards,
+   * `minMobs` included). A fight with another monster changes nothing: one
+   * left alone before it is left alone after it. What is swinging is not
+   * here, since `state.combat` names it.
+   */
+  foes(state: CharacterState): RoomOccupant[] {
+    const taken = this.opensOn(state)?.taken ?? [];
+    const me = standingOf(state);
+    return state.room.occupants.filter(
+      (who) =>
+        canBeFought(who) &&
+        (taken.includes(who) || attacksFirst(who, me, this.config.mobRules) !== false)
+    );
+  }
+
+  /** The unweighed choice an opening would be made from, or null where nothing would be opened on. */
+  private opensOn(state: CharacterState): Choice | null {
+    if (!this.acting) return null;
     if (
       this.config.engage === 'none' &&
       this.assistTarget(state) === null &&
       this.defendTarget(state) === null &&
       !this.wantedHere(state)
     ) {
-      return false;
+      return null;
     }
-    if (this.retreating) return false;
-    if (this.besideStance(state) !== null) return false;
-    if (Date.now() < this.standDownUntil) return false;
-    if (state.combat.target !== null) return false;
+    if (this.retreating) return null;
+    if (this.besideStance(state) !== null) return null;
+    if (Date.now() < this.standDownUntil) return null;
     const here = countMobs(state.room.occupants);
-    if (this.config.maxMobs > 0 && here > this.config.maxMobs) return false;
+    if (this.config.maxMobs > 0 && here > this.config.maxMobs) return null;
     // A room under `minMobs` is declined monster by monster in `choose`, which
     // keeps a `stopToKill` one: missing, a room too small to open in held a
     // walk's beat and held `AutoSearch` for as long as the monster stood.
     // Unweighed: every fight sign asks this on every line, and which monster is not its question.
-    return (this.choose(state, 'quarry')?.target ?? null) !== null;
+    return this.choose(state, 'quarry');
   }
 
   /**

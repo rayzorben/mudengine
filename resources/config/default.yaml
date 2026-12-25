@@ -2055,10 +2055,10 @@ automation:
       item: ''
       everyRounds: 0
     # Wear carried armour that resists the cold, fire, lightning, stone or
-    # water the room you stand in deals, from its own spell or its monsters'
-    # spells, when it saves at least `resistMinSaved` hit points a round,
-    # and put back what it replaced once you are out of it. Weapons are not
-    # swapped. It goes over the default set, and any other set above that
+    # water the room you stand in deals, from its own spell or the spells of
+    # monsters there that attack you or that you fight, when it saves at least
+    # `resistMinSaved` hit points a round, and put back what it replaced once
+    # you are out of it. Weapons are not swapped. It goes over the default set, and any other set above that
     # names the slot wins. A carried item that stops the room's own spell
     # outright (a phoenix feather against magma heat) goes on whatever it
     # saves, and no set takes it off until you leave. One you put on yourself

@@ -1304,11 +1304,10 @@ export class SessionManager {
       automation.enabled,
       this.queue,
       {
-        ...placeReads(
-          () => this.world,
-          this.errands,
-          () => this.hostTrips.houseSort.busy
-        ),
+        ...placeReads(() => this.world, this.errands, {
+          carrying: () => this.hostTrips.houseSort.busy,
+          foes: (state) => this.combat.foes(state)
+        }),
         slotOf: (name) => this.errands.gearSlotOf(name),
         handsOf: (name) => this.errands.gearHandsOf(name),
         opensWithBackstab: (weapons) => this.combat.opensWithBackstab(weapons),

@@ -1293,6 +1293,39 @@ describe('the size of the room and the size of the monster', () => {
     expect(sent).toEqual(['a giant rat']);
   });
 
+  /* Cretin, 2026-12-25: he dressed against an aged titan this had left alone. */
+  describe('which monsters are foes', () => {
+    const titan = mob('aged titan', 'passive');
+    const foes = (over: Partial<CombatConfig>, ...mobs: RoomOccupant[]): string[] =>
+      make(combat({ engage: 'all', ...over }))
+        .foes(inRoom(...mobs))
+        .map((each) => each.name);
+
+    it('counts a passive one only where it would be opened on', () => {
+      expect(foes({}, titan)).toEqual(['aged titan']);
+      expect(foes({ minMobs: 3 }, titan)).toEqual([]);
+      expect(foes({ engage: 'hostile' }, titan)).toEqual([]);
+      expect(switchedOff(combat({ engage: 'all' })).foes(inRoom(titan))).toEqual([]);
+    });
+
+    it('counts one that attacks first, or might, in a room too small to open in', () => {
+      expect(foes({ minMobs: 3 }, mob('giant rat', 'hostile'), titan)).toEqual(['giant rat']);
+      // No alignment read yet: whether it attacks is unknown, which is not no.
+      expect(foes({ minMobs: 3 }, mob('dark monk', 'hates-good'))).toEqual(['dark monk']);
+    });
+
+    it('still leaves one alone that it would not open on, while another is fought', () => {
+      const auto = make(combat({ engage: 'all', minMobs: 3 }));
+      const room = inRoom(mob('giant rat', 'hostile'), titan);
+      const running = {
+        ...room,
+        inCombat: true,
+        combat: { ...room.combat, target: 'giant rat', attackers: ['giant rat'] }
+      };
+      expect(auto.foes(running).map((each) => each.name)).toEqual(['giant rat']);
+    });
+  });
+
   /*
    * A row's wait (the gravedigger at 11 mana): the bat beside it is fought,
    * then the gravedigger waits for half the mana, and nothing stops the fight

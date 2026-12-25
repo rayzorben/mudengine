@@ -230,6 +230,10 @@ export interface PlaceChoice {
  * item is never swapped, as the floor gear swaps no armour then: mana would
  * count nothing. A slot whose worn item or candidate states no armour row is
  * left alone: trading known armour for an unknown is the unsafe guess.
+ *
+ * With two rings on, the item has to pass against both: which one comes off
+ * is the kit's to say (`kitFor`, `roomFor`). Weighed against one while the
+ * other came off, a ring went on and was refused again on the next line.
  */
 export function placeChoice(
   exposure: Exposure,
@@ -239,27 +243,27 @@ export function placeChoice(
 ): PlaceChoice {
   const out: PlaceChoice = { wear: new Map(), refused: [] };
   if (RESIST_ELEMENTS.every((element) => exposure[element] === undefined)) return out;
-  const worn = new Map(items.filter((item) => item.equipped).map((item) => [item.slot, item]));
+  const worn = items.filter((item) => item.equipped);
   const best = new Map<string, { item: PlaceItem; saved: number }>();
   const refused = new Map<string, PlaceRefused & { saved: number }>();
   for (const item of items) {
     if (item.equipped || item.abilities === undefined || item.armour === null) continue;
     const saved = savedBy(item, exposure);
     if (saved <= 0) continue;
-    const there = worn.get(item.slot);
-    if (there?.armour === null) continue;
-    const gain = saved - (there === undefined ? 0 : savedBy(there, exposure));
+    const there = worn.filter((each) => each.slot === item.slot);
+    if (there.some((each) => each.armour === null)) continue;
+    const gain = saved - Math.max(0, ...there.map((each) => savedBy(each, exposure)));
     if (gain < minSaved) continue;
-    const lost =
-      there === undefined
-        ? []
-        : weighing.casts === null
-          ? null
-          : gearTrade(figuresOf(item), figuresOf(there), weighing).lost;
-    if (there !== undefined && (lost === null || lost.length > 0)) {
+    const trades = there.map((each) => ({
+      worn: each.name,
+      lost:
+        weighing.casts === null ? null : gearTrade(figuresOf(item), figuresOf(each), weighing).lost
+    }));
+    const costly = trades.find(({ lost }) => lost === null || lost.length > 0);
+    if (costly !== undefined) {
       const held = refused.get(item.slot);
       if (held === undefined || saved > held.saved) {
-        refused.set(item.slot, { item, worn: there.name, lost, saved });
+        refused.set(item.slot, { item, ...costly, saved });
       }
       continue;
     }

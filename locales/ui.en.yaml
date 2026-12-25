@@ -7812,10 +7812,10 @@ settings:
     resistMinSavedLabel: Min Damage Saved
     resistMinSavedHint: Swaps in resist armour only when it saves at least this many hit points a
       round.
-    resistsHint: Wears carried armour that resists the cold, fire, lightning, stone or water this
-      room and its monsters cast, and puts back what it replaced once you leave the room. An
-      item that stops the room's own spell stays on until then, whatever your gear sets name. One
-      you put on yourself stays on there with this off, too.
+    resistsHint: Wears carried armour that resists the cold, fire, lightning, stone or water cast by
+      this room, or by monsters here that attack you or that you fight, and puts back what it
+      replaced once you leave the room. An item that stops the room's own spell stays on until then,
+      whatever your gear sets name. One you put on yourself stays on there with this off, too.
     upgradesLabel: Auto-Get Better Gear
     upgradesHint: Picks up gear the world data ranks above what you wear in its slot, when you
       can wear it and your inventory has room for its weight, and puts it on.

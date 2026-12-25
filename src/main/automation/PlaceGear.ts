@@ -1,6 +1,6 @@
 /**
  * The armour the room the character stands in calls for, by its own spell
- * and the monsters standing in it, and putting back what it replaced once
+ * and the monsters fought in it (`PlaceFoes`), and putting back what it replaced once
  * the character is somewhere that calls for none (todo 69). Composed into
  * `EquipmentManager`, whose kit it is laid into (`kitFor`'s `place`): below
  * any set the player wrote for the situation. The choice is `placeChoice`'s
@@ -15,8 +15,14 @@
  * swaps at the edge of one and not in the middle.
  */
 import { t } from '../app/i18n';
-import type { CharacterState } from '../../shared/character';
-import { NO_PLACE, type PlaceKept, type PlaceLayer, type PlaceSource } from '../../shared/gear';
+import type { CharacterState, RoomOccupant } from '../../shared/character';
+import {
+  NO_PLACE,
+  type GearSituation,
+  type PlaceKept,
+  type PlaceLayer,
+  type PlaceSource
+} from '../../shared/gear';
 import { tradeWords, type GearWeighing } from '../../shared/gearWeighing';
 import { placesOf, sameItem } from '../../shared/items';
 import {
@@ -28,10 +34,13 @@ import {
   type PlaceMonster
 } from '../../shared/placeGear';
 import { roomAddress, type RoomId } from '../../shared/world';
+import { PlaceFoes } from './PlaceFoes';
 
 export interface PlaceGearSources {
   /** What the room and the monsters in it deal by element, or null where the realm cannot place the room. */
   exposureAt(room: RoomId, monsters: readonly PlaceMonster[]): PlaceExposure | null;
+  /** The monsters here auto-combat would open on, and those that attack first (`AutoCombat.foes`). */
+  foes(state: CharacterState): readonly RoomOccupant[];
   /** What a swap may not give up: the gear weights as they count for this character. */
   weighing(): GearWeighing;
   /** A carried item as the choice reads it, or null where the realm has no slot for it. */
@@ -60,9 +69,13 @@ export class PlaceGear {
    * on the wire is not taken for the player's own. Soul left the Misty Bog a
    * second before `You are now wearing swamp boots.` came back; the starsteel
    * plate boots were read as already back on and never owed again
-   * (2026-12-20).
+   * (2026-12-20). `before` is what the slot held at the choice: of two rings,
+   * the one missing once the item is on is the one it replaced.
    */
-  private readonly dressed = new Map<string, { item: string; seen: boolean }>();
+  private readonly dressed = new Map<
+    string,
+    { item: string; seen: boolean; before: readonly string[] }
+  >();
   /** The pack as last read, kept while the listing is the same object and the level the same: `onCharacter` runs per line. */
   private read: {
     pack: CharacterState['inventory']['items'];
@@ -77,12 +90,20 @@ export class PlaceGear {
   private holdingAgainst: string | null = null;
   /** Slot → what was worn there before the character came to a passage or put such an item on: what goes back after it. */
   private outside: ReadonlyMap<string, readonly string[]> = new Map();
+  /** What was last worn in each slot of `wornIn`, a slot a swap is half through kept as it was (`filled`). */
+  private lastWorn: ReadonlyMap<string, readonly string[]> = new Map();
+  private wornIn: RoomId | null = null;
+  /** The inventory listing `lastWorn` was read since: a new one says what is worn, with no swap half through. */
+  private wornListed: number | null = null;
+  private readonly foes: PlaceFoes;
 
   /** `refuses`: the server would not put this item on this session (`WearRefused`). */
   constructor(
     private readonly sources: PlaceGearSources,
     private readonly refuses: (item: string) => boolean = () => false
-  ) {}
+  ) {
+    this.foes = new PlaceFoes((state) => sources.foes(state));
+  }
 
   reset(): void {
     this.replaced.clear();
@@ -93,6 +114,10 @@ export class PlaceGear {
     this.holding = new Map();
     this.holdingAgainst = null;
     this.outside = new Map();
+    this.lastWorn = new Map();
+    this.wornIn = null;
+    this.wornListed = null;
+    this.foes.reset();
   }
 
   /** What this module last asked to wear, for the server's refusal of it. */
@@ -125,9 +150,8 @@ export class PlaceGear {
    * over the phoenix feather in the lava tubes, and he rested in the magma
    * heat (2026-12-24).
    */
-  private held(state: CharacterState): ReadonlyMap<string, string> {
+  private held(state: CharacterState, exposure: PlaceExposure | null): ReadonlyMap<string, string> {
     const here = roomAddress(state.room);
-    const exposure = here === null ? null : this.exposureAt(here, state);
     // An unplaced room says nothing about either, so what is held stays held.
     if (here === null || exposure === null) return this.holding;
     const stoppers = this.sources.passageStoppers(here);
@@ -143,16 +167,9 @@ export class PlaceGear {
         .map((item) => [item.slot, item.name])
     );
     if (this.holding.size === 0) {
-      const names = new Map<string, readonly string[]>();
-      for (const { slot, name } of worn) names.set(slot, [...(names.get(slot) ?? []), name]);
-      // Where one is called for, a slot just emptied is a swap half read:
-      // `You have removed` is a line ahead of `You are now wearing`.
-      if (stoppers.length > 0 || spell !== null) {
-        for (const [slot, was] of this.outside) {
-          if ((names.get(slot)?.length ?? 0) < was.length) names.set(slot, was);
-        }
-      }
-      this.outside = names;
+      const names = wornBySlot(worn);
+      // Where one is called for, a slot just emptied is a swap half read.
+      this.outside = stoppers.length > 0 || spell !== null ? filled(names, this.outside) : names;
     }
     for (const [slot, item] of this.holding) this.owe(slot, item, worn);
     return this.holding;
@@ -167,7 +184,7 @@ export class PlaceGear {
     const was = before.find((name) => !worn.some((each) => sameItem(each.name, name)));
     if (was === undefined) return;
     this.replaced.set(slot, was);
-    this.dressed.set(slot, { item, seen: true });
+    this.dressed.set(slot, { item, seen: true, before });
   }
 
   private itemsOf(state: CharacterState): PlaceItem[] {
@@ -183,13 +200,28 @@ export class PlaceGear {
     return this.read.items;
   }
 
-  private exposureAt(room: RoomId, state: CharacterState): PlaceExposure | null {
-    const monsters = monstersIn(state);
+  /** What this room and the monsters fought in it deal, or null where the room is not placed. */
+  private exposureOf(state: CharacterState, target: string | null): PlaceExposure | null {
+    const foes = this.foes.here(state, target);
+    const room = roomAddress(state.room);
+    if (room === null) return null;
+    const monsters = monstersAmong(foes);
     const key = [room, ...monsters.map((mob) => mob.name)].join('\n');
     if (this.exposed?.key !== key) {
       this.exposed = { key, exposure: this.sources.exposureAt(room, monsters) };
     }
     return this.exposed.exposure;
+  }
+
+  /** Marks what this module put on as worn once the pack shows it, and of two rings, which one it replaced. */
+  private seeDressed(items: readonly PlaceItem[]): void {
+    for (const [slot, put] of this.dressed) {
+      const worn = items.filter((item) => item.equipped && item.slot === slot);
+      if (put.seen || !worn.some((item) => sameItem(item.name, put.item))) continue;
+      put.seen = true;
+      const was = put.before.find((name) => !worn.some((item) => sameItem(item.name, name)));
+      if (placesOf(slot) > 1 && was !== undefined) this.replaced.set(slot, was);
+    }
   }
 
   /**
@@ -219,6 +251,33 @@ export class PlaceGear {
   }
 
   /**
+   * The pack with a slot a swap is half through read as it was before:
+   * `You have removed` is a line ahead of `You are now wearing`, and a choice
+   * made between the two weighed the item against an empty slot, where it
+   * gives up nothing. Cretin's phoenix feather was asked for at each removal
+   * of his Crest of Arlysia and refused once the Crest was back on, several
+   * times a second (2026-12-25). A new room or inventory listing starts afresh,
+   * so a slot the player emptied is bare from then on.
+   */
+  private settled(state: CharacterState, items: readonly PlaceItem[]): readonly PlaceItem[] {
+    const here = roomAddress(state.room);
+    const now = wornBySlot(items.filter((item) => item.equipped));
+    const { listedAt } = state.inventory;
+    if ((here !== null && here !== this.wornIn) || listedAt !== this.wornListed) {
+      this.wornIn = here ?? this.wornIn;
+      this.wornListed = listedAt;
+      this.lastWorn = now;
+      return items;
+    }
+    const last = (this.lastWorn = filled(now, this.lastWorn));
+    return items.map((item) => {
+      const was = last.get(item.slot);
+      if (item.equipped || was === undefined || was === now.get(item.slot)) return item;
+      return was.some((name) => sameItem(name, item.name)) ? { ...item, equipped: true } : item;
+    });
+  }
+
+  /**
    * The layer for the kit now. Nothing is put back while a fight is running:
    * a swap back mid-fight is a round spent on the wrong side of the edge.
    * `minSaved` is the hit points a round a swap has to save
@@ -226,21 +285,14 @@ export class PlaceGear {
    */
   layer(
     state: CharacterState,
-    fighting: boolean,
+    fight: Pick<GearSituation, 'fighting' | 'target'>,
     minSaved: number,
     lentBySets: readonly string[]
   ): PlaceLayer {
-    const here = roomAddress(state.room);
-    const exposure = here === null ? null : this.exposureAt(here, state);
-    const worn = this.held(state);
+    const exposure = this.exposureOf(state, fight.target);
+    const worn = this.held(state, exposure);
     const items = this.itemsOf(state);
-    for (const [slot, put] of this.dressed) {
-      if (
-        items.some((item) => item.equipped && item.slot === slot && sameItem(item.name, put.item))
-      ) {
-        put.seen = true;
-      }
-    }
+    this.seeDressed(items);
     this.followChanges(items, lentBySets);
     // One the character cannot wear, or the server refused, is no choice: the next one is.
     const usable = items.filter(
@@ -248,9 +300,15 @@ export class PlaceGear {
     );
     // Chosen against what was on before this module dressed the slot, so the
     // place's armour, once worn, is chosen again rather than swapped back.
-    const baseline = usable.map((item) => {
+    const baseline = this.settled(state, usable).map((item) => {
       const was = this.replaced.get(item.slot);
-      return was === undefined ? item : { ...item, equipped: sameItem(item.name, was) };
+      if (was === undefined) return item;
+      // The ring on the other finger is still worn; only this module's own is not.
+      const other =
+        placesOf(item.slot) > 1 &&
+        item.equipped &&
+        !sameItem(item.name, this.dressed.get(item.slot)?.item ?? '');
+      return { ...item, equipped: other || sameItem(item.name, was) };
     });
     const choice =
       exposure === null
@@ -286,29 +344,37 @@ export class PlaceGear {
             }));
     for (const [slot] of wear) {
       if (this.replaced.has(slot)) continue;
-      const was = items.find((item) => item.equipped && item.slot === slot);
+      const was = baseline.find((item) => item.equipped && item.slot === slot);
       if (was !== undefined) this.replaced.set(slot, was.name);
     }
     this.wore = wear;
     for (const [slot, name] of wear) {
       if (this.replaced.has(slot) && !sameItem(this.dressed.get(slot)?.item ?? '', name)) {
-        this.dressed.set(slot, { item: name, seen: false });
+        const before = baseline
+          .filter((item) => item.equipped && item.slot === slot)
+          .map((item) => item.name);
+        this.dressed.set(slot, { item: name, seen: false, before });
       }
     }
     // An unplaced room or a running fight keeps what is on: neither undresses.
-    if (exposure === null || fighting)
+    if (exposure === null || fight.fighting)
       return { wear, putBack: new Map(), against, kept, held, heldAgainst };
     return { wear, putBack: this.owedBack(items, wear), against, kept, held, heldAgainst };
   }
 
   /** The layer with the room's armour switched off: what is held stays on, and what it replaced goes back after it. */
-  putBackOnly(state: CharacterState, fighting: boolean, lentBySets: readonly string[]): PlaceLayer {
-    const here = roomAddress(state.room);
-    const held = this.held(state);
-    const heldAgainst = this.stops(held, here === null ? null : this.exposureAt(here, state));
+  putBackOnly(
+    state: CharacterState,
+    fight: Pick<GearSituation, 'fighting' | 'target'>,
+    lentBySets: readonly string[]
+  ): PlaceLayer {
+    const exposure = this.exposureOf(state, fight.target);
+    const held = this.held(state, exposure);
+    const heldAgainst = this.stops(held, exposure);
     const items = this.itemsOf(state);
     this.followChanges(items, lentBySets);
-    if (fighting || here === null) return { ...NO_PLACE, held, heldAgainst };
+    if (fight.fighting || roomAddress(state.room) === null)
+      return { ...NO_PLACE, held, heldAgainst };
     return { ...NO_PLACE, held, heldAgainst, putBack: this.owedBack(items, NO_PLACE.wear) };
   }
 
@@ -415,9 +481,28 @@ function placeSourceWords(source: PlaceSource): string {
   }
 }
 
-/** The monsters standing in the room as the realm names them; one it cannot name counts nothing. */
-function monstersIn(state: CharacterState): PlaceMonster[] {
-  return state.room.occupants.flatMap((who) =>
+/** The names worn in each slot. */
+function wornBySlot(worn: readonly PlaceItem[]): Map<string, readonly string[]> {
+  const names = new Map<string, readonly string[]>();
+  for (const { slot, name } of worn) names.set(slot, [...(names.get(slot) ?? []), name]);
+  return names;
+}
+
+/** `now`, with each slot holding fewer than `before` read as it was then: a swap half read. */
+function filled(
+  now: ReadonlyMap<string, readonly string[]>,
+  before: ReadonlyMap<string, readonly string[]>
+): Map<string, readonly string[]> {
+  const names = new Map(now);
+  for (const [slot, was] of before) {
+    if ((now.get(slot)?.length ?? 0) < was.length) names.set(slot, was);
+  }
+  return names;
+}
+
+/** These monsters as the realm names them; one it cannot name counts nothing. */
+function monstersAmong(foes: readonly RoomOccupant[]): PlaceMonster[] {
+  return foes.flatMap((who) =>
     who.kind === 'mob' && who.mob !== undefined
       ? [
           {
