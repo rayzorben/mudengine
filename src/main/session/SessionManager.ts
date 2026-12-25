@@ -1783,7 +1783,7 @@ export class SessionManager {
     return this.tracker.players;
   }
 
-  /** A route is walked or a loop runs: the stealth's `sn`, the gear, Max Monsters in Room. */
+  /** A route is walked or a loop runs: the stealth's `sn`, the gear, Max and Min Monsters in Room. */
   private get underway(): boolean {
     return this.walker.walking || this.loops.progress.status === 'running';
   }

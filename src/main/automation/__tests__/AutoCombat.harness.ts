@@ -187,9 +187,13 @@ export function switched(config: CombatConfig, on: () => boolean): AutoCombat {
   });
 }
 
-/** Built with a route or a loop under way, where Max Monsters in Room counts (issue 31). */
-export function walking(config: CombatConfig, underway: () => boolean = () => true): AutoCombat {
-  return make(config, true, undefined, undefined, undefined, undefined, undefined, { underway });
+/** Built with a route or a loop under way, where Max and Min Monsters in Room count (issue 31). */
+export function walking(
+  config: CombatConfig,
+  underway: () => boolean = () => true,
+  spells?: SpellsConfig
+): AutoCombat {
+  return make(config, true, spells, undefined, undefined, undefined, undefined, { underway });
 }
 
 /** Built with auto-combat switched off for the session. */

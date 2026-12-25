@@ -246,10 +246,10 @@ export interface AutoCombatEvents extends AttackSpellEvents {
    */
   weaponAwaited(state: CharacterState): AwaitedWeapon | null;
   /**
-   * Whether a route is being walked or a loop runs. Max Monsters in Room
-   * counts only then (issue 31, Ray, 2026-12-24): once a route has arrived
-   * (at a boss, say) or the player moved by hand, the count is not checked.
-   * Required, so a construction cannot leave it unread.
+   * Whether a route is being walked or a loop runs. Max and Min Monsters
+   * in Room count only then (issue 31, Ray, 2026-12-24 and 25): once a route
+   * has arrived (at a boss, say) or the player moved by hand, neither is
+   * checked. Required, so a construction cannot leave it unread.
    */
   underway(): boolean;
   /** How many times faster than the server's clocks the realm runs (`RealmSpeed`); 1 where unread. */
@@ -2004,10 +2004,16 @@ export class AutoCombat implements SessionModule {
     return here > this.config.maxMobs ? here : null;
   }
 
-  /** Why this room is too small to open a fight in (`minMobs`), or null. */
+  /**
+   * Why this room is too small to open a fight in (`minMobs`), or null. Counted
+   * only on a route or a loop, as `tooMany` is: Cretin, Min Monsters 3, walked in
+   * on an efreeti by hand and stood beside it once its salamanders were dead
+   * (2026-12-25).
+   */
   private tooFew(state: CharacterState): string | null {
+    if (this.config.minMobs <= 0 || !this.events.underway()) return null;
     const here = countMobs(state.room.occupants);
-    return this.config.minMobs > 0 && here < this.config.minMobs
+    return here < this.config.minMobs
       ? t('automation.combat.refusedMinMobs', { here, min: this.config.minMobs })
       : null;
   }

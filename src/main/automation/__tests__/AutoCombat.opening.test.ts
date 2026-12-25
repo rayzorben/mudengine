@@ -793,7 +793,7 @@ describe('the beat a walk takes for it', () => {
   });
 
   it('is not asked for in a room too small for engage to open in', () => {
-    const auto = make(combat({ engage: 'all', minMobs: 2 }));
+    const auto = walking(combat({ engage: 'all', minMobs: 2 }));
     expect(auto.quarry(state({ room }))).toBe(false);
     const two = { ...room, occupants: [...room.occupants, mob('kobold', 'hostile')] };
     expect(auto.quarry(state({ room: two }))).toBe(true);
@@ -1310,13 +1310,13 @@ describe('the size of the room and the size of the monster', () => {
    * spell is for.
    */
   it('will not open in a room too small to be worth it', () => {
-    const auto = make(combat({ engage: 'all', minMobs: 3 }));
+    const auto = walking(combat({ engage: 'all', minMobs: 3 }));
     auto.onCharacter(inRoom(mob('giant rat', 'hostile'), mob('kobold', 'hostile')));
     drain();
     expect(sent).toEqual([]);
 
     sent.length = 0;
-    const enough = make(combat({ engage: 'all', minMobs: 3 }));
+    const enough = walking(combat({ engage: 'all', minMobs: 3 }));
     enough.onCharacter(
       inRoom(mob('giant rat', 'hostile'), mob('kobold', 'hostile'), mob('thug', 'hostile'))
     );
@@ -1324,11 +1324,35 @@ describe('the size of the room and the size of the monster', () => {
     expect(sent).toEqual(['a giant rat']);
   });
 
+  /*
+   * Cretin, 2026-12-25: stepped in on an efreeti by hand with Min Monsters in
+   * Room 3. The room spell killed the four salamanders, and the efreeti was
+   * left alone until the player typed the attack.
+   */
+  it('counts the minimum only while a route or a loop is under way', () => {
+    let underway = true;
+    const auto = walking(combat({ minMobs: 3 }), () => underway);
+    const lair = inRoom(mob('efreeti', 'hostile'));
+    expect(auto.quarry(lair)).toBe(false);
+    auto.onCharacter(lair);
+    drain();
+    expect(refusals()).toEqual([
+      `efreeti — ${t('automation.combat.refusedMinMobs', { here: 1, min: 3 })}`
+    ]);
+    expect(sent).toEqual([]);
+
+    underway = false;
+    expect(auto.quarry(lair)).toBe(true);
+    auto.onCharacter(lair);
+    drain();
+    expect(sent).toEqual(['a efreeti']);
+  });
+
   /* Cretin, 2026-12-25: he dressed against an aged titan this had left alone. */
   describe('which monsters are foes', () => {
     const titan = mob('aged titan', 'passive');
     const foes = (over: Partial<CombatConfig>, ...mobs: RoomOccupant[]): string[] =>
-      make(combat({ engage: 'all', ...over }))
+      walking(combat({ engage: 'all', ...over }))
         .foes(inRoom(...mobs))
         .map((each) => each.name);
 
@@ -1346,7 +1370,7 @@ describe('the size of the room and the size of the monster', () => {
     });
 
     it('still leaves one alone that it would not open on, while another is fought', () => {
-      const auto = make(combat({ engage: 'all', minMobs: 3 }));
+      const auto = walking(combat({ engage: 'all', minMobs: 3 }));
       const room = inRoom(mob('giant rat', 'hostile'), titan);
       const running = {
         ...room,
@@ -1426,7 +1450,7 @@ describe('the size of the room and the size of the monster', () => {
     const stop = [{ mob: 'cave bear', treat: 'default' as const, stopToKill: true }];
 
     it('is opened on in a room under the minimum, and nothing else there is', () => {
-      const auto = make(combat({ engage: 'all', minMobs: 3, mobRules: stop }));
+      const auto = walking(combat({ engage: 'all', minMobs: 3, mobRules: stop }));
       const room = inRoom(mob('giant rat', 'hostile'), mob('cave bear', 'hostile'));
       expect(auto.quarry(room)).toBe(true);
       auto.onCharacter(room);
@@ -1435,7 +1459,7 @@ describe('the size of the room and the size of the monster', () => {
 
       // Control: the same room without the row is walked past.
       sent.length = 0;
-      const plain = make(combat({ engage: 'all', minMobs: 3 }));
+      const plain = walking(combat({ engage: 'all', minMobs: 3 }));
       expect(plain.quarry(room)).toBe(false);
       plain.onCharacter(room);
       drain();

@@ -40,7 +40,8 @@ import {
   setQueue,
   setSent,
   state,
-  useAutoCombatHarness
+  useAutoCombatHarness,
+  walking
 } from './AutoCombat.harness';
 
 useAutoCombatHarness();
@@ -853,7 +854,7 @@ describe('casting in a fight', () => {
         over: Partial<CombatConfig>,
         room: CharacterState = tortoises()
       ): string[] => {
-        const auto = make(combat({ refreshRounds: 0, ...over }), true, spells());
+        const auto = walking(combat({ refreshRounds: 0, ...over }), undefined, spells());
         auto.onCharacter(room);
         auto.onBlock(block('user-hits'));
         vi.advanceTimersByTime(200);
@@ -2228,7 +2229,7 @@ describe('the attackers a kill leaves', () => {
     });
 
   it('hits the two heads left back at once, under Min Monsters in Room', () => {
-    const auto = make(combat({ refreshRounds: 0, minMobs: 3 }), true, glac);
+    const auto = walking(combat({ refreshRounds: 0, minMobs: 3 }), undefined, glac);
     auto.onCharacter(at(pen(3)));
     drain();
     expect(sent).toEqual(['glac severed head']);
@@ -2243,7 +2244,7 @@ describe('the attackers a kill leaves', () => {
   });
 
   it('hits them back after a melee kill as well', () => {
-    const auto = make(combat({ attack: 'aa', minMobs: 3 }));
+    const auto = walking(combat({ attack: 'aa', minMobs: 3 }));
     auto.onCharacter(at(pen(3)));
     drain();
     expect(sent).toEqual(['aa severed head']);
@@ -2261,7 +2262,7 @@ describe('the attackers a kill leaves', () => {
       ...pen(0),
       occupants: Array.from({ length: n }, () => mob('severed head', 'passive'))
     });
-    const auto = make(combat({ attack: 'aa', engage: 'all', minMobs: 3 }));
+    const auto = walking(combat({ attack: 'aa', engage: 'all', minMobs: 3 }));
     auto.onCharacter(at(calm(3)));
     drain();
     expect(sent).toEqual(['aa severed head']);
@@ -2275,7 +2276,7 @@ describe('the attackers a kill leaves', () => {
 
   it('owes nothing to a monster that never swung (the control)', () => {
     const zombie = mob('big stitched zombie', 'hostile');
-    const auto = make(combat({ attack: 'aa', minMobs: 3 }));
+    const auto = walking(combat({ attack: 'aa', minMobs: 3 }));
     auto.onCharacter(at(pen(2, [zombie])));
     drain();
     auto.onCharacter(at(pen(2, [zombie]), 'big stitched zombie', []));

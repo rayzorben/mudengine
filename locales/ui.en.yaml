@@ -6897,8 +6897,8 @@ settings:
       are still attacked.
     maxMonsterExpLabel: Max Monster Exp
     minMobsLabel: Min Monsters in Room
-    minMobsHint: Will not start a fight in a room with fewer monsters than this, for a character who
-      relies on an area spell. 0 is off.
+    minMobsHint: On a route or a loop, will not start a fight in a room with fewer monsters than
+      this, for a character who relies on an area spell. 0 is off.
     maxTargetHealthHint: Will not attack anything with more health than this, according to the world
       data. 0 is off, and monsters missing from the world data are not skipped.
     maxTargetHealthLabel: Max Monster Health

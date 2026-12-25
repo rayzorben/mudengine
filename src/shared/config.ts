@@ -858,8 +858,9 @@ export interface CombatConfig {
    */
   maxTargetHealth: number;
   /**
-   * Do not open a fight unless at least this many monsters are here.
-   * 0 never refuses.
+   * Do not open a fight unless at least this many monsters are here, while a
+   * route or a loop is under way (as `maxMobs`; Ray, 2026-12-25). 0 never
+   * refuses.
    *
    * MegaMUD's `MinMstrs`, and the mirror of `maxMobs`. The use is a character
    * whose whole value is an area spell: opening on one monster spends the

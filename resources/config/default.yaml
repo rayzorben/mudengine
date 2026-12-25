@@ -2610,10 +2610,11 @@ automation:
 
     # And two more of MegaMUD's, off its Combat page. `minMobs` is the mirror
     # of `maxMobs` above -- do not open unless at least this many are here,
-    # which is for a character whose whole value is an area spell: opening on
-    # one monster spends the round and the mana for a fraction of what the
-    # spell is for. `maxMonsterExperience` is MegaMUD's own difficulty cap
-    # (`MaxMstrExp`): skip anything the realm says is worth more than this.
+    # while a route or a loop is under way, which is for a character whose
+    # whole value is an area spell: opening on one monster spends the round and
+    # the mana for a fraction of what the spell is for. `maxMonsterExperience`
+    # is MegaMUD's own difficulty cap (`MaxMstrExp`): skip anything the realm
+    # says is worth more than this.
     #
     # Kept apart from `maxTargetHealth` because the realm states them
     # separately and they disagree -- a high-experience monster is not always a
