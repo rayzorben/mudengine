@@ -141,9 +141,54 @@ describe('floors in one box', () => {
     expect(links).toEqual([]);
   });
 
-  it('are a box each where they are too tall together, saying up or down', () => {
+  it('are a box each where no two fit together, saying up or down', () => {
     const drawn = cutBoxes(tower, steps, 12, 160);
     expect(drawn.map((box) => box.entry)).toEqual(['start', 'down', 'up']);
+  });
+
+  it('are as many to a box as its height holds, where a climb is too tall for one', () => {
+    const climb = Array.from({ length: 20 }, (_, at) => ({
+      ...step('u'),
+      from: `${at}/1`,
+      to: `${at + 1}/1`
+    }));
+    const stairwell: RouteBox[] = [
+      { entry: null, floors: climb.map((_, at) => floor(`${at}`, at, 1, 1, { level: at })) }
+    ];
+    const drawn = cutBoxes(stairwell, climb, 12, 590);
+    expect(drawn.map(({ floors }) => floors.length)).toEqual([8, 8, 4]);
+    expect(drawn.map(({ entry }) => entry)).toEqual(['start', 'up', 'up']);
+    expect(drawn.map(({ from, to }) => [from, to])).toEqual([
+      [0, 7],
+      [8, 15],
+      [16, 19]
+    ]);
+    const strip = layBoxes(drawn, 12, 2, 590);
+    for (const box of strip.boxes) expect(box.height).toBeLessThanOrEqual(590);
+    const { stairs, links } = linesOf(strip, climb);
+    expect(stairs).toHaveLength(17);
+    expect(links.map(({ entry }) => entry)).toEqual(['up', 'up']);
+  });
+
+  it('keep a floor the way comes back to once in a box, with both its runs', () => {
+    const [ground, up] = [floor('1', 0, 2, 1), floor('2', 2, 2, 1, { level: 1 })];
+    const back = floor('3', 6, 1, 9, { level: -1 });
+    const twice = { ...ground, runs: [...ground.runs, { from: 4, rooms: ['1/1', '1/2'] }] };
+    const there = [step('e'), step('u'), step('e'), step('d'), step('e'), step('d')];
+    const drawn = cutBoxes([{ entry: null, floors: [twice, up, back] }], there, 12, 200);
+    expect(drawn[0]!.floors.map(({ runs }) => runs.map(({ from }) => from))).toEqual([[0, 4], [2]]);
+    expect(drawn.map(({ entry }) => entry)).toEqual(['start', 'down']);
+  });
+
+  it('stack the next floor on the last part of one that was cut', () => {
+    const [shaft, loft] = [floor('1', 0, 1, 40), floor('2', 40, 1, 1, { level: 1 })];
+    const there = Array.from({ length: 40 }, (_, at) => step(at === 39 ? 'u' : 's'));
+    const drawn = cutBoxes([{ entry: null, floors: [shaft, loft] }], there, 12, 400);
+    expect(drawn.map(({ entry }) => entry)).toEqual(['start', 'carry']);
+    expect(drawn[1]!.from).toBe(drawn[0]!.to);
+    expect(drawn[1]!.floors).toHaveLength(2);
+    for (const box of layBoxes(drawn, 12, 2, 400).boxes)
+      expect(box.height).toBeLessThanOrEqual(400);
   });
 
   it('are named by the rooms walked, and numbered only where a name comes up twice', () => {

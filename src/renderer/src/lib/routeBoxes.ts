@@ -2,9 +2,9 @@
  * Where the route panel's map puts each box of a way (`RouteBox`, cut in
  * main), in pixels: left to right in walking order, floors joined by ways up
  * and down stacked flat in one box. Rooms are drawn as large as lets the most
- * be seen (`fitBoxes`); a box too tall at the least size is cut and carries on
- * in the next. Pure, so the placing can be asserted without a DOM. See
- * `mudengine-ui` › `parts/map.md` › *The route panel's map*.
+ * be seen (`fitBoxes`); a box too tall at the least size goes on in the next,
+ * each holding as many floors as fit. Pure, so the placing can be asserted
+ * without a DOM. See `mudengine-ui` › `parts/map.md` › *The route panel's map*.
  */
 import { areaWord, mostOf } from '@shared/areas';
 import type { MapCell, MapWindow } from '@shared/map';
@@ -157,10 +157,9 @@ function heightAt(floors: readonly BoxFloor[], scale: number): number {
   return around(levels) + (roomsHigh(floors) + spare) * scale;
 }
 
-/** A floor with only this run of the way on it. */
+/** A floor with only these runs of the way on it. */
 const walking = (floor: BoxFloor, runs: BoxRun[]): BoxFloor => ({
   ...floor,
-  level: 0,
   runs,
   walked: spanOf(floor.map, new Set(runs.flatMap((run) => run.rooms))) ?? floor.walked
 });
@@ -192,7 +191,64 @@ function cutTall(floor: BoxFloor, scale: number, height: number): BoxFloor[] {
   return parts;
 }
 
-/** Main's boxes as they are drawn: one that is too tall at `scale` apart by floor, and a floor cut. */
+/** A stretch of the way on one floor of a box, and what comes into it. */
+interface Visit {
+  floor: BoxFloor;
+  runs: BoxRun[];
+  entry: BoxEntry;
+  command: string | null;
+}
+
+/** Each time the way is on a floor of a box, in the order walked; a floor too tall alone is in parts. */
+function visitsOf(
+  { floors }: RouteBox,
+  into: Pick<Visit, 'entry' | 'command'>,
+  steps: readonly RouteStep[],
+  scale: number,
+  height: number
+): Visit[] {
+  const stays: Array<Pick<Visit, 'floor' | 'runs'>> = [];
+  const runs = floors.flatMap((floor) => floor.runs.map((run) => ({ floor, run })));
+  for (const { floor, run } of runs.sort((a, b) => a.run.from - b.run.from)) {
+    const last = stays.at(-1);
+    if (last?.floor === floor) last.runs.push(run);
+    else stays.push({ floor, runs: [run] });
+  }
+  return stays.flatMap(({ floor, runs: walked }, index) => {
+    const stair = index === 0 ? undefined : steps[walked[0]!.from - 1];
+    const by: Pick<Visit, 'entry' | 'command'> =
+      stair === undefined
+        ? into
+        : {
+            entry: stair.direction === 'u' ? 'up' : stair.direction === 'd' ? 'down' : 'command',
+            command: typedOf(stair)
+          };
+    return cutTall(walking(floor, walked), scale, height).map((part, at) => ({
+      floor,
+      runs: part.runs,
+      ...(at === 0 ? by : { entry: 'carry' as const, command: null })
+    }));
+  });
+}
+
+/** The floors these visits are to, each once with all its runs, by levels from the first's. */
+function floorsOf(visits: readonly Visit[]): BoxFloor[] {
+  const runs = new Map<BoxFloor, BoxRun[]>();
+  for (const visit of visits) {
+    runs.set(visit.floor, [...(runs.get(visit.floor) ?? []), ...visit.runs]);
+  }
+  const ground = visits[0]?.floor.level ?? 0;
+  return [...runs].map(([floor, walked]) => ({
+    ...walking(floor, walked),
+    level: floor.level - ground
+  }));
+}
+
+/**
+ * Main's boxes as they are drawn. One too tall at `scale` is as few boxes as
+ * hold it: floors that follow each other are stacked in one until the next
+ * would not fit (Ray, 2026-12-25).
+ */
 export function cutBoxes(
   boxes: readonly RouteBox[],
   steps: readonly RouteStep[],
@@ -200,38 +256,28 @@ export function cutBoxes(
   height: number
 ): DrawnBox[] {
   const drawn: DrawnBox[] = [];
-  for (const [index, { entry, floors }] of boxes.entries()) {
-    const into: BoxEntry = index === 0 ? 'start' : entry === null ? 'carry' : 'command';
-    const command = entry?.command ?? null;
+  for (const [index, box] of boxes.entries()) {
+    const { entry, floors } = box;
+    const into = {
+      entry: index === 0 ? 'start' : entry === null ? 'carry' : 'command',
+      command: entry?.command ?? null
+    } as const;
     if (heightAt(floors, scale) <= height) {
-      drawn.push(boxOf(into, command, floors));
+      drawn.push(boxOf(into.entry, into.command, floors));
       continue;
     }
-    // Each time the way is on a floor is a box, in the order walked.
-    const visits: Array<{ floor: BoxFloor; runs: BoxRun[] }> = [];
-    const runs = floors.flatMap((floor) => floor.runs.map((run) => ({ floor, run })));
-    for (const { floor, run } of runs.sort((a, b) => a.run.from - b.run.from)) {
-      const last = visits.at(-1);
-      if (last?.floor === floor) last.runs.push(run);
-      else visits.push({ floor, runs: [run] });
+    const stacks: Visit[][] = [];
+    for (const visit of visitsOf(box, into, steps, scale, height)) {
+      const stack = stacks.at(-1);
+      const joins =
+        stack !== undefined &&
+        visit.entry !== 'carry' &&
+        heightAt(floorsOf([...stack, visit]), scale) <= height;
+      if (joins) stack.push(visit);
+      else stacks.push([visit]);
     }
-    for (const [visit, { floor, runs: walked }] of visits.entries()) {
-      const stair = visit === 0 ? undefined : steps[walked[0]!.from - 1];
-      const by: BoxEntry =
-        visit === 0
-          ? into
-          : stair?.direction === 'u'
-            ? 'up'
-            : stair?.direction === 'd'
-              ? 'down'
-              : 'command';
-      for (const [part, piece] of cutTall(walking(floor, walked), scale, height).entries()) {
-        drawn.push(
-          part === 0
-            ? boxOf(by, stair === undefined ? command : typedOf(stair), [piece])
-            : boxOf('carry', null, [piece])
-        );
-      }
+    for (const stack of stacks) {
+      drawn.push(boxOf(stack[0]!.entry, stack[0]!.command, floorsOf(stack)));
     }
   }
   return drawn;
