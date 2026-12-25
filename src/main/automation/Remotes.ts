@@ -1128,14 +1128,15 @@ export class Remotes implements SessionModule {
     // MegaMUD's *Request Party Health* (`party.askHealth`, todo 831).
     this.healthAsks.joined(who, state);
     /*
-     * And which client they run, once ever, because it decides the wording of
-     * every question after this one. Any answer or lapse is kept realm-wide on
-     * the player (`client`, `extendedRemotes`), so a party that re-forms all
-     * evening asks nobody twice, and a client that never answers is not asked
-     * again either.
+     * And which client they run, because it decides the wording of every
+     * question after this one. An answer is kept realm-wide on the player and
+     * a silence for the session, each good for `versionAgainMs`, so a party
+     * that re-forms all evening asks nobody twice and a player who moved to
+     * another client is found out (Brackle, MegaMUD to this one, 2026-12-25).
+     * A known client whose question goes unanswered is asked at the next join.
      */
-    const peer = this.events.peer?.(who);
-    const settled = peer != null && (peer.client !== null || peer.extendedRemotes !== 'unknown');
+    const askedAt = this.events.peer?.(who)?.clientAt ?? null;
+    const settled = askedAt !== null && Date.now() - askedAt < tuning().remotes.versionAgainMs;
     if (!settled && !this.asked.has(playerKey(who))) this.ask(who, 'version', state);
     // Their sheet, which only this client answers (todo 86); a newcomer is asked once `@version` says.
     if (this.runsThisClient(who)) this.ask(who, 'stats', state);
@@ -1187,13 +1188,21 @@ export class Remotes implements SessionModule {
       /*
        * A client that leaves `@version` unanswered is not one this client can
        * talk to, which is what is recorded, and a join does not ask them again
-       * (`askJoined`). An extended question goes only to a player whose
-       * `@version` named this client, so its silence is a telepath lost on
-       * the way: recorded, it ended Yang's `@light` to Rayzor for good
-       * (MajorBBS, 2026-12-23). The plain wording still goes.
+       * for `versionAgainMs` (`askJoined`). An extended question goes only to
+       * a player whose `@version` named this client, so its silence is a
+       * telepath lost on the way: recorded, it ended Yang's `@light` to Rayzor for good
+       * (MajorBBS, 2026-12-23). The plain wording still goes. A player whose
+       * client is already known keeps it for the same reason, and the next
+       * join asks again.
        */
       if (outstanding.name === 'version') {
-        this.events.clientNamed?.(outstanding.who, undefined, 'no');
+        const known = this.events.peer?.(outstanding.who)?.client ?? null;
+        if (known === null) this.events.clientNamed?.(outstanding.who, undefined, 'no');
+        else {
+          this.events.notice?.(
+            t('automation.remotes.heardNothing', { who: outstanding.who, raw: outstanding.name })
+          );
+        }
       }
       const plain = plainRemote(outstanding.name);
       if (plain === null) continue;
@@ -1254,6 +1263,8 @@ export class Remotes implements SessionModule {
       this.asked.delete(key);
       const named = namedClient(reply.client, reply.version);
       const mine = namesClient(named, this.client);
+      // Read before the answer is kept: a join asks a player known to run this client for the sheet.
+      const alreadyKnown = this.runsThisClient(from);
       this.events.clientNamed?.(from, named, mine ? 'yes' : 'no');
       this.events.notice?.(
         mine
@@ -1265,6 +1276,7 @@ export class Remotes implements SessionModule {
       if (
         this.config.enabled &&
         mine &&
+        !alreadyKnown &&
         partyMembers(state).some((name) => playerKey(name) === key)
       ) {
         this.ask(from, 'stats', state);

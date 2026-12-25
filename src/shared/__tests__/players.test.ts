@@ -22,6 +22,7 @@ const facts = (over: Partial<PlayerFacts> = {}): PlayerFacts => ({
   gangRank: null,
   client: null,
   extendedRemotes: 'unknown',
+  clientAt: null,
   equipment: null,
   equipmentAt: null,
   lastRoom: null,
@@ -70,6 +71,31 @@ describe('folding what the realm knows into a record', () => {
     expect(
       mergeFacts(told, facts({ lastSeen: 2_000, extendedRemotes: 'no' })).extendedRemotes
     ).toBe('no');
+  });
+
+  it('takes the later @version answer whole, whoever was seen more recently', () => {
+    const mega = { client: 'MegaMMUD 2.3.2', extendedRemotes: 'no' } as const;
+    const ours = { client: 'mudengine 0.20.0', extendedRemotes: 'yes' } as const;
+    const base = facts({ ...mega, clientAt: 500, lastSeen: 2_000 });
+    const moved = mergeFacts(base, facts({ ...ours, clientAt: 900 }));
+    expect(moved).toMatchObject({ ...ours, clientAt: 900 });
+    expect(mergeFacts(moved, facts({ ...mega, clientAt: 500, lastSeen: 3_000 }))).toMatchObject({
+      ...ours,
+      clientAt: 900
+    });
+    // A record from before the time was kept is older than any answer with one.
+    expect(mergeFacts(moved, facts({ ...mega, lastSeen: 4_000 }))).toMatchObject(ours);
+    expect(mergeFacts(facts({ ...mega }), facts({ ...ours, clientAt: 900 }))).toMatchObject(ours);
+    // The same answer a day later is news: it moves when they are asked next.
+    expect(mergeFacts(moved, facts({ ...ours, clientAt: 1_900 })).clientAt).toBe(1_900);
+  });
+
+  it('takes an answer over a silence this session heard later', () => {
+    const silent = facts({ extendedRemotes: 'no', clientAt: 900 });
+    const told = facts({ client: 'mudengine 0.20.0', extendedRemotes: 'yes', clientAt: 500 });
+    expect(mergeFacts(silent, told)).toMatchObject({ extendedRemotes: 'yes', clientAt: 500 });
+    expect(toFacts(silent).clientAt).toBeNull();
+    expect(readFacts({ ...told })?.clientAt).toBe(500);
   });
 
   it('sends the book an answer, never silence', () => {

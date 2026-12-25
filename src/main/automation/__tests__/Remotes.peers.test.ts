@@ -52,7 +52,11 @@ useRemotesHarness();
  */
 describe('talking to another one of these clients', () => {
   /** A registry entry saying what is known about somebody's client, held where `peer` reads. */
-  const knowing = (name: string, extended: 'unknown' | 'yes' | 'no'): void => {
+  const knowing = (
+    name: string,
+    extended: 'unknown' | 'yes' | 'no',
+    askedAt: number | null = Date.now()
+  ): void => {
     setRegistry({
       [name.toLowerCase()]: {
         name,
@@ -66,6 +70,7 @@ describe('talking to another one of these clients', () => {
         gangRank: null,
         client: extended === 'unknown' ? null : 'mudengine 0.6.5',
         extendedRemotes: extended,
+        clientAt: askedAt,
         equipment: null,
         equipmentAt: null,
         lastRoom: null,
@@ -212,6 +217,53 @@ describe('talking to another one of these clients', () => {
     peers.onBlock(joins('player', 'Rand'), who());
     drain();
     expect(sent).toEqual(['/Rand @health']);
+  });
+
+  // Brackle moved from MegaMUD to this client and was still taken for MegaMUD (Ray, 2026-12-25).
+  it('asks a joining member again once their answer is a day old, or has no time on it', () => {
+    const { versionAgainMs } = DEFAULT_INTERNAL.tuning.remotes;
+    for (const askedAt of [Date.now() - versionAgainMs, null]) {
+      sent.length = 0;
+      knowing('Rand', 'no', askedAt);
+      peers.onBlock(joins('player', 'Rand'), who());
+      drain();
+      expect(sent).toEqual(['/Rand @health', '/Rand @version']);
+      peers.onBlock(said('conversation-telepath', 'Rand', '{mudengine 0.20.0}'), who());
+      expect(clients.splice(0)).toEqual(['Rand:mudengine 0.20.0:yes']);
+    }
+  });
+
+  it('does not ask again just inside the day', () => {
+    knowing('Rand', 'no', Date.now() - DEFAULT_INTERNAL.tuning.remotes.versionAgainMs + 60_000);
+    peers.onBlock(joins('player', 'Rand'), who());
+    drain();
+    expect(sent).toEqual(['/Rand @health']);
+  });
+
+  // The positive control is `asks somebody joining the party for its numbers`: a newcomer's answer asks it.
+  it('asks the sheet of a member known to run this client once, not again behind the answer', () => {
+    knowing('Soul', 'yes', null);
+    const members = [partyMember('Soul', { health: 0.9 })];
+    const party = who({ party: { engaged: {}, threatened: {}, following: null, members } });
+    peers.onBlock(joins('player', 'Soul'), party);
+    drain();
+    peers.onBlock(said('conversation-telepath', 'Soul', '{mudengine 0.20.0}'), party);
+    drain();
+    expect(clients).toEqual(['Soul:mudengine 0.20.0:yes']);
+    expect(sent).toEqual(['/Soul @health', '/Soul @version', '/Soul @stats']);
+  });
+
+  it('keeps a known client when the question asked again goes unanswered, and says so', () => {
+    knowing('Soul', 'yes', null);
+    peers.onBlock(joins('player', 'Soul'), who());
+    drain();
+    expect(sent).toContain('/Soul @version');
+    vi.advanceTimersByTime(30_000);
+    peers.onCharacter(who());
+    expect(notices).toContain(
+      t('automation.remotes.heardNothing', { who: 'Soul', raw: 'version' })
+    );
+    expect(clients).toEqual([]);
   });
 
   it('reads where somebody asked said they are standing, by address', () => {

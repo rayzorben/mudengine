@@ -1792,7 +1792,7 @@ describe('an @ word this client has no entry for', () => {
     quirk: {
       ...{ name: 'Quirk', alignment: null, title: null, flags: null, gang: null, level: null },
       ...{ race: null, className: null, gangRank: null, client: null, extendedRemotes: 'unknown' },
-      ...{ equipment: null, equipmentAt: null, lastRoom: null, lastRoomName: null },
+      ...{ clientAt: null, equipment: null, equipmentAt: null, lastRoom: null, lastRoomName: null },
       ...{ lastRoomAt: null, lastSeen: 0, online: true, vitals: null, vitalsAt: null },
       ...{ inParty: false, commandsSent: 0, lastCommand: null, lastCommandAt: null }
     }

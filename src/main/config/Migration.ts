@@ -10220,6 +10220,8 @@ function theTuningBlockGainedKeys(
       addKey('records', key, DEFAULT_INTERNAL.tuning.records[key]);
     // Ways that differ by this few rooms are one card on the route panel (2026-12-16).
     addKey('view', 'routeSameWayRooms', DEFAULT_INTERNAL.tuning.view.routeSameWayRooms);
+    // How old a player's @version answer may be before a join asks again (2026-12-25).
+    addKey('remotes', 'versionAgainMs', DEFAULT_INTERNAL.tuning.remotes.versionAgainMs);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

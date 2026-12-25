@@ -385,6 +385,7 @@ export function noteRemoteClient(
   return observe(registry, from, at, {
     ...(facts.client === undefined ? {} : { client: facts.client }),
     extendedRemotes: facts.extendedRemotes,
+    clientAt: at,
     online: true
   });
 }

@@ -2167,6 +2167,12 @@ const TUNING_DEFAULTS = {
      */
     replyMs: 30_000,
     /**
+     * How old a player's `@version` answer may be before their next join asks
+     * again. A day (Ray, 2026-12-25: Brackle moved from MegaMUD to this client
+     * and was still taken for MegaMUD).
+     */
+    versionAgainMs: 86_400_000,
+    /**
      * How long a leader waits for a member's `@have` or `@stoppers` answer
      * before walking on without it. A member who has not granted the remote
      * never answers at all, and the leader stood in the shop for good

@@ -28,6 +28,7 @@ function seen(fields: Partial<PlayerRecord> = {}): PlayerRecord {
     gangRank: null,
     client: null,
     extendedRemotes: 'unknown',
+    clientAt: null,
     equipment: null,
     equipmentAt: null,
     lastRoom: null,

@@ -19,6 +19,7 @@ function record(over: Partial<PlayerRecord> & { name: string }): PlayerRecord {
     gangRank: null,
     client: null,
     extendedRemotes: 'unknown',
+    clientAt: null,
     equipment: null,
     equipmentAt: null,
     lastRoom: null,

@@ -1720,6 +1720,11 @@ tuning:
     # clients to capture. Revisit with a capture.
     replyMs: 30000
 
+    # How old a player's @version answer may be before they are asked again the
+    # next time they join the party, since a player can move to another client.
+    # A day.
+    versionAgainMs: 86400000
+
     # How long a leader waits for a member's @have or @stoppers answer before
     # walking on without it. A member who has not granted the remote never
     # answers at all.

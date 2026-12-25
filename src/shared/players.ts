@@ -195,6 +195,13 @@ export interface PlayerRecord {
    * between one telepath and the next.
    */
   extendedRemotes: 'unknown' | 'yes' | 'no';
+  /**
+   * When `@version` was last answered, or left unanswered by a player whose
+   * client nobody has named. Past `tuning.remotes.versionAgainMs` a join asks
+   * again, since a player can move to another client. Null on a record from
+   * before it was kept (2026-12-25), which counts as old.
+   */
+  clientAt: number | null;
   /** Times they have sent an `@` command, trusted or not. */
   commandsSent: number;
   /** The last `@` command they sent, for the card to show, or null. */
@@ -243,6 +250,7 @@ export type PlayerFacts = Pick<
   | 'vitalsAt'
   | 'client'
   | 'extendedRemotes'
+  | 'clientAt'
 >;
 
 /**
@@ -376,6 +384,7 @@ export function newPlayer(name: string, at: number): PlayerRecord {
     inParty: false,
     client: null,
     extendedRemotes: 'unknown',
+    clientAt: null,
     commandsSent: 0,
     lastCommand: null,
     lastCommandAt: null
@@ -476,6 +485,7 @@ function same(before: PlayerRecord | undefined, after: PlayerRecord): boolean {
     before.inParty === after.inParty &&
     before.client === after.client &&
     before.extendedRemotes === after.extendedRemotes &&
+    before.clientAt === after.clientAt &&
     before.commandsSent === after.commandsSent &&
     before.lastCommand === after.lastCommand &&
     sameVitals(before.vitals, after.vitals)
@@ -599,6 +609,7 @@ export function toFacts(record: PlayerFacts): PlayerFacts {
     // the server refused (MajorBBS), and kept for good it would stop `@version`
     // being asked in every later session. It settles the session alone.
     extendedRemotes: record.client === null ? 'unknown' : record.extendedRemotes,
+    clientAt: answeredAt(record),
     equipment: record.equipment,
     equipmentAt: record.equipmentAt,
     lastRoom: record.lastRoom,
@@ -652,11 +663,7 @@ export function mergeFacts<T extends PlayerFacts>(base: T, incoming: PlayerFacts
     race: pick(base.race, incoming.race),
     className: pick(base.className, incoming.className),
     gangRank: pick(base.gangRank, incoming.gangRank),
-    // Left out until 2026-12-05, so a `@version` answer never outlived its
-    // session and every join asked again (Yang and Rayzor on MajorBBS).
-    client: pick(base.client, incoming.client),
-    extendedRemotes:
-      pick(unsettled(base.extendedRemotes), unsettled(incoming.extendedRemotes)) ?? 'unknown',
+    ...clientOf(base, incoming, pick),
     equipment: kit ? incoming.equipment : base.equipment,
     equipmentAt: kit ? incoming.equipmentAt : base.equipmentAt,
     vitals: quoted ? incoming.vitals : base.vitals,
@@ -667,6 +674,35 @@ export function mergeFacts<T extends PlayerFacts>(base: T, incoming: PlayerFacts
     lastSeen: Math.max(base.lastSeen, incoming.lastSeen)
   };
   return sameFacts(base, after) && after.lastSeen === base.lastSeen ? base : after;
+}
+
+/** When a `@version` answer named their client; null for a silence, which only its session keeps. */
+function answeredAt(record: PlayerFacts): number | null {
+  return record.client === null ? null : record.clientAt;
+}
+
+/**
+ * The client two records name: the later `@version` answer whole. Between two
+ * from before the time was kept, `pick` chooses, and neither has a time.
+ */
+function clientOf(
+  base: PlayerFacts,
+  incoming: PlayerFacts,
+  pick: <V>(mine: V | null, theirs: V | null) => V | null
+): Pick<PlayerFacts, 'client' | 'extendedRemotes' | 'clientAt'> {
+  const mine = answeredAt(base);
+  const theirs = answeredAt(incoming);
+  if (mine !== null || theirs !== null) {
+    const { client, extendedRemotes, clientAt } = (theirs ?? 0) > (mine ?? 0) ? incoming : base;
+    return { client, extendedRemotes, clientAt };
+  }
+  const client = pick(base.client, incoming.client);
+  return {
+    client,
+    extendedRemotes:
+      pick(unsettled(base.extendedRemotes), unsettled(incoming.extendedRemotes)) ?? 'unknown',
+    clientAt: client === base.client ? base.clientAt : null
+  };
 }
 
 /** `unknown` is nobody having said, so it never overwrites an answer, as null never does. */
@@ -695,6 +731,7 @@ export function sameFacts(a: PlayerFacts, b: PlayerFacts): boolean {
     a.gangRank === b.gangRank &&
     a.client === b.client &&
     a.extendedRemotes === b.extendedRemotes &&
+    a.clientAt === b.clientAt &&
     sameEquipment(a.equipment, b.equipment) &&
     a.equipmentAt === b.equipmentAt &&
     sameVitals(a.vitals, b.vitals) &&
@@ -784,6 +821,7 @@ export function readFacts(value: unknown): PlayerFacts | null {
       record['extendedRemotes'] === 'yes' || record['extendedRemotes'] === 'no'
         ? record['extendedRemotes']
         : 'unknown',
+    clientAt: text(record['client']) === null ? null : stamp(record['clientAt']),
     equipment,
     equipmentAt: equipment === null ? null : equipmentAt,
     vitals,

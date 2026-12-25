@@ -1491,6 +1491,7 @@ describe('what the realm remembers about a player', () => {
       gangRank: null,
       client: null,
       extendedRemotes: 'unknown',
+      clientAt: null,
       equipment: [{ name: 'gilded robes', slot: 'Torso' }],
       equipmentAt: 1_700_000_000_500,
       lastRoom: null,
