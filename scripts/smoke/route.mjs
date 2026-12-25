@@ -622,6 +622,21 @@ import {
     !(await evaluate(`!!document.querySelector('.room-peek')`)),
     'and the close glyph puts it away'
   );
+  // The pointer leaves the step, as a real one has to before it reaches the
+  // close glyph: until it does the page holds it over that row.
+  await evaluate(`
+    (() => {
+      const name = document.querySelector('.route-steps li.step button.step-name');
+      name.dispatchEvent(
+        new PointerEvent('pointerout', {
+          bubbles: true,
+          cancelable: true,
+          relatedTarget: document.body
+        })
+      );
+      return true;
+    })()
+  `);
 
   /*
    * And the map under the head is the Map card's map, quick view included.
@@ -654,24 +669,38 @@ import {
     `);
     if (clicked === null) return null;
     await peekAnswered();
-    const read = await evaluate(`
-      (() => {
-        const panel = document.querySelector('.room-peek');
-        if (panel === null) return null;
-        const steps = [...document.querySelectorAll('.route-steps li.step button.step-name')]
-          .map((step) => step.innerText.trim().toLowerCase());
-        const heading = panel.querySelector('.peek-name')?.innerText ?? '';
-        return {
-          badge: panel.querySelector('.popover-head h2')?.innerText ?? '',
-          heading,
-          onPlan: steps.includes(heading.trim().toLowerCase()),
-          walk: panel.querySelector('.peek-actions button.primary')?.innerText ?? ''
-        };
-      })()
-    `);
+    /*
+     * Read once the panel is the clicked room's. A panel already answered
+     * for another room makes `peekAnswered` true at once, and this then read
+     * that room: the step pointed at above, in four gates of seven on
+     * 2026-12-25.
+     */
+    const named = copyWhole('cards.roomPeek.where', { room: clicked });
+    const read = await readUntil(
+      () =>
+        evaluate(`
+          (() => {
+            const panel = document.querySelector('.room-peek');
+            if (panel === null) return null;
+            const steps = [...document.querySelectorAll('.route-steps li.step button.step-name')]
+              .map((step) => step.innerText.trim().toLowerCase());
+            const heading = panel.querySelector('.peek-name')?.innerText ?? '';
+            return {
+              badge: panel.querySelector('.popover-head h2')?.innerText ?? '',
+              heading,
+              onPlan: steps.includes(heading.trim().toLowerCase()),
+              walk: panel.querySelector('.peek-actions button.primary')?.innerText ?? ''
+            };
+          })()
+        `),
+      (state) =>
+        state !== null &&
+        named.test(state.badge.trim()) &&
+        !copyWhole('cards.roomPeek.pendingName').test(state.heading.trim())
+    );
     await evaluate(`document.querySelector('.room-peek .card-close')?.click()`);
     await waitFor(async () => !(await evaluate(`!!document.querySelector('.room-peek')`)));
-    return read === null ? null : { ...read, clicked };
+    return read == null ? null : { ...read, clicked };
   };
   const planDestination = await peekOnPlan('destination');
   const planNeighbour = await peekOnPlan('neighbour');

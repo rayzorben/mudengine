@@ -492,7 +492,8 @@ import {
     await waitFor(async () => (await evaluate(geometry))?.edge === false);
     const held = await evaluate(geometry);
     await evaluate(`(window.mudengine.input('${SESSION}', 'gos onemore\\r'), true)`);
-    await waitFor(async () => (await evaluate(geometry))?.height > (held?.height ?? 0), 200);
+    // Five seconds at most: the hold this reads under is eight in this run's home.
+    await waitFor(async () => (await evaluate(geometry))?.height > (held?.height ?? 0), 100);
     const after = await evaluate(geometry);
     check(
       after?.height > (held?.height ?? 0) && after?.top === held?.top,
@@ -524,19 +525,11 @@ import {
      * And the hold expires on its own, `view.talkFollowResumeMs` after the
      * last scroll.
      *
-     * The shipped figure, waited out rather than shortened in the home's
-     * `internal.yaml` for the run: a delay small enough to be quick is a delay
-     * the probes above have to beat, and this check would then fail on a
-     * loaded machine rather than on the behaviour. That figure is forty-five
-     * seconds now (todo 10), so this is the slowest single check in the file
-     * and deliberately so — the failure it covers is a card that never follows
-     * again, which is invisible until somebody has been reading one for a
-     * minute. Waited for, not slept through.
-     *
-     * When this wait was shortened to 8s on 2026-12-15, the Map card's vortex
-     * check below failed on every run: the card was not showing the room the character had been
-     * put in, and these 45s were what let it catch up (todo
-     * 20261215-2330-01). Shorten this once that is fixed.
+     * The run's home sets the hold to eight seconds (`harness.mjs`); the
+     * shipped forty-five (todo 10), waited out here, was the slowest single
+     * check in the run. The reading above waits five seconds at most for its
+     * line, so it ends inside the hold. The failure this covers is a card
+     * that never follows again. Waited for, not slept through.
      */
     await wheelAt('.conversation-log', -240, 12);
     await waitFor(async () => (await evaluate(geometry))?.edge === false);
@@ -1541,6 +1534,26 @@ import {
         );
         if (portal?.name) {
           const vortex = '.map-card .map-away[data-kind="teleport"][data-room="3/613"]';
+          /*
+           * The Map card is held here, and says so (`.map-held`, Not
+           * Following): an earlier check's hand on the picture keeps it where
+           * it was for `view.mapFinderIdleMs`, a minute, whatever room the
+           * character is put in (user, 2026-12-06). My room is how a player
+           * ends that hold. The Talk card's forty-five second wait used to
+           * outlast it by accident (todo 20261215-2330-01; measured
+           * 2026-12-25: the card drew map 6 and no character until the
+           * minute was up).
+           */
+          check(
+            await evaluate(`
+              (() => {
+                const mine = document.querySelector('.map-card .card-action[data-action="locate"]');
+                mine?.click();
+                return mine !== null;
+              })()
+            `),
+            'the Map card held by an earlier hand offers the way back to the character’s room'
+          );
           const drawn = await readUntil(
             () =>
               evaluate(`

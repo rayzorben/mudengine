@@ -117,8 +117,11 @@ export const CONFIG = path.join(HOME, 'global', 'default.yaml');
  * `LinkWatch.test.ts` owns that behaviour; the fixture cannot honestly
  * exercise it. And the fallback poll an hour away, so a toolbar press and a
  * loop written by hand are seen through the store and the directory watch,
- * never the poll (todo 137). The shipped template otherwise, comments and all.
+ * never the poll (todo 137). And the Talk card's scroll hold at eight seconds:
+ * the shipped forty-five, waited out, was a quarter of the run (2026-12-25).
+ * The shipped template otherwise, comments and all.
  */
+const TALK_HOLD_MS = 8000;
 export const SNAP_DISTANCE = (() => {
   const internal = parseDocument(fs.readFileSync('resources/config/internal.yaml', 'utf8'));
   if (!internal.hasIn(['tuning', 'reconnect', 'silentForMs'])) {
@@ -126,6 +129,7 @@ export const SNAP_DISTANCE = (() => {
   }
   internal.setIn(['tuning', 'reconnect', 'silentForMs'], 0);
   internal.setIn(['tuning', 'files', 'pollIntervalMs'], 3_600_000);
+  internal.setIn(['tuning', 'view', 'talkFollowResumeMs'], TALK_HOLD_MS);
   fs.mkdirSync(HOME, { recursive: true });
   fs.writeFileSync(path.join(HOME, 'internal.yaml'), internal.toString(), 'utf8');
   // How near a dragged card must come to another's edge to snap to it, as the
