@@ -23,6 +23,8 @@ const INVITE: DecisionKind = 'party-autoinvite';
 
 export interface AutoInviteEvents {
   notice?: NoticeSink;
+  /** Whether they were taken out of the party for good (`RemovedMembers`). */
+  removed?: (who: string) => boolean;
 }
 
 export class AutoInvite {
@@ -59,6 +61,13 @@ export class AutoInvite {
       if (!owed && !grantFor(this.config.remotes, key).autoInvite) continue;
       // Joined, or the listing already prints them `[Invited]`.
       if (state.party.members.some((member) => member.name.toLowerCase() === key)) continue;
+      if (this.events.removed?.(name) === true) {
+        this.events.notice?.(
+          t('automation.remotes.autoInviteRemoved', { who: name }),
+          'party-removal-refused'
+        );
+        continue;
+      }
       this.invite(name, key, state, owed ? REJOIN : INVITE);
     }
   }

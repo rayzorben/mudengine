@@ -716,7 +716,7 @@ export function readWaitReason(argument: string | null): WaitReason | 'unstated'
   return WAIT_REASONS.find((reason) => WAIT_WORDS[reason].toLowerCase() === said) ?? 'other';
 }
 
-type SaidWaitReason = ReturnType<typeof readWaitReason>;
+export type SaidWaitReason = ReturnType<typeof readWaitReason>;
 
 /** A `@wait` about health or mana, a bare one included (mudengine before 0.8.6 waited only on those). */
 function waitIsForABar(reason: SaidWaitReason): boolean {

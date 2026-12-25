@@ -19,6 +19,7 @@ import type { KeyBindings } from '../../shared/keys';
 import type { Find } from '../../shared/finds';
 import type { Shelf } from '../../shared/shops';
 import type { Loop, LoopProgress } from '../../shared/loops';
+import type { PartyHold } from '../../shared/partyHold';
 import type { PartyUpdate } from '../../shared/partyUpdate';
 import type { RefusedLeg } from '../../shared/refusedLeg';
 import type { Discovery } from '../../shared/memory';
@@ -137,6 +138,8 @@ export interface SessionSink {
   gearTrip?(progress: GearTripProgress | null): void;
   /** How the sell run is going, on every change. See `SellRun`. */
   sellRun?(progress: SellRunProgress | null): void;
+  /** Whom the party is stopped for and why, on every change. See `PartyHoldReport`. */
+  partyHold?(hold: PartyHold): void;
   /**
    * A command the client committed to the wire, reassembled from keystrokes.
    * One place does this, so a capture and the tracker cannot disagree.

@@ -1,0 +1,584 @@
+/*
+ * The Party card (Ray's mockup B1, 2026-12-25): one line a member. Every row is
+ * a subgrid of `.party-roster`, so names and figures line up down the card, and
+ * the health and mana columns are as wide as their longest figure. The widths
+ * the layout turns at are in `em`, so a larger font turns at a wider card. See
+ * `mudengine-ui` › `parts/cards.md` › *The Party card*.
+ */
+.party-card .scroller {
+  container: party / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-gutter: stable;
+}
+
+/* The narrowest card: the bars take a second line under the name. */
+.party-roster {
+  align-content: start;
+  column-gap: 4px;
+  display: grid;
+  grid-template-columns: [rank] max-content [name] minmax(0, 1fr) [act] max-content [end];
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  row-gap: 2px;
+}
+
+.party-member {
+  align-items: center;
+  border-radius: var(--r-chip);
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  min-height: 22px;
+  padding: 1px 3px;
+  row-gap: 1px;
+}
+
+.party-member[data-hurt] {
+  background: color-mix(in srgb, var(--danger) var(--tone-weak), transparent);
+}
+
+.party-member[data-selected] {
+  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
+}
+
+.party-member[data-wait='resting'] {
+  background: color-mix(in srgb, var(--pending) var(--tone), transparent);
+}
+
+.party-member[data-wait='stuck'] {
+  background: color-mix(in srgb, var(--danger) var(--tone), transparent);
+}
+
+.party-member[data-removed] {
+  background: var(--ink-raised);
+}
+
+.party-rank {
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  border-radius: var(--r-chip);
+  color: var(--text-lo);
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  font-weight: 700;
+  grid-column: rank;
+  grid-row: 1;
+  line-height: 1.35;
+  min-width: 1.6em;
+  position: relative;
+  text-align: center;
+}
+
+.party-name {
+  align-items: center;
+  color: var(--text-hi);
+  display: flex;
+  font-weight: 600;
+  gap: 2px;
+  grid-column: name;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.party-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The leader's star, on the corner of their rank, where it takes no width from the row. */
+.party-rank[data-leader]::after {
+  color: var(--pending);
+  content: '★';
+  font-size: 10px;
+  line-height: 1;
+  position: absolute;
+  right: -4px;
+  top: -4px;
+}
+
+.party-name > .icon {
+  color: var(--text-lo);
+  flex: 0 0 auto;
+  height: 11px;
+  width: 11px;
+}
+
+/* A row waited on says why under its name, so the name takes the glyph's room. */
+.party-member[data-wait] .party-name > .icon {
+  display: none;
+}
+
+.party-member[data-removed] .party-name {
+  color: var(--text-lo);
+  text-decoration: line-through;
+}
+
+.party-class {
+  color: var(--text-lo);
+  display: none;
+  white-space: nowrap;
+}
+
+.party-meters,
+.party-unlisted {
+  grid-column: name / end;
+  grid-row: 2;
+}
+
+.party-unlisted {
+  font-size: var(--font-micro);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-meters {
+  column-gap: 5px;
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  min-width: 0;
+}
+
+/* The figure sits on its own bar, which is filled behind it. */
+.party-meter {
+  --party-fill: var(--ok);
+  background: color-mix(in srgb, var(--text-hi) 8%, transparent);
+  border-radius: var(--r-chip);
+  display: grid;
+  height: 18px;
+  min-width: 0;
+  overflow: hidden;
+  place-items: center;
+  position: relative;
+}
+
+.party-meter[data-level='caution'] {
+  --party-fill: var(--pending);
+}
+
+.party-meter[data-level='critical'] {
+  --party-fill: var(--danger);
+}
+
+.party-meter.mana {
+  --party-fill: var(--accent);
+}
+
+.party-meter.kai {
+  --party-fill: var(--marker);
+}
+
+.party-bar {
+  background: color-mix(in srgb, var(--party-fill) 34%, transparent);
+  inset: 0 auto 0 0;
+  position: absolute;
+  transition: width var(--dur-control) var(--ease-out);
+}
+
+/* Where a wait on this bar ends. */
+.party-until {
+  background: var(--text-hi);
+  bottom: 0;
+  margin-left: -1px;
+  position: absolute;
+  top: 0;
+  width: 2px;
+}
+
+.party-meter-value {
+  color: var(--text-hi);
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 3px;
+  position: relative;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What the row says in words. On a narrow card only a wait or a named monster is given a line. */
+.party-state {
+  align-items: center;
+  display: none;
+  gap: 4px;
+  grid-column: name / end;
+  grid-row: 3;
+  min-width: 0;
+}
+
+.party-member[data-says] .party-state {
+  display: flex;
+}
+
+.party-wait,
+.party-activity {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  font-size: var(--font-micro);
+  gap: 3px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.party-wait .icon,
+.party-activity .icon {
+  flex: 0 0 auto;
+  height: 12px;
+  width: 12px;
+}
+
+.party-wait {
+  color: color-mix(in srgb, var(--pending) 65%, var(--text-hi));
+  font-weight: 600;
+}
+
+.party-member[data-wait='stuck'] .party-wait {
+  color: color-mix(in srgb, var(--danger) 55%, var(--text-hi));
+}
+
+.party-why,
+.party-activity-word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.party-waited {
+  color: var(--text-lo);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-activity {
+  color: var(--text-lo);
+}
+
+.party-pill {
+  align-items: center;
+  border: var(--rule) solid;
+  border-radius: var(--r-pill);
+  display: inline-flex;
+  flex: 0 1 auto;
+  font-size: var(--font-micro);
+  gap: 4px;
+  line-height: 1.35;
+  min-width: 0;
+  padding: 0 7px;
+}
+
+/* A monster's name is a lookup button, and a button wraps by default. */
+.party-pill > :not(.icon) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-pill .icon {
+  flex: 0 0 auto;
+  height: 11px;
+  width: 11px;
+}
+
+.party-fighting {
+  background: color-mix(in srgb, var(--danger) var(--tone-weak), transparent);
+  border-color: color-mix(in srgb, var(--danger) var(--tone-strong), transparent);
+  color: color-mix(in srgb, var(--danger) 80%, var(--text-hi));
+}
+
+/* A member on the fight the card's heading names: the sword alone. */
+.party-fighting[data-mark] {
+  padding: 2px 5px;
+}
+
+.party-hit-by {
+  background: color-mix(in srgb, var(--pending) var(--tone-weak), transparent);
+  border-color: color-mix(in srgb, var(--pending) var(--tone-strong), transparent);
+  color: var(--pending);
+}
+
+/* The heading: the fight two or more members share, and whom the party waits on. */
+.party-card > header .badge {
+  min-width: 0;
+}
+
+.party-heading {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.party-heading > .party-waited {
+  font-size: var(--font-micro);
+}
+
+.party-heading > .chip {
+  flex: 0 0 auto;
+}
+
+/* Solid on Ray's pick of mockup B1 (2026-12-25): a stopped party is what the card is looked at for. */
+.party-waiting {
+  background: var(--pending);
+  color: var(--on-accent);
+  white-space: nowrap;
+}
+
+.party-act {
+  display: flex;
+  grid-column: act;
+  grid-row: 1;
+  justify-content: flex-end;
+  position: relative;
+}
+
+.party-remove {
+  align-items: center;
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  border: var(--rule) solid var(--ink-edge);
+  border-radius: var(--r-chip);
+  box-shadow: none;
+  color: var(--text-lo);
+  display: inline-flex;
+  height: 18px;
+  justify-content: center;
+  min-height: 0;
+  padding: 0;
+  width: 20px;
+}
+
+.party-remove .icon {
+  height: 14px;
+  width: 14px;
+}
+
+.party-member[data-wait] .party-remove {
+  background: color-mix(in srgb, var(--danger) var(--tone-strong), transparent);
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  color: var(--text-hi);
+}
+
+.party-member .party-remove:hover,
+.party-member .party-remove:focus-visible {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-accent);
+}
+
+/* Follow shows on the row under the pointer or holding focus, over the end of
+   the row's words, so it takes no width of its own beside the remove button. */
+.party-follow {
+  align-items: center;
+  background: var(--ink-raised);
+  display: inline-flex;
+  height: 18px;
+  min-height: 0;
+  opacity: 0;
+  padding: 1px 4px;
+  pointer-events: none;
+  transition: opacity var(--dur-control) var(--ease-out);
+}
+
+.party-follow:not(:only-child) {
+  margin-right: 4px;
+  position: absolute;
+  right: 100%;
+}
+
+.party-member:hover .party-follow,
+.party-member:focus-within .party-follow {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.party-follow .icon {
+  height: 14px;
+  width: 14px;
+}
+
+.party-gone {
+  align-items: center;
+  color: var(--text-lo);
+  display: flex;
+  font-size: var(--font-micro);
+  gap: 5px;
+  grid-column: name / end;
+  grid-row: 2;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.party-gone .icon {
+  color: var(--ok);
+  flex: 0 0 auto;
+  height: 13px;
+  width: 13px;
+}
+
+.party-gone > :not(.icon, .party-undo) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.party-gone-more {
+  display: none;
+}
+
+.party-undo {
+  border-radius: var(--r-chip);
+  flex: 0 0 auto;
+  font-size: var(--font-micro);
+  height: 18px;
+  margin-left: auto;
+  min-height: 0;
+  padding: 0 6px;
+}
+
+/* The footer sits at the scroller's foot while there is room. */
+.party-best {
+  border-top: var(--rule) solid var(--ink-line);
+  color: var(--text-lo);
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  font-size: var(--font-micro);
+  gap: 2px 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.party-hand {
+  align-items: center;
+  display: inline-flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.party-hand .icon {
+  color: var(--text-lo-quiet);
+  height: 13px;
+  width: 13px;
+}
+
+.party-hand em {
+  color: var(--text-lo-quiet);
+  font-style: normal;
+}
+
+.party-hand b {
+  color: var(--text-hi);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.party-hand[data-known='false'] {
+  opacity: 0.6;
+}
+
+/* One line a member; the words, where there are any, under it. */
+@container party (width >= 20em) {
+  .party-roster {
+    grid-template-columns:
+      [rank] max-content [name] minmax(0, 1fr) [hp] max-content [mana] max-content
+      [act] max-content [end];
+  }
+
+  .party-meters {
+    display: contents;
+  }
+
+  .party-meter,
+  .party-unlisted {
+    grid-row: 1;
+  }
+
+  .party-meter.hp {
+    grid-column: hp;
+  }
+
+  .party-meter.mana {
+    grid-column: mana;
+  }
+
+  .party-unlisted {
+    grid-column: hp / act;
+  }
+
+  .party-state {
+    grid-row: 2;
+  }
+
+  .party-gone {
+    grid-column: hp / end;
+    grid-row: 1;
+  }
+}
+
+/*
+ * The words at the end of the line. 26em is Ray's own card (410px, 2026-12-25),
+ * where "mana to 90%" just fits beside `1,149/1,185`; how long each wait has
+ * run is on the reason's hover until there is room for it.
+ */
+@container party (width >= 26em) {
+  .party-roster {
+    grid-template-columns:
+      [rank] max-content [name] fit-content(28%) [hp] max-content [mana] max-content
+      [state] minmax(0, 1fr) [act] max-content [end];
+  }
+
+  .party-unlisted {
+    grid-column: hp / state;
+  }
+
+  .party-state,
+  .party-member[data-says] .party-state {
+    display: flex;
+    grid-column: state;
+    grid-row: 1;
+  }
+
+  .party-name > .icon,
+  .party-wait > .party-waited {
+    display: none;
+  }
+
+  .party-gone-more {
+    display: inline;
+  }
+}
+
+@container party (width >= 30em) {
+  .party-wait > .party-waited {
+    display: inline;
+  }
+}
+
+/* And the class, on a card wide enough to spare it. */
+@container party (width >= 44em) {
+  .party-roster {
+    grid-template-columns:
+      [rank] max-content [name] fit-content(28%) [class] max-content [hp] minmax(max-content, 14em)
+      [mana] minmax(max-content, 9em) [state] minmax(0, 1fr) [act] max-content [end];
+  }
+
+  .party-class {
+    display: block;
+    grid-column: class;
+    grid-row: 1;
+  }
+}

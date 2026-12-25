@@ -352,6 +352,30 @@ export class ComeBack {
     this.port.notice(t('session.comeBack.stopped', { who: walk.who, reason: said }), COMEBACK);
   }
 
+  /**
+   * The player took `who` out of the party: a walk back for them ends, and what
+   * it stopped goes on, here or with the party's wait. The steps it had walked,
+   * or null where it was not walking back for them.
+   */
+  forgo(who: string): number | null {
+    const walk = this.walk;
+    if (walk === null || walk.who.toLowerCase() !== who.toLowerCase()) return null;
+    const said = t('session.comeBack.stopped', {
+      who: walk.who,
+      reason: t('session.partyRemoval.stopReason')
+    });
+    if (walk.leg === null) this.port.notice(said, COMEBACK);
+    else {
+      // The whole leg, at most: what goes on must not ask about a distance the walk back made.
+      walk.walked += walk.leg.steps;
+      // The walker says why it stopped, which is this sentence.
+      walk.leg = null;
+      this.port.stopWalk(said);
+    }
+    this.finish(walk);
+    return walk.walked;
+  }
+
   private next(): void {
     const walk = this.walk;
     if (walk === null) return;

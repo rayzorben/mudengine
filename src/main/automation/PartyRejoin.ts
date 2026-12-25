@@ -30,6 +30,8 @@ export interface PartyRejoinEvents {
   notice?: NoticeSink;
   /** Ask for the party list: a member a hangup or a quit took out has joined again, unconfirmed. */
   listParty?: () => void;
+  /** Whether they were taken out of the party for good (`RemovedMembers`): owed nothing while the server still lists them. */
+  removed?: (who: string) => boolean;
 }
 
 /** Somebody who stopped following, until their hangup or quit is read or `leaderDroppedMs` passes. */
@@ -43,6 +45,8 @@ interface Leaving {
 export class PartyRejoin implements PartyCarrier {
   /** Leading: each member, by lower-cased name, in the order they joined. */
   private readonly members = new Map<string, CarriedMember>();
+  /** The members whose last way out was a hangup read here, by lower-cased name. */
+  private readonly hangups = new Set<string>();
   /** Following: the leader. Never set while `members` holds anybody. */
   private leader: CarriedMember | null = null;
   /** Members, or the leader, just told to have stopped following, by lower-cased name. */
@@ -83,6 +87,7 @@ export class PartyRejoin implements PartyCarrier {
    */
   carry(party: CarriedParty | null, underway: boolean): void {
     this.members.clear();
+    this.hangups.clear();
     this.leader = null;
     this.leaving.clear();
     this.panicked = null;
@@ -141,6 +146,7 @@ export class PartyRejoin implements PartyCarrier {
     if (this.leader !== null || minutes <= 0 || (known !== undefined && this.owed(known))) return;
     const name = known?.name ?? who;
     this.members.set(key(who), { name, droppedAt: this.now(), quit: false });
+    this.hangups.delete(key(who));
     this.events.notice?.(t('automation.party.memberBehind', { member: name, minutes }), REJOIN);
     this.write();
   }
@@ -198,8 +204,22 @@ export class PartyRejoin implements PartyCarrier {
    */
   release(names: readonly string[]): void {
     let moved = false;
-    for (const name of names) moved = this.members.delete(key(name)) || moved;
+    for (const name of names) {
+      moved = this.members.delete(key(name)) || moved;
+      this.leaving.delete(key(name));
+    }
     if (moved) this.write();
+  }
+
+  /** The player took back forgetting `who`, who was away: owed an invite and waited for again. */
+  oweAgain(who: string): void {
+    this.members.set(key(who), { name: who, droppedAt: this.now(), quit: false });
+    this.write();
+  }
+
+  /** Whether an away member's own hangup was read here, rather than a step that left them behind. */
+  hungUp(who: string): boolean {
+    return this.hangups.has(key(who));
   }
 
   /** Whether `leader` is the leader a hangup or a quit took this character away from. */
@@ -236,7 +256,9 @@ export class PartyRejoin implements PartyCarrier {
       // This character's own teleport landed first, and the party list is what says the leader is gone.
       if (this.leader !== null && this.inIt(this.leader))
         moved = this.leaderTeleported(this.leader.name) || moved;
-      const joined = joinedMembers(state);
+      const joined = joinedMembers(state).filter(
+        ({ name }) => this.events.removed?.(name) !== true
+      );
       // The party list is the authority: somebody in the party it no longer
       // prints left by a line this client did not read. One the link dropped
       // is stamped by then (`lost`) and stays owed.
@@ -307,6 +329,7 @@ export class PartyRejoin implements PartyCarrier {
     }
     if (member !== undefined && this.inIt(member)) {
       this.members.set(key(who), { name: member.name, droppedAt: now, quit: how === 'quit' });
+      if (how === 'hangup') this.hangups.add(key(who));
       // The party list says who is left in it (the user, 2026-10-29).
       this.askList();
       if (minutes > 0) this.events.notice?.(memberGone(how, member.name, minutes), REJOIN);

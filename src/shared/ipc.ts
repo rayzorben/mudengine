@@ -27,6 +27,7 @@ import type { Find } from './finds';
 import type { Shelf } from './shops';
 import type { CharacterIdentity, ResetSignal } from './reset';
 import type { CharacterState } from './character';
+import type { PartyHold } from './partyHold';
 import type { PlayerRegistry } from './players';
 import type { PortraitChange, PortraitView } from './portrait';
 import type { ShareView } from './peers';
@@ -377,6 +378,8 @@ export interface AttachSnapshot {
   gearTrip: GearTripProgress | null;
   /** The sell run under way, or the last one as it ended; null before any. See `SellRun`. */
   sellRun: SellRunProgress | null;
+  /** Whom the party is stopped for and why. See `PartyHoldReport`. */
+  partyHold: PartyHold;
   /** The newest boss warning this launch, or null before any. See `BossWatch`. */
   bossDue: BossWarning | null;
   /**
@@ -930,6 +933,10 @@ export const Invoke = {
   readCardLayout: 'cards:read-layout',
   /** Stop waiting for the party behind a portal and walk on (todo 849). */
   walkOnWithoutParty: 'move:without-party',
+  /** Take a member out of the party this character leads and forget them. See `PartyRemoval`. */
+  removeFromParty: 'party:remove',
+  /** Take that back while it can be (`PartyHold.removed`). */
+  undoPartyRemoval: 'party:undo-remove',
   /** The player's answer to a party member without an item an exit asks of everyone (`PartyShort`). */
   answerPartyShort: 'move:party-short',
   /**
@@ -1530,6 +1537,8 @@ export const Push = {
   gearTrip: 'world:gear-trip-progress',
   /** How the sell run is going, on every change. See `SellRunProgress`. */
   sellRun: 'world:sell-run-progress',
+  /** Whom the party is stopped for and why, on every change. See `PartyHold`. */
+  partyHold: 'session:party-hold',
   /** A boss this character killed, nearly back. See `BossWatch`. */
   bossDue: 'world:boss-due',
   /** How far `huntSearchAll` has got, as each lair's quick search finishes. See `HuntSearchProgress`. */
@@ -1758,6 +1767,10 @@ export interface IpcApi {
   readCardLayout(file: string): Promise<TextFileRead>;
   /** Stop waiting for the party behind a portal and walk on; nothing while not waiting. */
   walkOnWithoutParty(session: SessionId): Promise<void>;
+  /** Take `who` out of the party and forget them; the refusal, or null once done. */
+  removeFromParty(session: SessionId, who: string): Promise<string | null>;
+  /** Take the last removal of `who` back; the refusal, or null once done. */
+  undoPartyRemoval(session: SessionId, who: string): Promise<string | null>;
   /**
    * The player's answer to a party member without an item an exit on the way
    * asks of everyone: get each of them one, or walk another way
@@ -2313,6 +2326,7 @@ export interface IpcApi {
   onQuestRun(handler: (message: Addressed<QuestRunProgress>) => void): () => void;
   onGearTrip(handler: (message: Addressed<GearTripProgress | null>) => void): () => void;
   onSellRun(handler: (message: Addressed<SellRunProgress | null>) => void): () => void;
+  onPartyHold(handler: (message: Addressed<PartyHold>) => void): () => void;
   onBossDue(handler: (message: Addressed<BossWarning>) => void): () => void;
   onHuntSearch(handler: (message: Addressed<HuntSearchProgress>) => void): () => void;
   onConfig(handler: (snapshot: ConfigSnapshot) => void): () => void;
@@ -2361,6 +2375,7 @@ export const PUSH_METHODS = [
   'onQuestRun',
   'onGearTrip',
   'onSellRun',
+  'onPartyHold',
   'onBossDue',
   'onHuntSearch',
   'onConfig',

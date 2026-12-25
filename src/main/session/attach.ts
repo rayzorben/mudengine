@@ -18,6 +18,7 @@ import { EMPTY_CHARACTER } from '../../shared/character';
 import { NO_PLAYERS } from '../../shared/players';
 import { IDLE_WALK } from '../../shared/walk';
 import { NO_LOOP } from '../../shared/loops';
+import { NO_PARTY_HOLD } from '../../shared/partyHold';
 import { EMPTY_AUTOMATION } from '../../shared/automation';
 import { EMPTY_ROOM_VERDICT } from '../../shared/verdict';
 import { IDLE_QUEST_RUN } from '../../shared/quests';
@@ -43,6 +44,7 @@ export interface AttachView {
   readonly questProgress: AttachSnapshot['questSaid'];
   readonly questDesk: { readonly progress: AttachSnapshot['questRun'] };
   readonly gearDesk: { readonly progress: AttachSnapshot['gearTrip'] };
+  readonly moves: { readonly partyHold: { readonly current: AttachSnapshot['partyHold'] } };
   readonly hostTrips: { readonly sale: { readonly progress: AttachSnapshot['sellRun'] } };
 }
 
@@ -118,6 +120,7 @@ export async function attachSnapshot(
     questRun: manager?.questDesk.progress ?? IDLE_QUEST_RUN,
     gearTrip: manager?.gearDesk.progress ?? null,
     sellRun: manager?.hostTrips.sale.progress ?? null,
+    partyHold: manager?.moves.partyHold.current ?? NO_PARTY_HOLD,
     bossDue: slot ? sources.bossDue(session) : null,
     talk: slot ? sources.talk(session) : NO_TALK_PAGE
   };

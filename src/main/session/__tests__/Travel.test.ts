@@ -166,6 +166,11 @@ function travel(
         kinds.push(intent.decision);
         return true;
       },
+      offer: (intent) => {
+        sent.push(intent.command);
+        kinds.push(intent.decision);
+        return 'queued';
+      },
       cancel: vi.fn(() => 0)
     },
     walker: {
@@ -215,6 +220,10 @@ function travel(
     },
     remotes: {
       leftBehind: vi.fn(),
+      outForGood: vi.fn(),
+      takeBack: vi.fn(),
+      removed: () => false,
+      hungUp: () => false,
       partyOf: vi.fn<TravelParts['remotes']['partyOf']>(() => true),
       letGo: vi.fn(),
       whereUnsettled: () => false,
@@ -290,6 +299,7 @@ function travel(
     findRoom: overrides.findRoom ?? (() => 'spent'),
     fled: overrides.fled ?? (() => []),
     keepFled: overrides.keepFled ?? (() => {}),
+    sink: {},
     driven: overrides.driven ?? (() => false),
     switches,
     switchAutomation: (name, on) => {

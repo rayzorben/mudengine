@@ -757,6 +757,10 @@ export class SessionHost {
         gearTrip: (progress) =>
           this.options.toAll(Push.gearTrip, { session: id, payload: progress }),
         sellRun: (progress) => this.options.toAll(Push.sellRun, { session: id, payload: progress }),
+        partyHold: (hold) => {
+          debug.partyHold(hold);
+          this.options.toAll(Push.partyHold, { session: id, payload: hold });
+        },
         queueRefused: (intent, refusal) =>
           // A login answer is refused like any command, and its text is the password.
           debug.refusal(shownCommand(intent), refusal, intent.priority),

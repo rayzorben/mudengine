@@ -10222,6 +10222,8 @@ function theTuningBlockGainedKeys(
     addKey('view', 'routeSameWayRooms', DEFAULT_INTERNAL.tuning.view.routeSameWayRooms);
     // How old a player's @version answer may be before a join asks again (2026-12-25).
     addKey('remotes', 'versionAgainMs', DEFAULT_INTERNAL.tuning.remotes.versionAgainMs);
+    // How long a member removed on the Party card can be taken back (2026-12-25).
+    addKey('remotes', 'undoRemovalMs', DEFAULT_INTERNAL.tuning.remotes.undoRemovalMs);
 
     /** A key this build no longer reads, taken out rather than left to mean nothing. */
     const dropKey = (group: string, key: string): void => {

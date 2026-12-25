@@ -1414,7 +1414,7 @@ export class SessionManager {
         askHangUp: (state) => this.safety.considerHangingUp(state),
         stepToBePlaced: () => this.placing.step(),
         findRoom: findingRoom(() => ({ placing: this.placing, teleport: this.fleeGoto, notice })),
-        ...{ switchAutomation: switchNow, switches: this.switches },
+        ...{ switchAutomation: switchNow, switches: this.switches, sink },
         ...reports
       }
     );

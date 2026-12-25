@@ -45,6 +45,7 @@ import VitalsCard from './VitalsCard';
 import type { CardContext } from '../hooks/useCardContext';
 import { hidesWhenEmpty, NO_CARD_SETTINGS, type CardId } from '../lib/cards';
 import { huntStamp } from '../lib/huntPanels';
+import { partyShown } from '../lib/partyRows';
 import { ledMembers, ownGang, packRows } from '@shared/character';
 import { movementOf } from '@shared/movement';
 import { roomAddress } from '@shared/world';
@@ -308,15 +309,17 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
       // Only while there is one, by default: a card that always says
       // "travelling alone" is chrome, and it sits above the rest of the rail.
       // Somebody who would rather it held its place says so on its gear.
-      if (emptyCardHidden(chrome, id, character.party.members.length > 0)) return null;
+      if (emptyCardHidden(chrome, id, partyShown(character, view.partyHold))) return null;
       return (
         <PartyCard
           {...chrome}
           ask={ctx.ask}
           character={character}
+          hold={view.partyHold}
           inspect={ctx.inspect}
           players={view.players}
           onSelect={ctx.selectPlayer}
+          removal={ctx.partyRemoval}
           subject={ctx.subject}
           thresholds={ctx.thresholds}
         />

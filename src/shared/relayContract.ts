@@ -15,6 +15,7 @@ import { EMPTY_CHARACTER } from './character';
 import { Invoke, Push } from './ipc';
 import { NO_LOOP } from './loops';
 import { NO_LOOPS_THROUGH } from './movement';
+import { NO_PARTY_HOLD } from './partyHold';
 import { byWire } from './peerRelay';
 import type { PeerSheet } from './peers';
 import { NO_TALLY } from './tally';
@@ -75,7 +76,7 @@ const loop = filledAs(NO_LOOP);
 const automation = filledAs(EMPTY_AUTOMATION);
 
 /** The snapshot's own fields a fresh session starts with, where a sharer's build may predate them. */
-const SNAPSHOT_EMPTY = { bossDue: null };
+const SNAPSHOT_EMPTY = { bossDue: null, partyHold: NO_PARTY_HOLD };
 
 const snapshot: Fill = (sent, filled) =>
   isRecord(sent)
@@ -135,6 +136,8 @@ const ANSWER_FILLS: { readonly [K in keyof typeof Invoke]: Fill } = {
   chooseCardLayoutFile: asSent,
   readCardLayout: asSent,
   walkOnWithoutParty: asSent,
+  removeFromParty: asSent,
+  undoPartyRemoval: asSent,
   answerPartyShort: asSent,
   stepBack: asSent,
   listLoops: asSent,
@@ -307,6 +310,7 @@ const PUSH_FILLS: { readonly [K in keyof typeof Push]: Fill } = {
   questRun: asSent,
   gearTrip: asSent,
   sellRun: asSent,
+  partyHold: filledAs(NO_PARTY_HOLD),
   bossDue: asSent,
   huntSearch: asSent
 };

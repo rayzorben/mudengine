@@ -172,6 +172,41 @@ describe('leading, after this character reconnects', () => {
     expect(remotes.partyOf('Soul', state(754, []))).toBe(false);
   });
 
+  /* Ray, 2026-12-25: removed on the Party card, or their own `@forget`; the server answers a moment later. */
+  it('owes nothing to a member removed, though still listed and hanging up before the answer', () => {
+    const together = state(754, ['Soul'], { members: ['Soul'] });
+    const hangsUp = (): void => {
+      remotes.onBlock(block('party-left', { player: 'Soul' }), state(754, []));
+      remotes.onBlock(block('player-disconnects', { player: 'Soul' }), state(754, []));
+    };
+    remotes.onCharacter(together);
+    remotes.outForGood('Soul');
+    remotes.onCharacter(together);
+    hangsUp();
+    expect(remotes.away).toEqual([]);
+    // They walk back in, marked Invite When Seen or not: nobody invites them.
+    remotes.onCharacter(state(754, []));
+    remotes.onCharacter(state(754, ['Soul']));
+    drain();
+    expect(sent).not.toContain('invite Soul');
+    // Joined again, they are a member like any other: the same hangup owes them.
+    remotes.onBlock(block('party-joined', { player: 'Soul' }), together);
+    remotes.onCharacter(together);
+    hangsUp();
+    expect(remotes.away).toEqual(['Soul']);
+    expect(remotes.hungUp('Soul')).toBe(true);
+  });
+
+  it('counts a member kept after all as left behind by a leave line, as before', () => {
+    remotes = new Remotes({ ...config, remotes: { ...config.remotes, enabled: true } }, queue, {
+      notice: (m) => notices.push(m)
+    });
+    remotes.outForGood('Zimmer');
+    remotes.takeBack('Zimmer', false);
+    remotes.onBlock(block('party-left', { player: 'Zimmer' }), state(754, []));
+    expect(remotes.partyOf('Zimmer', state(754, []))).toBe(true);
+  });
+
   it('owes nobody the player let go of', () => {
     remotes.party.carry(
       { kind: 'leading', members: [{ name: 'Soul', droppedAt: null, quit: false }] },

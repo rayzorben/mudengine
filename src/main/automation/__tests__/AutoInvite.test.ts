@@ -126,6 +126,24 @@ describe('inviting a player marked Invite When Seen', () => {
     expect(sent).toEqual(['invite Soul']);
   });
 
+  it('leaves out somebody marked whom the player removed from the party', () => {
+    const removed = new Set(['Soul']);
+    const it = new AutoInvite(config(['soul']), queue, NOTHING_OWED, {
+      notice: (line) => said.push(line),
+      removed: (who) => removed.has(who)
+    });
+    it.onCharacter(state(1, [occupant('Soul')]));
+    drain();
+    expect(sent).toEqual([]);
+    expect(said).toEqual([t('automation.remotes.autoInviteRemoved', { who: 'Soul' })]);
+    // Positive control: taken back, the same arrival is invited.
+    removed.clear();
+    it.onCharacter(state(2, []));
+    it.onCharacter(state(3, [occupant('Soul')]));
+    drain();
+    expect(sent).toEqual(['invite Soul']);
+  });
+
   it('invites a member a hangup took out of the party, marked or not', () => {
     const owed = new Set(['brakkle']);
     const it = new AutoInvite(

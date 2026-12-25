@@ -64,7 +64,11 @@ import { splitSpells } from '../../shared/spell-messages';
 import { splitStop, type Loop, type LoopProgress, type ResumedBy } from '../../shared/loops';
 import { AutoRestBack } from './AutoRestBack';
 import { switchedOn } from './switchedOn';
+import { PartyHoldReport } from './PartyHoldReport';
+import { PartyRemoval } from './PartyRemoval';
 import { PartyWait } from './PartyWait';
+import type { SessionSink } from './SessionSink';
+import type { SaidWaitReason } from '../../shared/remotes';
 import { COMEBACK, ComeBack } from './ComeBack';
 import { CombatWhileHeld } from './CombatWhileHeld';
 import { backLeg, settleBack } from './trailBack';
@@ -249,7 +253,7 @@ export interface TravelParts {
     RoomHazards,
     'stoppersAlong' | 'counterFor' | 'roomHurts' | 'hurtsHere'
   >;
-  readonly queue: Pick<CommandQueue, 'enqueue' | 'cancel'>;
+  readonly queue: Pick<CommandQueue, 'enqueue' | 'offer' | 'cancel'>;
   readonly walker: Pick<
     Walker,
     | 'start'
@@ -291,6 +295,10 @@ export interface TravelParts {
     | 'ask'
     | 'away'
     | 'leftBehind'
+    | 'outForGood'
+    | 'takeBack'
+    | 'removed'
+    | 'hungUp'
     | 'partyOf'
     | 'letGo'
     | 'regrouping'
@@ -358,6 +366,8 @@ export interface TravelSession {
   switchAutomation(name: ConfigSwitch, on: boolean): boolean;
   /** The switches the session holds: auto-combat, which a run turns off and an arrival back on. */
   switches: HeldSwitchPort;
+  /** The window's push of the party's stop. */
+  sink: Pick<SessionSink, 'partyHold'>;
 }
 
 /** Why the client moves a character nowhere on its own: a leader decides, or nothing takes it anywhere. */
@@ -370,10 +380,15 @@ function reasonFor(held: InPlace): string {
     : t('session.safety.escapeStayingReason');
 }
 
-/** The window's presses that are `Travel`'s alone, as the session hands them out. */
+/** The window's presses that are `Travel`'s alone, as the session hands them out, and the party's stop. */
 export type WindowMoves = Pick<
   Travel,
-  'collectThenWalk' | 'acquireItem' | 'walkOnWithoutParty' | 'answerPartyShort'
+  | 'collectThenWalk'
+  | 'acquireItem'
+  | 'walkOnWithoutParty'
+  | 'answerPartyShort'
+  | 'partyRemoval'
+  | 'partyHold'
 >;
 
 export class Travel implements SessionModule {
@@ -604,6 +619,10 @@ export class Travel implements SessionModule {
   private clearing: readonly string[] = [];
   /** Who the party waits for, and the one clock on it (todo 831). See `PartyWait`. */
   private readonly partyWait: PartyWait;
+  /** That stop as the Party card draws it. See `PartyHoldReport`. */
+  readonly partyHold: PartyHoldReport;
+  /** The Party card's remove button and its undo. See `PartyRemoval`. */
+  readonly partyRemoval: PartyRemoval;
   /** The party list on a clock while the party is stopped for a member's bar. See `ParWhileWaiting`. */
   private readonly parWhileWaiting: ParWhileWaiting;
   /** A member's `@comeback` walked back for. See `ComeBack`. */
@@ -665,10 +684,11 @@ export class Travel implements SessionModule {
         this.session.askHangUp(this.tracker.current);
       }
     });
+    this.partyHold = new PartyHoldReport((hold) => session.sink.partyHold?.(hold));
     this.partyWait = new PartyWait({
       pauseMoving: (why) => this.pauseMoving(why, 'party-wait'),
       stopped: () => this.movementStopped(),
-      resume: (who) => this.resumeMoving(who, null),
+      resume: (who, walked = null) => this.resumeMoving(who, walked),
       release: (why) => this.loops.release(why),
       notice: (message, decision) => this.session.notice(message, decision),
       waitMinutes: () => this.automationConfig.party.waitMinutes,
@@ -678,7 +698,10 @@ export class Travel implements SessionModule {
         this.session.notice(t('session.comeBack.leftBehind', { who }), COMEBACK);
         this.remotes.leftBehind(who, this.tracker.current, true);
         this.comeBack.asked(who, this.tracker.current);
-      }
+      },
+      report: (facts) => this.partyHold.update(facts),
+      removed: (who) => this.remotes.removed(who),
+      hungUp: (who) => this.remotes.hungUp(who)
     });
     this.parWhileWaiting = new ParWhileWaiting(
       this.queue,
@@ -744,8 +767,18 @@ export class Travel implements SessionModule {
     });
     this.aimedHold = new AimedHold({
       holds: (spell) => holdsMovement(this.world?.spellById(spell)),
-      pace: (who, waiting, said) => this.partyWait.pace(who, !waiting, 'asked', said),
+      pace: (who, waiting, said) => this.partyWait.pace(who, !waiting, 'asked', said, 'held'),
       waiting: (who) => this.partyWait.waitsFor(who, 'asked')
+    });
+    this.partyRemoval = new PartyRemoval({
+      state: () => this.tracker.current,
+      queue: this.queue,
+      remotes: this.remotes,
+      wait: this.partyWait,
+      comeBack: this.comeBack,
+      aimedHold: this.aimedHold,
+      report: this.partyHold,
+      notice: (message, decision) => this.session.notice(message, decision)
     });
     this.autoRest = new AutoRestBack(session);
     this.keyBuying = new KeyBuying({
@@ -1455,11 +1488,11 @@ export class Travel implements SessionModule {
    * saying it can again, which resumes it. Stopping keeps the loop and its
    * place, so the resume plans afresh from wherever the character now
    * stands; the leg being walked is ended here too, because the runner
-   * never touches the walker.
+   * never touches the walker. `said` is what their wait named.
    */
-  pace(who: string, ready: boolean, left: boolean): void {
+  pace(who: string, ready: boolean, left: boolean, said: SaidWaitReason | null = null): void {
     this.aimedHold.said(who);
-    this.partyWait.pace(who, ready, 'asked');
+    this.partyWait.pace(who, ready, 'asked', undefined, said);
     if (!ready && left) this.partyWait.leftParty(who);
   }
 
@@ -1526,6 +1559,7 @@ export class Travel implements SessionModule {
     this.aimedHold.forget();
     this.comeBack.cancel(null);
     this.returnToMember.forget();
+    this.partyRemoval.forget();
     this.retry.dispose();
   }
 
@@ -1716,6 +1750,7 @@ export class Travel implements SessionModule {
     this.heldTrip = false;
     this.aimedHold.forget();
     this.comeBack.cancel(null);
+    this.partyRemoval.forget();
   }
 
   /**
@@ -4112,7 +4147,7 @@ export function partyRemotes(
 ): Required<Pick<RemoteEvents, 'pace' | 'walkBackFor' | 'comeBack' | 'described'>> {
   return {
     described: (from, name, exits) => travel().roomDescribed(from, name, exits),
-    pace: (who, ready, left) => travel().pace(who, ready, left),
+    pace: (who, ready, left, said) => travel().pace(who, ready, left, said),
     walkBackFor: (who) => travel().walkBackFor(who),
     comeBack: (from, map, room, coming) => travel().walkBackTo(from, roomId(map, room), coming)
   };

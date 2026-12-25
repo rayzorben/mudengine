@@ -2223,6 +2223,8 @@ const TUNING_DEFAULTS = {
      * hiding, is invited once. Chosen, not measured: no realm limits invites.
      */
     inviteSeenAgainMs: 60_000,
+    /** How long a member removed on the Party card can be taken back there (Ray's mockup B1, 2026-12-25). */
+    undoRemovalMs: 6_000,
     /**
      * How long after asking a member the party is owed back `@where` they are
      * not asked again (2026-12-02). Chosen, not measured: it is `replyMs`, so

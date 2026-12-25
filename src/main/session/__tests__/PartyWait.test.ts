@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PartyHoldReport } from '../PartyHoldReport';
 import { PartyWait } from '../PartyWait';
 import { t } from '../../app/i18n';
 import { EMPTY_CHARACTER, partyMember, type CharacterState } from '../../../shared/character';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import type { Block, BlockType } from '../../../shared/blocks';
+import type { PartyHold } from '../../../shared/partyHold';
 
 const ASKED = (who: string): string => `pause:${t('session.loop.pausedForRemote', { who })}`;
 const HURT = (who: string): string => `pause:${t('session.loop.pausedForHealth', { who })}`;
@@ -32,6 +34,9 @@ describe('a leader waiting for its party', () => {
   let released: number;
   let releasedFor: string | null;
   let wait: PartyWait;
+  let holds: PartyHold[];
+  let gone: Set<string>;
+  let report: PartyHoldReport;
   beforeEach(() => {
     vi.useFakeTimers();
     moves = [];
@@ -40,6 +45,9 @@ describe('a leader waiting for its party', () => {
     routeAsked = false;
     released = 0;
     releasedFor = null;
+    holds = [];
+    gone = new Set();
+    report = new PartyHoldReport((hold) => holds.push(hold));
     wait = new PartyWait({
       pauseMoving: (why) => {
         if (!running) return false;
@@ -60,7 +68,10 @@ describe('a leader waiting for its party', () => {
       walkingAsked: () => routeAsked,
       letGo: (who) => moves.push(`letGo:${who.join(',')}`),
       waitMinutes: () => minutes,
-      leftBehind: (who) => moves.push(`leftBehind:${who}`)
+      leftBehind: (who) => moves.push(`leftBehind:${who}`),
+      report: (facts) => report.update(facts),
+      removed: (who) => gone.has(who.toLowerCase()),
+      hungUp: () => true
     });
   });
   afterEach(() => vi.useRealTimers());
@@ -216,6 +227,74 @@ describe('a leader waiting for its party', () => {
       expect(moves).toEqual([HURT('Soul')]);
       wait.onCharacter(leading(0.8), 0.5, null, []);
       expect(moves).toEqual([HURT('Soul'), 'resume:Soul']);
+    });
+
+    /* Ray, 2026-12-25: the Party card's remove button takes a member out of every wait at once. */
+    it('walks on once the only member waited for is removed, and does not stop for them again', () => {
+      wait.onCharacter(leading(0.3), 0.5, null, []);
+      wait.pace('Soul', false, 'asked');
+      gone.add('soul');
+      wait.forgo('soul', null);
+      expect(moves.at(-1)).toBe('resume:soul');
+      expect(wait.holding).toBe(false);
+      // The `uninvite` is not answered yet, so they are still on the party list and still hurt.
+      wait.onCharacter(leading(0.3), 0.5, null, []);
+      expect(wait.holding).toBe(false);
+      // Taken back, they are waited for as anybody is.
+      gone.clear();
+      wait.onCharacter(leading(0.3), 0.5, null, []);
+      expect(wait.holding).toBe(true);
+    });
+
+    it('stays stopped for the others when one of them is removed', () => {
+      wait.pace('Yang', false, 'asked');
+      wait.pace('Soul', false, 'asked');
+      wait.forgo('Soul', null);
+      expect(wait.holding).toBe(true);
+      expect(holds.at(-1)?.waiting.map(({ who }) => who)).toEqual(['Yang']);
+    });
+
+    it('publishes whom it waits for, why, since when and where the bar’s wait ends', () => {
+      const began = Date.now();
+      wait.onCharacter(leading(0.3), 0.5, null, []);
+      vi.advanceTimersByTime(5_000);
+      wait.pace('Yang', false, 'asked', undefined, 'mana');
+      expect(holds.at(-1)).toEqual({
+        stoppedAt: began,
+        limit: { at: began, ms: 120_000 },
+        waiting: [
+          {
+            who: 'Soul',
+            why: 'hurt',
+            said: null,
+            hungUp: false,
+            at: began,
+            until: { hp: 0.5, mana: null }
+          },
+          {
+            who: 'Yang',
+            why: 'asked',
+            said: 'mana',
+            hungUp: false,
+            at: began + 5_000,
+            until: { hp: null, mana: null }
+          }
+        ],
+        away: [],
+        removed: []
+      });
+      const said = holds.length;
+      wait.onCharacter(leading(0.3), 0.5, null, []);
+      expect(holds).toHaveLength(said);
+      wait.pace('Yang', true, 'asked');
+      wait.onCharacter(leading(0.9), 0.5, null, []);
+      expect(holds.at(-1)).toMatchObject({ stoppedAt: null, limit: null, waiting: [] });
+    });
+
+    it('publishes a member away while nothing is stopped for them', () => {
+      running = false;
+      wait.onCharacter(leading(1), 0, null, ['Zooper']);
+      expect(holds.at(-1)).toMatchObject({ stoppedAt: null, waiting: [], away: ['Zooper'] });
     });
 
     it('lets a member who walked out go, and waits for nobody at 0', () => {

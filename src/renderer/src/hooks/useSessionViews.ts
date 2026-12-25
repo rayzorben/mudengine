@@ -26,6 +26,7 @@ import type { Find } from '@shared/finds';
 import type { Shelf } from '@shared/shops';
 import type { AttachSnapshot, IpcApi, SessionId } from '@shared/ipc';
 import { NO_LOOP, type LoopProgress } from '@shared/loops';
+import { NO_PARTY_HOLD, type PartyHold } from '@shared/partyHold';
 import type { Discovery } from '@shared/memory';
 import { readByEveryWindow, type Notice } from '@shared/notifications';
 import { NO_PLAYERS, type PlayerRegistry } from '@shared/players';
@@ -145,6 +146,8 @@ export interface SessionView extends TalkBacklog {
   gearTrip: GearTripProgress | null;
   /** The sell run under way, or the last one as it ended; null before any. */
   sellRun: SellRunProgress | null;
+  /** Whom the party is stopped for and why, for the Party card. */
+  partyHold: PartyHold;
   /** The newest boss warning, or null before any. See `BossWatch`. */
   bossDue: BossWarning | null;
   /**
@@ -177,6 +180,7 @@ export const EMPTY_VIEW: SessionView = {
   questRun: IDLE_QUEST_RUN,
   gearTrip: null,
   sellRun: null,
+  partyHold: NO_PARTY_HOLD,
   bossDue: null,
   attached: false
 };
@@ -223,6 +227,7 @@ export type ViewFeeds = Pick<
   | 'onQuestRun'
   | 'onGearTrip'
   | 'onSellRun'
+  | 'onPartyHold'
   | 'onBossDue'
   | 'onAutomation'
   | 'onVerdict'
@@ -360,6 +365,7 @@ export function useSessionViews(
         questRun: snapshot.questRun,
         gearTrip: snapshot.gearTrip,
         sellRun: snapshot.sellRun,
+        partyHold: snapshot.partyHold,
         bossDue: snapshot.bossDue,
         attached: true
       }));
@@ -462,6 +468,9 @@ export function useSessionViews(
       ),
       feeds.onFinds(({ session: id, payload }) => patchView(id, (v) => ({ ...v, finds: payload }))),
       feeds.onShops(({ session: id, payload }) => patchView(id, (v) => ({ ...v, shops: payload }))),
+      feeds.onPartyHold(({ session: id, payload }) =>
+        patchView(id, (v) => ({ ...v, partyHold: payload }))
+      ),
       feeds.onQuestSaid(({ session: id, payload }) =>
         patchView(id, (v) => ({ ...v, questSaid: payload }))
       ),

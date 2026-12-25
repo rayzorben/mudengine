@@ -27,6 +27,7 @@ import { refusalSayer } from '../lib/heldNotices';
 import { t } from '../lib/i18n';
 import type { HuntPanelSlot } from '../lib/huntPanels';
 import type { MonsterRuleDoor } from '../lib/monsterRule';
+import type { PartyRemovalActions } from '../lib/partyRows';
 import type { HuntApi } from '../lib/huntPlanStore';
 import type { StepRef } from '@shared/quests';
 import { keptCellsLoader } from '../lib/mapCells';
@@ -206,6 +207,8 @@ export interface CardContext {
   /** Walk on without the party the walk is waiting for, addressed at this card's character. */
   walkOnWithoutParty(): void;
   answerPartyShort(choice: PartyShortChoice): void;
+  /** The Party card's remove button and its undo, addressed at this card's character. */
+  partyRemoval: PartyRemovalActions;
   /** Treat a monster one way on this card's character's realm, or take its row out (todo 817). */
   treatMonster(name: string, treat: MobTreatment | null): void;
   /** This card's character's monster rules, for a monster's Settings face. */
@@ -296,6 +299,7 @@ export interface AddressedActions {
   stopMoving(): void;
   walkOnWithoutParty(): void;
   answerPartyShort(choice: PartyShortChoice): void;
+  partyRemoval: PartyRemovalActions;
   treatMonster(name: string, treat: MobTreatment | null): void;
   rules: MonsterRuleDoor;
   /** Re-base the Combat Stats card to this character's totals as they stand. */
@@ -359,6 +363,8 @@ export type CardApi = Pick<
   | 'stopMoving'
   | 'walkOnWithoutParty'
   | 'answerPartyShort'
+  | 'removeFromParty'
+  | 'undoPartyRemoval'
   | 'treatMonster'
   | 'monsterRule'
   | 'setMonsterRule'
@@ -585,6 +591,10 @@ export function useCardContext({
         stopMoving: () => void api.stopMoving(sid),
         walkOnWithoutParty: () => void api.walkOnWithoutParty(sid),
         answerPartyShort: (choice) => void api.answerPartyShort(sid, choice),
+        partyRemoval: {
+          remove: (who) => void api.removeFromParty(sid, who).then(sayRefusal(sid)),
+          undo: (who) => void api.undoPartyRemoval(sid, who).then(sayRefusal(sid))
+        },
         treatMonster: (name, treat) =>
           void api.treatMonster(sid, name, treat).then((refused) => sayRefusal(sid)(refused)),
         rules: { session: sid, api },
@@ -858,6 +868,7 @@ export function useCardContext({
         stopMoving: shown ? stopMoving : bound.stopMoving,
         walkOnWithoutParty: bound.walkOnWithoutParty,
         answerPartyShort: bound.answerPartyShort,
+        partyRemoval: bound.partyRemoval,
         treatMonster: bound.treatMonster,
         rules: bound.rules,
         alertRules,

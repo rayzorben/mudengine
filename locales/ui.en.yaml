@@ -4843,6 +4843,7 @@ cards:
       hurt: '{count} hurt'
       invited: '{count} invited'
       together: '{count} together'
+      waiting: 'Waiting on {count}'
     bar:
       hp: HP
       kai: KAI
@@ -4850,12 +4851,48 @@ cards:
     # The footer: who has the best figure for a trap, a lock and a door.
     bash: Bash
     empty: Not in a party (solo)
+    # The rank's one letter at the start of a row, and the word a hover gives it.
     groups:
       back: Back
       front: Front
       invited: Invited
       middle: Middle
       rankUnknown: Rank unknown
+    letter:
+      back: B
+      front: F
+      invited: '+'
+      middle: M
+      rankUnknown: '?'
+    # Beside "Waiting on 2": how long, and of how long before the party walks on without them.
+    waitedOf: '{elapsed} of {limit}'
+    # Why the party waits for a member, at the end of their row.
+    wait:
+      afraid: afraid
+      asked: '@wait'
+      askedHealth: '@wait HP'
+      askedMana: '@wait mana'
+      blind: blinded
+      cantMove: can't move
+      hp: 'HP → {percent}%'
+      hungUp: hung up
+      notBack: not back yet
+      invited: not joined yet
+      mana: 'mana → {percent}%'
+      poisoned: poisoned
+    # The whole sentence, for a hover.
+    waitSaid: 'Waiting for {who}: {why}'
+    waitSaidFor: 'Waiting for {who}: {why}, {elapsed} so far'
+    leaderRank: '{rank}, leading the party'
+    notInParty: not in the party
+    remove: 'Remove {who} from the party and stop inviting them back'
+    forget: 'Stop waiting for {who} and stop inviting them back'
+    removed: removed
+    forgotten: forgotten
+    # Straight after "removed" or "forgotten", where the row has room for it.
+    notInviting: ', not inviting back'
+    inviteBack: Invite Back
+    keepWaiting: Keep Waiting
     # A pill's words after its sword: the monster's name, or this when they attack everyone in the room.
     everyone: everyone in the room
     fighting: 'fighting {target}'
@@ -8472,6 +8509,21 @@ session:
     returnTooFar: 'Not walking back to {address}, where {who} was last seen: it is {steps} steps away, past Walk Back Up To ({rooms} rooms).'
     returnRestsFirst: "Walking back to {address} for {who}, left there by this character's teleport, once it has rested."
     returnWaitsForWhere: '{who} was last seen in {address}; waiting for their @where answer before walking there.'
+  # The Party card's remove button and its undo.
+  partyRemoval:
+    removed: 'Removed {who} from the party, and not inviting them back.'
+    forgotten: 'No longer waiting for {who}, and not inviting them back.'
+    notWaited: 'Not waiting for {who}, who was removed from the party.'
+    waitingAgain: 'Waiting for {who} again, and inviting them when they are back.'
+    invitedBack: 'Inviting {who} back into the party, and waiting for them to join.'
+    kept: 'Not removing {who} from the party after all.'
+    notLeading: 'Only the leader can remove {who} from the party, and this character follows {leader}.'
+    notInParty: '{who} is not in the party.'
+    notSent: 'The command for {who} could not be sent, so the party is unchanged.'
+    nothingToUndo: '{who} was not removed from this party.'
+    reasonRemove: removed on the Party card
+    reasonUndo: invited back on the Party card
+    stopReason: they were removed from the party
   macro:
     dropped:
       one: Dropped the {count} command still waiting from the talk box.
@@ -10581,6 +10633,7 @@ automation:
       @join.{unresolvedClause}'
     # Todo 851: Invite When Seen.
     reasonAutoInvite: 'inviting {who}: Invite When Seen'
+    autoInviteRemoved: '{who} is here; not inviting them, because they were removed from the party.'
     autoInviteFollowing: '{who} is here; not inviting them, because this character is following {leader}.'
     autoInviteWaiting: '{who} is here again; not inviting them for another {seconds} s.'
     ignoredWait: 'Walking on through @wait from {from}: Ignore @wait If Leading is on.'

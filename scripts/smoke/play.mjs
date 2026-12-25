@@ -317,7 +317,7 @@ import {
 
   const members = JSON.parse(
     await evaluate(`
-      JSON.stringify([...document.querySelectorAll('.party-list li')].map((li) => ({
+      JSON.stringify([...document.querySelectorAll('.party-roster > li')].map((li) => ({
         name: li.querySelector('.party-name')?.innerText.trim() ?? '',
         leader: li.querySelector('.party-name')?.dataset.leader ?? '',
         klass: li.querySelector('.party-class')?.innerText.trim() ?? '',
@@ -326,12 +326,10 @@ import {
         level: li.querySelector('.party-meter.hp')?.dataset.level ?? '',
         mana: li.querySelector('.party-meter.mana')?.innerText.trim() ?? '',
         activity: li.querySelector('.party-activity')?.innerText.trim() ?? '',
-        // The rank is the heading the row is under, not a word at the end of
-        // it: the card is arranged by formation now, so the group is where the
-        // fact lives.
-        rank: li.closest('.party-rank-group')?.dataset.rank ?? '',
-        rankHead: li.closest('.party-rank-group')?.querySelector('.party-rank-head')?.innerText.trim() ?? '',
-        first: li === li.closest('.party-list')?.firstElementChild
+        // The rank is a letter at the start of the row, and its word on a hover.
+        rank: li.dataset.standing ?? '',
+        rankWord: (li.querySelector('.party-rank')?.getAttribute('aria-label') ?? '').split(',')[0],
+        first: li === li.parentElement.querySelector('[data-standing="' + li.dataset.standing + '"]')
       })))
     `)
   );
@@ -350,9 +348,9 @@ import {
   check(
     members.some(
       (m) =>
-        m.klass === 'Paladin' && m.rank === 'back' && isCopy(m.rankHead, 'cards.party.groups.back')
+        m.klass === 'Paladin' && m.rank === 'back' && isCopy(m.rankWord, 'cards.party.groups.back')
     ),
-    'and their class and where they stand, under a heading naming the rank',
+    'and their class and where they stand, the rank named at the start of the row',
     JSON.stringify(members)
   );
   /* Mana is the other half of "can they still act", and the roster is the only
@@ -407,7 +405,7 @@ import {
       )
     );
   /** Soul's row on the Party card: the member with the widest health pill. */
-  const SOUL_ROW = `[...document.querySelectorAll('.party-list li')]
+  const SOUL_ROW = `[...document.querySelectorAll('.party-roster > li')]
     .find((el) => (el.querySelector('.party-name')?.innerText ?? '').startsWith('Soul'))`;
   /** The boxes whose widths the floor and wide checks hold: the rail, and the Party card's query container. */
   const RAIL = '.workspace > .rail';
@@ -499,14 +497,6 @@ import {
     );
   });
   /*
-   * On a wide card each member is one line (todo 20261104-2009-01): the rank,
-   * name, class and both meters side by side, the maximum still whole. At
-   * the narrowest card that draws one line, the narrowest whole one-line row
-   * is measured from the cells' own widths: the widest rank, name and class,
-   * both meters at their least, and the widest fight cell's pills and Follow.
-   * A breakpoint below that fails here.
-   */
-  /*
    * A member's fight, so the wide card is measured with a real pill and
    * Follow: Brakkle fighting `dark goblin archer`, the monster in the user's
    * screenshot of 2026-11-04. The pill is fresh for `fightingFreshMs`, longer
@@ -520,135 +510,77 @@ import {
     (shown) => shown === true
   );
   check(pillShown, 'a member seen fighting has a fight pill on the Party card');
+  /*
+   * One line a member (Ray, 2026-12-25). The card turns twice as it widens:
+   * the bars come up beside the name, then what the member is doing comes up
+   * to the end of the line. Each turn is found by searching the card's
+   * scroller, the query's container, and at the narrowest width past it
+   * nothing Soul's row says may be shortened. The scroller is sized itself
+   * because a wide rail adds columns rather than widening a docked card.
+   */
   await holdingWidth(PARTY_SCROLLER, 'the wide card', async () => {
-    /*
-     * The smoke finds the breakpoint by searching the card's scroller, the
-     * query's container, for the narrowest width at which Soul's meters are
-     * cells of the row (`display: contents`, the one-line layout), in the
-     * page so each step is one frame. The scroller is sized itself because a
-     * wide rail adds columns rather than widening a docked card.
-     */
-    const flip = JSON.parse(
+    const turns = JSON.parse(
       await evaluate(`
         (async () => {
           const scroller = document.querySelector('${PARTY_SCROLLER}');
           if (!scroller) return 'null';
           scroller.style.maxWidth = 'none';
           const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-          const oneLine = async (width) => {
-            scroller.style.width = width + 'px';
-            await frame();
-            const meters = (${SOUL_ROW})?.querySelector('.party-meters');
-            return meters !== undefined && meters !== null && getComputedStyle(meters).display === 'contents';
+          const part = (selector) => (${SOUL_ROW})?.querySelector(selector) ?? null;
+          const mid = (el) => (el.getBoundingClientRect().top + el.getBoundingClientRect().bottom) / 2;
+          const level = (selector) => {
+            const el = part(selector);
+            const name = part('.party-name');
+            return el !== null && name !== null && el.offsetWidth > 0 && Math.abs(mid(el) - mid(name)) < 4;
           };
-          let low = Math.ceil(scroller.clientWidth);
-          let high = 2000;
-          if (await oneLine(low)) return JSON.stringify({ found: false, why: 'one line already at ' + low });
-          if (!(await oneLine(high))) return JSON.stringify({ found: false, why: 'never one line by ' + high });
-          while (high - low > 1) {
-            const mid = Math.floor((low + high) / 2);
-            if (await oneLine(mid)) high = mid;
-            else low = mid;
-          }
-          await oneLine(high);
-          const style = getComputedStyle(scroller);
-          const content =
-            scroller.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-          return JSON.stringify({ found: true, card: scroller.clientWidth, content, boxSizing: style.boxSizing });
+          const whole = (selector) => {
+            const el = part(selector);
+            return el !== null && el.scrollWidth <= el.clientWidth;
+          };
+          const least = async (selector) => {
+            const at = async (width) => {
+              scroller.style.width = width + 'px';
+              await frame();
+              return level(selector);
+            };
+            let low = 150;
+            let high = 2000;
+            if (!(await at(high))) return null;
+            while (high - low > 1) {
+              const width = Math.floor((low + high) / 2);
+              if (await at(width)) high = width;
+              else low = width;
+            }
+            await at(high);
+            return {
+              width: high,
+              name: whole('.party-name-text'),
+              health: whole('.party-meter.hp .party-meter-value'),
+              mana: whole('.party-meter.mana .party-meter-value'),
+              word: whole('.party-activity-word'),
+              fits: scroller.scrollWidth <= scroller.clientWidth
+            };
+          };
+          return JSON.stringify({ bars: await least('.party-meter.hp'), words: await least('.party-activity') });
         })()
       `)
     );
+    const { bars = null, words = null } = turns ?? {};
     check(
-      flip !== null && flip.found,
-      'the Party card turns to one line per member when it is widened',
-      JSON.stringify(flip)
-    );
-    const breakpoint = flip?.found ? flip.card : NaN;
-    const line = JSON.parse(
-      await evaluate(`
-        (() => {
-          const li = ${SOUL_ROW};
-          const name = li?.querySelector('.party-name');
-          const meter = li?.querySelector('.party-meter.hp');
-          const value = li?.querySelector('.party-meter.hp .party-meter-value');
-          const head = li?.closest('.party-rank-group')?.querySelector('.party-rank-head');
-          const roster = document.querySelector('.party-roster');
-          if (!li || !name || !meter || !value || !head || !roster) return 'null';
-          const box = (el) => el.getBoundingClientRect();
-          const mid = (el) => (box(el).top + box(el).bottom) / 2;
-          const widest = (selector) =>
-            Math.max(0, ...[...roster.querySelectorAll(selector)].map((el) => el.scrollWidth));
-          const rosterStyle = getComputedStyle(roster);
-          const gap = parseFloat(rosterStyle.columnGap) || 0;
-          const least = (name) => parseFloat(rosterStyle.getPropertyValue(name));
-          // The real pill and Follow on Brakkle's row (fed above): each whole, with the cell's gap.
-          const usualPill = () => {
-            const row = [...roster.querySelectorAll('.party-list li')].find((el) =>
-              (el.querySelector('.party-name')?.innerText ?? '').startsWith('Brakkle')
-            );
-            const pill = row?.querySelector('.party-fighting');
-            const follow = row?.querySelector('.party-follow');
-            if (!pill || !follow) return NaN;
-            const text = pill.querySelector('.lookup, span');
-            const cellGap = parseFloat(getComputedStyle(pill.parentElement).columnGap) || 0;
-            // The pill as drawn, less its shortened text, plus the text whole.
-            return Math.ceil(
-              pill.offsetWidth - text.clientWidth + text.scrollWidth + follow.offsetWidth + cellGap
-            );
-          };
-          // A fight cell's need: its pills whole and Follow, with the cell's own gaps.
-          const fight = Math.max(0, ...[...roster.querySelectorAll('.party-fight')].map((cell) => {
-            const kids = [...cell.children];
-            const cellGap = parseFloat(getComputedStyle(cell).columnGap) || 0;
-            return kids.reduce((sum, kid) => sum + kid.scrollWidth, 0) + cellGap * Math.max(0, kids.length - 1);
-          }));
-          const pad = document.querySelector('${PARTY_SCROLLER}').clientWidth - roster.clientWidth;
-          return JSON.stringify({
-            nameMid: mid(name),
-            meterMid: mid(meter),
-            headMid: mid(head),
-            meterLeft: box(meter).left,
-            nameRight: box(name).right,
-            headRight: box(head).right,
-            nameLeft: box(name).left,
-            valueShown: value.clientWidth,
-            valueNeeds: value.scrollWidth,
-            fightRoom: Math.min(...[...roster.querySelectorAll('.party-fight')].map((cell) => cell.clientWidth)),
-            pill: usualPill(),
-            least: Math.ceil(
-              widest('.party-rank-head') + widest('.party-name') + widest('.party-class') +
-                least('--party-hp-min') +
-                least('--party-mana-min') +
-                fight + 5 * gap + pad
-            )
-          });
-        })()
-      `)
-    );
-    check(line !== null, 'and Soul has a row to measure on the wide card', String(line));
-    check(
-      line !== null &&
-        Math.abs(line.nameMid - line.meterMid) < 4 &&
-        Math.abs(line.nameMid - line.headMid) < 4 &&
-        line.meterLeft > line.nameRight &&
-        line.headRight <= line.nameLeft,
-      'a wide card puts the rank, the name and the health meter on one line',
-      JSON.stringify(line)
+      bars !== null && bars.name && bars.health && bars.mana && bars.fits,
+      'a wider Party card puts the bars beside the name, with nothing shortened',
+      JSON.stringify(turns)
     );
     check(
-      line !== null && line.valueNeeds <= line.valueShown,
-      'and the maximum is shown whole on one line',
-      JSON.stringify(line)
-    );
-    check(
-      line !== null && line.least <= breakpoint,
-      'and the breakpoint is no narrower than the narrowest whole one-line row',
-      JSON.stringify({ ...line, flip })
-    );
-    check(
-      line !== null && line.pill <= line.fightRoom,
-      'and every fight cell has room for a usual pill and Follow',
-      JSON.stringify(line)
+      words !== null &&
+        words.width > (bars?.width ?? Infinity) &&
+        words.name &&
+        words.health &&
+        words.mana &&
+        words.word &&
+        words.fits,
+      'and a wider one yet says what they are doing at the end of the line, in full',
+      JSON.stringify(turns)
     );
   });
   /*

@@ -120,6 +120,7 @@ export function useCardRenderers({
       // defect the `commands` memo had with `view.loop.status`.
       view.loop,
       view.notices,
+      view.partyHold,
       view.players,
       view.questRun,
       view.gearTrip,

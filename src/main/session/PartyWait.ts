@@ -14,21 +14,14 @@ import {
   standingHere,
   type CharacterState
 } from '../../shared/character';
-import { membersStill, type HealthConfig } from '../../shared/config';
+import { membersStill, resumeAtHealth, resumeAtMana, type HealthConfig } from '../../shared/config';
+import type { PaceReason, PartyWaiting } from '../../shared/partyHold';
+import type { SaidWaitReason } from '../../shared/remotes';
 import { keepsMoving } from '../../shared/stillness';
 import type { LoopProgress } from '../../shared/loops';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import type { Block } from '../../shared/blocks';
-
-/**
- * Why the party waits for a member: it said `@wait`, its health is under
- * `party.waitBelow` (`hurt`), it is under this character's own rest floors
- * (`low`, `manageParty`), it was invited back and has not joined
- * (`invited`), or it hung up and no party list has printed it back (`away`).
- * Kept apart so a member's `@ok` does not end a wait its health or its
- * joining still asks for.
- */
-export type PaceReason = 'asked' | 'hurt' | 'low' | 'invited' | 'away';
+import type { PartyHoldFacts } from './PartyHoldReport';
 
 /** A wait that comes and goes with a member's bar, not with what it said. */
 const BAR_REASONS = ['hurt', 'low'] as const satisfies readonly PaceReason[];
@@ -50,8 +43,8 @@ export interface PartyWaitMoves {
   pauseMoving(why: string): boolean;
   /** Whether what was stopped is still stopped, so walking on has something to resume. */
   stopped(): boolean;
-  /** Walk on again, said out loud where it cannot. */
-  resume(who: string): void;
+  /** Walk on again, said out loud where it cannot; `walked` the steps a walk back made. */
+  resume(who: string, walked?: number | null): void;
   /** A person took over from the wait: what it stopped stays stopped, for `why` where they went elsewhere. */
   release(why: string | null): void;
   notice: NoticeSink;
@@ -63,6 +56,12 @@ export interface PartyWaitMoves {
   waitMinutes(): number;
   /** A member the stopped party waits on dropped out of it behind a step already sent. */
   leftBehind(who: string): void;
+  /** What is held now, after every change (`PartyHoldReport`). */
+  report(facts: PartyHoldFacts): void;
+  /** Whether they were taken out of the party for good (`RemovedMembers`): never waited for. */
+  removed(who: string): boolean;
+  /** Whether a member away hung up, rather than being left behind (`PartyRejoin.hungUp`). */
+  hungUp(who: string): boolean;
 }
 
 export class PartyWait {
@@ -74,7 +73,16 @@ export class PartyWait {
   private readonly givenUp = new Set<string>();
   /** The members' vitals held under `manageParty`, as `membersStill` keys them. */
   private still: ReadonlyMap<string, string> = new Map();
-  private timer: NodeJS.Timeout | null = null;
+  /** What each member's last `@wait` or `@held` said, by lower-cased name: read only while it is waited on. */
+  private readonly words = new Map<string, SaidWaitReason | null>();
+  /** The lines the bars were last read against: where each bar's wait ends. */
+  private lines: { waitBelow: number; managed: ManagedFloors | null } = {
+    waitBelow: 0,
+    managed: null
+  };
+  /** The members away at the last state, waited for or given up on. */
+  private away: readonly string[] = [];
+  private clock: { timer: NodeJS.Timeout; at: number; ms: number } | null = null;
 
   constructor(private readonly moves: PartyWaitMoves) {}
 
@@ -136,6 +144,8 @@ export class PartyWait {
       else this.walkedOn();
     }
     const leading = state.party.following === null;
+    this.lines = { waitBelow, managed };
+    this.away = leading ? [...away] : [];
     const behind = leading ? membersBehind(state) : NOBODY;
     // Nobody's bar is waited for in a room on a timer (`keepsMoving`), and a wait brought in ends.
     const bars = leading && !keepsMoving(state);
@@ -146,7 +156,8 @@ export class PartyWait {
     const low = [...new Set(this.still.values())];
     this.track('hurt', bars ? membersBelow(state, waitBelow) : [], behind);
     this.track('low', low, behind);
-    this.track('away', leading ? away : [], NOBODY);
+    this.track('away', this.away, NOBODY);
+    this.report();
   }
 
   /**
@@ -193,6 +204,7 @@ export class PartyWait {
         this.givenUp.delete(key);
     }
     for (const name of names) {
+      if (this.moves.removed(name)) continue;
       if (!this.givenUp.has(`${why}:${name.toLowerCase()}`)) this.pace(name, false, why);
     }
   }
@@ -200,9 +212,26 @@ export class PartyWait {
   /**
    * A member asked to wait or said it is ready, or its health did
    * (`PaceReason`); `said` is the stop's reason where the client saw the
-   * cause itself (`AimedHold`).
+   * cause itself (`AimedHold`), and `word` what their own `@wait` named.
    */
-  pace(who: string, ready: boolean, why: PaceReason, said = pausedSentence(why, who)): void {
+  pace(
+    who: string,
+    ready: boolean,
+    why: PaceReason,
+    said = pausedSentence(why, who),
+    word: SaidWaitReason | null = null
+  ): void {
+    // Their client can still say `@wait` before the server answers the `uninvite`.
+    if (!ready && this.moves.removed(who)) {
+      this.moves.notice(t('session.partyRemoval.notWaited', { who }), 'party-removal');
+      return;
+    }
+    if (!ready && why === 'asked') this.words.set(who.toLowerCase(), word);
+    this.settle(who, ready, why, said);
+    this.report();
+  }
+
+  private settle(who: string, ready: boolean, why: PaceReason, said: string): void {
     const key = `${why}:${who.toLowerCase()}`;
     if (!ready) {
       const fresh = !this.waiting.has(key);
@@ -211,7 +240,7 @@ export class PartyWait {
       if (this.paused) {
         if (fresh && !isBarReason(why)) this.moves.notice(said, 'party-wait');
         // A stop held only for `away` has no clock yet, or one spent: this reason starts it.
-        if (why !== 'away' && this.timer === null) this.arm();
+        if (why !== 'away' && this.clock === null) this.arm();
         return;
       }
       // Already away with nothing under way, and the player now walks a route of their own: they chose to go.
@@ -315,6 +344,29 @@ export class PartyWait {
     this.end();
   }
 
+  /**
+   * The player took `who` out of the party for good (`PartyRemoval`): nothing
+   * they were waited on for holds the stop. With nobody else waited on, it
+   * walks on, `walked` the steps a walk back for them had made.
+   */
+  forgo(who: string, walked: number | null): void {
+    const name = who.toLowerCase();
+    const before = this.waiting.size;
+    for (const key of [...this.waiting.keys()]) if (nameOf(key) === name) this.waiting.delete(key);
+    this.away = this.away.filter((gone) => gone.toLowerCase() !== name);
+    if (
+      this.waiting.size === before ||
+      this.waiting.size > 0 ||
+      !this.paused ||
+      !this.moves.stopped()
+    ) {
+      this.report();
+      return;
+    }
+    this.end();
+    this.moves.resume(who, walked);
+  }
+
   /** The members away under `keys` are no longer waited for, in one notice, until they are back or owed again. */
   private letGo(keys: readonly string[]): void {
     const who = keys.flatMap((key) => this.waiting.get(key) ?? []);
@@ -333,14 +385,17 @@ export class PartyWait {
     this.paused = false;
     for (const key of [...this.waiting.keys()])
       if (!isTracked(reasonOf(key))) this.waiting.delete(key);
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = null;
+    if (this.clock !== null) clearTimeout(this.clock.timer);
+    this.clock = null;
+    this.report();
   }
 
   /** On connect, and when the session ends: a wait from a session that ended holds nothing. */
   forget(): void {
     this.waiting.clear();
     this.givenUp.clear();
+    this.words.clear();
+    this.away = [];
     this.still = new Map();
     this.end();
   }
@@ -357,8 +412,38 @@ export class PartyWait {
   private arm(): void {
     const minutes = this.moves.waitMinutes();
     if (minutes <= 0) return;
-    this.timer = setTimeout(() => this.giveUp(minutes), minutes * 60_000);
-    this.timer.unref?.();
+    const ms = minutes * 60_000;
+    const timer = setTimeout(() => this.giveUp(minutes), ms);
+    timer.unref?.();
+    this.clock = { timer, at: Date.now(), ms };
+  }
+
+  /** Hands what is held now to the window's report. */
+  private report(): void {
+    const clock = this.clock;
+    this.moves.report({
+      paused: this.paused,
+      limit: clock === null ? null : { at: clock.at, ms: clock.ms },
+      waiting: [...this.waiting].map(([key, who]) => {
+        const why = reasonOf(key);
+        const said = why === 'asked' ? (this.words.get(nameOf(key)) ?? null) : null;
+        const hungUp = why === 'away' && this.moves.hungUp(who);
+        return { who, why, said, hungUp, until: this.endsAt(why, nameOf(key)) };
+      }),
+      away: this.away
+    });
+  }
+
+  /** The share of each pool that ends a wait on a bar; null for a pool that is not waited on. */
+  private endsAt(why: PaceReason, name: string): PartyWaiting['until'] {
+    const { waitBelow, managed } = this.lines;
+    if (why === 'hurt') return { hp: waitBelow, mana: null };
+    if (why !== 'low' || managed === null) return { hp: null, mana: null };
+    const { health, marginWhenUncapped } = managed;
+    return {
+      hp: this.still.has(`health:${name}`) ? resumeAtHealth(health, marginWhenUncapped) : null,
+      mana: this.still.has(`mana:${name}`) ? resumeAtMana(health, marginWhenUncapped) : null
+    };
   }
 
   /**
@@ -370,7 +455,7 @@ export class PartyWait {
    * the notice says so.
    */
   private giveUp(minutes: number): void {
-    this.timer = null;
+    this.clock = null;
     if (!this.paused) return;
     const who = [...new Set([...this.waiting].filter(([key]) => !isAway(key)).map(([, n]) => n))];
     const gone = new Set(who.map((name) => name.toLowerCase()));
@@ -389,8 +474,9 @@ export class PartyWait {
           : t('session.loop.partyWaitGaveUp', { minutes, who: who.join(', ') }),
         'party-wait'
       );
-    if (still.length > 0) return;
-    this.paused = false;
+    this.paused = still.length > 0;
+    this.report();
+    if (this.paused) return;
     if (this.moves.stopped()) this.moves.resume(who[0] ?? '');
   }
 }

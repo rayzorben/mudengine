@@ -3,7 +3,12 @@ import { memo, useMemo } from 'react';
 import BentoCard, { type CardChrome } from './BentoCard';
 import Icon, { type IconName } from './Icon';
 import EntityName, { type Inspect, type PersonOpener } from './EntityName';
-import PartyMemberRow, { SightingPill, type PartySighting } from './PartyMemberRow';
+import PartyMemberRow, {
+  PartyAwayRow,
+  PartyRemovedRow,
+  SightingPill,
+  type PartySighting
+} from './PartyMemberRow';
 import {
   ratio,
   vitalLevel,
@@ -12,8 +17,11 @@ import {
   type PartyMember
 } from '@shared/character';
 import type { VitalsUiConfig } from '@shared/config';
+import { waitByMember, type PartyHold, type PartyWaiting } from '@shared/partyHold';
 import { useNow } from '../hooks/useNow';
+import { counted } from '../lib/clock';
 import { t } from '../lib/i18n';
+import { partyRows, type PartyRemovalActions } from '../lib/partyRows';
 import { isKnownPlayer, isSelf } from '../lib/players';
 import { playerKey, recordOf, type PlayerRegistry } from '@shared/players';
 import { memberSheetOf } from '@shared/remotes';
@@ -38,41 +46,16 @@ export interface PartyCardProps extends CardChrome {
    * reads and does nothing.
    */
   ask?(command: string): void;
+  /** Whom the party is stopped for and why, and who was just removed. */
+  hold: PartyHold;
+  /** Takes a member out of the party this character leads, and back. Absent, no row has the button. */
+  removal?: PartyRemovalActions;
 }
 
 /**
- * The formation, as the card lays it out.
- *
- * A rank is what the party is *arranged by* — who takes the blows and who casts
- * from behind them — so the card is arranged by it too, under a heading each,
- * rather than printing the word at the end of every row and leaving the reader
- * to assemble the shape. The realm writes `Frontrank`; a card is not a listing.
- *
- * **A group with nobody in it is not drawn.** An empty heading is a row of
- * vertical space saying nothing, and a party of two is usually two of these
- * five.
- *
- * The last two are not ranks and are deliberately last. `unranked` is somebody
- * an *announcement* added — those carry no rank, and defaulting them to `front`
- * would put a member in the line of fire on the card who is not there on the
- * server. `invited` is an offer nobody has accepted, the one group whose people
- * are not travelling with this character at all.
- */
-const GROUPS = [
-  { key: 'front', label: t('cards.party.groups.front') },
-  { key: 'mid', label: t('cards.party.groups.middle') },
-  { key: 'back', label: t('cards.party.groups.back') },
-  { key: 'unranked', label: t('cards.party.groups.rankUnknown') },
-  { key: 'invited', label: t('cards.party.groups.invited') }
-] as const;
-
-type GroupKey = (typeof GROUPS)[number]['key'];
-
-const groupOf = (member: PartyMember): GroupKey =>
-  member.invited ? 'invited' : (member.rank ?? 'unranked');
-
-/**
- * Who is travelling with this character, and how they are doing.
+ * Who is travelling with this character, how they are doing, and whom the
+ * party is stopped for and why (Ray, 2026-12-25). In formation, front to back,
+ * one line each, the rank a letter at the start of the row (`partyRows`).
  *
  * The party roster is **the only place another character's health is visible**,
  * and it costs one command rather than a second connection. For a client whose
@@ -85,8 +68,8 @@ const groupOf = (member: PartyMember): GroupKey =>
  * health, so a member added that way has none until the next listing and the
  * card **says so** rather than drawing an empty bar as though it meant zero.
  *
- * An **invitation is on the card from the moment it goes out**, under a heading
- * of its own. That is the moment the player is watching for an answer, and the
+ * An **invitation is on the card from the moment it goes out**, after the
+ * ranks. That is the moment the player is watching for an answer, and the
  * card was the one thing on screen with nothing to say about it: the listing
  * printed while an offer was outstanding read as a party of one, so the card
  * disappeared instead.
@@ -99,6 +82,8 @@ function PartyCard({
   inspect,
   subject = null,
   ask,
+  hold,
+  removal,
   ...chrome
 }: PartyCardProps) {
   const party = {
@@ -110,40 +95,17 @@ function PartyCard({
   ).length;
 
   /*
-   * The badge reports the number somebody acts on. "One hurt" is a reason to
-   * heal; "three in the party" is trivia they can already see — and while an
-   * invitation is the only thing on the roster, the number travelling together
-   * is nobody, so the badge states the offer instead of counting it as company.
-   */
-  const invited = party.members.filter((entry) => entry.invited).length;
-  const together = party.members.length - invited;
-  const badge =
-    hurt > 0 ? (
-      <span className="chip bad">{t('cards.party.badge.hurt', { count: hurt })}</span>
-    ) : together > 0 ? (
-      <span className="chip off">{t('cards.party.badge.together', { count: together })}</span>
-    ) : (
-      <span className="chip off">{t('cards.party.badge.invited', { count: invited })}</span>
-    );
-
-  /*
-   * The head of the party goes first, whatever order the listing arrived in.
+   * The head of the party goes first in their rank (`partyRows`), whatever
+   * order the listing arrived in.
    *
    * That is whoever this character follows, and this character itself when it
    * follows nobody — `You are following <name>.` is printed only for a member
-   * that is not at the head of what it can see. `sort` is stable, so everybody
-   * else keeps the order the server chose, and the copy keeps the state's own
-   * array untouched.
-   *
-   * Compared case-insensitively, as the rest of the client compares a
-   * player's name.
+   * that is not at the head of what it can see. Compared case-insensitively,
+   * as the rest of the client compares a player's name.
    */
   const head = (party.following ?? character.name)?.toLowerCase() ?? null;
   const isHead = (member: PartyMember): boolean => member.name.toLowerCase() === head;
-  const members =
-    head === null
-      ? party.members
-      : [...party.members].sort((a, b) => Number(isHead(b)) - Number(isHead(a)));
+  const { members } = party;
 
   // Held by value: the party is rebuilt on every status line, and a new scale
   // object would redraw every memoised row with it.
@@ -152,9 +114,30 @@ function PartyCard({
 
   // A sighting goes stale on the clock, with no push to redraw the card when it does.
   const sighted = Object.keys(party.engaged).length > 0 || Object.keys(party.threatened).length > 0;
-  const now = useNow({ ticking: sighted });
+  const stopped = hold.stoppedAt !== null;
+  const now = useNow({ ticking: sighted || stopped });
   const fights = new Map(members.map((m) => [m.name, fightingOf(character, m.name, now)]));
   const shared = sharedFight(fights);
+
+  const rows = partyRows(members, hold, head);
+  // Only the leader can remove anybody, so a follower's card has no button.
+  const removes = party.following === null ? removal : undefined;
+  const waitedFor = (wait: PartyWaiting | null): number | null =>
+    wait === null ? null : now - wait.at;
+  const invited = members.filter((entry) => entry.invited).length;
+  const badge = (
+    <span className="party-heading">
+      {shared !== null && <SightingPill inspect={inspect} kind="fighting" sighting={shared} />}
+      <PartyBadge
+        hold={hold}
+        hurt={hurt}
+        invited={invited}
+        now={now}
+        quiet={shared !== null}
+        together={members.length - invited}
+      />
+    </span>
+  );
 
   return (
     <BentoCard
@@ -179,49 +162,66 @@ function PartyCard({
       title={t('cards.party.title')}
     >
       <div className="scroller">
-        {members.length === 0 ? (
+        {rows.length === 0 ? (
           <div className="empty">{t('cards.party.empty')}</div>
         ) : (
-          /* One grid for every group, each row a subgrid of it, so names and
-             classes line up down the whole card, by measurement. */
-          <div className="party-roster">
-            {shared !== null && (
-              <div className="party-shared">
-                <SightingPill inspect={inspect} kind="fighting" sighting={shared} />
-              </div>
-            )}
-            {GROUPS.map(({ key, label }) => {
-              const inRank = members.filter((entry) => groupOf(entry) === key);
-              if (inRank.length === 0) return null;
-              return (
-                <section className="party-rank-group" data-rank={key} key={key}>
-                  <h4 className="party-rank-head">{label}</h4>
-                  <ul className="party-list">
-                    {inRank.map((member) => (
-                      <PartyMemberRow
-                        ask={ask}
-                        className={classOf(character, players, member)}
-                        fighting={fights.get(member.name) ?? null}
-                        fightShared={
-                          shared !== null && fights.get(member.name)?.said === shared.said
-                        }
-                        head={isHead(member)}
-                        hitBy={hitByOf(character, member.name, now)}
-                        inspect={inspect}
-                        key={member.name}
-                        member={member}
-                        onSelect={onSelect}
-                        person={isKnownPlayer(players, character, member.name)}
-                        selected={playerKey(member.name) === subject}
-                        self={isSelf(character, member.name)}
-                        thresholds={thresholds}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              );
+          /* One grid, each row a subgrid of it, so names and figures line up
+             down the whole card, by measurement. */
+          <ul className="party-roster">
+            {rows.map((row) => {
+              switch (row.kind) {
+                case 'member': {
+                  const { member } = row;
+                  return (
+                    <PartyMemberRow
+                      ask={ask}
+                      className={classOf(character, players, member)}
+                      fighting={fights.get(member.name) ?? null}
+                      fightShared={shared !== null && fights.get(member.name)?.said === shared.said}
+                      head={isHead(member)}
+                      hitBy={hitByOf(character, member.name, now)}
+                      inspect={inspect}
+                      key={member.name}
+                      member={member}
+                      onSelect={onSelect}
+                      person={isKnownPlayer(players, character, member.name)}
+                      removal={removes}
+                      selected={playerKey(member.name) === subject}
+                      self={isSelf(character, member.name)}
+                      standing={row.standing}
+                      thresholds={thresholds}
+                      wait={row.wait}
+                      waited={waitedFor(row.wait)}
+                    />
+                  );
+                }
+                case 'away':
+                  return (
+                    <PartyAwayRow
+                      key={row.who}
+                      removal={removes}
+                      standing={row.standing}
+                      wait={row.wait}
+                      waited={waitedFor(row.wait)}
+                      who={row.who}
+                    />
+                  );
+                case 'removed':
+                  return (
+                    <PartyRemovedRow
+                      key={row.removed.who}
+                      removal={removes}
+                      removed={row.removed}
+                      standing={row.standing}
+                    />
+                  );
+                default: {
+                  const unreachable: never = row;
+                  return unreachable;
+                }
+              }
             })}
-          </div>
+          </ul>
         )}
         {members.length > 0 && (
           <BestHands best={best} person={onSelect ? { players, character, onSelect } : null} />
@@ -229,6 +229,56 @@ function PartyCard({
       </div>
     </BentoCard>
   );
+}
+
+/**
+ * The heading's figure, the one somebody acts on: whom the party is stopped
+ * for and how long, else how many are hurt. How many travel together is trivia
+ * the rows already show, so a fight named beside it takes its place (`quiet`);
+ * an invitation alone on the roster is an offer, not company.
+ */
+function PartyBadge({
+  hold,
+  hurt,
+  invited,
+  together,
+  now,
+  quiet
+}: {
+  hold: PartyHold;
+  hurt: number;
+  invited: number;
+  together: number;
+  now: number;
+  quiet: boolean;
+}) {
+  const waiting = waitByMember(hold).size;
+  if (hold.stoppedAt !== null && waiting > 0) {
+    const { limit } = hold;
+    const waited =
+      limit === null
+        ? counted(now - hold.stoppedAt)
+        : t('cards.party.waitedOf', {
+            elapsed: counted(now - limit.at),
+            limit: counted(limit.ms)
+          });
+    return (
+      <>
+        <span className="party-waited">{waited}</span>
+        <span className="chip party-waiting">
+          {t('cards.party.badge.waiting', { count: waiting })}
+        </span>
+      </>
+    );
+  }
+  if (hurt > 0)
+    return <span className="chip bad">{t('cards.party.badge.hurt', { count: hurt })}</span>;
+  if (quiet) return null;
+  if (together > 0)
+    return <span className="chip off">{t('cards.party.badge.together', { count: together })}</span>;
+  if (invited > 0)
+    return <span className="chip off">{t('cards.party.badge.invited', { count: invited })}</span>;
+  return null;
 }
 
 /**

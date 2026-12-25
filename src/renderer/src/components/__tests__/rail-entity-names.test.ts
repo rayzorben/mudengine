@@ -88,6 +88,9 @@ describe('a Party card row', () => {
         fighting: { name: 'kobold thief', said: 'fighting kobold thief', monster: true },
         fightShared: false,
         hitBy: { name: 'orc scout', said: 'hit by orc scout', monster: true },
+        standing: 'front',
+        wait: null,
+        waited: null,
         inspect
       })
     );

@@ -111,9 +111,26 @@ export type IconName =
   | 'stopwatch'
   | 'footsteps'
   | 'bell'
-  | 'portal';
+  | 'portal'
+  | 'drop'
+  | 'lock'
+  | 'userMinus';
 
 const ICONS: Record<IconName, ReactNode> = {
+  drop: <path d="M12 3.5s6 6.6 6 10.6a6 6 0 0 1-12 0c0-4 6-10.6 6-10.6Z" />,
+  lock: (
+    <>
+      <rect height="9" rx="2" width="14" x="5" y="11" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  userMinus: (
+    <>
+      <circle cx="9.5" cy="8" r="3.5" />
+      <path d="M3 20c0-3.3 2.9-5.5 6.5-5.5S16 16.7 16 20" />
+      <path d="M15.5 9h6" />
+    </>
+  ),
   /*
    * The one glyph in the set that is a *control the reader operates on itself*
    * rather than a picture of a thing: it opens the one sentence explaining the

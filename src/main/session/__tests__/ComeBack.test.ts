@@ -123,6 +123,21 @@ describe('a leader walking back for a member (@comeback)', () => {
     expect(back.takeOwed()).toBeNull();
   });
 
+  it('ends the walk back for a member removed from the party, and goes on; not for another', () => {
+    const { fake, log } = port(5);
+    const back = new ComeBack(fake);
+    back.asked('Killa', standing('1/5'));
+    back.forgo('Soul');
+    expect(back.active).toBe(true);
+    back.forgo('killa');
+    expect(back.active).toBe(false);
+    const reason = t('session.partyRemoval.stopReason');
+    expect(log.slice(1)).toEqual([
+      `stopWalk:${t('session.comeBack.stopped', { who: 'Killa', reason })}`,
+      'resume:Killa:1'
+    ]);
+  });
+
   it('ends a leg early for a member who walks in, and stops the leg', () => {
     const { fake, log } = port(5);
     const back = new ComeBack(fake);

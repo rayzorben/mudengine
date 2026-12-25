@@ -116,6 +116,7 @@ import {
   type RemoteReply,
   type WhereAnswer,
   type RemoteVerdict,
+  type SaidWaitReason,
   type SwitchRemote
 } from '../../shared/remotes';
 import { t } from '../app/i18n';
@@ -142,8 +143,9 @@ import { AutoRank } from './AutoRank';
 import { restoreKit } from './restoreKit';
 import { takeFloor } from './takeFloor';
 import { FOLLOW_UP, InviteFollowUp } from './InviteFollowUp';
-import { PartyRegroup, inviteIntent } from './PartyRegroup';
+import { PartyRegroup, inviteIntent, uninviteIntent } from './PartyRegroup';
 import { PartyRejoin, REJOIN } from './PartyRejoin';
+import { RemovedMembers } from './RemovedMembers';
 import { partyListingIntent } from './PartyListing';
 import type { PartyCarrier } from '../../shared/underway';
 import { keepsMoving } from '../../shared/stillness';
@@ -305,14 +307,31 @@ function followerPaced(name: PacingWord, from: string): string {
   }
 }
 
+/** What a member's word on pacing gives as the reason to wait: `@held` is its own, `@ok` has none. */
+function waitSaid(name: PacingWord, argument: string | null): SaidWaitReason | null {
+  switch (name) {
+    case 'wait':
+      return readWaitReason(argument);
+    case 'held':
+      return 'held';
+    case 'ok':
+      return null;
+    default: {
+      const never: never = name;
+      return never;
+    }
+  }
+}
+
 /** `hangUp`, `relog` and `panic` are `@hangup`, `@relog` and `@panic!` let through (`StandingRemotes`). */
 export interface RemoteEvents extends StandingRemoteEvents, BlindAskEvents {
   notice?: NoticeSink;
   /**
    * Somebody asked this character to stop and wait, or said they are ready;
-   * `left` where they dropped out of the party within `tuning.remotes.leftPartyMs`.
+   * `left` where they dropped out of the party within `tuning.remotes.leftPartyMs`,
+   * `said` what their wait named.
    */
-  pace?(who: string, ready: boolean, left: boolean): void;
+  pace?(who: string, ready: boolean, left: boolean, said: SaidWaitReason | null): void;
   /**
    * A member's `@wait`, `@held`, `@ok`, `@blind` or `@diseased` and what
    * followed it, for whoever can cure what it names (`@held`, `@blind`,
@@ -540,6 +559,8 @@ export class Remotes implements SessionModule {
   readonly stoppers: PartyStoppers;
   /** Who left the party lately, for a held member's `@comeback`. See `PartyLeavers`. */
   private readonly leavers = new PartyLeavers();
+  /** Taken out of the party for good, whatever the server still lists. See `RemovedMembers`. */
+  private readonly removals = new RemovedMembers();
   /** `@death`, answered off the realm's own listing. See `DeathsRemote`. */
   private readonly deaths: DeathsRemote;
   /** `@abil`, answered off a fresh `abil` listing. See `AbilitiesRemote`. */
@@ -571,8 +592,9 @@ export class Remotes implements SessionModule {
   ) {
     const notice = (message: string, decision?: DecisionKind): void =>
       events.notice?.(message, decision);
+    const removed = (who: string): boolean => this.removals.has(who);
     this.rejoin = new PartyRejoin(config, {
-      notice,
+      ...{ notice, removed },
       listParty: () => queue.enqueue(partyListingIntent(this.config, REJOIN))
     });
     this.rejoinAsk = new RejoinAsk(config, this.rejoin, {
@@ -588,7 +610,7 @@ export class Remotes implements SessionModule {
     this.autoJoin = new AutoJoin(config, queue, this.rejoin, { notice });
     this.autoRank = new AutoRank(config, queue, { notice });
     this.rank = this.autoRank;
-    this.autoInvite = new AutoInvite(config, queue, this.rejoin, { notice });
+    this.autoInvite = new AutoInvite(config, queue, this.rejoin, { notice, removed });
     this.regroup = new PartyRegroup(config, queue, { notice });
     this.invites = new InviteFollowUp(config, queue, {
       notice,
@@ -745,6 +767,31 @@ export class Remotes implements SessionModule {
     this.release(names);
   }
 
+  /** `who` is out of the party for good, by their `@forget` or the player's own word (`PartyRemoval`). */
+  outForGood(who: string): void {
+    this.removals.add(who);
+    this.regroup.forgo(who);
+    this.release([who]);
+  }
+
+  /** The player took that back; `away` where they were out of the party already, and are owed an invite again. */
+  takeBack(who: string, away: boolean): void {
+    this.removals.back(who);
+    // Never uninvited, they have no join line coming to clear this.
+    this.leavers.joined(who);
+    if (away) this.rejoin.oweAgain(who);
+  }
+
+  /** Whether `who` was taken out of the party for good (`outForGood`) and has not joined since. */
+  removed(who: string): boolean {
+    return this.removals.has(who);
+  }
+
+  /** Whether a member away hung up (`PartyRejoin.hungUp`). */
+  hungUp(who: string): boolean {
+    return this.rejoin.hungUp(who);
+  }
+
   /** `names` are out of the party for good: owed no invite, and not left lately either. */
   private release(names: readonly string[]): void {
     this.rejoin.release(names);
@@ -793,6 +840,8 @@ export class Remotes implements SessionModule {
     this.stoppers.onBlock(block);
     // The party's own switch, not the remotes': the regroup answers nobody's `@`.
     this.regroup.onBlock(block);
+    // Before the rejoin reads the same line, and whatever the Remotes switch says.
+    if (block.type === 'party-joined') this.removals.back(block.groups['player'] ?? '');
     this.rejoin.onBlock(block);
     this.memberWhere.onBlock(block);
     this.invites.onBlock(block, state);
@@ -1372,6 +1421,7 @@ export class Remotes implements SessionModule {
     this.parOnWord.reset();
     this.stoppers.reset();
     this.leavers.forget();
+    this.removals.clear();
     this.deaths.reset();
     this.abilities.reset();
     this.partySteps.reset();
@@ -1820,17 +1870,11 @@ export class Remotes implements SessionModule {
       }
 
       case 'forget': {
-        // The realm's own word for dropping somebody from a party this
-        // character leads. `disband` ends the whole party and is not this.
-        this.regroup.forgo(from);
-        this.release([from]);
-        this.queue.enqueue({
-          command: `uninvite ${from}`,
-          priority: 'user',
-          coalesceKey: `remote:forget:${from.toLowerCase()}`,
-          reason: t('automation.remotes.reasonForget', { from }),
-          decision: ITEMS
-        });
+        // `disband` ends the whole party and is not this.
+        this.outForGood(from);
+        this.queue.enqueue(
+          uninviteIntent(from, t('automation.remotes.reasonForget', { from }), ITEMS)
+        );
         return;
       }
 
@@ -2080,7 +2124,8 @@ export class Remotes implements SessionModule {
         }
         // A `@wait` can land after the realm dropped its sender behind the step (`PartyLeavers`).
         const left = this.leftLately(from);
-        this.events.pace?.(from, command.name === 'ok', left);
+        const said = waitSaid(command.name, command.argument);
+        this.events.pace?.(from, command.name === 'ok', left, said);
         this.events.notice?.(followerPaced(command.name, from), WAIT);
         return;
       }

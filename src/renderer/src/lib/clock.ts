@@ -36,6 +36,12 @@ export function timeOfDay(at: number): string {
   return TIME_OF_DAY.format(at);
 }
 
+/** A short wait counting up, `0:48` and `12:05`: the Party card's, where there is no room for `span`. */
+export function counted(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
 /** A span of time, `1h 02m` past an hour, `5m 12s` under it: the route card's clocks. Digits, so it stays in code. */
 export function span(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));

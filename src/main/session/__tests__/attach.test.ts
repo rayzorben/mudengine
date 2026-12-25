@@ -4,6 +4,7 @@ import { EMPTY_CHARACTER } from '../../../shared/character';
 import { EMPTY_AUTOMATION } from '../../../shared/automation';
 import { NO_BACKSCROLL, SHOWN_PUSHES, type BackscrollText } from '../../../shared/ipc';
 import { NO_LOOP } from '../../../shared/loops';
+import { NO_PARTY_HOLD } from '../../../shared/partyHold';
 import { NO_PLAYERS } from '../../../shared/players';
 import { IDLE_QUEST_RUN } from '../../../shared/quests';
 import { NO_TALK_PAGE } from '../../../shared/talkLog';
@@ -42,6 +43,7 @@ function loaded() {
     questProgress: {},
     questDesk: { progress: IDLE_QUEST_RUN },
     gearDesk: { progress: null },
+    moves: { partyHold: { current: NO_PARTY_HOLD } },
     hostTrips: { sale: { progress: null } }
   };
   const slot: AttachSlot = {

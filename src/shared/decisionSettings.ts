@@ -699,6 +699,14 @@ export const DECISION_SETTINGS = {
   'party-regroup': ['automation.party.regroupMinutes', 'automation.onPartyChange'],
   'party-comeback': ['automation.party.comebackRooms'],
   'party-rejoin': ['automation.party.reinviteMinutes'],
+  'party-removal': {
+    exempt: 'the player took the member out of the party, or back in',
+    since: '2026-12-25'
+  },
+  'party-removal-refused': {
+    exempt: 'the player took the member out of the party, or back in, and it could not be done',
+    since: '2026-12-25'
+  },
   'party-listing-clock': [
     'automation.party.parSeconds',
     'automation.party.parAfterRound',
@@ -813,6 +821,8 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
  * change of set, between the two lines naming the sets.
  */
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
+  // The window that asked prints the refusal itself.
+  'party-removal-refused',
   'lever-ahead',
   'walk-sneak-after-fight',
   'sneak-followed',

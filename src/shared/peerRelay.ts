@@ -98,6 +98,8 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   chooseCardLayoutFile: local,
   readCardLayout: local,
   walkOnWithoutParty: forward,
+  removeFromParty: forward,
+  undoPartyRemoval: forward,
   answerPartyShort: forward,
   stepBack: forward,
   listLoops: forward,
@@ -300,6 +302,7 @@ export const RELAY_PUSH: { readonly [K in keyof typeof Push]: boolean } = {
   questRun: true,
   gearTrip: true,
   sellRun: true,
+  partyHold: true,
   bossDue: true,
   huntSearch: true
 };

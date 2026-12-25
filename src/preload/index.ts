@@ -97,6 +97,8 @@ const api: WireApi = {
   treatMonster: (session, mob, treat) =>
     ipcRenderer.invoke(Invoke.treatMonster, session, mob, treat),
   walkOnWithoutParty: (session) => ipcRenderer.invoke(Invoke.walkOnWithoutParty, session),
+  removeFromParty: (session, who) => ipcRenderer.invoke(Invoke.removeFromParty, session, who),
+  undoPartyRemoval: (session, who) => ipcRenderer.invoke(Invoke.undoPartyRemoval, session, who),
   answerPartyShort: (session, choice) =>
     ipcRenderer.invoke(Invoke.answerPartyShort, session, choice),
   stepBack: (session, confirmed) => ipcRenderer.invoke(Invoke.stepBack, session, confirmed),
@@ -278,6 +280,7 @@ const api: WireApi = {
   onQuestRun: (handler) => subscribe(Push.questRun, handler),
   onGearTrip: (handler) => subscribe(Push.gearTrip, handler),
   onSellRun: (handler) => subscribe(Push.sellRun, handler),
+  onPartyHold: (handler) => subscribe(Push.partyHold, handler),
   onBossDue: (handler) => subscribe(Push.bossDue, handler),
   onHuntSearch: (handler) => subscribe(Push.huntSearch, handler),
   onConfig: (handler) => subscribe(Push.config, handler),

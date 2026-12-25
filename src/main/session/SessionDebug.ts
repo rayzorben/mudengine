@@ -17,6 +17,7 @@ import type { ExpPace } from '../../shared/expPace';
 import { changedPaths } from './changes';
 import { DebugRing } from './debugRing';
 import type { LoopProgress } from '../../shared/loops';
+import type { PartyHold } from '../../shared/partyHold';
 import type { WalkProgress } from '../../shared/walk';
 import { NO_PLAYERS, type PlayerRegistry } from '../../shared/players';
 import type { ConnectionState, StreamLine, TelnetEvent } from '../../shared/types';
@@ -343,6 +344,16 @@ export class SessionDebug {
   walk(progress: WalkProgress): void {
     const now = `${progress.status}${progress.destination === null ? '' : ` to ${progress.destination}`}`;
     this.onChange('walk', now);
+  }
+
+  /** Whom the party is stopped for and why, on each change of either. */
+  partyHold(hold: PartyHold): void {
+    const waits = hold.waiting.map(({ who, why, said }) =>
+      said === null ? `${who} ${why}` : `${who} ${why} (${said})`
+    );
+    const away = hold.away.length === 0 ? '' : `, away: ${hold.away.join(', ')}`;
+    const stopped = hold.stoppedAt === null ? 'not stopped' : `stopped for ${waits.join(', ')}`;
+    this.onChange('party', `${stopped}${away}`);
   }
 
   /** The entry each list ended at when it was last read. */

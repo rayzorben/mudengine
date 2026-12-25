@@ -48,6 +48,17 @@ export function inviteIntent(who: string, reason: string, decision: DecisionKind
   };
 }
 
+/** `uninvite <who>`: the realm's word for dropping one member, or an invitation, from a party this character leads. */
+export function uninviteIntent(who: string, reason: string, decision: DecisionKind): Intent {
+  return {
+    command: `uninvite ${who}`,
+    priority: 'user',
+    coalesceKey: `remote:forget:${who.toLowerCase()}`,
+    reason,
+    decision
+  };
+}
+
 /**
  * How a step takes the party over, on GreaterMUD. `alone`: a room script's
  * `teleport` or an item's landing moves only whoever typed it and drops them
