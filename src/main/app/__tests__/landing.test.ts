@@ -240,6 +240,19 @@ describe('the landing train', () => {
     expect(git(repo, 'log', '--format=%s', 'main')).toBe('more\na\nstart');
   });
 
+  it('runs a failed gate once more before turning anything down', async () => {
+    const a = branch('a', { 'a.txt': 'a\n' });
+    const flake = path.join(trainDir, 'broken.txt');
+    const t = train((run) => {
+      if (run === 1) fs.writeFileSync(flake, 'x\n');
+      else fs.rmSync(flake, { force: true });
+    });
+    await t.run();
+
+    expect(t.gated).toHaveLength(2);
+    expect(verdict('a', a)?.verdict).toBe('landed');
+  });
+
   it('turns down a batch its own fault stopped, so the next train is not stopped by it', async () => {
     const a = branch('a', { 'a.txt': 'a\n' });
     await train(() => {

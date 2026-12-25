@@ -91,7 +91,20 @@ export async function runTrain({ repo, paths, trainDir, prepare, gate, push, now
     };
     if (tip === base) return landed(base);
     record(`gating ${taken.map((e) => e.branch).join(', ')} on ${base.slice(0, 9)}`);
-    const result = await gate(trainDir);
+    let result = await gate(trainDir);
+    if (!result.ok) {
+      /*
+       * Once more before anything is turned down: about one desktop smoke in
+       * five failed a check that passed on the next run (measured 2026-12-25),
+       * and a failure that is not the batch's would halve it for nothing. The
+       * ledger keeps the steps that passed, so only the failed ones run. What
+       * failed the first time is recorded, so the check can be mended.
+       */
+      const first = result;
+      result = await gate(trainDir);
+      if (result.ok)
+        record(`the gate failed once and passed when run again; the first run:\n${first.log}`);
+    }
     if (!result.ok) {
       if (taken.length === 1) {
         settle(taken[0], { verdict: 'rejected', reason: 'the gate failed', log: result.log });
