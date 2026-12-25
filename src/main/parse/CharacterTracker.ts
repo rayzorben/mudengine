@@ -2004,17 +2004,17 @@ export class CharacterTracker {
         return this.room.afterCast(s, this.effects.cast(s, g, block.at), g['caster']);
 
       /*
-       * The per-spell onset sentence, printed the instant a buff lands. Its
-       * wording cannot be mapped to a spell name — realm message data no realm
-       * database on hand exports — but it follows the cast confirmation, which
-       * does name the spell, so the pair is **learned** from that adjacency.
-       * Only this character's own casts teach it: a party member's onset lands
-       * on their screen and is not seen here anyway, and the burst window keeps
-       * an unrelated `You feel …!` (a room effect, a potion) from binding to
-       * the last spell. Nothing about the published state changes.
+       * The per-spell onset sentence, printed the instant a buff lands. The own
+       * cast confirmed just before it names the spell, and the pair is **learned**:
+       * the window keeps an unrelated `You feel …!` from binding to the last spell.
        */
       case 'spell-onset':
         return this.effects.onset(s, block);
+
+      /* A spell's landing line, which says which of an onset's spells it was. */
+      case 'realm-message':
+        this.effects.landed(g, block.at);
+        return null;
 
       /*
        * The spellcasting roll failed and nothing landed. Read so it is a fact

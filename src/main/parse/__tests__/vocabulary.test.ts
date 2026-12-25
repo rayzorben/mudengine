@@ -262,10 +262,6 @@ describe('every fact the parser produces reaches something', () => {
     // spent and `user-dies` already acted; this is read so the line every
     // death prints is not one the client cannot explain (todo 110).
     'user-saved': "the death's second line; user-dies already acted on the death",
-    // A line the server composed from a row of its message table and no frame
-    // reads: explained and attributed (`message`, `role`), decided on by
-    // nothing yet — the row's kind says what would (todo 109).
-    'realm-message': "the server's own words for a line no frame reads; nothing decides on it yet",
     // `ReadCommand` on a scroll whose `LearnSp` names no spell: nothing is
     // learned and the scroll is kept, so no state moves (todo 20, 2026-10-03).
     'user-reads-blank': 'a scroll that teaches nothing; no state moves',

@@ -32,6 +32,7 @@ import { tuning } from '../app/tuning';
 import type { WorldGraph } from '../world/WorldGraph';
 import type { Expectations } from './expectations';
 import { afflictionOnset } from './patterns';
+import { LandingLine, sharedConditions } from './sharedOnset';
 import { afflicted } from './sheet';
 
 /** The realm's spell rows as the buffs read them: a hold, a confusion, a duration, a spelling. */
@@ -134,6 +135,8 @@ export class EffectTracker {
    * `st` timer is a live read, so nothing has to persist.
    */
   private lastSelfCast: SelfCast | null = null;
+  /** What the spell's landing line said it is, for the onset after it. */
+  private readonly landing = new LandingLine();
   /** Learned `onset effect (lower) → spell name`, so the `st` timer can be attributed. */
   private buffEffects = new Map<string, string>();
   /**
@@ -204,6 +207,7 @@ export class EffectTracker {
   /** A new connection: everything learned this session goes, the cast and the onset map with it. */
   forget(): void {
     this.lastSelfCast = null;
+    this.landing.forget();
     this.buffEffects.clear();
     this.leaveRealm();
   }
@@ -281,13 +285,26 @@ export class EffectTracker {
     };
   }
 
+  /** `realm-message`: a landing line, which names the spells its row belongs to. */
+  landed(g: Block['groups'], at: number): void {
+    this.landing.read(g, at);
+  }
+
   /** `spell-onset`: a buff's own sentence landing, learned against the cast it follows. */
   onset(s: CharacterState, block: Block): CharacterState | null {
     const g = block.groups;
     const effect = g['effect']?.trim().toLowerCase();
-    const candidates = splitSpells(g['spells']);
+    const sharing = splitSpells(g['spells']);
     const cast = this.lastSelfCast;
     const followsCast = cast !== null && block.at - cast.at <= tuning().spells.onsetWindowMs;
+    // One sentence is several spells': the cast before it says which, else the landing line.
+    const named = followsCast
+      ? sharing.find((candidate) => this.namesOneSpell(candidate, cast.spell))
+      : undefined;
+    const candidates =
+      named !== undefined
+        ? [named]
+        : this.landing.narrow(sharing, (name) => this.world?.spellNamed(name)?.id, block.at);
 
     /*
      * **A hold is an onset the character cannot walk out of**, and the
@@ -324,9 +341,6 @@ export class EffectTracker {
      * table has just said it lasts, and the table is the server's own
      * statement about this very spell.
      */
-    const named = followsCast
-      ? candidates.find((candidate) => this.namesOneSpell(candidate, cast.spell))
-      : undefined;
     if (followsCast && named !== undefined) {
       if (effect) this.buffEffects.set(effect, cast.spell);
       this.lastSelfCast = null;
@@ -798,16 +812,22 @@ export class EffectTracker {
       const causes = this.spellLore.effects.seen(sentence)?.causes ?? {};
       return AFFLICTIONS.filter((condition) => causes[condition] === 'confirmed');
     }
-    const conditions: Array<keyof Afflictions> = [];
+    const conditions = this.realmConditions(name);
+    const start = this.spellLore.startOf(name);
+    const stated = start === null ? null : afflictionOnset(start);
+    if (stated !== null && !conditions.includes(stated)) conditions.push(stated);
+    return conditions;
+  }
+
+  /** The conditions the realm's own row for a spell turns on. */
+  private realmConditions(name: string): Array<keyof Afflictions> {
     const row = this.world?.spellNamed(name);
+    const conditions: Array<keyof Afflictions> = [];
     if (holdsMovement(row)) conditions.push('held');
     if (confuses(row)) conditions.push('confused');
     if (frightens(row)) conditions.push('afraid');
     if (poisons(row)) conditions.push('poisoned');
     if (blinds(row, tuning().light.ignoreDarkerThan)) conditions.push('blind');
-    const start = this.spellLore.startOf(name);
-    const stated = start === null ? null : afflictionOnset(start);
-    if (stated !== null && !conditions.includes(stated)) conditions.push(stated);
     return conditions;
   }
 
@@ -948,21 +968,19 @@ export class EffectTracker {
    * so.
    */
   private heldByOnset(s: CharacterState, candidates: readonly string[]): CharacterState | null {
-    const rows = candidates.map((name) => this.world?.spellNamed(name));
+    // A spell the realm has no row for says nothing either way.
+    const known = candidates.filter((name) => (this.world?.spellNamed(name) ?? null) !== null);
+    const conditions = sharedConditions(known.map((name) => this.realmConditions(name)));
     let next: CharacterState | null = null;
-    if (rows.some(holdsMovement)) next = this.held(s);
-    // A confusion landing refuses nothing by itself — the fumbles come later,
-    // one command at a time — so the flag is set and no claim is taken.
-    if (rows.some(confuses)) next = afflicted(next ?? s, 'confused', 'yes') ?? next;
-    // Fear refuses nothing either: the shoves come on the spell's ticks, each
-    // as a room nobody asked for (todo 66).
-    if (rows.some(frightens)) next = afflicted(next ?? s, 'afraid', 'yes') ?? next;
-    // Poison refuses nothing; the flag is what tells its ticks from a room that hurts.
-    if (rows.some(poisons)) next = afflicted(next ?? s, 'poisoned', 'yes') ?? next;
-    // A sight taken refuses nothing: the move goes and lands unseen (`arrivedUnseen`, #16).
-    const darkest = tuning().light.ignoreDarkerThan;
-    if (rows.some((row) => blinds(row, darkest)))
-      next = afflicted(next ?? s, 'blind', 'yes') ?? next;
+    // Only a hold refuses the move. A confusion's fumbles come later, one command at a
+    // time; fear's shoves come on its ticks, each as a room nobody asked for (todo 66);
+    // a blind move goes and lands unseen (`arrivedUnseen`, #16).
+    for (const condition of conditions) {
+      next =
+        condition === 'held'
+          ? (this.held(next ?? s) ?? next)
+          : (afflicted(next ?? s, condition, 'yes') ?? next);
+    }
     return next;
   }
 
