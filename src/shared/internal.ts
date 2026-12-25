@@ -2124,20 +2124,23 @@ const TUNING_DEFAULTS = {
     replyEveryMs: 600_000
   },
   /**
-   * Exp against the character's usual pace (`expPace`, `ExpPaceWatch`). Set
-   * on Yang's night of 14-15 December: the weakest normal half hour was 82%
-   * of the day's median, the slump 9%.
+   * Exp against the character's usual pace (`expPace`, `ExpPaceWatch`).
+   * The quarter hour and the six hours are the user's (2026-12-25); measured
+   * on 23-25 December, 19 normal quarter hours in 20 were 80% of the average
+   * or better.
    */
   pace: {
     /** The rate now is read over this, and the day is cut into slices this long. */
-    windowMs: 1_800_000,
-    /** How far back the usual pace is read. */
+    windowMs: 900_000,
+    /** How far back slices with exp in them are looked for. */
     dayHours: 24,
+    /** The usual pace is the weighted average of this many hours of them, the newest. */
+    usualHours: 6,
     /** Under this share of the usual pace is slow. */
     slowShare: 0.5,
-    /** No exp for this long marks the tab before the half-hour rate can fall. */
+    /** No exp for this long marks the tab as earning nothing. */
     quietMs: 900_000,
-    /** Earning half hours the usual pace needs before it is trusted. */
+    /** Slices with exp in them the usual pace needs before it is trusted. */
     historyBins: 4,
     /** How often the pace is read again; the samples are a minute apart. */
     stepMs: 60_000

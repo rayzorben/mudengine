@@ -1515,6 +1515,24 @@ describe('stepping back the way the character came', () => {
     });
   });
 
+  it('gives Back as the reason of a loop the party’s wait had stopped', async () => {
+    const { socket, world, wire } = await onTheShore(beach());
+    expect(manager!.walkRoute(world.route('1/1', '1/2'))).toBeNull();
+    await lands(socket, wire, 'n', 'Beach', 'north, south');
+    manager!.loops.start(
+      { name: 'lap', stops: [{ room: 'Dunes' }, { room: 'Shore' }] },
+      manager!.character
+    );
+    manager!.loops.stop('Waiting for Yang to rejoin the party', 'party-wait');
+    manager!.walker.stop('Waiting for Yang to rejoin the party');
+
+    expect(manager!.stepBack(null)).toEqual({ started: true });
+    expect(manager!.loops.progress).toMatchObject({
+      status: 'stopped',
+      reason: t('session.back.stoppedForBack')
+    });
+  });
+
   it('refuses a back press with nothing behind the character', async () => {
     await onTheShore();
     expect(manager!.stepBack(null)).toEqual({ refused: t('session.back.nothingBehind') });

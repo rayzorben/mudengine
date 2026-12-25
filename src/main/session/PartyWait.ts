@@ -52,8 +52,8 @@ export interface PartyWaitMoves {
   stopped(): boolean;
   /** Walk on again, said out loud where it cannot. */
   resume(who: string): void;
-  /** A person took over from the wait without walking on: what it stopped stays stopped. */
-  release(): void;
+  /** A person took over from the wait: what it stopped stays stopped, for `why` where they went elsewhere. */
+  release(why: string | null): void;
   notice: NoticeSink;
   /** Whether a route somebody asked for is walking: a person chose to go. */
   walkingAsked(): boolean;
@@ -132,7 +132,7 @@ export class PartyWait {
   ): void {
     // A route has no publish of its own here, so walking one on by hand is read off the state.
     if (this.paused && !this.moves.stopped()) {
-      if (this.moves.walkingAsked()) this.played();
+      if (this.moves.walkingAsked()) this.played(t('session.loop.stoppedForRoute'));
       else this.walkedOn();
     }
     const leading = state.party.following === null;
@@ -271,7 +271,7 @@ export class PartyWait {
    */
   private walkedOn(): void {
     if (this.paused) {
-      this.moves.release();
+      this.moves.release(null);
       this.giveUpOnTracked(isAway);
     }
     this.end();
@@ -296,8 +296,8 @@ export class PartyWait {
   }
 
   /** The player walked on, by Play or a route of their own: every member waited for now is given up on. */
-  private played(): void {
-    if (this.paused) this.moves.release();
+  private played(why: string | null = null): void {
+    if (this.paused) this.moves.release(why);
     this.giveUpOnTracked();
     this.end();
   }
@@ -309,8 +309,8 @@ export class PartyWait {
    * so each is let go, and a notice says so. They are not invited back either
    * (the user, 2026-12-18). A member hurt is still waited for after Play.
    */
-  stopByPerson(): void {
-    if (this.paused) this.moves.release();
+  stopByPerson(why: string): void {
+    if (this.paused) this.moves.release(why);
     this.letGo([...this.waiting.keys()].filter(isAway));
     this.end();
   }

@@ -2290,8 +2290,9 @@ tabs:
     editAria: Edit {characterName}…
     # The pill on the portrait: the Stats card's exp/hr, since its last reset.
     expRateTooltip: "{characterName}'s exp, {rate}, since the Stats card was last reset"
-    # Red, behind its usual pace: the last {minutes} against the day's usual.
-    expBehindTooltip: '{characterName}: {rate} over the last {minutes} minutes, {percent}% of the usual {normal}'
+    # Red, behind its usual pace: {down} is the figure on the pill, the last
+    # {minutes} against the weighted average of the hours before.
+    expBehindTooltip: '{characterName} is down {down}: {rate} over the last {minutes} minutes, {percent}% of the usual {normal}'
     # The pill on the portrait while the character is disconnected.
     expDownTooltip: '{characterName} is disconnected and earning no exp; {rate} since the Stats card was last reset'
     # The badge on the portrait: the highest level the experience pays for.
@@ -2923,7 +2924,7 @@ cards:
     level:
       ready: You can train to level {level}.
     # Exp against the usual pace (`expPace`), said as it falls behind.
-    # {percent} is the last half hour's exp an hour as a share of the usual.
+    # {percent} is the last quarter hour's exp an hour as a share of the usual.
     pace:
       slow: 'Exp is at {percent}% of the usual pace.'
       none: 'No exp for {minutes} minutes.'

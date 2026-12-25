@@ -578,9 +578,17 @@ export function historySeries(
   hours: number,
   bins: number
 ): Array<number | null> {
-  const away =
-    tally.leftAt === null ? tally.away : [...tally.away, { from: tally.leftAt, to: now }];
-  return rateSeries(tally.samples, historyStart(now, hours), now, bins, away);
+  return rateSeries(tally.samples, historyStart(now, hours), now, bins, awayUntil(tally, now));
+}
+
+/** The stretches away, one still running reaching to `now`. */
+function awayUntil(tally: CombatTally, now: number): readonly AwaySpell[] {
+  return tally.leftAt === null ? tally.away : [...tally.away, { from: tally.leftAt, to: now }];
+}
+
+/** How much of `[start, end)` was spent in the realm, for weighing a `historySeries` bin. */
+export function presentWithin(tally: CombatTally, start: number, end: number): number {
+  return Math.max(0, end - start - awayWithin(awayUntil(tally, end), start, end));
 }
 
 /** Where the Combat Stats graph's window of `hours` ending `now` begins. */

@@ -669,7 +669,7 @@ export class Travel implements SessionModule {
       pauseMoving: (why) => this.pauseMoving(why, 'party-wait'),
       stopped: () => this.movementStopped(),
       resume: (who) => this.resumeMoving(who, null),
-      release: () => this.loops.release(),
+      release: (why) => this.loops.release(why),
       notice: (message, decision) => this.session.notice(message, decision),
       waitMinutes: () => this.automationConfig.party.waitMinutes,
       walkingAsked: () => this.walker.walking && this.walker.progress.asked,
@@ -3549,9 +3549,8 @@ export class Travel implements SessionModule {
     // out loud and keeps its place, for Play. No supply errand — being about
     // to travel is what makes the pack matter, and a step back is not
     // travelling.
-    if (this.loops.progress.status === 'running') {
-      this.loops.stop(t('session.back.stoppedForBack'));
-    }
+    // Asked of a lap the party's wait stopped too, which then gives this as its reason.
+    this.loops.stop(t('session.back.stoppedForBack'));
     if (this.walker.walking && this.walker.progress.asked) {
       this.walker.stop(t('session.back.stoppedForBack'));
     }
@@ -3653,7 +3652,7 @@ export class Travel implements SessionModule {
      * arriving walked it on after the player's Stop. A member away is let
      * go with it, so a route walked by hand after is not stopped for them.
      */
-    this.partyWait.stopByPerson();
+    this.partyWait.stopByPerson(reason);
     // The wait behind a portal held this walk; the next one is not held for it.
     this.remotes.stopRegroup(reason);
     // Before its trip and its walk back are ended below, or their ending would walk the lap on.

@@ -965,6 +965,30 @@ describe('losing the connection', () => {
     expect(runner.progress.status).toBe('stopped');
   });
 
+  it('gives the player’s Stop as the reason when it lands over the party’s wait', () => {
+    const { planner: p } = planner();
+    const runner = new LoopRunner(p, {});
+    runner.start(loop, state());
+    runner.stop('Waiting for Yang to rejoin the party', 'party-wait');
+    runner.release('you asked it to');
+    expect(runner.place).toMatchObject({ running: false, reason: 'you asked it to' });
+    // Released already: a later reason is not this stop's.
+    runner.release('you asked for a route');
+    expect(runner.progress.reason).toBe('you asked it to');
+  });
+
+  it('gives a move by hand as the reason when it lands over the party’s wait', () => {
+    const { planner: p } = planner();
+    const runner = new LoopRunner(p, {});
+    runner.start(loop, state());
+    runner.stop('Waiting for Yang to rejoin the party', 'party-wait');
+    runner.notePlayerMoved();
+    expect(runner.place).toMatchObject({
+      running: false,
+      reason: t('automation.walk.reasonPlayerTookOver')
+    });
+  });
+
   it('keeps a lap stopped when another stop lands over the party’s', () => {
     const { planner: p } = planner();
     const runner = new LoopRunner(p, {});

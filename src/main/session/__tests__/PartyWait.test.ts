@@ -8,6 +8,7 @@ import type { Block, BlockType } from '../../../shared/blocks';
 
 const ASKED = (who: string): string => `pause:${t('session.loop.pausedForRemote', { who })}`;
 const HURT = (who: string): string => `pause:${t('session.loop.pausedForHealth', { who })}`;
+const STOP = t('session.walk.stoppedByPlayer');
 const STILL = (who: string): string => `party-wait:${t('session.loop.partyStillWaits', { who })}`;
 
 /** A member's party line as the leader reads it; `removed` marks the leader's uninvite. */
@@ -29,6 +30,7 @@ describe('a leader waiting for its party', () => {
   let minutes: number;
   let routeAsked: boolean;
   let released: number;
+  let releasedFor: string | null;
   let wait: PartyWait;
   beforeEach(() => {
     vi.useFakeTimers();
@@ -37,6 +39,7 @@ describe('a leader waiting for its party', () => {
     minutes = 2;
     routeAsked = false;
     released = 0;
+    releasedFor = null;
     wait = new PartyWait({
       pauseMoving: (why) => {
         if (!running) return false;
@@ -49,7 +52,10 @@ describe('a leader waiting for its party', () => {
         running = true;
         moves.push(`resume:${who}`);
       },
-      release: () => (released += 1),
+      release: (why) => {
+        released += 1;
+        releasedFor = why;
+      },
       notice: (message, decision) => moves.push(`${decision}:${message}`),
       walkingAsked: () => routeAsked,
       letGo: (who) => moves.push(`letGo:${who.join(',')}`),
@@ -99,10 +105,11 @@ describe('a leader waiting for its party', () => {
 
   it("drops a member's word with the stop the player ended, so a later @ok walks on", () => {
     wait.pace('Cretin', false, 'asked');
-    wait.stopByPerson();
+    wait.stopByPerson(STOP);
     // The lap the wait stopped is the player's stop now, kept stopped past a relaunch.
     expect(released).toBe(1);
-    wait.stopByPerson();
+    expect(releasedFor).toBe(STOP);
+    wait.stopByPerson(STOP);
     expect(released).toBe(1);
     expect(wait.waitsFor('Cretin', 'asked')).toBe(false);
     running = true;
@@ -421,7 +428,7 @@ describe('a leader waiting for its party', () => {
       const LET_GO = `party-wait:${t('session.loop.partyWaitLetGo', { who: 'Soul' })}`;
       wait.onCharacter(leading(1, ['Vaelor']), 0, null, ['Soul']);
       expect(wait.holding).toBe(true);
-      wait.stopByPerson();
+      wait.stopByPerson(STOP);
       expect(wait.holding).toBe(false);
       expect(released).toBe(1);
       routeAsked = true;

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ExpPaceWatch } from '../ExpPaceWatch';
+import { t } from '../../app/i18n';
+import { followStop, personStop } from '../personStop';
 import type { LoopStatus } from '../../../shared/loops';
 import { NO_TALLY, type CombatTally, type ExperienceSample } from '../../../shared/tally';
 
@@ -23,13 +25,14 @@ describe('ExpPaceWatch', () => {
   let watch: ExpPaceWatch | null = null;
   afterEach(() => watch?.dispose());
 
-  function make(away: boolean, status: LoopStatus, at: number) {
+  function make(away: boolean, status: LoopStatus, at: number, reason: string | null = null) {
     let published = 0;
-    const now = at;
+    // The quarter hour before `at` has been watched.
+    let now = at - 15 * MINUTE;
     const parts = {
       tracker: { current: { tally: night() } },
       attendance: { away },
-      loops: { progress: { status } }
+      loops: { progress: { status, reason } }
     };
     watch = new ExpPaceWatch(
       parts.tracker,
@@ -38,8 +41,12 @@ describe('ExpPaceWatch', () => {
       () => (published += 1),
       () => now
     );
+    watch.read();
+    now = at;
     return {
       watch,
+      parts,
+      later: (minutes: number) => (now += minutes * MINUTE),
       published: () => published
     };
   }
@@ -49,7 +56,7 @@ describe('ExpPaceWatch', () => {
     w.watch.read();
     expect(w.watch.current.kind).toBe('slow');
     expect(w.published()).toBe(1);
-    // A minute on, the pill would draw the same figure: nothing is published.
+    // Read again with the same figure on the pill: nothing is published.
     w.watch.read();
     expect(w.published()).toBe(1);
   });
@@ -65,6 +72,40 @@ describe('ExpPaceWatch', () => {
     const w = make(true, 'idle', START + 640 * MINUTE);
     w.watch.read();
     expect(w.watch.current.kind).toBe('unknown');
+  });
+
+  it('judges nothing on a loop the player stopped, nor until a quarter hour after it starts again', () => {
+    const w = make(true, 'stopped', START + 640 * MINUTE, personStop(null));
+    w.watch.read();
+    expect(w.watch.current.kind).toBe('unknown');
+    w.parts.loops.progress = { status: 'running', reason: null };
+    w.watch.read();
+    w.later(14);
+    w.watch.read();
+    expect(w.watch.current.kind).toBe('unknown');
+    w.later(1);
+    w.watch.read();
+    expect(w.watch.current.kind).toBe('slow');
+  });
+
+  it.each([
+    ['another player told to stop', () => personStop('Brakkle')],
+    ['sent on a route', () => t('session.loop.stoppedForRoute')],
+    ['sent back', () => t('session.back.stoppedForBack')],
+    ['moved by hand', () => t('automation.walk.reasonPlayerTookOver')]
+  ])('judges nothing on a loop %s', (_, reason) => {
+    const w = make(true, 'stopped', START + 640 * MINUTE, reason());
+    w.watch.read();
+    expect(w.watch.current.kind).toBe('unknown');
+  });
+
+  it.each([
+    ['a follower, who still earns with the party', () => followStop('Festus')],
+    ['a loop waiting for the party', () => t('session.loop.pausedForRemote', { who: 'Yang' })]
+  ])('still judges %s', (_, reason) => {
+    const w = make(true, 'stopped', START + 640 * MINUTE, reason());
+    w.watch.read();
+    expect(w.watch.current.kind).toBe('slow');
   });
 
   it('puts the judgement down on a reset, and publishes that', () => {

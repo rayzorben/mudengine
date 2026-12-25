@@ -722,7 +722,7 @@ export class LoopRunner implements SessionModule {
   stop(reason: string, decision?: DecisionKind): void {
     if (this.status !== 'running') {
       // Stopped for any other reason over the party's wait, the lap is stopped for good.
-      if (decision !== 'party-wait') this.release();
+      if (decision !== 'party-wait') this.release(reason);
       return;
     }
     this.clearTimer();
@@ -773,10 +773,15 @@ export class LoopRunner implements SessionModule {
   /**
    * The party's wait let go of the stopped lap without walking it on: a
    * person's Stop, a route of their own, a safety hangup. It stays stopped,
-   * and the record says so, so no relaunch or reconnect starts it again.
+   * and the record says so, so no relaunch or reconnect starts it again. `why`
+   * is what the person did instead, which the stop then gives as its reason.
    */
-  release(): void {
+  release(why: string | null = null): void {
     if (!this.heldForParty) return;
+    if (why !== null && why !== this.reason) {
+      this.restate(why);
+      return;
+    }
     this.heldForParty = false;
     this.publish();
   }

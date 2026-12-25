@@ -1,6 +1,6 @@
 import { memo } from 'react';
 
-import { paceBehind, pacePercent, type ExpPace } from '@shared/expPace';
+import { paceBehind, pacePercent, paceShortfall, type ExpPace } from '@shared/expPace';
 import type { CombatTally } from '@shared/tally';
 import Icon from './Icon';
 import { useNow } from '../hooks/useNow';
@@ -14,8 +14,9 @@ import { brief, rate, statsExpRate } from '../lib/rates';
  * moves while the character is in the realm.
  *
  * Red when the exp falls behind its usual pace (user, 2026-12-15, mockup A),
- * solid with none at all: then it shows the last half hour's rate, which is
- * the figure the judgement is on, and the tooltip says against what.
+ * solid with none at all: then it shows how far under the usual it is, since a
+ * figure beside a down arrow reads as the drop (user, 2026-12-25), and the
+ * tooltip has the rate itself.
  *
  * Off the realm it says so (user, 2026-12-18): a disconnected character
  * earns nothing, and the last rate on its circle read as still earning. The
@@ -64,6 +65,7 @@ function ExpRatePill({
         data-pace={pace.kind}
         title={t('tabs.tab.expBehindTooltip', {
           characterName: name,
+          down: rate(paceShortfall(pace), brief),
           rate: rate(pace.rate, brief),
           minutes: Math.round(pace.windowMs / 60_000),
           percent: pacePercent(pace),
@@ -72,7 +74,7 @@ function ExpRatePill({
       >
         <Icon name={pace.kind === 'none' ? 'minus' : 'chevronDown'} />
         {/* Without `/hr`, which the tooltip says: the chevron took its room in the hidden column. */}
-        {brief(pace.rate)}
+        {brief(paceShortfall(pace))}
       </span>
     );
   }

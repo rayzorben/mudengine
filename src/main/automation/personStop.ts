@@ -29,9 +29,28 @@ export function followStop(leader: string): string {
  */
 export function stoppedByPerson(reason: string | null): reason is string {
   if (reason === null) return false;
+  return toldToStop(reason) || isSaidBy('session.walk.stoppedFollowing', reason);
+}
+
+/** Whether a person asked for the stop itself: Stop, or `@stop`. A follower was not told to. */
+function toldToStop(reason: string): boolean {
   return (
-    reason === t('session.walk.stoppedByPlayer') ||
-    isSaidBy('session.walk.stoppedByRemote', reason) ||
-    isSaidBy('session.walk.stoppedFollowing', reason)
+    reason === t('session.walk.stoppedByPlayer') || isSaidBy('session.walk.stoppedByRemote', reason)
+  );
+}
+
+/**
+ * Whether a lap stopped because a person put the character to something else:
+ * told to stop, sent on a route or back, or moved by hand. Following a leader
+ * is not that, since a follower still earns with the party. A lap that had
+ * already stopped by itself keeps its own reason, whatever is done after.
+ */
+export function takenOffTheLap(reason: string | null): boolean {
+  if (reason === null) return false;
+  return (
+    toldToStop(reason) ||
+    reason === t('session.loop.stoppedForRoute') ||
+    reason === t('session.back.stoppedForBack') ||
+    reason === t('automation.walk.reasonPlayerTookOver')
   );
 }
