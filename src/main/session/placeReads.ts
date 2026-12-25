@@ -20,10 +20,12 @@ type PlaceWorld = Pick<
 export function placeReads(
   world: () => PlaceWorld | undefined,
   errands: Pick<Errands, 'gearSlotOf' | 'gearWeighing' | 'wearer'>,
+  ahead: Pick<PlaceGearSources, 'goingOn'>,
   live: Pick<PlaceGearSources, 'carrying' | 'foes'>
 ): PlaceGearSources {
   return {
     ...live,
+    goingOn: () => ahead.goingOn(),
     exposureAt: (room, monsters) => {
       const realm = world();
       const found = realm?.byId(room);

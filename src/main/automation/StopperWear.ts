@@ -10,8 +10,8 @@
  * waits for it (`standing`).
  *
  * One `wear` an item: a refusal (a full slot, a level short) is not asked
- * again until a death, a reconnect or the pack showing it worn and taken off,
- * and that is said once.
+ * again until a death, a reconnect, the pack showing it worn and taken off or
+ * a walk stopped for it (`askAgain`), and that is said once.
  * See `mudengine-automation` › *A room's ward is kept up off the pack*.
  */
 import type { CommandQueue } from './CommandQueue';
@@ -20,7 +20,7 @@ import { tuning } from '../app/tuning';
 import type { Priority } from '../../shared/automation';
 import type { CharacterState } from '../../shared/character';
 import type { NoticeSink } from '../../shared/decisionSettings';
-import { bareName } from '../../shared/items';
+import { bareName, sameItem } from '../../shared/items';
 import {
   hazardFor,
   hazardStoppers,
@@ -44,6 +44,13 @@ export interface StopperWearSources extends Pick<WardSources, 'hazardAt'> {
   passage(room: RoomId): Corridor | null;
 }
 
+/** One `wear` that went out: the item's name in the pack, when, and whether it was for a timed passage. */
+interface Asked {
+  name: string;
+  at: number;
+  passage: boolean;
+}
+
 /** A carried, unworn stopper for the room ahead; `askedAt` is when its one `wear` went out, if it has. */
 interface Unworn {
   id: number;
@@ -63,8 +70,8 @@ export type StopperStanding =
   { kind: 'on' | 'none' | 'unlisted' } | { kind: 'coming' | 'left'; item: string };
 
 export class StopperWear implements SessionModule {
-  /** When the one `wear` for each item went out, by realm row. */
-  private readonly askedAt = new Map<number, number>();
+  /** The one `wear` that went out for each item, by realm row. */
+  private readonly asked = new Map<number, Asked>();
   /** Items said to be left unworn after their one `wear`, once each. */
   private readonly saidLeft = new Set<number>();
 
@@ -76,8 +83,40 @@ export class StopperWear implements SessionModule {
   ) {}
 
   reset(): void {
-    this.askedAt.clear();
+    this.asked.clear();
     this.saidLeft.clear();
+  }
+
+  /**
+   * The passage stoppers whose `wear` is out and unanswered. The gear sets
+   * read these as worn: `You have removed dented wizard's hat.` is a line
+   * ahead of `You are now wearing gnomish fish-helm.`, and a set dressed
+   * between the two put the hat back over Cretin's helm at the Icy Lake
+   * (2026-12-25).
+   */
+  goingOn(): readonly string[] {
+    return [...this.asked.values()]
+      .filter((ask) => ask.passage && !this.waited(ask.at))
+      .map((ask) => ask.name);
+  }
+
+  /** Ends the ask of each passage stopper the pack now shows worn. */
+  seen(items: CharacterState['inventory']['items']): void {
+    for (const [id, ask] of [...this.asked]) {
+      if (ask.passage && items.some((item) => item.equipped && sameItem(item.name, ask.name))) {
+        this.forget(id);
+      }
+    }
+  }
+
+  /** The walk stopped outside `room` with its stopper off: the next walk there asks for it again. */
+  askAgain(room: RoomId): void {
+    for (const { id } of this.sources.passage(room)?.stoppers ?? []) this.forget(id);
+  }
+
+  private forget(id: number): void {
+    this.asked.delete(id);
+    this.saidLeft.delete(id);
   }
 
   /** A death puts what was worn back in the pack, so each item is asked for again. */
@@ -131,7 +170,7 @@ export class StopperWear implements SessionModule {
       expiresAt: this.now() + tuning().spells.buffExpiresMs,
       reason: t('automation.wards.wearReason', { item: name, hazard }),
       // Counted at the send: one the queue dropped is asked for again.
-      onSent: () => this.askedAt.set(id, this.now())
+      onSent: () => this.asked.set(id, { name, at: this.now(), passage: passage === true })
     });
     if (queued) this.notice(t('automation.wards.wearing', { item: name, hazard }), 'ward-use');
     return queued;
@@ -169,10 +208,9 @@ export class StopperWear implements SessionModule {
     if (carried === undefined || this.sources.slotOf(row.name) === null) return null;
     if (copies.some((each) => each.equipped)) {
       // On now: one taken off later is put on again.
-      this.askedAt.delete(id);
-      this.saidLeft.delete(id);
+      this.forget(id);
       return null;
     }
-    return { id, name: bareName(carried.name), hazard, askedAt: this.askedAt.get(id) };
+    return { id, name: bareName(carried.name), hazard, askedAt: this.asked.get(id)?.at };
   }
 }

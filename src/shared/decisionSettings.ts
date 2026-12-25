@@ -365,6 +365,11 @@ export const DECISION_SETTINGS = {
   'found-gear-wear': ['automation.loot.upgrades', 'automation.loot.gearWeights'],
   'gear-set-overlay': ['automation.gear.enabled', 'automation.gear.sets'],
   'gear-set-wear': ['automation.gear.enabled', 'automation.gear.sets'],
+  'gear-swap-dropped': [
+    'automation.gear.enabled',
+    'automation.gear.sets',
+    'automation.gear.resists'
+  ],
   'backstab-weapon': ['automation.gear.enabled', 'automation.combat.opener'],
   'reach-wield': { exempt: 'the attack chosen needs the weapon in hand', since: '2026-10-13' },
   'off-round-use': ['automation.gear.offRound.item', 'automation.gear.offRound.everyRounds'],
@@ -804,7 +809,8 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
  * server's own darkness line. A bless spell that waits out a rest is one a
  * spell, under the one line printed for them all (2026-12-23). A heal over
  * time held for its health line, and one counted off the next heal, come once
- * a cast (issue 33).
+ * a cast (issue 33). A gear swap taken back from the queue comes at any quick
+ * change of set, between the two lines naming the sets.
  */
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'lever-ahead',
@@ -821,7 +827,8 @@ const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'loop-refill-empty',
   'bless-waits-rest',
   'bless-waits-health',
-  'heal-over-time'
+  'heal-over-time',
+  'gear-swap-dropped'
 ]);
 
 /** Whether a notice about `decision` is printed in the console as well as recorded. */

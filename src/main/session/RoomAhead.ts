@@ -129,6 +129,11 @@ export class RoomAhead implements SessionModule {
     return this.wards.beforeStep(to, state, band) || worn;
   }
 
+  /** What is being put on against a timed passage, its `wear` still unanswered (`StopperWear.goingOn`). */
+  goingOn(): readonly string[] {
+    return this.wear.goingOn();
+  }
+
   /** The timed passage a room is under, with only the stoppers this character can wear. */
   private passageOver(room: RoomId): Corridor | null {
     const world = this.parts.world();
@@ -168,6 +173,7 @@ export class RoomAhead implements SessionModule {
   onCharacter(state: CharacterState): void {
     const here = roomAddress(state.room);
     this.wards.onCharacter(state, here);
+    this.wear.seen(state.inventory.items);
     if (here === null || fightIsRunning(state)) return;
     // A move nothing went ahead of (typed over a macro, a pack unlisted then): the stopper on arrival.
     this.wear.beforeStep(here, state, 'probe');

@@ -42,6 +42,8 @@ import {
   setItems,
   swapPlan,
   wornBefore,
+  wearsOver,
+  wornOnceOn,
   type GearSet,
   type GearSituation,
   type GearPlan,
@@ -62,6 +64,7 @@ import {
   withheldBy,
   type PlaceGearSources
 } from './PlaceGear';
+import { PlannedGear } from './PlannedGear';
 import { WearRefused } from './WearRefused';
 
 /** What a weapon wanted for a fight asks of a bless item's swap. */
@@ -151,6 +154,10 @@ export class EquipmentManager implements SessionModule {
   private readonly saidBackstab = new Set<string>();
   /** Weapons the server would not put in hand, left out of the next reach. */
   private readonly wearRefused = new WearRefused();
+  /** The last plan, and its commands still queued: one a later plan leaves out never goes. */
+  private readonly planned = new PlannedGear();
+  /** The pack as `withGoingOn` last read it: `PlaceGear` keeps its readings by the listing. */
+  private going: { from: CarriedItem[]; names: string; items: CarriedItem[] } | null = null;
 
   constructor(
     private config: GearConfig,
@@ -182,6 +189,8 @@ export class EquipmentManager implements SessionModule {
     this.reached = null;
     this.fight = null;
     this.moving = false;
+    this.planned.clear();
+    this.going = null;
     this.place.reset();
     this.placeSaid = '';
     this.saidWithheld.clear();
@@ -229,14 +238,15 @@ export class EquipmentManager implements SessionModule {
    * character up; `opening` is the monster an attack is about to open on.
    */
   private dress(
-    state: CharacterState,
+    read: CharacterState,
     moving: boolean,
     stepping: boolean,
     opening: string | null = null
   ): void {
-    if (state.phase !== 'in-game') return;
+    if (read.phase !== 'in-game') return;
     // An unlisted pack shows nothing worn, which is not a `remove` answered.
-    if (state.inventory.listedAt !== null) this.asks.settle(state.inventory.items);
+    if (read.inventory.listedAt !== null) this.asks.settle(read.inventory.items);
+    const state = this.withGoingOn(read);
     /*
      * Resting, and no step about to go: a `wear` would stand the character up
      * (`EquipCommand.cs:135,143`) and the next rest tick would pay nothing
@@ -321,7 +331,7 @@ export class EquipmentManager implements SessionModule {
     if (this.reached !== null && kit.has(WEAPON_KEY)) kit.set(WEAPON_KEY, this.reached.weapon);
     // Said ahead of the empty kit's return: a slot kept as it is sends nothing.
     this.sayPlace(layer, state);
-    if (kit.size === 0) return;
+    if (kit.size === 0) return this.replan([]);
     const plan = swapPlan(kit, items, tuning().spending.maxGear, handsOf, [
       ...setItems(sets),
       ...placed
@@ -329,8 +339,39 @@ export class EquipmentManager implements SessionModule {
     // With no set applying, what goes on is the default set's.
     const dressed = set ?? defaultSet(sets);
     this.sayWithheld(layer, dressed, kit);
+    this.replan(plan.commands);
+    const band = bandFor(now, set);
     // Worn for an attack about to go, it goes when the attack would (`Intent.opensFight`).
-    this.send(plan, bandFor(now, set), dressed, this.kindOf(dressed), opening !== null);
+    this.send(plan, band, dressed, this.kindOf(dressed), opening !== null, true);
+  }
+
+  /** Takes the plan of the kit now, and records each queued command it leaves out. */
+  private replan(commands: readonly string[]): void {
+    for (const command of this.planned.replan(commands, this.now())) {
+      this.events.notice?.(t('automation.gear.swapDropped', { command }), 'gear-swap-dropped');
+    }
+  }
+
+  /** Whether a queued command of the kit's still goes: planned, and not over what `StopperWear` is putting on. */
+  private stillGoes(command: string): boolean {
+    if (!this.planned.wants(command)) return false;
+    return !wearsOver(command, this.sources.goingOn(), (item) => this.sources.slotOf(item));
+  }
+
+  /** The state with what `StopperWear` is putting on read as worn, so no set dresses its slot half way through the swap. */
+  private withGoingOn(state: CharacterState): CharacterState {
+    const { inventory } = state;
+    const going = this.sources.goingOn();
+    if (going.length === 0) {
+      this.going = null;
+      return state;
+    }
+    const names = going.join('\n');
+    if (this.going?.from !== inventory.items || this.going.names !== names) {
+      const items = wornOnceOn(inventory.items, going, (item) => this.sources.slotOf(item));
+      this.going = { from: inventory.items, names, items };
+    }
+    return { ...state, inventory: { ...inventory, items: this.going.items } };
   }
 
   /**
@@ -637,29 +678,43 @@ export class EquipmentManager implements SessionModule {
     this.events.notice?.(t('automation.gear.offRound', { item, target }), OFF_ROUND);
   }
 
-  /** One plan, enqueued, with what it could not do said out loud. */
+  /** One plan, enqueued, with what it could not do said out loud. `ofKit` is the kit's own, asked again at the send. */
   private send(
     plan: GearPlan,
     priority: Priority,
     set: { name: string } | null,
     decision?: DecisionKind,
-    opensFight = false
+    opensFight = false,
+    ofKit = false
   ): void {
     const at = this.now();
+    const expiresAt = at + tuning().spells.buffExpiresMs;
     let asked = 0;
     for (const command of plan.commands) {
       if (this.asks.waiting(command, at)) continue;
+      let sent = false;
       // Counted at the send: one that expired in the queue holds nothing back.
       const queued = this.queue.enqueue({
         command,
         priority,
         coalesceKey: `gear:${command}`,
         ...(opensFight ? { opensFight } : {}),
-        expiresAt: at + tuning().spells.buffExpiresMs,
+        expiresAt,
         decision,
-        onSent: () => this.asks.sent(command, this.now())
+        ...(ofKit ? { stillWanted: () => this.stillGoes(command) } : {}),
+        onSent: () => {
+          sent = true;
+          this.planned.sent(command);
+          this.asks.sent(command, this.now());
+        }
       });
-      if (queued) asked += 1;
+      if (!queued) {
+        if (ofKit) this.planned.extended(command, expiresAt);
+        continue;
+      }
+      asked += 1;
+      // The queue sends inside `enqueue` where it may, so one gone already waits on nothing.
+      if (ofKit && !sent) this.planned.queued(command, expiresAt);
     }
     // Said when something went, so the walker asking before each step does not repeat it.
     if (asked > 0 && set !== null) {

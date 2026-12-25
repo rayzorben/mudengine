@@ -17,7 +17,7 @@ import { roomAddress, type RoomId, type RouteStep } from '../../shared/world';
 
 export interface PassageGateParts {
   queue: Pick<CommandQueue, 'enqueue'>;
-  wear: Pick<StopperWear, 'standing'>;
+  wear: Pick<StopperWear, 'standing' | 'askAgain'>;
   spellOver: SpellOver;
   /** The names of the passage's stoppers this character can wear. */
   wearable(room: RoomId): readonly string[];
@@ -69,6 +69,7 @@ export class PassageGate {
       case 'unlisted':
         return this.listFirst(said);
       case 'left':
+        this.parts.wear.askAgain(next.to);
         return {
           kind: 'stop',
           why: t('automation.wards.passageNotWorn', { ...said, item: standing.item })

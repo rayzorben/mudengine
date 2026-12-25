@@ -9112,7 +9112,7 @@ automation:
       death or a reconnect. Carried, it still blocks {hazard}.'
     wearNotAgainPassage:
       '{item} is still not worn after one wear, so it is not asked for again until
-      a death or a reconnect. Carried and not worn, it does not block {hazard}.'
+      a walk stops for it, a death or a reconnect. Carried and not worn, it does not block {hazard}.'
     # What stopped a room's spell further on left the pack after the walk was planned: a raft dropped.
     stopperGone:
       'Stopped: the way goes through {spell}, and what stopped it is not in your inventory
@@ -10030,6 +10030,7 @@ automation:
     placeHeld: 'Keeping {held} on against {against}: {item} from {set} stays off until you are out.'
     placeHeldPassage: 'Keeping {held} on for the water here: {item} from {set} stays off until you
       are out.'
+    swapDropped: 'Not sending {command}: what you should be wearing changed before it went out.'
     placeRefused: 'The server would not let you wear {item}. It is not tried again for a room until
       you level or reconnect.'
     backstabWeapon: 'your backstab weapon, {item}'

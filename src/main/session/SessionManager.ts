@@ -1304,7 +1304,7 @@ export class SessionManager {
       automation.enabled,
       this.queue,
       {
-        ...placeReads(() => this.world, this.errands, {
+        ...placeReads(() => this.world, this.errands, this.ahead, {
           carrying: () => this.hostTrips.houseSort.busy,
           foes: (state) => this.combat.foes(state)
         }),

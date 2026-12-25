@@ -319,6 +319,35 @@ describe('what the room ahead wants before the move in', () => {
     });
 
     /* A lap taken up again never passes the check at its start. */
+    it('says the helm is going on from its wear until the pack shows it, or its time is up', () => {
+      const ahead = new RoomAhead(parts());
+      expect(ahead.goingOn()).toEqual([]);
+      ahead.step('12/3', pack(2, 'carried'));
+      expect(ahead.goingOn()).toEqual([HELM.name]);
+      ahead.onCharacter(pack(2, 'worn'));
+      expect(ahead.goingOn()).toEqual([]);
+      // Taken off again, it is asked for again.
+      expect(ahead.step('12/3', pack(2, 'carried'))).toBe(true);
+      vi.advanceTimersByTime(tuning().spells.blessRetryMs);
+      expect(ahead.goingOn()).toEqual([]);
+      // A ward's stopper works carried, and no set is held off for it.
+      ahead.step('12/985', standing(1047));
+      expect(sent).toContain('wear sunstone wristband');
+      expect(ahead.goingOn()).toEqual([]);
+    });
+
+    /* Cretin's second and third walk stopped at once, 2026-12-25: the helm was asked for once a session. */
+    it('asks for the helm again on the next walk after one it would not go on for', () => {
+      const ahead = new RoomAhead(parts());
+      ahead.step('12/3', pack(2, 'carried'));
+      vi.advanceTimersByTime(tuning().spells.blessRetryMs);
+      expect(ahead.step('12/3', pack(2, 'carried'))).toBe(false);
+      expect(ahead.passage(down, pack(2, 'carried')).kind).toBe('stop');
+      expect(ahead.step('12/3', pack(2, 'carried'))).toBe(true);
+      expect(ahead.passage(down, pack(2, 'carried')).kind).toBe('wait');
+      expect(sent).toEqual(['wear gnomish fish-helm', 'wear gnomish fish-helm']);
+    });
+
     it('keeps a lap that goes round inside out, with no helm and with one that would not go on', () => {
       const lap = new RoomAhead({ ...parts(), lapStops: () => ['12/3', '12/4'] });
       const short = steps(3);

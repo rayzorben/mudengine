@@ -298,6 +298,41 @@ export function equipAnswered(command: string, items: readonly CarriedItem[]): b
 }
 
 /**
+ * The pack as it reads once each of `going` is worn: on, and what fills a
+ * one-place slot off. Which of two rings comes off is the server's, so both
+ * stay on. The same array where nothing changes.
+ */
+export function wornOnceOn(
+  items: CarriedItem[],
+  going: readonly string[],
+  slotOf: (name: string) => string | null
+): CarriedItem[] {
+  return going.reduce((pack, name) => {
+    const slot = slotOf(name);
+    const copy = pack.find((item) => sameItem(item.name, name));
+    if (slot === null || copy === undefined || equipAnswered(equip(name), pack)) return pack;
+    const only = placesOf(slot) === 1;
+    return pack.map((item) => {
+      if (item === copy) return { ...item, slot, equipped: true };
+      const replaced = only && item.equipped && item.slot !== null && sameSlot(item.slot, slot);
+      return replaced ? { ...item, slot: null, equipped: false } : item;
+    });
+  }, items);
+}
+
+/** Whether `command` wears an item over one of `going`, in a slot with one place. */
+export function wearsOver(
+  command: string,
+  going: readonly string[],
+  slotOf: (name: string) => string | null
+): boolean {
+  if (going.length === 0 || !command.startsWith(WEAR)) return false;
+  const into = slotOf(command.slice(WEAR.length));
+  if (into === null || placesOf(into) > 1) return false;
+  return going.some((name) => sameSlot(slotOf(name) ?? '', into));
+}
+
+/**
  * Whether any worn slot but the light's is recorded.
  *
  * The button is pressed to make sure the gear is on (user, 2026-10-03, todo

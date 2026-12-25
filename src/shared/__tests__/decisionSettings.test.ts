@@ -109,6 +109,7 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
       'heal-over-time',
       'bless-waits-rest',
       'bless-waits-health',
+      'gear-swap-dropped',
       'sneak-followed',
       'walk-sneak-after-fight',
       'walk-teleport-hold',

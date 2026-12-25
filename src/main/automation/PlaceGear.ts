@@ -56,6 +56,8 @@ export interface PlaceGearSources {
    * way into (`passageAt`); none where there is no passage.
    */
   passageStoppers(room: RoomId): readonly string[];
+  /** The passage stoppers whose `wear` is out and unanswered (`StopperWear.goingOn`). */
+  goingOn(): readonly string[];
 }
 
 export class PlaceGear {

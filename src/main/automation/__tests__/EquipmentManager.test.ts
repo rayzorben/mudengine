@@ -89,6 +89,7 @@ const sources = (over: Partial<EquipmentSources> = {}): EquipmentSources => ({
   exposureAt: () => ({ hits: {}, from: {}, roomSpell: null }),
   foes: (state) => state.room.occupants,
   passageStoppers: () => [],
+  goingOn: () => [],
   weighing: () => ({ weights: DEFAULT_GEAR_WEIGHTS, casts: true, sneaks: false }),
   placeItem: () => null,
   restFor: () => null,
@@ -1337,6 +1338,72 @@ describe('the armour the room calls for', () => {
       expect(sent).toEqual([]);
       manager.onCharacter(at(6, 1137, helmOn), true);
       expect(sent).toEqual([`wear ${HATS[0]!}`]);
+    });
+
+    /* Cretin, 2026-12-25 17:04:06 UTC: `You have removed dented wizard's hat.`, then the helm's line. */
+    const neitherOn = [carried(HATS[0]!), carried(HATS[1]!)];
+
+    it.each([
+      ['with the room’s armour on', gear({ sets })],
+      ['with it off', gear({ sets, resists: false })]
+    ])(
+      'no set fills the slot between the hat coming off and the helm going on, %s',
+      (_, config) => {
+        let going: string[] = [];
+        const manager = make(config, { ...lake(), goingOn: () => going });
+        manager.onCharacter(at(6, 1138, hatOn), true);
+        going = [HATS[1]!];
+        manager.onCharacter(at(6, 1138, hatOn), true);
+        manager.onCharacter(at(6, 1138, neitherOn), true);
+        going = [];
+        manager.onCharacter(at(6, 1138, helmOn), true);
+        expect(sent).toEqual([]);
+        // The hat is still owed once out of the water.
+        manager.onCharacter(at(6, 1137, helmOn), true);
+        expect(sent).toEqual([`wear ${HATS[0]!}`]);
+      }
+    );
+
+    it('puts the hat back where the helm never went on', () => {
+      let going = [HATS[1]!];
+      const manager = make(gear({ sets }), { ...lake(), goingOn: () => going });
+      manager.onCharacter(at(6, 1138, neitherOn), true);
+      expect(sent).toEqual([]);
+      going = [];
+      manager.onCharacter(at(6, 1138, neitherOn), true);
+      expect(sent).toEqual([`wear ${HATS[0]!}`]);
+    });
+
+    /* A helm the player put on by hand there: nothing was asked, so the set does queue its hat. */
+    it('drops a hat still queued once the helm is worn or on its way', () => {
+      queue.dispose();
+      queue = new CommandQueue(
+        { ...automation, pacing: { window: 8, minGapMs: 200, ackTimeoutMs: 1000 } },
+        { send: (command) => sent.push(command) }
+      );
+      let going: string[] = [];
+      const dropped = t('automation.gear.swapDropped', { command: `wear ${HATS[0]!}` });
+      const queued = (then: CarriedItem[]): string[] => {
+        sent = [];
+        notices = [];
+        going = [];
+        const manager = make(gear({ sets }), { ...lake(), goingOn: () => going });
+        queue.enqueue({ command: 'st', priority: 'user', coalesceKey: 'st' });
+        manager.onCharacter(at(6, 1138, neitherOn), true);
+        expect(sent).toEqual(['st']);
+        manager.onCharacter(at(6, 1138, then), true);
+        // After the last line read: the helm's own `wear` just went, with no answer yet.
+        if (then === hatOff) going = [HATS[1]!];
+        vi.advanceTimersByTime(1_000);
+        return sent;
+      };
+      const hatOff = [...neitherOn];
+      expect(queued(helmOn)).toEqual(['st']);
+      expect(notices.filter((line) => line === dropped)).toHaveLength(1);
+      expect(queued(hatOff)).toEqual(['st']);
+      // Positive control: with the helm off and not on its way, the queued hat goes.
+      expect(queued(neitherOn)).toEqual(['st', `wear ${HATS[0]!}`]);
+      expect(notices).not.toContain(dropped);
     });
   });
 
