@@ -3,6 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { WorldGraph } from '../WorldGraph';
+import { leg } from '../navigation/plan';
+import { planRealmOf } from '../navigation/realm';
 import {
   hurtsUnstopped,
   roomsEntered,
@@ -10,6 +12,7 @@ import {
   stoppersAlong,
   type StopperRealm
 } from '../navigation/stoppers';
+import type { NavigationOracle } from '../../../shared/navigation';
 import type { SpellHazard } from '../../../shared/world';
 
 /* The Silver River's spell on gmud: 15 a tick, stopped by four boats. */
@@ -70,6 +73,41 @@ describe('a draw into rooms of one spell', () => {
     expect(hazard).toMatchObject({ rooms: 5, first: { room: '1/2590' } });
     expect(hazard?.needs.map(({ id }) => id)).toContain(raft);
     expect(way([raft]).hazards ?? []).toEqual([]);
+  });
+
+  /*
+   * Rayzor at level 24 in the White Marble Corridor (6/866): the jump's mark
+   * came from a solve for nobody, who opens no door, and the walk on from the
+   * river crosses a picklock-16 door (7/1262). Unmarked, `jump west` read as a
+   * portal into the Fortress's 15/335 and eight other areas, with no river
+   * room entered and no raft asked for (2026-12-26).
+   */
+  const stock = path.resolve('resources/world/majormud.jsonl.gz');
+  it.skipIf(!fs.existsSync(stock))('marks the jump for a character who opens the doors past it', () => {
+    const world = WorldGraph.load(stock);
+    const rayzor = {
+      level: 24,
+      strength: 60,
+      pickSkill: 60,
+      own: { picklocks: 60, strength: 60 },
+      wealth: 300_000,
+      keys: [191, 283],
+      packKnown: true
+    };
+    const route = world.route('6/866', '15/335', rayzor);
+    const jump = route.steps.at(-1);
+    // The control: the way that jumps.
+    expect(jump).toMatchObject({ from: '1/180', command: 'jump west' });
+    expect(jump?.scatter).toMatchObject({ landing: { spell: 923, low: 2590, high: 2594 }, rooms: 5 });
+    expect(route.hazards?.find(({ spell }) => spell === 'silver river')).toMatchObject({
+      first: { room: '1/2590' }
+    });
+    const oracle: NavigationOracle = {
+      fight: () => ({ kind: 'win', survives: 1 }),
+      affords: () => true
+    };
+    const walked = leg(planRealmOf(world), oracle, '6/866', '15/335', rayzor);
+    expect(walked.steps.at(-1)?.command).not.toBe('jump west');
   });
 });
 

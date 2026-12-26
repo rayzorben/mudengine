@@ -520,8 +520,13 @@ function unjoined(): Route {
   };
 }
 
-/** Nobody in particular, for the one solve that is about the realm rather than about a character. */
-const PLAIN_TRAVELLER: Traveller = {};
+/**
+ * This traveller counting moves and nothing else (`countsMoves`), saved routes
+ * left out: the fewest moves and a draw's moves (`scatterMoves`).
+ */
+function countingMoves(traveller: Traveller): Traveller {
+  return { ...traveller, preferred: undefined, countsMoves: true };
+}
 
 /** One scattering spell: where it draws from, and every door that fires it. */
 interface ScatterSpell {
@@ -1525,7 +1530,7 @@ export class Router {
   /**
    * The scatter solve's answers per goal and traveller, and its door sweeps
    * (`doorCosts`): one route asks the solve for
-   * the traveller and for nobody (`scatterMoves`), and a quest reach asks for
+   * the traveller and for its moves alone (`scatterMoves`), and a quest reach asks for
    * hundreds of goals as one traveller. Kept by value (`TravellerKept`).
    */
   private readonly solved = new TravellerKept<string, Traveller, ReadonlyMap<number, number>>(
@@ -1547,14 +1552,6 @@ export class Router {
   private settledSince = 0;
   /** Every room a scatter lands in, built with `scatterDoors`' first answer. */
   private landed: ReadonlySet<RoomId> | null = null;
-  /**
-   * The same solve with nothing priced but the steps, keyed by destination —
-   * the figure a reader is *shown*, which has to be a count of moves and not
-   * the router's cost. See `scatterMoves`. Realm-wide truth, so it is kept
-   * across travellers and characters, and capped because a destination is a
-   * room and there are fifty thousand of them.
-   */
-  private plainDraws = new Map<RoomId, ReadonlyMap<number, number>>();
   /** Every item the realm demands on an exit and names — `namedExitItems`. */
   private exitItems: readonly number[] | null = null;
   /** The rooms casting each spell, per spell id, built on first ask — `roomSpells`. */
@@ -2555,8 +2552,7 @@ export class Router {
   private fewestMoves(from: RoomId, to: RoomId, traveller: Traveller, under: number): Route | null {
     const goal = this.rooms.get(to);
     if (goal === undefined || !this.rooms.has(from) || under < 2) return null;
-    const moves: Traveller = { ...traveller, preferred: undefined, countsMoves: true };
-    const found = this.search(from, to, goal, moves, false, false, false, under - 1).found;
+    const found = this.search(from, to, goal, countingMoves(traveller), false, false, false, under - 1).found;
     if (found === null) return null;
     const cost = this.costAlong(found.cameFrom, to, traveller);
     const other = this.buildRoute(found.cameFrom, to, cost, traveller, false);
@@ -3166,10 +3162,20 @@ export class Router {
     // Priced, so the step is only carried where the search actually had a
     // figure to relax the goal with — and then said in moves, which is a
     // different number. See `scatterMoves`.
-    if (this.scatterCosts(to, traveller, useDraws).get(landing.spell) === undefined) return {};
-    const moves = this.scatterMoves(to).get(landing.spell);
+    const priced = this.scatterCosts(to, traveller, useDraws).get(landing.spell);
     const rooms = this.scatterDoors().get(landing.spell)?.rooms.length;
-    if (moves === undefined || rooms === undefined) return {};
+    if (priced === undefined || rooms === undefined) return {};
+    /*
+     * A draw the search relaxed carries its mark. Without it the step
+     * reads as a way into its `to`, which is the goal: the Bridge's `jump
+     * west` (1/178–1/180) read as a portal into the Fortress's 15/335 and
+     * every area past the Silver River, so no river room was entered and no
+     * raft asked for (`roomsEntered`). The moves solve walls what the priced
+     * one does, with one case apart: a door priced at `wallCost` on a saved
+     * route, which the priced solve discounts under the wall and the moves
+     * solve (no saved routes) walls. There the priced figure stands in.
+     */
+    const moves = this.scatterMoves(to, traveller, useDraws).get(landing.spell) ?? priced;
     return { scatter: { landing, rooms, moves } };
   }
 
@@ -3185,20 +3191,19 @@ export class Router {
    * `cost` is already on the panel for the priced figure.
    *
    * So the reader's figure is the same solve with nothing priced but the
-   * steps. It depends on the destination alone, never on the character, which
-   * is what makes it worth keeping realm-wide; `scatterCosts`'s own cache is
-   * one slot keyed on traveller identity and would thrash against it.
+   * steps (`countsMoves`), for **this traveller**, over the same draws: the
+   * doors, keys, levels and falls it judges are the priced solve's own. It was
+   * solved once for nobody, realm-wide, and nobody opens a door: the walk on
+   * from the Silver River crosses a picklock-16 door (7/1262), so the figure
+   * was missing for every character and `scatterOn` dropped the step's mark.
+   * Kept with the priced solve, by goal and traveller (`solved`).
    */
-  private scatterMoves(to: RoomId): ReadonlyMap<number, number> {
-    const held = this.plainDraws.get(to);
-    if (held !== undefined) return held;
-    const solved = this.scatterCosts(to, PLAIN_TRAVELLER);
-    // Cleared rather than evicted one by one: this is a convenience, not a
-    // correctness store, and a destination asked for twice in a session is
-    // the common case where it is asked for at all.
-    if (this.plainDraws.size >= tuning().world.scatterMovesKept) this.plainDraws.clear();
-    this.plainDraws.set(to, solved);
-    return solved;
+  private scatterMoves(
+    to: RoomId,
+    traveller: Traveller,
+    ask: DrawAsk
+  ): ReadonlyMap<number, number> {
+    return this.scatterCosts(to, countingMoves(traveller), ask);
   }
 
   /**
@@ -3282,15 +3287,12 @@ export class Router {
      */
     const requirement = standingRequirement(exit.requirement, from, exit.direction, traveller);
     // A room command's draw keeps its own gates, a fare or an item (format 73). A
-    // script's draw keeps its fall (format 95), except in the moves-only solve,
-    // which `scatterMoves` alone asks, of this one traveller and no copy of it.
+    // script's draw keeps its fall (format 95), which walls the moves solve too.
     const priced =
       this.usesSpent(exit, traveller) !== null
         ? null
         : requirement?.spellEffect === 'scatters' && requirement.kind !== 'text'
-          ? traveller === PLAIN_TRAVELLER
-            ? 0
-            : hitCost(requirement, traveller)
+          ? hitCost(requirement, traveller)
           : edgePenalty(requirement, traveller);
     // A gate held open is still the worst edge on the map, so the path this
     // finds is the one that was *nearly* walkable rather than a detour

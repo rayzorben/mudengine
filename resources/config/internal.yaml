@@ -2428,15 +2428,8 @@ tuning:
     scatterRounds: 2000
     scatterTolerance: 0.0001
 
-    # How many destinations' move figures are kept before the lot is thrown
-    # away. What the reader is shown beside a draw is a count of moves, solved
-    # with nothing priced but the steps, so it depends on the destination alone
-    # and is worth keeping across a session; a realm has tens of thousands of
-    # rooms, so it is not worth keeping them all.
-    scatterMovesKept: 32
-
     # How many scatter solves are kept, by goal and traveller, and how many
-    # travellers' door sweeps. A route asks for its traveller and for nobody,
+    # travellers' door sweeps. A route asks for its traveller and for its moves alone,
     # and the quest reach for each goal at up to questReachTries levels.
     scatterSolvesKept: 16
 

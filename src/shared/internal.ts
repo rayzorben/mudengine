@@ -3076,20 +3076,9 @@ const TUNING_DEFAULTS = {
     scatterRounds: 2_000,
     scatterTolerance: 0.0001,
     /**
-     * How many destinations' *move* figures are kept before the lot is thrown
-     * away (`Router.scatterMoves`).
-     *
-     * The figure a reader is shown depends on the destination alone, never on
-     * the character, so it is worth keeping across a session — and a
-     * destination is a room, of which a realm has tens of thousands. A handful
-     * covers walking into a maze, being scattered, and re-planning to the same
-     * place a dozen times over, which is the shape of every walk this is for.
-     */
-    scatterMovesKept: 32,
-    /**
      * How many scatter solves are kept by goal and traveller, and door sweeps
      * by traveller (`Router.scatterCosts`). A route asks for its traveller and
-     * for nobody, and the quest reach for each goal at up to
+     * for its moves alone, and the quest reach for each goal at up to
      * `questReachTries` levels; sixteen covers both.
      */
     scatterSolvesKept: 16,
