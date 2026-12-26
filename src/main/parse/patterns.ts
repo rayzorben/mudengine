@@ -308,10 +308,11 @@ export const ROOM_EXITS = /^(?!Obvious exits: [\w, ]*,\s*$)Obvious exits: (?<exi
  * the second sentence's verb: `with no hair and black eyes. He moves`
  * (`They move` for `Gender.NonBinary`; GreaterMUD source, todo
  * 20261019-0931-01). MajorMUD puts two spaces after the full stop
- * (captures/034, 036). Shared by the single line and the folded record.
+ * (captures/034, 036), and a space in a two-word colour where GreaterMUD has a hyphen:
+ * `slate grey eyes` (OCI, 2026-12-23). Shared by the single line and the folded record.
  */
 const DESCRIBED_OPENING = `^(?<player>[A-Z][\\w'-]*) is an? [A-Za-z]+, (?<who>[A-Za-z][A-Za-z' -]*?) with(?:\\s|$)`;
-const DESCRIBED_LOOKS = `(?<hair>no|[A-Za-z-]+ [A-Za-z-]+) hair and (?<eyes>[A-Za-z-]+) eyes\\.\\s+(?<pronoun>He|She|They|It) moves? `;
+const DESCRIBED_LOOKS = `(?<hair>no|[A-Za-z-]+(?: [A-Za-z-]+){1,2}) hair and (?<eyes>[A-Za-z-]+(?: [A-Za-z-]+)?) eyes\\.\\s+(?<pronoun>He|She|They|It) moves? `;
 
 /**
  * The load line, last in `i` and printed alone after a pick-up. GreaterMUD
@@ -2073,6 +2074,11 @@ export const RULES: Rule[] = [
     type: 'player-described',
     pattern: new RegExp(`${DESCRIBED_OPENING}(?:${DESCRIBED_LOOKS})?`)
   },
+  /*
+   * All a look prints under the name for somebody whose worn gear hides them
+   * (black embroidered robes; captures/066, OCI 2026-12-24): no description and no gear.
+   */
+  { type: 'player-described', pattern: /^A shadowy figure\s*$/ },
   { type: 'player-enters', pattern: /^(?<player>\w+) just entered the Realm\./ },
   { type: 'player-exits', pattern: /^(?<player>\w+) just left the Realm\./ },
   // `hung up` is MajorMUD's other word for a dropped line (captures/091:59, 36 in all).
@@ -4006,15 +4012,17 @@ export const BATCH_RULES: BatchRule[] = [
        * fifteen in every realm database on disk are one word, and a pattern
        * widened past its evidence is the guess this file exists to refuse.
        */
-      /^Race:\s+(?<race>[\w-]+(?: [\w-]+)*?)\s+Exp:\s+(?<exp>\d+)\s+Perception:\s+(?<perception>\d+)/,
+      /^Race:\s+(?<race>[\w-]+(?: [\w-]+)*?)\s+Exp:\s+(?<exp>\d+)\s+Perception:\s+(?<perception>-?\d+)/,
       /*
        * Stealth goes below zero: a carried log raft (-125) took Cretin's 88 to
        * `Stealth:       -40` (OCI, 2026-12-13 04:54:56 UTC). Read as digits
        * alone the row failed whole, and class, level and Stealth kept their
-       * old figures.
+       * old figures. `Martial Arts:   -2` and `Armour Class:  -1/1` are in the
+       * same logs; the sheet's other gear-changed figures take the sign by
+       * analogy, since one unread minus loses every figure on its row.
        */
       /^Class:\s+(?<class>\w+)\s+Level:\s+(?<level>\d+)\s+Stealth:\s+(?<stealth>-?\d+)/,
-      /^Hits:\s+(?<hp>\d+)\/(?<hpMax>\d+)\s+Armour Class:\s+(?<ac>\d+)\/(?<dr>\d+)\s+Thievery:\s+(?<thievery>\d+)/,
+      /^Hits:\s+(?<hp>\d+)\/(?<hpMax>\d+)\s+Armour Class:\s+(?<ac>-?\d+)\/(?<dr>-?\d+)\s+Thievery:\s+(?<thievery>-?\d+)/,
       /*
        * Which word carries the resource is kept, not just the numbers: `Kai:`
        * against `Mana:` is the sheet saying which listing this character owns
@@ -4024,8 +4032,8 @@ export const BATCH_RULES: BatchRule[] = [
        * (GreaterMUD `Player.cs:3700`, `:7088`; `captures/214`:10), printed on
        * either word; nothing reads it yet, so it is passed over (todo 801).
        */
-      /^(?:(?<resourceWord>Mana|Kai):\s+(?:\*\s*)?(?<mana>\d+)\/(?<manaMax>\d+))?\s*(?:Spellcasting:\s+(?<spellcasting>\d+)\s+)?Traps:\s+(?<traps>\d+)/,
-      /^\s*Picklocks:\s+(?<picklocks>\d+)/,
+      /^(?:(?<resourceWord>Mana|Kai):\s+(?:\*\s*)?(?<mana>\d+)\/(?<manaMax>\d+))?\s*(?:Spellcasting:\s+(?<spellcasting>-?\d+)\s+)?Traps:\s+(?<traps>-?\d+)/,
+      /^\s*Picklocks:\s+(?<picklocks>-?\d+)/,
       /*
        * The six base stats may carry a star, MajorMUD's mark for one raised by
        * an item or a spell, and may lose the space before it (`Agility:*110`,
@@ -4033,9 +4041,9 @@ export const BATCH_RULES: BatchRule[] = [
        * instead (`StatCommand.cs:43`). Older MajorMUD calls willpower
        * `Wisdom` (captures/004, 023 and seven more).
        */
-      /^Strength:\s*\*?\s*(?<strength>\d+)\s+Agility:\s*\*?\s*(?<agility>\d+)\s+Tracking:\s+(?<tracking>\d+)/,
-      /^Intellect:\s*\*?\s*(?<intellect>\d+)\s+Health:\s*\*?\s*(?<health>\d+)\s+Martial Arts:\s+(?<martialArts>\d+)/,
-      /^(?:Willpower|Wisdom):\s*\*?\s*(?<willpower>\d+)\s+Charm:\s*\*?\s*(?<charm>\d+)\s+MagicRes:\s+(?<magicRes>\d+)/
+      /^Strength:\s*\*?\s*(?<strength>\d+)\s+Agility:\s*\*?\s*(?<agility>\d+)\s+Tracking:\s+(?<tracking>-?\d+)/,
+      /^Intellect:\s*\*?\s*(?<intellect>\d+)\s+Health:\s*\*?\s*(?<health>\d+)\s+Martial Arts:\s+(?<martialArts>-?\d+)/,
+      /^(?:Willpower|Wisdom):\s*\*?\s*(?<willpower>\d+)\s+Charm:\s*\*?\s*(?<charm>\d+)\s+MagicRes:\s+(?<magicRes>-?\d+)/
     ]
   }
 ];

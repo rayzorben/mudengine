@@ -77,12 +77,17 @@ function member<T extends string>(list: readonly T[], word: string): T | null {
   return (list as readonly string[]).includes(word) ? (word as T) : null;
 }
 
+/** MajorMUD prints `slate grey` where GreaterMUD prints `slate-grey`. */
+function hyphened(words: string): string {
+  return words.replace(/\s+/g, '-');
+}
+
 function hairOf(text: string): Hair | null {
   if (text === 'no') return { none: true };
   const at = text.indexOf(' ');
   if (at === -1) return null;
   const length = member(HAIR_LENGTHS, text.slice(0, at));
-  const colour = member(HAIR_COLOURS, text.slice(at + 1));
+  const colour = member(HAIR_COLOURS, hyphened(text.slice(at + 1)));
   return length === null || colour === null ? null : { none: false, length, colour };
 }
 
@@ -99,7 +104,7 @@ export function appearanceOf(
   return {
     gender: PRONOUN_GENDER[pronoun.toLowerCase()] ?? null,
     hair: hairOf(hair.trim().toLowerCase()),
-    eyes: member(EYE_COLOURS, eyes.trim().toLowerCase())
+    eyes: member(EYE_COLOURS, hyphened(eyes.trim().toLowerCase()))
   };
 }
 

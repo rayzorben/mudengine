@@ -417,6 +417,29 @@ describe('batch blocks', () => {
     });
   });
 
+  it('reads a row whose skill is below zero', () => {
+    // OCI, 2026-12-24, a Kang Cleric in plate: the row was lost, and with it intellect and health.
+    const classifier = new Classifier();
+    const sheet = [
+      'Name: Rayzor Blade                     Lives/CP:      9/3',
+      'Race: Kang        Exp: 11038079        Perception:     25',
+      'Class: Cleric     Level: 21            Stealth:         0',
+      'Hits:   154/154   Armour Class:  75/17 Thievery:        0',
+      'Mana: * 140/140   Spellcasting: 103    Traps:           0',
+      '                                       Picklocks:       0',
+      'Strength:  125    Agility: 63          Tracking:        0',
+      'Intellect: 30     Health:  50          Martial Arts:   -2',
+      'Willpower: 50     Charm:   30          MagicRes:       45',
+      '[HP=154/154]:'
+    ];
+    const batches = sheet.map((text) => classifier.classify(line(text)).batch);
+    expect(batches.find((batch) => batch)?.groups).toMatchObject({
+      intellect: '30',
+      health: '50',
+      martialArts: '-2'
+    });
+  });
+
   it('reads a starred stat and the older Wisdom row', () => {
     // Verbatim, captures/023 (MajorMUD): a star marks a stat raised by an item
     // or a spell, and this server still calls willpower `Wisdom`.

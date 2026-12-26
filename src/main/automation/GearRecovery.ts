@@ -161,14 +161,15 @@ export class GearRecovery implements SessionModule {
     /*
      * The strip, from two signals, because either alone has an innocent
      * reading: the loadout remembers items the pack — read *after* the death
-     * — no longer holds, and the sheet's armour class has fallen to zero. A
+     * — no longer holds, and the sheet's armour class has fallen to zero, or under it
+     * (`Armour Class:  -1/1`, OCI). A
      * loadout is never emptied by an item coming off, so it alone says a
      * character with its helm in the pack is stripped; a zero armour class
      * alone is a level-one character in a shirt.
      */
     if (unread || state.progress.armourClass === null) return;
     const missing = this.missing(state);
-    if (missing.length === 0 || state.progress.armourClass !== 0) {
+    if (missing.length === 0 || state.progress.armourClass > 0) {
       this.handled = death.at;
       return;
     }

@@ -140,6 +140,13 @@ describe('noticing the strip', () => {
     );
   });
 
+  /* `Armour Class:  -1/1` (OCI): what is left on can take it under zero. */
+  it('walks back for a character whose armour class is under zero', () => {
+    const s = stripped();
+    make().onCharacter({ ...s, progress: { ...s.progress, armourClass: -1 } });
+    expect(walked).toHaveLength(1);
+  });
+
   it('waits for a pack listing taken after the death, and for the sheet', () => {
     const auto = make();
     const s = stripped();

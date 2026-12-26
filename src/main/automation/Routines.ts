@@ -197,7 +197,7 @@ export class Routines implements SessionModule {
   private readonly statAll: StatAllAsk;
   /** Whether this session's own asks (`OWED_ON_ENTRY`) have been owed. */
   private entryOwed = false;
-  /** `l <name>` once on the way in, for the portrait (todo 20261019-0931-01). See `SelfLook`. */
+  /** `l <name>` on the way in until answered, for the portrait (todo 20261019-0931-01). See `SelfLook`. */
   private readonly selfLook: SelfLook;
   /** `l` once in a room shown without its description, for its picture. See `BriefLook`. */
   private readonly briefLook: BriefLook;

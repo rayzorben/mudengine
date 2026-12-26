@@ -130,6 +130,29 @@ describe('the order a kit reaches out in', () => {
       eyes: null
     });
   });
+
+  it('reads its own hidden look as nothing known, and nobody else’s', () => {
+    const { company } = rig();
+    company.lookOpened(vaelor(), 'Soul', undefined);
+    expect(company.described(vaelor(), {}, T)).toBeNull();
+    company.lookOpened(vaelor(), 'Vaelor', undefined);
+    const hidden = company.described(vaelor(), {}, T);
+    expect(hidden?.appearance).toEqual({ gender: null, hair: null, eyes: null });
+    // What an earlier look said stands.
+    const known = { gender: 'male', hair: { none: true }, eyes: 'black' } as const;
+    expect(company.described({ ...vaelor(), appearance: known }, {}, T)).toBeNull();
+  });
+
+  it('reads a two-word colour printed with a space', () => {
+    const { company } = rig();
+    const looks = { hair: 'short dark brown', eyes: 'slate grey', pronoun: 'He' };
+    const self = company.described(vaelor(), { player: 'Vaelor', who: 'x', ...looks }, T);
+    expect(self?.appearance).toEqual({
+      gender: 'male',
+      hair: { none: false, length: 'short', colour: 'dark-brown' },
+      eyes: 'slate-grey'
+    });
+  });
 });
 
 describe('what reaches the realm’s book', () => {

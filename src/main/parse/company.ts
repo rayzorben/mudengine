@@ -288,7 +288,8 @@ export class Company {
    */
   described(s: CharacterState, g: Record<string, string>, at: number): CharacterState | null {
     const name = g['player'];
-    if (isSelf(s, name ?? null)) {
+    if (name === undefined) return this.hidden(s);
+    if (isSelf(s, name)) {
       const appearance = appearanceOf(g['hair'], g['eyes'], g['pronoun']);
       if (appearance === null) return null;
       this.selfDescribed = true;
@@ -297,6 +298,16 @@ export class Company {
     }
     this.registry = withDescription(this.registry, name, g['who'], at);
     return null;
+  }
+
+  /**
+   * `A shadowy figure`: worn gear hides whoever is looked at. For this character the look is read
+   * and says nothing, so the portrait is drawn from its stats and gear alone; what an earlier look
+   * said stays.
+   */
+  private hidden(s: CharacterState): CharacterState | null {
+    if (s.appearance !== null || !isSelf(s, this.lookedAt)) return null;
+    return { ...s, appearance: UNKNOWN_APPEARANCE };
   }
 
   /**

@@ -10887,6 +10887,10 @@ automation:
       is reached.
     selfLookOff: Portraits are off, so the client does not look at you on the way in. Draw Portraits
       is on the Global settings page, under Realm.
+    selfLookGaveUp:
+      The game did not answer {command} ({count} times), so your portrait is not updated until
+      you look at yourself or enter the realm again.
+    reasonSelfLookAgain: no answer yet to the look at yourself for the portrait, so looking again
     statAllGaveUp: The game answered {command} {count} times with no figures; not asking again until
       you reconnect.
     statAllStock: Not asking {command}; stock MajorMUD has no stat all.

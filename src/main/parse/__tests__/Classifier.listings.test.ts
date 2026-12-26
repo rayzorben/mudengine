@@ -949,6 +949,26 @@ describe('what a look says a character looks like', () => {
     ]);
     expect(pherough[1]?.batch?.groups).toMatchObject({ hair: 'short white', eyes: 'black' });
   });
+
+  /* OCI, 2026-12-23, verbatim: MajorMUD prints a two-word colour with a space. */
+  it('reads two-word eyes with a space in them', () => {
+    const rayzor = run([
+      'Rayzor is a healthy, physically Godlike Kang Cleric with short white hair and',
+      'slate grey eyes.  He moves gracefully, and is hostile and rather unappealing. '
+    ]);
+    expect(rayzor[1]?.batch?.groups).toMatchObject({
+      hair: 'short white',
+      eyes: 'slate grey',
+      pronoun: 'He'
+    });
+  });
+
+  /* OCI, 2026-12-24, and captures/066: worn gear hides the whole description. */
+  it('reads a look that hides who it is at', () => {
+    const [, hidden] = run(['[ Yang Yin ] (*TRU*)', 'A shadowy figure']);
+    expect(hidden?.block.type).toBe('player-described');
+    expect(hidden?.block.groups).toEqual({});
+  });
 });
 
 /*
