@@ -24,8 +24,10 @@ import type {
   TerminalActionName,
   TerminalMark
 } from '@shared/types';
+import type { GearSwap } from '@shared/gearSwaps';
 import type { RoomReference } from '@shared/world';
 import { shownRows } from './consoleShown';
+import { gearSwapWords } from './gearSwapWords';
 import { t } from './i18n';
 
 /**
@@ -38,6 +40,8 @@ export interface MarkPress {
   act(action: TerminalActionName): void;
   /** A setting, not a command: the item on or off the auto-drop list (`InlineGlyph.autoDrop`). */
   autoDrop(press: AutoDropPress): void;
+  /** A gear swap's pieces: what came off and what went on, beside the row. */
+  gear(swap: GearSwap, from: HTMLElement): void;
 }
 
 /** What draws a mark: each glyph as markup (`components/marks.ts`), and what a press does. */
@@ -167,6 +171,10 @@ function decorate(
   dress: MarkDress,
   rooms: boolean
 ): IDecoration[] {
+  if (mark.gear !== undefined) {
+    const row = gearRow(term, marker, mark.gear, mark.label, dress);
+    return row ? [row] : [];
+  }
   // What the row paints, measured from the buffer: a column is a cell, and an escape sequence paints none.
   const printed = term.buffer.active.getLine(marker.line)?.translateToString(true).length ?? 0;
   const drawn: IDecoration[] = [];
@@ -277,6 +285,43 @@ function cellText(
     element.classList.add(className);
     if (title !== undefined) element.title = title;
     element.textContent = text;
+  });
+  return decoration;
+}
+
+/**
+ * Another player's gear swap, written over the whole row of the first line the
+ * game printed for it, whose cells stay under it as sent. Opaque in the
+ * console's own ground, in the ink the game prints gear lines in.
+ */
+function gearRow(
+  term: Terminal,
+  marker: IMarker,
+  gear: GearSwap,
+  title: string,
+  dress: MarkDress
+): IDecoration | undefined {
+  const decoration = term.registerDecoration({ marker, x: 0, width: term.cols });
+  decoration?.onRender((element) => {
+    // Each render: the console's font size and theme can change under a row already drawn.
+    const { fontSize, theme } = term.options;
+    if (fontSize !== undefined) element.style.fontSize = `${fontSize}px`;
+    if (theme?.yellow !== undefined) element.style.color = theme.yellow;
+    if (element.dataset['gear'] === 'true') return;
+    element.dataset['gear'] = 'true';
+    // xterm's link provider passes over an element of this class (`Linkifier`), so a click
+    // here does not also open the item printed in the cells underneath.
+    element.classList.add('terminal-gear-swap', 'xterm-hover');
+    const { before, pieces, after } = gearSwapWords(gear);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = pieces;
+    button.title = title;
+    // Clicked but never typed into: the caret stays where it was.
+    button.tabIndex = -1;
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', () => dress.gear(gear, button));
+    element.append(before, ...(pieces.length > 0 ? [button] : []), after);
   });
   return decoration;
 }

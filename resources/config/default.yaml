@@ -201,6 +201,13 @@ terminal:
   # rooms share shows none until the client knows which one you are in.
   roomNumbers: true
 
+  # When another player changes gear, show one row in place of a line for
+  # each piece, as in: Zimmer puts on resting gear (10 pieces). Click the
+  # pieces to see what came off and what went on. One of your own characters
+  # shows the name you gave the set; anyone else's sets are learned from
+  # whether they rest or fight after putting them on.
+  gearSwaps: true
+
   # Draw each key you type at the statline prompt at once, instead of
   # waiting for the game to echo it back. What the game receives is the same
   # either way. If the game's echo differs from what was drawn (a repaint, a

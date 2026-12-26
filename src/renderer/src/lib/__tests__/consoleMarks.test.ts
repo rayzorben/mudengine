@@ -3,6 +3,9 @@ import { Terminal, type IDecorationOptions } from '@xterm/xterm';
 
 import { consoleWriter } from '../console';
 import { drawMarks } from '../consoleMarks';
+import { gearSwapWords } from '../gearSwapWords';
+import { t } from '../i18n';
+import type { GearSwap } from '@shared/gearSwaps';
 import { lineIdOf } from '@shared/stamps';
 import { GLYPH_CELLS } from '@shared/template';
 import type { TerminalMark } from '@shared/types';
@@ -37,7 +40,8 @@ function console80() {
     glyph: () => '',
     send: () => {},
     act: () => {},
-    autoDrop: () => {}
+    autoDrop: () => {},
+    gear: () => {}
   });
   const live = () => asked.filter((entry) => !entry.disposed());
   return { term, marks, asked, live };
@@ -161,7 +165,8 @@ describe('the room a name line was printed for', () => {
       glyph: () => '',
       send: () => {},
       act: () => {},
-      autoDrop: () => {}
+      autoDrop: () => {},
+      gear: () => {}
     });
     await parsed(
       term,
@@ -209,5 +214,51 @@ describe("a placed room's map and number", () => {
     await parsed(term, `${lineIdOf('k1.1')}Bank of Godfrey\r\n`);
     marks.apply([{ id: 'k1.1', mark: BANK }]);
     expect(live().map((entry) => entry.options.x)).toEqual([16, 16 + GLYPH_CELLS + 1]);
+  });
+});
+
+describe("another player's gear swap", () => {
+  const swap = (set: GearSwap['set'], ...pieces: GearSwap['pieces']): TerminalMark => ({
+    label: 'What Zimmer changed',
+    gear: { player: 'Zimmer', set, pieces }
+  });
+  const CROWN = { off: 'voidsteel greathelm', on: 'storm crown' };
+  const SHAWL = { off: 'bloodlust drape', on: 'faded shawl' };
+
+  it('covers the whole row its first line was printed on, whose cells stay as sent', async () => {
+    const { term, marks, live } = console80();
+    const line = 'Zimmer removes voidsteel greathelm!';
+    await parsed(term, `Town\r\n${lineIdOf('k1.1')}${line}\r\n`);
+    marks.apply([{ id: 'k1.1', mark: swap(null, CROWN, SHAWL) }]);
+    expect(live().map((entry) => [entry.line, entry.options.x, entry.options.width])).toEqual([
+      [1, 0, 80]
+    ]);
+    expect(term.buffer.active.getLine(1)?.translateToString(true)).toBe(line);
+  });
+
+  it('counts the pieces under the set it is named for, and names both of a single pair', () => {
+    const words = (mark: TerminalMark) => gearSwapWords(mark.gear!);
+    const two = t('terminal.gearSwap.pieces.many', { count: 2 });
+    expect(words(swap({ kind: 'purpose', purpose: 'resting' }, CROWN, SHAWL))).toEqual({
+      before: t('terminal.gearSwap.resting.before', { player: 'Zimmer' }),
+      pieces: two,
+      after: t('terminal.gearSwap.resting.after')
+    });
+    expect(words(swap({ kind: 'named', name: 'Boss' }, CROWN, SHAWL)).before).toBe(
+      t('terminal.gearSwap.named.before', { player: 'Zimmer', set: 'Boss' })
+    );
+    expect(words(swap(null, CROWN, SHAWL)).before).toBe(
+      t('terminal.gearSwap.unknown.before', { player: 'Zimmer' })
+    );
+    expect(words(swap(null, { off: 'torch', on: null }, { off: 'lamp', on: null }))).toEqual({
+      before: t('terminal.gearSwap.removed.before', { player: 'Zimmer' }),
+      pieces: two,
+      after: t('terminal.gearSwap.removed.after')
+    });
+    expect(words(swap(null, CROWN))).toEqual({
+      before: t('terminal.gearSwap.replaced', { player: 'Zimmer', ...CROWN }),
+      pieces: '',
+      after: ''
+    });
   });
 });

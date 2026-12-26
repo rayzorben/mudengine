@@ -187,6 +187,7 @@ export function terminalWords(
     cursorStyle: terminal.cursorStyle,
     timestamps: onOff(terminal.timestamps),
     roomNumbers: onOff(terminal.roomNumbers),
+    gearSwaps: onOff(terminal.gearSwaps),
     localEcho: onOff(terminal.localEcho),
     lineOnEnter: onOff(terminal.lineOnEnter)
   };
@@ -385,6 +386,8 @@ export interface TerminalConfig {
   timestamps: boolean;
   /** The room's map and number after its name on a room's name line, `Forest Trail (17/16)`, once the room is placed. */
   roomNumbers: boolean;
+  /** Another player's change of gear as one row, named where the client can tell the set (`GearSwaps`). */
+  gearSwaps: boolean;
   /** A key typed at a prompt is drawn before the realm echoes it (todo 20261104-1915-01). */
   localEcho: boolean;
   /** A line typed at the statline is kept by the console and sent whole at Enter (`lib/typedLine.ts`). */
@@ -2581,6 +2584,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     cursorStyle: 'block',
     timestamps: false,
     roomNumbers: true,
+    gearSwaps: true,
     localEcho: true,
     lineOnEnter: true
   },
@@ -3088,6 +3092,7 @@ export function normalizeConfig(input: unknown): AppConfig {
       ),
       timestamps: bool(terminal['timestamps'], DEFAULT_CONFIG.terminal.timestamps),
       roomNumbers: bool(terminal['roomNumbers'], DEFAULT_CONFIG.terminal.roomNumbers),
+      gearSwaps: bool(terminal['gearSwaps'], DEFAULT_CONFIG.terminal.gearSwaps),
       localEcho: bool(terminal['localEcho'], DEFAULT_CONFIG.terminal.localEcho),
       lineOnEnter: bool(terminal['lineOnEnter'], DEFAULT_CONFIG.terminal.lineOnEnter)
     },

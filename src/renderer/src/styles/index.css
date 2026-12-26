@@ -23012,6 +23012,60 @@ tr:hover .row-action.worn,
   pointer-events: auto;
 }
 
+/*
+ * Another player's gear swap over the row of its first line: the console's
+ * ground and face, its size and ink set from the terminal's.
+ */
+.terminal-gear-swap {
+  align-items: center;
+  background: var(--ink-slate);
+  cursor: default;
+  display: flex;
+  font-family: var(--font-terminal);
+  line-height: 1;
+  overflow: hidden;
+  pointer-events: auto;
+  white-space: pre;
+}
+
+.terminal-gear-swap button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.terminal-gear-swap button:hover:not(:disabled) {
+  background: none;
+  color: inherit;
+  filter: brightness(1.4);
+}
+
+.gear-swap-pieces {
+  align-items: baseline;
+  display: grid;
+  gap: 4px 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow-y: auto;
+}
+
+.gear-swap-pieces h3 {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+  font-weight: 600;
+  margin: 0;
+}
+
+.gear-swap-pieces .off {
+  color: var(--text-lo);
+}
+
 .terminal-mark svg {
   height: 1.05em;
   width: 1.05em;

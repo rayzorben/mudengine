@@ -1838,6 +1838,43 @@ describe('the room numbers on a name line are stated', () => {
   });
 });
 
+describe('the gear swap switch is stated', () => {
+  it('goes in on after roomNumbers with its paragraph, once, and one turned off is left alone', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-gear-swaps-'));
+    const home = homeAt(dir);
+    const said: string[] = [];
+    const migrate = (): void =>
+      migrateHome({
+        home,
+        legacyOptions: [],
+        note: (message) => said.push(message),
+        template: path.resolve('resources/config/default.yaml')
+      });
+    const terminal = (): Record<string, unknown> =>
+      (parse(fs.readFileSync(home.options, 'utf8')) as { terminal: Record<string, unknown> })
+        .terminal;
+    try {
+      fs.mkdirSync(path.dirname(home.options), { recursive: true });
+      fs.writeFileSync(home.options, 'terminal:\n  roomNumbers: false\n  scrollback: 5000\n');
+      migrate();
+      const text = fs.readFileSync(home.options, 'utf8');
+      const keys = Object.keys(terminal());
+      expect(keys[keys.indexOf('roomNumbers') + 1]).toBe('gearSwaps');
+      expect(terminal()['gearSwaps']).toBe(true);
+      expect(text).toContain('# When another player changes gear');
+      expect(notesOf(said, 'notices.migration.gearSwaps')).toHaveLength(1);
+      migrate();
+      expect(fs.readFileSync(home.options, 'utf8')).toBe(text);
+
+      fs.writeFileSync(home.options, 'terminal:\n  gearSwaps: false\n');
+      migrate();
+      expect(terminal()['gearSwaps']).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('the heal kept its own mana floor', () => {
   const said: string[] = [];
   let dir: string;

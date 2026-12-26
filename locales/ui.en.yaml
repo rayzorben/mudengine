@@ -552,6 +552,10 @@ notices:
     roomNumbers: '"terminal.roomNumbers" was added to {file}, turned on. A room''s map and number
       now show after its name in the console, as in Forest Trail (17/16). Show Room Numbers on the
       MudEngine page turns it off.'
+    gearSwaps:
+      '"terminal.gearSwaps" was added to {file}, turned on. When another player changes gear,
+      the console now shows one row in place of a line for each piece. Shorten Gear Swaps on the MudEngine
+      page turns it off.'
     gearSets:
       manaName: '{name} for Mana'
       always:
@@ -1200,6 +1204,18 @@ notices:
     splitTooNarrowStack: Side by side, each console would be about {columns} columns wide, and this
       realm needs {minColumns}. Stack them instead, or use a smaller terminal font.
   session:
+    # Recorded, not printed: another player's gear lines left out of the console
+    # for one row, and a set of theirs seen often enough to name.
+    gearSwap:
+      resting: resting gear
+      fighting: fighting gear
+      profile: '{player} changed gear, {lines} lines on one row: {set}, from their own profile.'
+      habit: '{player} changed gear, {lines} lines on one row: {set}, as this set was worn before.'
+      line: '{player} changed gear, {lines} lines on one row: {set}, from what they did around it.'
+      unnamed: '{player} changed gear, {lines} lines on one row. Nothing said what it was for.'
+    gearHabit:
+      settled: '{player} wears this as {purpose}: {items}.'
+      lost: '{player} no longer wears this for one thing: {items}.'
     backscroll:
       readError: Could not read the backscroll in {dir} ({message}). The console shows only what
         arrives from now on, and nothing there is overwritten. Fix or remove it before the next launch.
@@ -1366,6 +1382,10 @@ notices:
         show blank until their room is searched again. The old file is kept as {fileName}.bak.'
     shops:
       invalidFile: '{fileName} is not a shop record, so shops start empty.'
+      readError: 'Could not read {fileName}: {message}'
+      saveError: 'Could not save {fileName}: {message}'
+    gearHabits:
+      invalidFile: "{fileName} is not a record of other players' gear, so it starts empty."
       readError: 'Could not read {fileName}: {message}'
       saveError: 'Could not save {fileName}: {message}'
     descriptions:
@@ -2163,6 +2183,31 @@ terminal:
   # After a line of the st sheet on a realm that prints no time left: the
   # client's own count, from this character's cast and how long it lasted last.
   timeLeftTitle: '{spell} had about {left} left when this was printed, counted from your cast and how long it lasted last time.'
+  # Another player's change of gear, on one row in place of a line a piece.
+  # The `pieces` words are the part that is clicked, between `before` and `after`.
+  gearSwap:
+    label: What {player} changed
+    pieces:
+      one: 1 piece
+      many: '{count} pieces'
+    resting:
+      before: '{player} puts on resting gear ('
+      after: )
+    fighting:
+      before: '{player} puts on fighting gear ('
+      after: )
+    named:
+      before: '{player} puts on {set} ('
+      after: )
+    unknown:
+      before: '{player} changes '
+      after: ' of gear'
+    removed:
+      before: '{player} takes off '
+      after: ' of gear'
+    replaced: '{player} takes off {off} and puts on {on}'
+    'off': Took off
+    'on': Put on
   # The run of a quest plan, as a banner over the top of this character's
   # console (2026-09-22): the chain as a row of numbered stops with the one
   # being carried lit, the phase in a word, and what it is about after it.
@@ -6700,6 +6745,8 @@ settings:
       timestampsHint: The time each line arrived, at the console's right edge.
       roomNumbersLabel: Show Room Numbers
       roomNumbersHint: The room's map and number after its name, as in Forest Trail (17/16).
+      gearSwapsLabel: Shorten Gear Swaps
+      gearSwapsHint: One row when another player changes gear, in place of a line for each piece.
       localEchoLabel: Show Keys As Typed
       localEchoHint: Draws each key at a prompt the moment you type it, before the game echoes it back.
       lineOnEnterLabel: Keep Scrolling While Typing

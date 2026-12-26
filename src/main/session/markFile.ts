@@ -8,6 +8,7 @@
  */
 import fs from 'node:fs';
 
+import { asGearSwap } from '../../shared/gearSwaps';
 import { lineIdAt } from '../../shared/stamps';
 import {
   MARK_ICONS,
@@ -193,12 +194,13 @@ function parsed(line: string): unknown {
  */
 export function pressless(mark: TerminalMark): TerminalMark | null {
   const inline = mark.inline?.map(({ x, icon, label }) => ({ x, icon, label }));
-  const { roomCommands, timeLeft } = mark;
+  const { roomCommands, timeLeft, gear } = mark;
   const drawn =
     mark.icon !== undefined ||
     (inline !== undefined && inline.length > 0) ||
     (roomCommands !== undefined && roomCommands.length > 0) ||
-    timeLeft !== undefined;
+    timeLeft !== undefined ||
+    gear !== undefined;
   if (!drawn && mark.room === undefined) return null;
   return {
     ...(mark.icon !== undefined ? { icon: mark.icon } : {}),
@@ -206,7 +208,8 @@ export function pressless(mark: TerminalMark): TerminalMark | null {
     ...(inline !== undefined ? { inline } : {}),
     ...(roomCommands !== undefined ? { roomCommands } : {}),
     ...(mark.room !== undefined ? { room: mark.room } : {}),
-    ...(timeLeft !== undefined ? { timeLeft } : {})
+    ...(timeLeft !== undefined ? { timeLeft } : {}),
+    ...(gear !== undefined ? { gear } : {})
   };
 }
 
@@ -234,9 +237,10 @@ function asMarkRow(value: unknown): MarkRow | null {
 
 function asTerminalMark(value: unknown): TerminalMark | null {
   if (!isRecord(value) || typeof value['label'] !== 'string') return null;
-  const { icon, actions, inline, room, roomCommands, timeLeft } = value;
+  const { icon, actions, inline, room, roomCommands, timeLeft, gear } = value;
   if (icon !== undefined && !isIcon(icon)) return null;
   if (timeLeft !== undefined && !(Number.isFinite(timeLeft) && Number(timeLeft) >= 0)) return null;
+  if (gear !== undefined && asGearSwap(gear) === null) return null;
   if (roomCommands !== undefined && !isStrings(roomCommands)) return null;
   if (room !== undefined && !isRoomReference(room)) return null;
   if (actions !== undefined && !(Array.isArray(actions) && actions.every(isAction))) return null;

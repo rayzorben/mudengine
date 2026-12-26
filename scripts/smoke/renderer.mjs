@@ -536,6 +536,99 @@ await shown(`${SHOWN_CELL} .terminal-mark[data-mark="bank"]`);
 }
 
 /*
+ * Another player's gear swap is one row (`terminal.gearSwaps`): the lines the
+ * host prints for its pieces are drawn as one, whose pieces open beside it.
+ */
+{
+  const prompt = '\x1b[79D\x1b[K\x1b[1;32m[HP=98/MA=50]:\x1b[0m ';
+  const over = (line) => `\x1b[0m\x1b[79D\x1b[K${line}\r\n${prompt}`;
+  const pieces = [
+    // An item the realm knows first, long enough that its name is under the pieces.
+    ['binding of infinite malice', 'belt of the crimson flame'],
+    ['shadowy ankh', 'sparkling pendant'],
+    ['bloodlust drape', 'faded shawl']
+  ];
+  const lines = pieces.flatMap(([off, on]) => [`Zimmer removes ${off}!`, `Zimmer wears ${on}!`]);
+  await hostSays(
+    () =>
+      liveSockets[0]?.write(
+        Buffer.from(
+          lines.map((line) => over(`\x1b[0;33m${line}`)).join('') +
+            over('Zimmer kneels to meditate.'),
+          'latin1'
+        )
+      ),
+    /^Zimmer kneels to meditate\.$/,
+    { prompt: true }
+  );
+  const swapRow = () =>
+    evaluate(`
+      JSON.stringify([...document.querySelectorAll('${SHOWN_CELL} .terminal-gear-swap')].map((row) => ({
+        text: row.textContent,
+        pieces: row.querySelector('button')?.textContent ?? ''
+      })))
+    `);
+  const said =
+    copy('terminal.gearSwap.resting.before', { player: 'Zimmer' }) +
+    copy('terminal.gearSwap.pieces.many', { count: pieces.length }) +
+    copy('terminal.gearSwap.resting.after');
+  const rows = await readUntil(swapRow, (read) => JSON.parse(read)[0]?.text === said);
+  check(
+    JSON.parse(rows).length === 1 && JSON.parse(rows)[0].text === said,
+    "another player's gear swap is one row that says what the set is for",
+    rows
+  );
+  // Its words sit inside the row, which clips what does not.
+  const fits = await evaluate(`
+    (() => {
+      const row = document.querySelector('${SHOWN_CELL} .terminal-gear-swap');
+      const box = row.getBoundingClientRect();
+      const words = row.querySelector('button').getBoundingClientRect();
+      return JSON.stringify({ row: [box.top, box.bottom], words: [words.top, words.bottom] });
+    })()
+  `);
+  const { row, words } = JSON.parse(fits);
+  check(
+    words[0] >= row[0] - 1 && words[1] <= row[1] + 1,
+    'and its words are inside the row they are written on',
+    fits
+  );
+  await capture('smoke-gear-swap.png', "another player's gear swap on one row");
+  // The mouse itself: xterm listens for it under the row, and a `click()` never reaches it.
+  // Moved onto it first, over two frames, which is when xterm looks for a link there.
+  const [x, y] = await evaluate(`
+    (() => {
+      const box = document
+        .querySelector('${SHOWN_CELL} .terminal-gear-swap button')
+        .getBoundingClientRect();
+      return [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+    })()
+  `);
+  const mouse = { x, y, button: 'left', clickCount: 1 };
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x - 2, y });
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+  await painted();
+  await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...mouse });
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...mouse });
+  await shown('.gear-swap-pieces');
+  check(
+    (await evaluate(`document.querySelectorAll('.reference-popover').length`)) === 0,
+    'and a click on its pieces opens nothing printed under the row'
+  );
+  const listed = await evaluate(`document.querySelector('.gear-swap-pieces').textContent`);
+  check(
+    pieces.flat().every((piece) => listed.includes(piece)),
+    'and its pieces open beside it, what came off and what went on',
+    listed
+  );
+  await capture('smoke-gear-swap-pieces.png', 'the pieces of the gear swap');
+  await evaluate(
+    `(document.querySelector('.popover:has(.gear-swap-pieces) .card-close').click(), true)`
+  );
+  await gone('.gear-swap-pieces');
+}
+
+/*
  * The map is drawn from the realm data, so it only appears once the client has
  * resolved where it is standing -- which the fixture's room name does, because
  * `Newhaven, Village Entrance` is a real room in the shipped data.

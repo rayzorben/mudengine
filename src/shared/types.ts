@@ -2,6 +2,7 @@
  * Types shared across the main, preload and renderer processes.
  * This module must stay dependency-free so it can be imported from any context.
  */
+import type { GearSwap } from './gearSwaps';
 import type { RoomReference } from './world';
 
 /** How the engine describes a remote endpoint. */
@@ -312,6 +313,11 @@ export interface TerminalMark {
    * prints none (`SheetTimers`).
    */
   timeLeft?: number;
+  /**
+   * Another player's change of gear, written over the first of the lines the
+   * game printed for it; the rest are left out of the console (`GearSwaps`).
+   */
+  gear?: GearSwap;
 }
 
 /**

@@ -120,6 +120,8 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
       'party-removal-refused',
       'room-art-held',
       'line-filtered',
+      'gear-swap-row',
+      'gear-habit',
       'arrival-reread-held'
     ]);
   });

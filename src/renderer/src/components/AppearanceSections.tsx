@@ -407,6 +407,13 @@ export default function AppearanceSections({
             onChange={(value) => onTerminal({ roomNumbers: value })}
           />
           <CheckField
+            checked={terminal.gearSwaps}
+            hint={t('settings.client.appearance.gearSwapsHint')}
+            label={t('settings.client.appearance.gearSwapsLabel')}
+            name="global-gear-swaps"
+            onChange={(value) => onTerminal({ gearSwaps: value })}
+          />
+          <CheckField
             checked={terminal.localEcho}
             hint={t('settings.client.appearance.localEchoHint')}
             label={t('settings.client.appearance.localEchoLabel')}

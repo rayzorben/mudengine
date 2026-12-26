@@ -66,11 +66,13 @@ import { FloorBook } from './world/FloorBook';
 import type { RealmFloor } from '../shared/floor';
 import { itemSeen } from './world/itemSeen';
 import type { RealmFinds } from '../shared/finds';
+import type { GearHabits } from '../shared/gearSwaps';
 import type { RealmShops } from '../shared/shops';
 import { asTaskId } from '../shared/tasks';
 import { WorldBook } from './world/WorldBook';
 import { SplitMemory } from './world/SplitMemory';
 import type { RealmMemory } from '../shared/memory';
+import { GearHabitBook } from './world/GearHabitBook';
 import { RealmLore, playedKey, playedStamp, realmKey } from './world/RealmLore';
 import { PlayerBook } from './world/PlayerBook';
 import { UnreadTally } from './session/UnreadTally';
@@ -743,6 +745,18 @@ function shopsFor(id: SessionId): RealmShops | undefined {
   };
 }
 
+/** What each player was seen wearing to rest and to fight, kept as `realmShops` is. */
+const realmGearHabits = new Map<string, GearHabitBook>();
+
+function gearHabitsFor(id: SessionId): GearHabits | undefined {
+  const book = realmStoreFor(id, realmGearHabits, GearHabitBook, 'gear');
+  if (book === undefined) return undefined;
+  return {
+    purpose: (player, worn) => book().purpose(player, worn),
+    saw: (player, worn, purpose, at) => book().saw(player, worn, purpose, at)
+  };
+}
+
 /** The room descriptions read in each realm played on one world (todo 140), kept as `realmShops` is. */
 const realmDescriptions = new Map<string, DescriptionBook>();
 
@@ -793,7 +807,7 @@ function realmStoreFor<T>(
 }
 
 /** The stores kept per realm played, each its own file. */
-type KeptKind = 'finds' | 'shops' | 'descriptions' | 'floor' | 'hunt';
+type KeptKind = 'finds' | 'shops' | 'descriptions' | 'floor' | 'hunt' | 'gear';
 
 /**
  * The store for one realm played on one world, opened on first use at
@@ -1943,6 +1957,7 @@ function createHost(): SessionHost {
     speedAt: (realm) => worldBook?.keptSpeed(realmName(realm)) ?? NOT_KEPT,
     findsFor,
     shopsFor,
+    gearHabitsFor,
     descriptionsFor,
     floorFor,
     learnedLoginFor,
@@ -4311,6 +4326,8 @@ function teardown(): void {
   realmFinds.clear();
   for (const [realm, shops] of realmShops) settle(`shops ${realm}`, () => shops.close());
   realmShops.clear();
+  for (const [realm, habits] of realmGearHabits) settle(`gear ${realm}`, () => habits.close());
+  realmGearHabits.clear();
   for (const [realm, rooms] of realmDescriptions)
     settle(`descriptions ${realm}`, () => rooms.close());
   realmDescriptions.clear();

@@ -1,7 +1,7 @@
 /**
  * Reading one realm's record file back: the envelope (`version`, `realm`, an
  * array of rows), the rows the caller checks, and what a damaged file costs.
- * Shared by `DescriptionBook`, `ShopBook` and `FloorBook`; `FindBook` reads its
+ * Shared by `DescriptionBook`, `ShopBook`, `FloorBook` and `GearHabitBook`; `FindBook` reads its
  * own, since it upgrades older versions in place.
  */
 import fs from 'node:fs';

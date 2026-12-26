@@ -1260,6 +1260,7 @@ export class SettingsEditor {
         cursorStyle: config.terminal.cursorStyle,
         timestamps: config.terminal.timestamps,
         roomNumbers: config.terminal.roomNumbers,
+        gearSwaps: config.terminal.gearSwaps,
         localEcho: config.terminal.localEcho,
         lineOnEnter: config.terminal.lineOnEnter
       },
@@ -1411,6 +1412,7 @@ export class SettingsEditor {
         set(['terminal', 'cursorStyle'], draft.terminal.cursorStyle);
         set(['terminal', 'timestamps'], draft.terminal.timestamps);
         set(['terminal', 'roomNumbers'], draft.terminal.roomNumbers);
+        set(['terminal', 'gearSwaps'], draft.terminal.gearSwaps);
         set(['terminal', 'localEcho'], draft.terminal.localEcho);
         set(['terminal', 'lineOnEnter'], draft.terminal.lineOnEnter);
 

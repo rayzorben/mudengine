@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkBook } from '../MarkBook';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
-import { MARKS_FILE, asMarkChange } from '../markFile';
+import { MARKS_FILE, asMarkChange, pressless } from '../markFile';
 import { lineIdOf } from '../../../shared/stamps';
 import type { MarkChange, TerminalMark } from '../../../shared/types';
 
@@ -265,6 +265,16 @@ describe('a row of the record', () => {
     for (const timeLeft of [-1, '125', Infinity]) {
       expect(asMarkChange({ id: 'k1.1', mark: { label: 'x', timeLeft } })).toBeNull();
     }
+    // Another player's gear swap, whole or not at all.
+    const swap = {
+      label: 'x',
+      gear: { player: 'Zimmer', set: null, pieces: [{ off: 'bladeseal', on: 'lightstone ring' }] }
+    };
+    expect(asMarkChange({ id: 'k1.1', mark: swap })).toEqual({ id: 'k1.1', mark: swap });
+    expect(pressless(swap)).toEqual(swap);
+    expect(
+      asMarkChange({ id: 'k1.1', mark: { label: 'x', gear: { player: 'Zimmer' } } })
+    ).toBeNull();
     expect(
       asMarkChange({ id: 'k1.1', mark: { label: 'x', actions: [{ label: 'a', title: 'b' }] } })
     ).toBeNull();

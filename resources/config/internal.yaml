@@ -1875,6 +1875,21 @@ tuning:
     # 10ms as a rule and 90ms at most.
     filterHoldMs: 500
 
+    # How long another player's gear lines may pause and still be one change of
+    # gear (terminal.gearSwaps), and how recent their rest or attack must be to
+    # say what the change was for as it began. 90% of gear lines follow the one
+    # before within 250ms.
+    gearSwapQuietMs: 1000
+
+    # How long after a change of gear the player's next rest or attack still
+    # says what it was for.
+    gearSwapReasonMs: 10000
+
+    # How often a player's set must be seen, and the share of those times it was
+    # worn for the same thing, before the console names it from that.
+    gearHabitSightings: 3
+    gearHabitShare: 0.8
+
     # How long a Goto or a Loop pressed where the client cannot place the
     # character waits for the answer to the locate word (rm) before it plans
     # anyway, and is refused as before. The probe can wait behind the three
@@ -2025,6 +2040,10 @@ tuning:
     # a count of places worth searching rather than of searches: a room searched
     # every lap is one row whose count climbs.
     findLimit: 2000
+
+    # Sets of other players' gear one realm's record holds before the one
+    # longest unseen is dropped.
+    gearHabitLimit: 500
 
     # How long what was learned of the monsters waits before it is written.
     # The file is written whole, over a megabyte for a realm played a while,

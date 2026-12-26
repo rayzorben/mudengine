@@ -2369,6 +2369,23 @@ const TUNING_DEFAULTS = {
      */
     filterHoldMs: 500,
     /**
+     * How long another player's gear lines may pause and still be one change
+     * of gear (`GearSwaps`), and how recent a rest or attack line must be to
+     * say what the change was for as it began. Measured on the OCI captures
+     * of 2026-12-23 to 26: 90% of gear lines follow the one before within
+     * 250ms and 91% within this.
+     */
+    gearSwapQuietMs: 1000,
+    /** How long after a change of gear the player's next rest or attack still says what it was for. */
+    gearSwapReasonMs: 10_000,
+    /**
+     * How often a set must be seen, and the share of those times it was worn
+     * for the same thing, before it is named from that. Replayed over the same
+     * captures: 583 of the 603 names a later line could check were right.
+     */
+    gearHabitSightings: 3,
+    gearHabitShare: 0.8,
+    /**
      * How long a Goto or a Loop pressed in an unplaced room waits for the
      * locate word's answer before it plans anyway, and is refused as it always
      * was (todo 812, `Locating`). Derived, not measured for `rm` itself: the
@@ -2560,6 +2577,11 @@ const TUNING_DEFAULTS = {
      * actually explored.
      */
     findLimit: 2000,
+    /**
+     * Sets of other players' gear one realm's record holds before the one
+     * longest unseen is dropped. Four days of captures held 58.
+     */
+    gearHabitLimit: 500,
     /**
      * How long what was learned of the monsters waits before it is written.
      * The file is written whole and every kill moves it: nine characters kept

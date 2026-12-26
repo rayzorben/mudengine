@@ -754,6 +754,14 @@ export const DECISION_SETTINGS = {
   'look-for-room-art': ['art.rooms'],
   'room-art-held': ['art.rooms'],
   'line-filtered': ['filters'],
+  'gear-swap-row': {
+    exempt: "a record of another player's gear lines left out of the console; nothing is sent",
+    since: '2026-12-26'
+  },
+  'gear-habit': {
+    exempt: "a record of what another player's set was seen worn for; nothing is sent",
+    since: '2026-12-26'
+  },
   'arrival-reread-held': {
     exempt: 'the server runs the step first, so the Enter would print the next room a second time',
     since: '2026-12-12'
@@ -818,7 +826,8 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
  * spell, under the one line printed for them all (2026-12-23). A heal over
  * time held for its health line, and one counted off the next heal, come once
  * a cast (issue 33). A gear swap taken back from the queue comes at any quick
- * change of set, between the two lines naming the sets.
+ * change of set, between the two lines naming the sets. Another player's gear
+ * swap and what they wear a set for are said by the console row itself.
  */
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   // The window that asked prints the refusal itself.
@@ -832,6 +841,8 @@ const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'rest-away-back-dropped',
   'room-art-held',
   'line-filtered',
+  'gear-swap-row',
+  'gear-habit',
   'arrival-reread-held',
   'loop-refill-leg',
   'loop-refill-empty',

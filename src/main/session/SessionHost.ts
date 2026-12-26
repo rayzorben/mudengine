@@ -61,6 +61,9 @@ import type { HarmSink } from '../../shared/harm';
 import type { KillsOf } from '../../shared/mapPiece';
 import type { RealmMemory } from '../../shared/memory';
 import type { RealmFinds } from '../../shared/finds';
+import type { GearSet } from '../../shared/gear';
+import type { GearHabits } from '../../shared/gearSwaps';
+import { isOwnName } from '../../shared/players';
 import type { RealmShops } from '../../shared/shops';
 import type { RealmDescriptions } from '../../shared/descriptions';
 import type { RealmFloor } from '../../shared/floor';
@@ -327,6 +330,8 @@ export interface SessionHostOptions {
   findsFor?(id: SessionId): RealmFinds | undefined;
   /** Where each counter's `list` is written down, keyed like `findsFor`. */
   shopsFor?(id: SessionId): RealmShops | undefined;
+  /** What each player was seen wearing to rest and to fight, keyed like `findsFor`. */
+  gearHabitsFor?(id: SessionId): GearHabits | undefined;
   /** Where each room's description is written down as it is read, keyed like `findsFor`. */
   descriptionsFor?(id: SessionId): RealmDescriptions | undefined;
   /** Where the items seen lying in a room are kept, for an item's lookup. */
@@ -796,6 +801,11 @@ export class SessionHost {
         lastRoom: this.options.lastRoomFor?.(id),
         huntRater: { rated: (state) => this.options.huntRated?.(id, state) ?? RATING_PENDING },
         marks,
+        gearSwaps: {
+          on: () => this.options.configFor(id).terminal.gearSwaps,
+          setsOf: (player) => this.gearSetsOf(id, player),
+          habits: this.options.gearHabitsFor?.(id)
+        },
         sentences: this.options.sentences?.(),
         simulator: this.options.simulator,
         peerSheets: () => this.options.peerSheets?.(id) ?? [],
@@ -1073,6 +1083,19 @@ export class SessionHost {
       this.options.toShowing(Push.finds, { session: slot.id, payload: [...finds.all] }, false);
     }
     if (shops) this.options.toAll(Push.shops, { session: slot.id, payload: [...shops.all] });
+  }
+
+  /** The gear sets of `player`, where it is another character played here on the realm `id` plays. */
+  private gearSetsOf(id: SessionId, player: string): readonly GearSet[] {
+    const realm = this.slots.get(id)?.realm;
+    if (!realm) return [];
+    for (const other of this.slots.values()) {
+      if (other.id === id || other.realm === null) continue;
+      if (realmName(other.realm) !== realmName(realm)) continue;
+      if (!isOwnName(other.manager.character.name, player)) continue;
+      return this.options.configFor(other.id).automation.gear.sets;
+    }
+    return [];
   }
 
   /** What one character's extensions are handed: the slot's backscroll, empty until it exists. */

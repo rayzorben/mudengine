@@ -6,6 +6,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { SearchAddon } from '@xterm/addon-search';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 
+import GearSwapPopover from './GearSwapPopover';
 import PopupMenu, { type MenuItem } from './PopupMenu';
 import { clipboardIntent, readClipboard, writeClipboard } from '../lib/clipboard';
 import { describeElement, ownsItsEnter } from '../lib/focus';
@@ -13,6 +14,7 @@ import { linkAt } from '../lib/linkify';
 import { t } from '../lib/i18n';
 import { measurePitch, whenFontArrives } from '../lib/fonts';
 import type { TerminalConfig } from '@shared/config';
+import type { GearSwap } from '@shared/gearSwaps';
 import type { BackscrollPage } from '@shared/ipc';
 import type { TerminalPalette } from '@shared/themes';
 import type {
@@ -231,6 +233,13 @@ export default function TerminalView({
   const stampsRef = useRef<ConsoleStamps | null>(null);
   const marksRef = useRef<ConsoleMarks | null>(null);
   const [pinned, setPinned] = useState(true);
+  /** The gear swap whose pieces were clicked, and where. */
+  const [swap, setSwap] = useState<{ gear: GearSwap; anchor: PopoverAnchor } | null>(null);
+  const dismissSwap = useCallback(() => setSwap(null), []);
+  // Not left open over another character's console.
+  useEffect(() => {
+    if (!reportSize) setSwap(null);
+  }, [reportSize]);
 
   /**
    * Where the right-click menu is, and what was selected when it opened.
@@ -478,7 +487,10 @@ export default function TerminalView({
       glyph: (icon) => MARK_GLYPH[icon],
       send: (command) => handlers.current.onInput?.(`${command}\r`),
       act: (action) => handlers.current.onAct?.(action),
-      autoDrop: (press) => handlers.current.onAutoDrop?.(press)
+      autoDrop: (press) => handlers.current.onAutoDrop?.(press),
+      // Paired with the mount, as a person's flyout is: the next line printed must not close it.
+      gear: (gear, from) =>
+        setSwap({ gear, anchor: { box: from.getBoundingClientRect(), within: mount } })
     });
     marks.showRooms(initial.current.settings.roomNumbers);
     marksRef.current = marks;
@@ -1362,6 +1374,14 @@ export default function TerminalView({
         <button className="jump-latest" onClick={onLeave ?? jumpToLatest} type="button">
           {t('terminal.jumpToLatest')}
         </button>
+      )}
+      {swap !== null && (
+        <GearSwapPopover
+          anchor={swap.anchor}
+          gear={swap.gear}
+          onDismiss={dismissSwap}
+          onInspect={onInspect}
+        />
       )}
       {menu !== null && (
         <PopupMenu

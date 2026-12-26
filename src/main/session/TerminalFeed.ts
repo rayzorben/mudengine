@@ -127,6 +127,7 @@ export const VOLUNTEERED: ReadonlySet<BlockType> = new Set<BlockType>([
   'player-leaves-room',
   'player-gets',
   'player-drops',
+  'player-seen',
   'conversation-gossip',
   'conversation-broadcast',
   'conversation-gangpath',
@@ -187,6 +188,11 @@ export interface FeedSource {
    * painted unmarked.
    */
   marks?: Pick<LineMarks, 'issue' | 'forget'>;
+  /**
+   * Whether a line is left out because a row already painted says it: the
+   * second line of another player's gear swap and on (`GearSwaps`).
+   */
+  folded?(block: Block): boolean;
 }
 
 /**
@@ -561,6 +567,7 @@ export class TerminalFeed {
   ): void {
     this.drawUnread();
     this.cancelHold();
+    const folded = facts !== undefined && this.source.folded?.(facts.block) === true;
     const already = this.forwarded;
     // The packet this line began in: an earlier one's when it was the tail.
     const began = this.tailSince ?? this.reading;
@@ -590,7 +597,7 @@ export class TerminalFeed {
           text,
           terminator,
           ...(id ? { id } : {}),
-          volunteered: type !== null && VOLUNTEERED.has(type)
+          volunteered: !folded && type !== null && VOLUNTEERED.has(type)
         });
         return;
       }
@@ -653,7 +660,8 @@ export class TerminalFeed {
     this.acknowledged = false;
 
     const withhold =
-      this.answeringQuiet && already === 0 && (type === null || !VOLUNTEERED.has(type));
+      already === 0 &&
+      (folded || (this.answeringQuiet && (type === null || !VOLUNTEERED.has(type))));
     if (!withhold && already === 0 && facts !== undefined && this.source.rewrites !== undefined) {
       /*
        * The header of a listing the client will draw: withheld from here,

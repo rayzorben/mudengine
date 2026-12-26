@@ -6,17 +6,20 @@
  * is not to be decorated. A decoration over the cells, never the grid:
  * `mudengine-session` › `parts/terminal.md`, *Enrichment never touches the
  * grid* and *A marked line's id rides in the painted text*. A line of the
- * `st` sheet gets its buff's time left from `SheetTimers`.
+ * `st` sheet gets its buff's time left from `SheetTimers`, and another
+ * player's gear swap its one row from `GearSwaps`.
  */
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import type { WorldGraph } from '../world/WorldGraph';
 import { actionsFor, shownRoomCommands } from './actions';
+import { GearSwaps, type GearSwapSources } from './GearSwaps';
 import { enteredBy, LostLines, type Entered } from './LostLines';
 import type { LineMarks } from './MarkBook';
 import { pressless } from './markFile';
 import { withRoom } from './markRoom';
 import { SheetTimers } from './SheetTimers';
 import type { Block } from '../../shared/blocks';
+import type { NoticeSink } from '../../shared/decisionSettings';
 import { bankKey, type CharacterState } from '../../shared/character';
 import type { LineId, TerminalMark } from '../../shared/types';
 import type { RoomReference, WorldRoom } from '../../shared/world';
@@ -31,12 +34,16 @@ export interface MarksParts {
     Pick<WorldGraph, 'placeAmong' | 'roomCommandsAmong' | 'get' | 'findByName'> | undefined;
   /** Where each line's mark is recorded, and changed once it is on screen. */
   readonly book: LineMarks;
+  /** Other players' gear swaps in one row each; every line as printed where absent. */
+  readonly gearSwaps?: GearSwapSources | undefined;
 }
 
 /** What the session that built this answers for it. */
 export interface MarksSession {
   /** Whether the internal file lets the console be decorated at all; off, nothing is marked. */
   enrich(): boolean;
+  /** Where a gear swap kept to one row, and a set learned from them, is recorded; nowhere where absent. */
+  notice?: NoticeSink;
 }
 
 /** The name line of the room the character stands in: the one line with live buttons. */
@@ -69,6 +76,7 @@ export class Marks {
   /** The name lines printed while lost, given their rooms once a resync places the character. */
   private readonly lost: LostLines;
   private readonly timers: SheetTimers;
+  private readonly gear: GearSwaps | null;
 
   constructor(
     parts: MarksParts,
@@ -79,6 +87,9 @@ export class Marks {
     this.book = parts.book;
     this.lost = new LostLines({ world: parts.world, book: parts.book });
     this.timers = new SheetTimers(parts);
+    const { gearSwaps, book } = parts;
+    const notice: NoticeSink = (message, decision) => session.notice?.(message, decision);
+    this.gear = gearSwaps ? new GearSwaps({ ...gearSwaps, book, notice }) : null;
   }
 
   /**
@@ -109,7 +120,7 @@ export class Marks {
       if (this.live !== null && !this.peeked) this.live.exitsRead = true;
       return undefined;
     }
-    if (block.type !== 'room-name') return this.timers.markFor(block);
+    if (block.type !== 'room-name') return this.gear?.markFor(block) ?? this.timers.markFor(block);
     const name = block.text.trim();
     const claim = this.tracker.nextRoom;
     const peek = claim?.kind === 'peek';
@@ -131,6 +142,22 @@ export class Marks {
       arrival: null
     };
     return id;
+  }
+
+  /** The id of a line the client draws in the realm's place (`TerminalFeed`). */
+  issue(mark: TerminalMark | undefined): LineId {
+    return this.book.issue(mark);
+  }
+
+  /** A marked line that is never painted: its id goes, and a gear swap that had it. */
+  forget(id: LineId): void {
+    this.gear?.forget(id);
+    this.book.forget(id);
+  }
+
+  /** Whether a line is left out because its swap's first row says it (`GearSwaps`). */
+  folded(block: Block): boolean {
+    return this.gear?.folded(block) ?? false;
   }
 
   /**

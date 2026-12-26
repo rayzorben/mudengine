@@ -390,6 +390,7 @@ function migrateAll(options: MigrationOptions): void {
   statedThePortalAsk(home, note, options.template);
   thePalettePinsAreOneList(home, note, options.internalTemplate);
   statedTheReverseOrder(home, note, options.template);
+  statedTheGearSwaps(home, note, options.template);
 }
 
 /**
@@ -6838,6 +6839,24 @@ function statedRoomNumbers(
   note(t('notices.migration.roomNumbers', { file: home.options }));
 }
 
+/**
+ * `terminal.gearSwaps` (Ray, 2026-12-26) into the options file's `terminal:`
+ * block, on as shipped, after `roomNumbers` and with the template's
+ * paragraph. Only the options file, as `statedRoomNumbers`. Idempotent.
+ */
+function statedTheGearSwaps(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const on = DEFAULT_CONFIG.terminal.gearSwaps;
+  const comment = templateComments(template, 'terminal').get('terminal.gearSwaps');
+  if (!stateInFile(home.options, ['terminal'], 'gearSwaps', () => on, 'roomNumbers', comment)) {
+    return;
+  }
+  note(t('notices.migration.gearSwaps', { file: home.options }));
+}
+
 /** Only the shipped paragraph above `automation.gear` that still shows an `always` set holds this. */
 const SHIPPED_ALWAYS_SET = 'when: always';
 
@@ -9954,6 +9973,12 @@ function theTuningBlockGainedKeys(
     addKey('session', 'rewriteHoldMs', DEFAULT_INTERNAL.tuning.session.rewriteHoldMs);
     /* How long the line above a filtered one waits for it (2026-12-11). */
     addKey('session', 'filterHoldMs', DEFAULT_INTERNAL.tuning.session.filterHoldMs);
+    /* Another player's gear swap in one row, and learning their sets (2026-12-26). */
+    addKey('session', 'gearSwapQuietMs', DEFAULT_INTERNAL.tuning.session.gearSwapQuietMs);
+    addKey('session', 'gearSwapReasonMs', DEFAULT_INTERNAL.tuning.session.gearSwapReasonMs);
+    addKey('session', 'gearHabitSightings', DEFAULT_INTERNAL.tuning.session.gearHabitSightings);
+    addKey('session', 'gearHabitShare', DEFAULT_INTERNAL.tuning.session.gearHabitShare);
+    addKey('records', 'gearHabitLimit', DEFAULT_INTERNAL.tuning.records.gearHabitLimit);
     /* How long a Goto or a Loop waits for the locate word's answer (todo 812). */
     addKey('session', 'locateResolveMs', DEFAULT_INTERNAL.tuning.session.locateResolveMs);
     /* And how long its ask is worth sending, once a literal in `Claims` (todo 762). */

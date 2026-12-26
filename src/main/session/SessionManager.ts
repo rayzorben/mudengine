@@ -108,6 +108,7 @@ import { Locating } from './Locating';
 import { PlacingStep } from './PlacingStep';
 import type { LegWorker } from './LegReads';
 import { findingRoom, lapTries } from './lapRetry';
+import type { GearSwapSources } from './GearSwaps';
 import { Marks } from './Marks';
 import { RealmWordWatch } from './RealmWordWatch';
 import { MarkBook, type LineMarks } from './MarkBook';
@@ -264,6 +265,8 @@ export interface SessionDeps {
   readonly lastRoom?: KeptRoom | null;
   /** What each marked line in the console is marked with, beside the backscroll; in memory where absent. */
   readonly marks?: LineMarks;
+  /** Other players' gear swaps in one console row each (`GearSwaps`); as printed where absent. */
+  readonly gearSwaps?: GearSwapSources;
   /** The realm's sentences for an effect landing and ending, shipped and learned; none in tests. */
   readonly spellLore?: SpellLore;
   /** What a `search` turns up, keyed like `memory`'s shared half (a room's hiding is the realm's); none in tests. */
@@ -638,8 +641,8 @@ export class SessionManager {
     );
     this.statlineReport = new StatlineReport({ notice });
     this.marks = new Marks(
-      { tracker: this.tracker, world, book: marks },
-      { enrich: () => this.internal.terminal.enrich }
+      { tracker: this.tracker, world, book: marks, gearSwaps: deps.gearSwaps },
+      { enrich: () => this.internal.terminal.enrich, notice }
     );
     this.feed = new TerminalFeed(
       {
@@ -659,7 +662,8 @@ export class SessionManager {
             world: this.world,
             wearer: this.errands.wearer()
           }),
-        marks
+        folded: (block) => this.marks.folded(block),
+        marks: this.marks
       },
       // A held tail released by its timer, outside any chunk.
       (released) => this.paint.released(released)
@@ -1881,15 +1885,9 @@ export class SessionManager {
       /*
        * **A different realm drops the lap whatever state it is in.** Its stops
        * are room ids in a world this character is no longer in, and its place
-       * round them means nothing there.
-       *
-       * This used to read `if (carried) stop(...)`, which worked while a
-       * *stopped* lap was one nothing carried. Since a stop keeps its place
-       * (`src/shared/movement.ts`) a stopped lap is carried too, and `stop()`
-       * early-returns on one — so the guard neither said anything nor cleared
-       * `offline`, `carried` stayed true, and the `reset()` below was skipped:
-       * the old realm's lap survived into the new one with the old world's
-       * rooms in it, and the card offered play on it.
+       * round them means nothing there. A stopped lap is carried too, since a
+       * stop keeps its place (`src/shared/movement.ts`), and `stop()` returns
+       * early on one, so the lap is put down here rather than only where carried.
        */
       if (this.loops.progress.status !== 'idle') {
         this.loops.stop(t('session.loop.stoppedRealmChanged'));
