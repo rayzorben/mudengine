@@ -1,0 +1,113 @@
+/*
+ * The faces the styles bring (`--face-*` in tokens.css), Latin only, under the
+ * SIL Open Font License (`assets/fonts/looks/OFL.txt`, NOTICE). A browser
+ * fetches a face only once something is drawn in it, so the default style
+ * loads none of them.
+ */
+@font-face {
+  font-family: 'Alegreya';
+  font-weight: 400 800;
+  font-display: block;
+  src: url('../../assets/fonts/looks/Alegreya.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Alegreya';
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: block;
+  src: url('../../assets/fonts/looks/Alegreya-Italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IM Fell English SC';
+  font-display: block;
+  src: url('../../assets/fonts/looks/IMFellEnglishSC.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-weight: 400;
+  font-display: block;
+  src: url('../../assets/fonts/looks/ChakraPetch-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-weight: 500;
+  font-display: block;
+  src: url('../../assets/fonts/looks/ChakraPetch-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-weight: 600;
+  font-display: block;
+  src: url('../../assets/fonts/looks/ChakraPetch-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-weight: 700;
+  font-display: block;
+  src: url('../../assets/fonts/looks/ChakraPetch-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fira Sans Condensed';
+  font-weight: 400;
+  font-display: block;
+  src: url('../../assets/fonts/looks/FiraSansCondensed-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fira Sans Condensed';
+  font-weight: 500;
+  font-display: block;
+  src: url('../../assets/fonts/looks/FiraSansCondensed-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fira Sans Condensed';
+  font-weight: 600;
+  font-display: block;
+  src: url('../../assets/fonts/looks/FiraSansCondensed-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fira Sans Condensed';
+  font-weight: 700;
+  font-display: block;
+  src: url('../../assets/fonts/looks/FiraSansCondensed-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Cinzel';
+  font-weight: 500 800;
+  font-display: block;
+  src: url('../../assets/fonts/looks/Cinzel.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  font-weight: 400;
+  font-display: block;
+  src: url('../../assets/fonts/looks/AlegreyaSans-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  font-weight: 500;
+  font-display: block;
+  src: url('../../assets/fonts/looks/AlegreyaSans-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  font-weight: 700;
+  font-display: block;
+  src: url('../../assets/fonts/looks/AlegreyaSans-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  font-weight: 800;
+  font-display: block;
+  src: url('../../assets/fonts/looks/AlegreyaSans-800.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Grenze Gotisch';
+  font-weight: 400 800;
+  font-display: block;
+  src: url('../../assets/fonts/looks/GrenzeGotisch.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Jersey 10';
+  font-display: block;
+  src: url('../../assets/fonts/looks/Jersey10.woff2') format('woff2');
+}

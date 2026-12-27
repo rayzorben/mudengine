@@ -87,6 +87,7 @@ import { useOverridableSwitch } from './hooks/usePreference';
 import { useMapStylePick } from './hooks/useMapStyle';
 import { useTabPlacement } from './hooks/useTabPlacement';
 import { useTheme } from './hooks/useTheme';
+import { useUiStyle } from './hooks/useUiStyle';
 import { useStreamPressure } from './hooks/useStreamPressure';
 import { t } from './lib/i18n';
 import { paletteCommands, paletteKeys, type PaletteDeps } from './lib/palette';
@@ -283,17 +284,10 @@ export default function App() {
   const [hud, setHud] = useOverridableSwitch('mudengine.hud', config.ui.showHud);
   const [times, setTimes] = useOverridableSwitch('mudengine.times', config.terminal.timestamps);
   /**
-   * The diagnostics cards, for this run of the client only.
-   *
-   * Deliberately *not* remembered and deliberately not configurable — the one
-   * piece of chrome here that is neither. Link, traffic and stream readouts are
-   * what you open when something looks wrong on the wire; they are a tool
-   * reached for, used, and put down, not part of how a player has arranged
-   * their instrument. Left remembered, an evening's debugging becomes the
-   * client's permanent shape, and the cost is paid on the rail every launch
-   * afterwards by somebody who has forgotten they ever asked.
-   *
-   * So they start hidden; `ui.showDiagnostics` went, as a setting that cannot act is worse than none.
+   * The diagnostics cards, for this run of the client only: hidden on every
+   * launch and in no setting. Link, traffic and stream readouts are what you
+   * open when something looks wrong on the wire. Remembered, an evening's
+   * debugging would cost the rail its room every launch afterwards.
    */
   const [railOpen, setRailOpen] = useState(false);
   /** Whether the debug view is over the console: hidden on every launch, for the rail's reason above. */
@@ -411,6 +405,7 @@ export default function App() {
   // The game view, or the classic one (todo 140); its command layer is where focus settles.
   const game = useGameView(config.gameView, activeTerminal, size.cols);
   const phone = usePhoneView();
+  const look = useUiStyle(config.ui.style, game.on || phone);
   const returnFocus = useCallback(() => {
     window.requestAnimationFrame(() => {
       if (document.activeElement?.closest('[role="dialog"]') || game.takeFocus()) return;
@@ -812,6 +807,7 @@ export default function App() {
     toggleGameWindow: game.toggleWindow,
     theme: themes,
     toggleThemes: themePicker.toggle,
+    ...look,
     ...placement,
     ...mapStyle,
     panes,
@@ -1362,7 +1358,7 @@ export default function App() {
           session={viewing}
         />
       )}
-      {themePicker.open && <ThemePicker onClose={themePicker.close} themes={themes} />}
+      {themePicker.open && <ThemePicker look={look} onClose={themePicker.close} themes={themes} />}
       {/*
         Play asked back: the character has wandered a long way from what it was
         walking. The same play is pressed again, `confirmed`, or the movement

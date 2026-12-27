@@ -29,6 +29,7 @@ export type PaletteList =
   | 'realms'
   | 'console'
   | 'density'
+  | 'styles'
   | 'cards'
   | 'emptyCards'
   | 'layouts'

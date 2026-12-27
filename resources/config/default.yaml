@@ -301,6 +301,20 @@ ui:
   # you clear it.
   theme: system
 
+  # glass | text-mode | codex | flight-deck | forged | cathedral | 16-bit
+  #
+  # How the cards, tabs, bars and buttons are drawn. The colors stay the
+  # theme's, so any style goes with any theme. glass is the client's own look.
+  # text-mode is a DOS screen, codex a book page, flight-deck a cockpit, forged
+  # riveted steel, cathedral stained glass and 16-bit a console RPG. The others
+  # use their own font and text size, in place of `font` above, for everything
+  # but the game's text. The game view and the phone view keep their own look.
+  #
+  # Switch without editing this file: Ctrl+K "Style", or the theme button at
+  # the foot of the window. That choice is remembered and outranks this
+  # setting until this line changes.
+  style: glass
+
   # Where the HUD meters turn yellow and then red.
   #
   # Fractions of maximum, not points, so a threshold means the same thing at

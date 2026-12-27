@@ -244,6 +244,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheRouteView(home, note, options.template);
   statedTheMapStyle(home, note, options.template);
   statedTheActivityBar(home, note, options.template);
+  statedTheUiStyle(home, note, options.template);
   statedTheDarkConsole(home, note, options.template);
   statedTheConsolePalette(home, note, options.template);
   theDoorsOpenByDefault(home, note);
@@ -4962,6 +4963,16 @@ function statedTheActivityBar(
 ): void {
   if (statedUiKey(home, template, 'activityBar', DEFAULT_CONFIG.ui.activityBar, 'mapStyle'))
     note(t('notices.migration.activityBarStated', { file: home.options }));
+}
+
+/** States `ui.style`, glass, after `theme`, as `statedTheRouteView` does. */
+function statedTheUiStyle(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  if (statedUiKey(home, template, 'style', DEFAULT_CONFIG.ui.style, 'theme'))
+    note(t('notices.migration.uiStyleStated', { file: home.options }));
 }
 
 /**

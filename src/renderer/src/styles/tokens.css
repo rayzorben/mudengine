@@ -396,6 +396,28 @@
 
   /* The bundled CP437 bitmap faces, for anything imitating the stream itself. */
   --font-dos: 'Web437 IBM VGA 8x16', 'Perfect DOS VGA 437', var(--font-mono);
+
+  /* --------------------------------------------- styles (`ui.style`)
+   * What the rules in `looks/` cannot take from the theme: the two ends a
+   * colour is lit or shaded toward, the metals, each style's faces and the
+   * time a pixel pointer takes to nod. */
+  --pure-white: #ffffff;
+  --pure-black: #000000;
+  --style-lead: #0b0b10;
+  --style-lead-light: #1b1b22;
+  --style-steel: #7d828c;
+  --style-steel-light: #8d929c;
+  --style-coin-ink: #1a1205;
+  --dur-point: 0.8s;
+  --face-text-mode: 'Web437 IBM VGA 8x16', monospace;
+  --face-codex: 'Alegreya', Georgia, serif;
+  --face-codex-head: 'IM Fell English SC', 'Alegreya', serif;
+  --face-flight-deck: 'Chakra Petch', 'Segoe UI', sans-serif;
+  --face-forged: 'Fira Sans Condensed', 'Segoe UI', sans-serif;
+  --face-forged-head: 'Cinzel', 'Trajan Pro', serif;
+  --face-cathedral: 'Alegreya Sans', 'Segoe UI', sans-serif;
+  --face-cathedral-head: 'Grenze Gotisch', 'Alegreya Sans', serif;
+  --face-16-bit: 'Jersey 10', monospace;
 }
 
 /*

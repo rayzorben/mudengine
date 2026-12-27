@@ -1,0 +1,411 @@
+/*
+ * What the styles of `ui.style` have in common (`shared/uiStyles.ts`). Each
+ * style is its own file beside this one; `side-tabs.css` comes after them.
+ *
+ * Every rule here is scoped to `html[data-style]`, which the default style
+ * never sets. A token `App` or `useTheme` writes inline on the root takes
+ * `!important`, since an inline property beats a selector. A style's own
+ * colours are declared again on a card with a palette of its own, and choose
+ * between the halves with `light-dark()`, so a card worn in the other half
+ * is drawn for that half. The console's text and its grid are untouched.
+ */
+html[data-style] {
+  --glass-blur: none;
+  --glass-rim: 0 0 transparent !important;
+  --glass-shadow: 0 0 transparent !important;
+  --elev-1: 0 0 transparent !important;
+  --elev-2: 0 0 transparent !important;
+  --activity-sheen: linear-gradient(transparent, transparent);
+  --activity-rim: 0 0 transparent;
+
+  & .toolbar-row {
+    scrollbar-width: none;
+  }
+  & .meter-label,
+  & .crumb {
+    white-space: nowrap;
+  }
+  & .card :is(.body, .scroller) {
+    overflow-x: hidden;
+  }
+  & button.lookup {
+    box-shadow: none;
+  }
+  & .workspace[data-tabs='top'] .party-meter {
+    min-width: 82px;
+  }
+  /* A theme's name takes two lines in some of these faces. */
+  & .palette-pick {
+    height: auto;
+  }
+  /* A warning keeps its colour over a style's own colour for the row. */
+  & .status-rail .metric.pressure,
+  & .status-rail .metric[data-narrow='true'] b {
+    color: var(--pending) !important;
+  }
+}
+
+/*
+ * What a bar measures and how low it is, as one colour (`--c`) for a style to
+ * draw its fill in. An unknown maximum is hatched grey in every style: never a
+ * full bar, and never an empty one.
+ */
+html[data-style] {
+  & .meter {
+    --c: var(--ok);
+  }
+  & .meter:is(.mana, .exp-meter) {
+    --c: var(--accent);
+  }
+  & .meter[data-level='caution'] {
+    --c: var(--pending);
+  }
+  & .meter[data-level='critical'] {
+    --c: var(--danger);
+  }
+  & .meter.exp-meter .over {
+    --c: var(--ok);
+  }
+  & .party-meter {
+    --c: var(--party-fill);
+  }
+  & .meter.meter.unknown .fill.fill {
+    background: repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--text-lo) 34%, transparent) 0 6px,
+      transparent 6px 12px
+    ) !important;
+    box-shadow: none;
+    mask: none;
+  }
+  & .tab .hp[data-level='unknown'] .fill {
+    background: transparent !important;
+  }
+  /*
+   * The load is a bar cut into parts with its figure beside it, so a style's
+   * frame and pattern for a bar with one fill are taken off it: each part
+   * keeps the strength its key is drawn in.
+   */
+  & .pack-load .meter.meter {
+    --load-part: var(--load);
+    background: none;
+    border: 0;
+    box-shadow: none;
+    clip-path: none;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    &::before,
+    &::after {
+      display: none;
+    }
+    & .track {
+      border-radius: 0;
+      height: 10px;
+    }
+    & .fill[data-part] {
+      background: var(--load-part) !important;
+      box-shadow: none;
+      height: 100%;
+      mask: none;
+      padding: 0;
+      position: static;
+    }
+    & .fill[data-part='carried'] {
+      --load-part: color-mix(in srgb, var(--load) 60%, transparent);
+    }
+    & .fill[data-part='rest'] {
+      --load-part: color-mix(in srgb, var(--load) 30%, transparent);
+    }
+    & .figures {
+      color: var(--text);
+    }
+  }
+  /* What a set of gear costs of the purse: a thread under its words, never a bar with a figure. */
+  & .card .gear-spend.meter.meter {
+    --c: var(--ok);
+    border: 0;
+    box-shadow: none;
+    clip-path: none;
+    height: 6px;
+    margin: 0;
+    overflow: hidden;
+    padding: 0;
+    &::before,
+    &::after {
+      display: none;
+    }
+    & .fill {
+      background: var(--c) !important;
+      mask: none;
+      padding: 0;
+    }
+  }
+  /* A chip that is pressed has a ground of its own, so it keeps room round its word. */
+  & .card > .body button.chip {
+    padding-inline: 10px;
+  }
+}
+
+/*
+ * The keyboard's mark, drawn inside the control: most of these shapes are
+ * clipped, and a ring outside one is clipped with it.
+ */
+html[data-style] {
+  & .crumb:not(:focus-visible) {
+    outline: 0;
+  }
+  & :is(.tab, .crumb, .toolbar-key, .new-character, .chip, .loop-tiles button):focus-visible {
+    outline: var(--focus-ring) solid var(--text-hi);
+    outline-offset: -4px;
+  }
+}
+
+/* ------------------------------------------------------- character tabs */
+
+/* A tab is dragged by its own body, and its keys come out under the pointer or the caret. */
+html[data-style] .tab-rail .tab {
+  & .tab-grip,
+  &:not(:hover, :focus-within) :is(.edit, .place:not([data-place-key='back']), .close) {
+    display: none;
+  }
+}
+
+/* Across the top a name is never cut for the sake of keys used once a week. */
+html[data-style] .tab-rail[data-side='top'] {
+  & .tab {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 6px 12px;
+  }
+  & .tab .name {
+    flex: none;
+    overflow: visible;
+  }
+  /* The realm, which is what tells two characters of one name apart. */
+  & .tab .on {
+    flex: 0 1 auto;
+    max-width: 9em;
+  }
+  & .tab .hp .fill {
+    border-radius: inherit;
+  }
+  & .tab[data-active='true']::after {
+    display: none;
+  }
+}
+
+/*
+ * The tab shown is a solid block of its own colour in every style but 16-Bit,
+ * so what is on it is drawn in the ink for a filled colour. Low health and an
+ * alert keep their own colour, on a ground of that ink.
+ */
+html[data-style]:not([data-style='16-bit']) .tab-rail .tab[data-active='true'] {
+  color: var(--on-accent);
+  & :is(.name, .on, .mark, .figures, .tab-controls button) {
+    color: var(--on-accent);
+  }
+  & .mark {
+    background: none;
+  }
+  & .mark[data-level='critical'] {
+    background: var(--on-accent) !important;
+    color: var(--danger);
+    padding-inline: 5px;
+  }
+  & .hp .track {
+    background: color-mix(in srgb, var(--on-accent) 28%, transparent);
+  }
+  & .hp .fill {
+    background: var(--on-accent);
+  }
+  & .hp:is([data-level='caution'], [data-level='critical']) .track {
+    background: var(--on-accent);
+  }
+  & .hp[data-level='caution'] .fill {
+    background: var(--pending);
+  }
+  & .hp[data-level='critical'] .fill {
+    background: var(--danger);
+  }
+  & .level-waiting {
+    background: var(--on-accent);
+    color: var(--tab-accent);
+  }
+}
+
+/* --------------------------------------------------------------- cards */
+html[data-style] {
+  /*
+   * On a narrow card the state after the title is cut first. A title of faces
+   * then shrinks with each face still there to press, where the client's own
+   * smaller type has them all fit.
+   */
+  & .card > header {
+    & .card-grip {
+      display: none;
+    }
+    /* The title is cut after the state and before a Stop, which the keys would lie over. */
+    & h2 {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow-x: clip;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .crumbs {
+      max-width: 100%;
+    }
+    & .crumb {
+      flex: 0 1 auto;
+      min-width: 1.6em;
+      overflow: hidden;
+    }
+    & .badge {
+      flex-shrink: 1000;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+  }
+  /* The toolbar's own keys end its row, always out: it has no heading for them to lie over. */
+  & .toolbar-card > .card-side {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    flex: none;
+    flex-direction: row;
+    opacity: 1;
+    padding: 0 4px 0 6px;
+    pointer-events: auto;
+    position: static;
+  }
+  & .toolbar-card:has(> .card-side:not(:empty)) {
+    padding-right: 0;
+  }
+  /* Panels and menus over the window: a style lifts nothing by its shadow, so each has an edge. */
+  & .surface:not(.card, .status-rail) {
+    box-shadow: 0 8px 28px color-mix(in srgb, var(--pure-black) 38%, transparent);
+    outline: 1px solid color-mix(in srgb, var(--text-hi) 30%, transparent);
+  }
+}
+
+/* A title in the middle: an empty half before it, giving way before the state after it does. */
+html:is([data-style='codex'], [data-style='cathedral']) .card > header {
+  &:has(> :is(.badge, .card-heading-actions)):not(:has(.crumb + .crumb))::before {
+    content: '';
+    flex: 1 100000 40%;
+  }
+  & > :is(.badge, .card-heading-actions) {
+    display: flex;
+    flex: 1 1000 40%;
+    justify-content: safe flex-end;
+    margin: 0;
+  }
+  & > .card-heading-actions {
+    min-width: max-content;
+  }
+}
+
+/*
+ * A card's keys, in the styles that keep them in the heading and out only
+ * while the card is pointed at. The heading gives them their room for as long
+ * as they are out, so none lies over a Stop, a slider or a face: `--keys` is
+ * how many there are, and past `--keys-most` of the width they wrap.
+ */
+html:is(
+  [data-style='text-mode'],
+  [data-style='codex'],
+  [data-style='cathedral'],
+  [data-style='16-bit']
+) {
+  & .card {
+    --keys: 1;
+    --key-step: 25px;
+    --keys-most: 62%;
+  }
+  & .card:has(> .card-side > :nth-child(2)) {
+    --keys: 2;
+  }
+  & .card:has(> .card-side > :nth-child(3)) {
+    --keys: 3;
+  }
+  & .card:has(> .card-side > :nth-child(4)) {
+    --keys: 4;
+  }
+  & .card:has(> .card-side > :nth-child(5)) {
+    --keys: 5;
+  }
+  & .card:has(> .card-side > :nth-child(6)) {
+    --keys: 6;
+  }
+  & .card:has(> .card-side > :nth-child(7)) {
+    --keys: 7;
+  }
+  & .card:has(> .card-side > :nth-child(8)) {
+    --keys: 8;
+  }
+  & .card:has(> .card-side:not(:empty)) {
+    padding-right: 0;
+  }
+  & .card:not(.toolbar-card) > .card-side {
+    background: var(--ink-card);
+    border: 0;
+    bottom: auto;
+    flex-flow: row wrap;
+    justify-content: flex-end;
+    max-width: calc(var(--keys-most) - 16px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-tint) linear;
+    z-index: 5;
+  }
+  & .card:not(.toolbar-card):is(:hover, :focus-within) {
+    & > .card-side {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    & > header {
+      padding-right: min(calc(var(--keys) * var(--key-step) + 24px), var(--keys-most));
+    }
+  }
+  & .card-side:is(:hover, :focus-within) .card-action-name {
+    margin-inline: 0;
+    max-width: 0;
+    opacity: 0;
+  }
+  & .card-side .card-action {
+    padding: 0;
+  }
+  /* The keys are at the heading's right end, so the roll-up key is at its left. */
+  & .card > header[data-grab] {
+    position: relative;
+  }
+  & .card > header .card-roll {
+    left: 0;
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+  }
+}
+
+/* A finger has no hover, so what waits for the pointer is always out, with its room kept. */
+@media (hover: none) {
+  html[data-style] .card.card:not(.toolbar-card) > .card-side {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  html:is(
+      [data-style='text-mode'],
+      [data-style='codex'],
+      [data-style='cathedral'],
+      [data-style='16-bit']
+    )
+    .card.card:not(.toolbar-card)
+    > header {
+    padding-right: min(calc(var(--keys) * var(--key-step) + 24px), var(--keys-most));
+  }
+  html[data-style] .tab-rail .tab.tab.tab[data-active='true'] :is(.edit, .place, .close) {
+    display: grid;
+  }
+}

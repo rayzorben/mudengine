@@ -13,6 +13,7 @@ import './styles/index.css';
 import './styles/party.css';
 import './styles/game.css';
 import './styles/phone.css';
+import './styles/looks/index.css';
 import '@xterm/xterm/css/xterm.css';
 
 /*

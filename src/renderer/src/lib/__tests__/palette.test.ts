@@ -73,6 +73,8 @@ function deps(over: Partial<PaletteDeps> = {}): PaletteDeps {
     setTabSide: vi.fn(),
     tabsAutoHide: 'off',
     setTabsAutoHide: vi.fn(),
+    uiStyle: 'glass',
+    chooseUiStyle: vi.fn(),
     mapStyle: 'compass',
     setMapStyle: vi.fn(() => Promise.resolve(null)),
     railSide: 'right',
@@ -363,6 +365,15 @@ describe('the palette commands', () => {
     find('update:check', { checkForUpdates }).run();
     expect(checkForUpdates).toHaveBeenCalledOnce();
     expect(ids()).not.toContain('update:check');
+  });
+
+  it('offers every style in one list, with the one worn marked', () => {
+    const chooseUiStyle = vi.fn();
+    const forged = find('style:forged', { chooseUiStyle, uiStyle: 'codex' });
+    expect(forged.choice).toMatchObject({ list: 'styles', current: false });
+    expect(find('style:codex', { uiStyle: 'codex' }).choice).toMatchObject({ current: true });
+    forged.run();
+    expect(chooseUiStyle.mock.calls).toEqual([['forged']]);
   });
 
   it('opens the theme picker, which leaves the caret where it was', () => {

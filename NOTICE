@@ -50,6 +50,27 @@ src/renderer/src/assets/fonts/Web437_IBM_VGA_9x16.woff
   Creative Commons Attribution-ShareAlike 4.0 International,
   http://creativecommons.org/licenses/by-sa/4.0/
 
+src/renderer/src/assets/fonts/looks/
+
+  The faces of the styles, Latin subsets as Google Fonts serves them. SIL Open
+  Font License 1.1, in OFL.txt beside them.
+
+  Alegreya              Copyright 2011 The Alegreya Project Authors
+                        (https://github.com/huertatipografica/Alegreya)
+  Alegreya Sans         Copyright 2013 The Alegreya Sans Project Authors
+                        (https://github.com/huertatipografica/Alegreya-Sans)
+  Chakra Petch          Copyright 2018 The Chakra Petch Project Authors
+                        (https://github.com/m4rc1e/Chakra-Petch.git)
+  Cinzel                Copyright 2020 The Cinzel Project Authors
+                        (https://github.com/NDISCOVER/Cinzel)
+  Fira Sans Condensed   Copyright (c) 2012-2015, The Mozilla Foundation and
+                        Telefonica S.A.
+  Grenze Gotisch        Copyright 2020 The Grenze Gotisch Project Authors
+                        (https://github.com/Omnibus-Type/Grenze-Gotisch)
+  IM Fell English SC    Copyright (c) 2010, Igino Marini (mail@iginomarini.com)
+  Jersey 10             Copyright 2023 The Soft Type Project Authors
+                        (https://github.com/scfried/soft-type-jersey)
+
 
 Icons
 -----

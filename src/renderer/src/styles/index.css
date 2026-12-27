@@ -12388,6 +12388,12 @@ button.select > svg:last-child {
   align-self: flex-start;
 }
 
+.style-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .card-settings-head {
   color: var(--text-lo-quiet);
   font-size: var(--font-micro);

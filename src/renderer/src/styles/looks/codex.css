@@ -1,0 +1,345 @@
+/* Codex, a book page: old serif type, centred titles over a rule, engraved bars, characters on ribbons, a wax seal for a switch that is on. */
+html[data-style='codex'] {
+  --font-ui-family: var(--face-codex) !important;
+  --font-mono: var(--face-codex);
+  --font-ui-base: 16px !important;
+  --font-ui: 16px;
+  --font-micro: 14px;
+  --display: var(--face-codex-head);
+  --r-card: 2px;
+  --r-control: 2px;
+  --r-chip: 2px;
+  --r-pill: 2px;
+  --r-strip: 0px;
+  --glass-shadow: 0 2px 10px color-mix(in srgb, var(--pure-black) 22%, transparent) !important;
+  --gap: 14px;
+  --strip-h: 24px;
+  --hatch: repeating-linear-gradient(
+    118deg,
+    var(--pure-black) 0 2px,
+    color-mix(in srgb, var(--pure-black) 45%, transparent) 2px 4px
+  );
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .9' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .44 0 0 0 0 .34 0 0 0 .5 -.16'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+}
+
+html[data-style='codex'],
+html[data-style='codex'] .card[data-card-theme] {
+  --rule-ink: color-mix(in srgb, var(--text-lo-normal) 60%, var(--ink-card));
+}
+
+html[data-style='codex'] {
+  & .app {
+    font-variant-numeric: lining-nums tabular-nums;
+    line-height: 1.25;
+  }
+  & body {
+    background: var(--ink-void) var(--grain);
+  }
+  & .surface {
+    background: var(--ink-card) var(--grain);
+    border: 1px solid var(--rule-ink);
+  }
+
+  /* A leaf: an inner rule with a lozenge at each corner, its title set in the middle. */
+  & :is(.rail-cell, .float, .card-window) > .card {
+    position: relative;
+    &::before {
+      --z: color-mix(in srgb, var(--accent) 70%, var(--ink-card));
+      border: 1px solid color-mix(in srgb, var(--rule-ink) 55%, transparent);
+      content: '';
+      inset: 5px;
+      pointer-events: none;
+      position: absolute;
+    }
+    &::after {
+      --z: color-mix(in srgb, var(--accent) 75%, var(--ink-card));
+      background:
+        conic-gradient(from 45deg, var(--z) 0 100%) 0 0 / 9px 9px,
+        conic-gradient(from 45deg, var(--z) 0 100%) 100% 0 / 9px 9px,
+        conic-gradient(from 45deg, var(--z) 0 100%) 0 100% / 9px 9px,
+        conic-gradient(from 45deg, var(--z) 0 100%) 100% 100% / 9px 9px;
+      background-repeat: no-repeat;
+      content: '';
+      inset: 1px;
+      mask:
+        conic-gradient(from 45deg at 50% 50%, var(--pure-black) 0 0) 0 0 / 9px 9px no-repeat,
+        conic-gradient(var(--pure-black) 0 0) 100% 0 / 9px 9px no-repeat,
+        conic-gradient(var(--pure-black) 0 0) 0 100% / 9px 9px no-repeat,
+        conic-gradient(var(--pure-black) 0 0) 100% 100% / 9px 9px no-repeat;
+      pointer-events: none;
+      position: absolute;
+    }
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > header {
+    justify-content: safe center;
+    margin: 0 18px;
+    padding: 11px 0 5px;
+    position: relative;
+    background: linear-gradient(90deg, transparent, var(--rule-ink) 20% 80%, transparent) bottom /
+      100% 1px no-repeat;
+    & h2 {
+      color: var(--text-hi);
+      font-family: var(--display);
+      font-size: 21px;
+      font-weight: 400;
+      letter-spacing: 0.02em;
+      line-height: 1.15;
+      margin: 0;
+      text-transform: none;
+    }
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > .body {
+    padding: 9px 20px 16px;
+  }
+  & .crumbs {
+    gap: 0;
+    margin: 0;
+  }
+  & .crumb {
+    background: none;
+    color: var(--text-lo);
+    padding: 0 9px;
+  }
+  & .crumb + .crumb {
+    background: linear-gradient(var(--rule-ink) 0 0) left / 1px 55% no-repeat;
+  }
+  & .crumb[data-active='true'] {
+    background-color: transparent;
+    color: color-mix(in srgb, var(--accent) 78%, var(--text-hi));
+    font-weight: 400;
+  }
+  & .chip {
+    background: none;
+    border: 0;
+    font-size: 15px;
+    font-style: italic;
+    font-weight: 500;
+    letter-spacing: 0;
+    padding: 0;
+    text-transform: none;
+  }
+  & .card-side {
+    background: none;
+    gap: 3px;
+    padding: 0;
+    right: 16px;
+    top: 9px;
+    & .card-key {
+      background: var(--ink-card);
+      border-color: var(--rule-ink);
+      border-radius: 50%;
+    }
+  }
+
+  /* Bars are engraved: ink lines between two rules. */
+  & :is(.meter, .party-meter) {
+    background: none;
+    border: 1px solid var(--rule-ink);
+    border-radius: 0;
+    height: 21px;
+  }
+  & .meter :is(.fill, .mine, .over),
+  & .party-bar {
+    background: color-mix(in srgb, var(--c) 60%, var(--ink-card)) !important;
+    mask: var(--hatch);
+  }
+  & .meter-label,
+  & .meter-tag,
+  & .party-meter-value {
+    font-size: 15px;
+    text-shadow:
+      0 0 3px var(--ink-card),
+      0 0 3px var(--ink-card),
+      0 0 5px var(--ink-card),
+      0 0 6px var(--ink-card);
+  }
+  & .meter-tag {
+    font-family: var(--display);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  & .kpis {
+    gap: 0;
+  }
+  & .kpi {
+    align-items: center;
+    background: none;
+    border-left: 1px solid color-mix(in srgb, var(--rule-ink) 55%, transparent);
+    border-radius: 0;
+    padding: 4px 8px;
+    &:first-child {
+      border: 0;
+    }
+    & > em {
+      font-style: italic;
+      letter-spacing: 0;
+    }
+    & > b {
+      font-family: var(--display);
+      font-size: 20px;
+      font-weight: 400;
+      line-height: 1.1;
+    }
+  }
+  & .readout {
+    gap: 0;
+    & > :is(dt, dd) {
+      border-bottom: 1px dotted color-mix(in srgb, var(--rule-ink) 70%, transparent);
+      padding: 1px 8px 1px 0;
+    }
+    & > dt {
+      font-style: italic;
+    }
+  }
+  & .ring-arc {
+    stroke-linecap: butt;
+    stroke-width: 4;
+  }
+  & .ring::before {
+    border: 1px solid var(--rule-ink);
+    border-radius: 50%;
+    content: '';
+    inset: -3px;
+    position: absolute;
+  }
+  & .split-bar {
+    height: 8px;
+  }
+
+  /* Keys that are on are pressed in wax. */
+  & .toolbar-card {
+    & > header h2 {
+      font-family: var(--display);
+      font-size: 19px;
+      font-weight: 400;
+      letter-spacing: 0;
+      color: var(--text-hi);
+      text-transform: none;
+    }
+  }
+  & .toolbar-row {
+    gap: 5px;
+  }
+  & .toolbar-card > .body {
+    padding-right: 4px;
+  }
+  & .toolbar-key {
+    border-radius: 50%;
+    height: 30px;
+    width: 30px;
+  }
+  & .toolbar-key.on {
+    background: radial-gradient(
+      circle at 38% 32%,
+      color-mix(in srgb, var(--accent) 88%, var(--pure-white)),
+      var(--accent) 45%,
+      color-mix(in srgb, var(--accent) 72%, var(--pure-black))
+    );
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, var(--pure-black)),
+      0 1px 3px color-mix(in srgb, var(--pure-black) 40%, transparent);
+    color: var(--on-accent);
+  }
+  & .activity-bar {
+    background: none;
+    border-block: 1px solid var(--rule-ink);
+    border-radius: 0;
+    box-shadow: none;
+    justify-content: center;
+    font-size: 17px;
+    height: 30px;
+    & .activity-chip {
+      background: none;
+      box-shadow: none;
+      color: color-mix(in srgb, var(--t) 78%, var(--text-hi));
+      font-family: var(--display);
+      font-size: 18px;
+      font-weight: 400;
+      padding: 0;
+    }
+    & .activity-trail {
+      flex: 0 1 auto;
+      font-style: italic;
+    }
+  }
+
+  /* Characters are ribbons hung from the top of the page. */
+  & .tab-rail {
+    align-items: stretch !important;
+    margin-top: calc(var(--gap) * -1);
+    & .rail-head {
+      padding-top: 6px;
+    }
+    & .tabs {
+      gap: 6px;
+      padding: 0 6px;
+    }
+    & .tab {
+      --rb: color-mix(in srgb, var(--tab-accent) 24%, var(--ink-card));
+      align-self: flex-start;
+      background: var(--rb) !important;
+      border-radius: 0;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 6px), 0 100%);
+      height: 35px;
+      padding: 0 13px 6px !important;
+      color: var(--text-hi);
+    }
+    & .tab[data-active='true'] {
+      --rb: var(--tab-accent);
+      height: 41px;
+    }
+    & .tab .name {
+      font-family: var(--display);
+      font-size: 16.5px;
+    }
+    & .tab .mark {
+      background: none !important;
+      font-size: 13px;
+      font-style: italic;
+      letter-spacing: 0;
+      text-transform: none;
+      padding: 0;
+    }
+    & .new-character {
+      background: none;
+      border: 1px solid var(--rule-ink);
+    }
+  }
+  & .card-rail-head {
+    background: var(--ink-void) var(--grain);
+    & .chip {
+      border: 1px solid var(--rule-ink);
+      background: var(--ink-card);
+      font-size: 16px;
+      padding-inline: 14px;
+    }
+  }
+  & button:not(.crumb, .toolbar-key, .primary) {
+    box-shadow: none;
+  }
+  & .loop-tiles button {
+    background: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--rule-ink) 55%, transparent);
+    border-radius: 0;
+  }
+  & .loop-tile-name {
+    font-size: 15px;
+  }
+  & .terminal-cell {
+    border: 1px solid var(--rule-ink);
+    outline: 1px solid color-mix(in srgb, var(--rule-ink) 55%, transparent);
+    outline-offset: 3px;
+    margin: 4px;
+    border-radius: 0;
+  }
+  & .status-rail {
+    border-width: 1px 0 0;
+    font-size: 15px;
+    font-style: italic;
+    & kbd {
+      background: none;
+      border-color: var(--rule-ink);
+      font-style: normal;
+    }
+  }
+}

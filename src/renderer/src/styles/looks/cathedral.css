@@ -1,0 +1,542 @@
+/* Cathedral, stained glass: each card an arched window of its own colour set in lead, bars of lit quarries, roundels for the switches, a rose window for the odds. */
+html[data-style='cathedral'] {
+  --font-ui-family: var(--face-cathedral) !important;
+  --font-mono: var(--face-cathedral);
+  --font-ui-base: 15.5px !important;
+  --font-ui: 15.5px;
+  --font-micro: 13.5px;
+  --display: var(--face-cathedral-head);
+  --r-card: 4px;
+  --r-control: 4px;
+  --r-chip: 3px;
+  --r-pill: 999px;
+  --glass-shadow: 0 6px 18px color-mix(in srgb, var(--pure-black) 32%, transparent) !important;
+  --activity-h: 34px;
+  --gap: 14px;
+  --strip-h: 26px;
+  /* Shards: hard-edged slivers of light and dark, no two running the same way. */
+  --shards:
+    linear-gradient(
+      118deg,
+      color-mix(in srgb, var(--pure-white) 9%, transparent) 0 17%,
+      transparent 17% 41%,
+      color-mix(in srgb, var(--pure-black) 9%, transparent) 41% 58%,
+      transparent 58%
+    ),
+    linear-gradient(
+      63deg,
+      transparent 0 26%,
+      color-mix(in srgb, var(--pure-white) 7%, transparent) 26% 48%,
+      transparent 48% 71%,
+      color-mix(in srgb, var(--pure-black) 11%, transparent) 71%
+    ),
+    linear-gradient(
+      164deg,
+      transparent 0 62%,
+      color-mix(in srgb, var(--pure-white) 8%, transparent) 62% 83%,
+      transparent 83%
+    );
+  /* Diamond quarries, for the bars: lit as far as they are full. */
+  --quarry:
+    repeating-linear-gradient(
+      58deg,
+      color-mix(in srgb, var(--pure-white) 24%, transparent) 0 6px,
+      transparent 6px 12px
+    ),
+    repeating-linear-gradient(
+      -58deg,
+      color-mix(in srgb, var(--pure-black) 26%, transparent) 0 6px,
+      transparent 6px 12px
+    );
+}
+
+html[data-style='cathedral'],
+html[data-style='cathedral'] .card[data-card-theme] {
+  --lead: light-dark(
+    color-mix(in srgb, var(--style-lead-light) 80%, var(--text-hi)),
+    color-mix(in srgb, var(--style-lead) 88%, var(--ink-void))
+  );
+  --lead-hi: color-mix(in srgb, var(--pure-white) 26%, var(--lead));
+  --wall: light-dark(
+    color-mix(in srgb, var(--pure-black) 9%, var(--ink-void)),
+    color-mix(in srgb, var(--pure-black) 34%, var(--ink-void))
+  );
+  --unlit: light-dark(
+    color-mix(in srgb, var(--pure-black) 24%, var(--ink-card)),
+    color-mix(in srgb, var(--pure-black) 42%, var(--ink-card))
+  );
+}
+
+html[data-style='cathedral'] {
+  & .app {
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  /* The light the windows throw on the wall. */
+  & body {
+    background:
+      radial-gradient(
+        60vw 46vh at 4% 88%,
+        color-mix(in srgb, var(--marker) 46%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        44vw 50vh at 20% 52%,
+        color-mix(in srgb, var(--pending) 26%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        60vw 60vh at 96% 8%,
+        color-mix(in srgb, var(--accent) 34%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        50vw 50vh at 74% 104%,
+        color-mix(in srgb, var(--danger) 34%, transparent),
+        transparent 70%
+      ),
+      var(--wall);
+  }
+  & .surface {
+    background: var(--ink-card);
+    border: 0;
+  }
+
+  /* Every card is a window of its own colour, arched at the top and set in lead. */
+  & .card {
+    --text-lo: color-mix(in srgb, var(--text-hi) 76%, var(--text-lo-normal));
+    --pane: var(--accent);
+  }
+  &[data-pressure='high'] .card {
+    --text-lo: color-mix(in srgb, var(--text-hi) 50%, var(--text-lo-quiet));
+  }
+  & .card[data-card='vitals'] {
+    --pane: var(--ok);
+  }
+  & .card:is([data-card='party'], [data-card='stats']) {
+    --pane: var(--marker);
+  }
+  & .card[data-card='combat'] {
+    --pane: var(--danger);
+  }
+  & .card:is([data-card='navigation'], [data-card='inventory']) {
+    --pane: var(--pending);
+  }
+  & :is(.rail-cell, .float, .card-window) > .card {
+    background:
+      var(--shards),
+      radial-gradient(
+        120% 90% at 50% 0,
+        color-mix(in srgb, var(--pane) 26%, transparent),
+        transparent 75%
+      ),
+      light-dark(
+        color-mix(in srgb, var(--pane) 17%, var(--ink-card)),
+        color-mix(in srgb, var(--pane) 30%, var(--ink-card))
+      );
+    border: 5px solid var(--lead);
+    border-radius: 50% 50% 5px 5px / 26px 26px 5px 5px;
+    box-shadow:
+      0 0 0 1px var(--lead-hi),
+      inset 0 0 0 1px color-mix(in srgb, var(--pure-white) 14%, transparent),
+      0 0 26px color-mix(in srgb, var(--pane) 30%, transparent),
+      0 6px 14px color-mix(in srgb, var(--pure-black) 35%, transparent);
+    position: relative;
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > header {
+    --h: light-dark(
+      color-mix(in srgb, var(--pane) 40%, var(--ink-card)),
+      color-mix(in srgb, var(--pane) 58%, var(--ink-card))
+    );
+    --d: light-dark(
+      color-mix(in srgb, var(--pane) 20%, var(--ink-card)),
+      color-mix(in srgb, var(--pane) 38%, var(--ink-card))
+    );
+    background:
+      linear-gradient(var(--lead) 0 0) bottom / 100% 4px no-repeat,
+      linear-gradient(
+          74deg,
+          transparent calc(50% - 2px),
+          var(--lead) calc(50% - 2px) calc(50% + 2px),
+          transparent calc(50% + 2px)
+        ) -2px
+        0 / 44px 100% no-repeat,
+      linear-gradient(
+          -74deg,
+          transparent calc(50% - 2px),
+          var(--lead) calc(50% - 2px) calc(50% + 2px),
+          transparent calc(50% + 2px)
+        )
+        calc(100% + 2px) 0 / 44px 100% no-repeat,
+      linear-gradient(74deg, var(--d) 0 24px, transparent 24px),
+      linear-gradient(-74deg, var(--d) 0 24px, transparent 24px),
+      linear-gradient(180deg, color-mix(in srgb, var(--pure-white) 16%, var(--h)), var(--h));
+    gap: 0;
+    height: 44px;
+    justify-content: safe center;
+    padding: 0 14px 3px;
+    position: relative;
+    & h2 {
+      color: var(--text-hi);
+      font-family: var(--display);
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      line-height: 1;
+      margin: 0;
+      text-shadow: 0 1px 4px color-mix(in srgb, var(--ink-card) 80%, transparent);
+      text-transform: none;
+    }
+    & h2:has(.crumb + .crumb) {
+      font-size: 21px;
+    }
+    &:has(.crumb + .crumb) {
+      background:
+        linear-gradient(var(--lead) 0 0) bottom / 100% 4px no-repeat,
+        linear-gradient(-74deg, var(--d) 0 66px, var(--lead) 66px 70px, transparent 70px),
+        linear-gradient(180deg, color-mix(in srgb, var(--pure-white) 16%, var(--h)), var(--h));
+    }
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > .body {
+    padding: 9px 15px 13px;
+  }
+  & .crumbs {
+    gap: 0;
+    margin: 0;
+  }
+  & .crumb {
+    background: none;
+    color: color-mix(in srgb, var(--text-hi) 62%, transparent);
+    font-weight: 500;
+    padding: 0 9px;
+    &:hover {
+      color: var(--text-hi);
+    }
+  }
+  & .crumb[data-active='true'] {
+    background: none;
+    color: var(--text-hi);
+    font-weight: 700;
+  }
+  & .chip {
+    background: color-mix(in srgb, var(--ink-card) 72%, transparent);
+    border: 0;
+    border-radius: 999px;
+    font-size: 12.5px;
+    letter-spacing: 0;
+    padding: 1px 9px;
+    text-transform: none;
+  }
+  & :is(.badge, .badge .chip):not(.warn, .bad, .on) {
+    color: var(--text-hi);
+  }
+  & .card-side {
+    background: var(--lead);
+    border-radius: 999px;
+    gap: 2px;
+    padding: 2px 9px;
+    right: 12px;
+    top: 9px;
+    & .card-key {
+      background: none;
+      border: 0;
+    }
+    & .card-key .icon {
+      color: color-mix(in srgb, var(--pure-white) 40%, var(--hue));
+    }
+  }
+
+  & :is(.meter, .party-meter) {
+    background: var(--unlit);
+    border: 2px solid var(--lead);
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--pure-white) 16%, transparent);
+    height: 24px;
+  }
+  & .party-meter {
+    height: 20px;
+  }
+  & .party-meter-value {
+    line-height: 16px;
+  }
+  & .meter :is(.fill, .mine, .over),
+  & .party-bar {
+    background: var(--quarry), color-mix(in srgb, var(--c) 84%, var(--pure-black)) !important;
+  }
+  & :is(.meter-label, .meter-tag, .party-meter-value) {
+    color: var(--pure-white);
+    font-size: 14.5px;
+    font-weight: 800;
+    letter-spacing: 0;
+    text-shadow:
+      0 0 3px var(--pure-black),
+      0 0 3px var(--pure-black),
+      0 1px 4px var(--pure-black);
+  }
+  & .party-meter-value {
+    font-size: 13.5px;
+  }
+  & .meter-tag {
+    left: 8px;
+  }
+  & .kpis {
+    gap: 4px;
+  }
+  & .kpi {
+    background: color-mix(in srgb, var(--ink-card) 55%, transparent);
+    border-radius: 14px 14px 3px 3px;
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--lead) 70%, transparent);
+    padding: 7px 11px;
+    & > em {
+      color: var(--text);
+      letter-spacing: 0;
+    }
+    & > b {
+      font-family: var(--display);
+      font-size: 22px;
+      line-height: 1;
+    }
+  }
+  & .card .body :is(dt, .hint, .loop-tile-stops) {
+    color: color-mix(in srgb, var(--text-hi) 74%, var(--text-lo-normal));
+  }
+  & .readout dd {
+    font-weight: 700;
+  }
+
+  /* The odds are a rose window. */
+  & .ring:not(.lap-ring) {
+    --ring-d: 52px;
+    background:
+      radial-gradient(circle, var(--ink-card) 0 42%, var(--lead) 43% 47%, transparent 48%),
+      repeating-conic-gradient(from 15deg, var(--lead) 0 5deg, transparent 5deg 30deg),
+      conic-gradient(
+        var(--ok) 0 16.6%,
+        var(--accent) 0 33.3%,
+        var(--marker) 0 50%,
+        var(--ok) 0 66.6%,
+        var(--accent) 0 83.3%,
+        var(--marker) 0
+      );
+    border: 3px solid var(--lead);
+    border-radius: 50%;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--ok) 45%, transparent);
+  }
+  & .ring:not(.lap-ring) > svg {
+    opacity: 0;
+  }
+  & .ring:not(.lap-ring) .ring-centre {
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  & .split-bar {
+    border: 1px solid var(--lead);
+    height: 10px;
+  }
+  & .map-view {
+    background: color-mix(in srgb, var(--ink-card) 62%, transparent);
+    border-radius: 3px;
+  }
+
+  /* Switches are roundels; the lit ones each throw their own colour. */
+  & .toolbar-card {
+    background: var(--lead);
+    border-radius: 999px;
+    box-shadow: 0 0 0 1px var(--lead-hi);
+    overflow: hidden;
+    & > header {
+      display: none;
+    }
+    & > .body {
+      padding: 0 0 0 10px;
+    }
+    & > .card-side {
+      padding-right: 14px;
+    }
+  }
+  & .toolbar-row {
+    gap: 5px;
+    justify-content: space-between;
+  }
+  & .toolbar-key {
+    --g: var(--accent);
+    background: radial-gradient(
+      circle at 50% 45%,
+      color-mix(in srgb, var(--pure-white) 8%, transparent),
+      color-mix(in srgb, var(--pure-white) 3%, transparent)
+    );
+    border-radius: 50%;
+    color: color-mix(in srgb, var(--pure-white) 58%, var(--lead));
+    height: 32px;
+    width: 32px;
+  }
+  & .toolbar-key:nth-child(4n + 1) {
+    --g: var(--pending);
+  }
+  & .toolbar-key:nth-child(4n + 2) {
+    --g: var(--marker);
+  }
+  & .toolbar-key:nth-child(4n + 3) {
+    --g: var(--ok);
+  }
+  & .toolbar-key.on {
+    background: radial-gradient(
+      circle at 50% 42%,
+      color-mix(in srgb, var(--pure-white) 55%, var(--g)) 0 12%,
+      color-mix(in srgb, var(--pure-white) 18%, var(--g)) 34%,
+      color-mix(in srgb, var(--pure-black) 12%, var(--g)) 62%,
+      color-mix(in srgb, var(--pure-black) 40%, var(--g))
+    );
+    box-shadow: 0 0 12px color-mix(in srgb, var(--g) 65%, transparent);
+    color: var(--style-lead);
+  }
+  & .toolbar-more {
+    background: var(--lead);
+  }
+  & .activity-bar {
+    background: var(--shards), color-mix(in srgb, var(--t) 38%, var(--ink-card));
+    border: 4px solid var(--lead);
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px var(--lead-hi);
+    padding: 0 10px;
+    & .activity-chip {
+      background: none;
+      box-shadow: none;
+      color: var(--text-hi);
+      font-family: var(--display);
+      font-size: 20px;
+      font-weight: 600;
+      padding: 0;
+    }
+    & .activity-trail > span {
+      color: var(--text-hi);
+    }
+  }
+
+  & .tab-rail {
+    & .tabs {
+      gap: 7px;
+      padding: 3px;
+    }
+    & .tab {
+      background:
+        var(--shards),
+        color-mix(
+          in srgb,
+          var(--tab-accent) 24%,
+          color-mix(in srgb, var(--pure-black) 16%, var(--ink-card))
+        ) !important;
+      border: 4px solid var(--lead);
+      border-radius: 50% 50% 4px 4px / 24px 24px 4px 4px;
+      box-shadow: 0 0 0 1px var(--lead-hi);
+      color: var(--text);
+      height: 46px;
+      padding: 2px 20px 0 !important;
+    }
+    & .tab[data-active='true'] {
+      background:
+        var(--shards),
+        radial-gradient(
+          90% 130% at 50% 0,
+          color-mix(in srgb, var(--pure-white) 34%, var(--tab-accent)),
+          var(--tab-accent)
+        ) !important;
+      box-shadow:
+        0 0 0 1px var(--lead-hi),
+        0 0 20px color-mix(in srgb, var(--tab-accent) 70%, transparent);
+    }
+    & .tab .name {
+      font-family: var(--display);
+      font-size: 21px;
+      font-weight: 600;
+    }
+    & .tab .mark {
+      background: none !important;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0;
+      padding: 0;
+      text-transform: none;
+    }
+    & .new-character {
+      background: var(--lead);
+      color: color-mix(in srgb, var(--pure-white) 70%, var(--lead));
+      border-radius: 999px;
+    }
+  }
+  & .tab-rail:is([data-side='left'], [data-side='right']) {
+    & .tab {
+      border-radius: 50% 50% 4px 4px / 18px 18px 4px 4px;
+      height: auto;
+      padding: 9px 11px 6px !important;
+    }
+    & .char-badge {
+      background:
+        radial-gradient(
+          circle,
+          color-mix(in srgb, var(--tab-accent) 60%, var(--ink-card)) 0 40%,
+          var(--lead) 41% 47%,
+          transparent 48%
+        ),
+        repeating-conic-gradient(var(--lead) 0 8deg, transparent 8deg 45deg), var(--tab-accent);
+      border: 2px solid var(--lead);
+      color: var(--text-hi);
+      font-family: var(--display);
+      font-size: 17px;
+    }
+    & .tab .track {
+      background: color-mix(in srgb, var(--pure-black) 45%, transparent);
+    }
+    & .tab-group-head {
+      font-family: var(--display);
+      font-size: 17px;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--text-hi);
+    }
+  }
+  & .card-rail-head {
+    background: none;
+    position: static;
+    & .chip {
+      background: var(--lead);
+      border-radius: 999px;
+      color: color-mix(in srgb, var(--pure-white) 78%, var(--lead));
+      font-size: 14px;
+      padding-inline: 16px;
+    }
+  }
+  & .loop-tiles button {
+    background: color-mix(in srgb, var(--ink-card) 55%, transparent);
+    border: 0;
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--lead) 60%, transparent);
+  }
+  & .loop-tiles button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--pane) 50%, var(--ink-card));
+  }
+  & .loop-tile-name {
+    font-size: 14.5px;
+  }
+  & .conversation-card input {
+    background: color-mix(in srgb, var(--ink-card) 60%, transparent);
+    border: 0;
+  }
+  & .terminal-cell {
+    border: 6px solid var(--lead);
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px var(--lead-hi);
+  }
+  & .status-rail {
+    background: var(--lead);
+    font-size: 14px;
+    & :is(.metric, .metric b, .detail, button, .phase) {
+      color: color-mix(in srgb, var(--pure-white) 78%, var(--lead));
+    }
+    & kbd {
+      background: none;
+      border: 1px solid var(--lead-hi);
+      color: inherit;
+    }
+  }
+}

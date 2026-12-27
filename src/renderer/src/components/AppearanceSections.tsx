@@ -17,6 +17,7 @@ import {
   THEMES,
   themesOfAppearance
 } from '@shared/themes';
+import { isUiStyle, UI_STYLE_LABEL, UI_STYLES } from '@shared/uiStyles';
 
 /**
  * The MudEngine page's Appearance section (ui_cleanup 15): Colors, Layout,
@@ -99,6 +100,16 @@ export default function AppearanceSections({
             onChange={(value) => onUi({ theme: value as GlobalDraft['ui']['theme'] })}
             options={[{ value: 'system', label: t('settings.profile.themeSystem') }, ...themes]}
             value={ui.theme}
+          />
+          <SelectField
+            hint={t('settings.client.appearance.styleHint')}
+            label={t('settings.client.appearance.styleLabel')}
+            name="global-style"
+            onChange={(value) => {
+              if (isUiStyle(value)) onUi({ style: value });
+            }}
+            options={UI_STYLES.map((id) => ({ value: id, label: UI_STYLE_LABEL[id] }))}
+            value={ui.style}
           />
           <SelectField
             label={t('settings.client.appearance.densityLabel')}

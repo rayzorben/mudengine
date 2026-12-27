@@ -97,6 +97,7 @@ import { apiSwitches, type ApiSwitches } from './apiConfig';
 import { statedRoomNames, type StatedRoomName } from './roomNicknames';
 import { statedFilters, type StatedFilter } from './filters';
 import { asCoinNames, type CoinNames } from './coins';
+import { UI_STYLES, type UiStyle } from './uiStyles';
 import { asGearWeights, type GearWeights } from './gearWeighing';
 import { asLowLives } from './lives';
 import { asLocateWord, DEFAULT_LOCATE, type LocateWord } from './locate';
@@ -272,6 +273,7 @@ export interface GlobalDraft {
     cards: CardsSide;
     routeView: RouteView;
     mapStyle: MapStyle;
+    style: UiStyle;
     activityBar: boolean;
     showHud: boolean;
     showLogo: boolean;
@@ -1558,6 +1560,7 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
       cards: oneOf(ui['cards'], CARDS_SIDES, DEFAULT_CONFIG.ui.cards),
       routeView: oneOf(ui['routeView'], ROUTE_VIEWS, DEFAULT_CONFIG.ui.routeView),
       mapStyle: oneOf(ui['mapStyle'], MAP_STYLES, DEFAULT_CONFIG.ui.mapStyle),
+      style: oneOf(ui['style'], UI_STYLES, DEFAULT_CONFIG.ui.style),
       activityBar: ui['activityBar'] !== false,
       showHud: ui['showHud'] !== false,
       showLogo: ui['showLogo'] !== false,

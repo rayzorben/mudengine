@@ -123,6 +123,7 @@ import { loopingIn } from './macroBook';
 // A value import, and safe: `commands.ts` imports nothing from `shared/`, so
 // there is no cycle for a bundler to resolve the wrong way round.
 import { REREAD_ROOM } from './commands';
+import { DEFAULT_UI_STYLE, UI_STYLES, type UiStyle } from './uiStyles';
 import { TRAINED_ATTRIBUTES, type TrainedAttribute } from './training';
 import { isAnsiColour, type ColourBand } from './template';
 import { DEFAULT_REWRITES, isRewriteEntity, type RewriteDesign, type VitalBands } from './rewrites';
@@ -170,8 +171,14 @@ export function uiWords(ui: {
   cards: CardsSide;
   routeView: RouteView;
   mapStyle: MapStyle;
+  style: UiStyle;
 }): Record<string, string> {
-  return { cards: ui.cards, routeView: ui.routeView, mapStyle: ui.mapStyle };
+  return {
+    cards: ui.cards,
+    routeView: ui.routeView,
+    mapStyle: ui.mapStyle,
+    style: ui.style
+  };
 }
 
 /**
@@ -485,6 +492,8 @@ export interface UiConfig {
   routeView: RouteView;
   /** How every map draws its rooms (`MapStyle`). */
   mapStyle: MapStyle;
+  /** The shape and drawing of the cards, tabs and bars; the colours are `theme`'s (`UiStyle`). */
+  style: UiStyle;
   /** Draw the row above the console that says what the character is doing (`ActivityBar`). */
   activityBar: boolean;
   /**
@@ -2602,6 +2611,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     cards: 'right',
     routeView: 'legs',
     mapStyle: 'compass',
+    style: DEFAULT_UI_STYLE,
     activityBar: true,
     showHud: true,
     showLogo: true,
@@ -3103,6 +3113,7 @@ export function normalizeConfig(input: unknown): AppConfig {
       cards: oneOf(ui['cards'], CARDS_SIDES, DEFAULT_CONFIG.ui.cards),
       routeView: oneOf(ui['routeView'], ROUTE_VIEWS, DEFAULT_CONFIG.ui.routeView),
       mapStyle: oneOf(ui['mapStyle'], MAP_STYLES, DEFAULT_CONFIG.ui.mapStyle),
+      style: oneOf(ui['style'], UI_STYLES, DEFAULT_CONFIG.ui.style),
       activityBar: bool(ui['activityBar'], DEFAULT_CONFIG.ui.activityBar),
       density: oneOf(ui['density'], DENSITY_PREFERENCES, DEFAULT_CONFIG.ui.density),
       // Validated against the registry rather than a literal list, so a theme

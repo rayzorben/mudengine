@@ -734,6 +734,27 @@ describe('the activity bar above the console', () => {
   });
 });
 
+describe('the style the window wears', () => {
+  beforeEach(() => {
+    fs.mkdirSync(at.home.globalDir, { recursive: true });
+  });
+
+  it('is stated as the look the client has, after the theme', () => {
+    fs.writeFileSync(at.home.options, 'ui:\n  theme: nord\n  showHud: true\n', 'utf8');
+    migrate(true);
+    const text = fs.readFileSync(at.home.options, 'utf8');
+    expect((parse(text).ui as Record<string, unknown>)['style']).toBe('glass');
+    expect(text.indexOf('style:')).toBeGreaterThan(text.indexOf('theme:'));
+  });
+
+  it('leaves a file that already chose one alone', () => {
+    fs.writeFileSync(at.home.options, 'ui:\n  theme: nord\n  style: codex\n', 'utf8');
+    migrate();
+    const text = fs.readFileSync(at.home.options, 'utf8');
+    expect((parse(text).ui as Record<string, unknown>)['style']).toBe('codex');
+  });
+});
+
 describe('the mark at the head of the card rail', () => {
   beforeEach(() => {
     fs.mkdirSync(at.home.globalDir, { recursive: true });

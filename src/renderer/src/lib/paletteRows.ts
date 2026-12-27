@@ -67,6 +67,12 @@ export const LISTS: Readonly<Record<PaletteList, ListRow>> = {
     detail: t('palette.lists.density.detail'),
     keywords: ['density', 'size']
   },
+  styles: {
+    icon: 'theme',
+    label: t('palette.lists.styles.label'),
+    detail: t('palette.lists.styles.detail'),
+    keywords: ['look', 'skin', 'appearance', 'theme']
+  },
   cards: {
     icon: 'plus',
     label: t('palette.lists.cards.label'),

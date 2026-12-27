@@ -26,6 +26,7 @@ import { characterNameOf, closedCharacters, ownTabs } from './roster';
 import { CONSOLE_COLUMNS as MIN_COLUMNS, type PaneFlow } from './splitter';
 import type { UseTheme } from './theme';
 import { tuning } from './tuning';
+import type { UiStylePick } from './uiStyle';
 import {
   DENSITY_PREFERENCES,
   targetFromServer,
@@ -46,6 +47,7 @@ import {
 import { TAB_KEYS } from '@shared/keys';
 import { CONSOLE_PALETTES, TERMINAL_THEMES, THEME_PREFERENCES, THEMES } from '@shared/themes';
 import type { ConnectionState, ConnectionTarget } from '@shared/types';
+import { UI_STYLE_LABEL, UI_STYLES } from '@shared/uiStyles';
 import type { Switch } from './switch';
 
 /** The bridge calls a command makes, and nothing else of it. */
@@ -112,6 +114,9 @@ export interface PaletteDeps {
   >;
   /** The theme picker, shown or put away. */
   toggleThemes(): void;
+  /** How the cards, tabs and bars are drawn (`ui.style`). */
+  uiStyle: UiStylePick['uiStyle'];
+  chooseUiStyle: UiStylePick['chooseUiStyle'];
   tabSide: RailSide;
   setTabSide(side: RailSide): void;
   /** Whether a side tab rail hides until the pointer reaches it (`ui.tabsAutoHide`). */
@@ -617,6 +622,18 @@ function lookCommands(deps: PaletteDeps): Command[] {
       searchOnly: true,
       run: () => themes.choose(entry)
     })),
+    ...UI_STYLES.map((entry) => {
+      const name = UI_STYLE_LABEL[entry];
+      return {
+        id: `style:${entry}`,
+        icon: 'theme' as const,
+        label: t('palette.view.uiStyleLabel', { styleLabel: name }),
+        section: 'look' as const,
+        choice: { list: 'styles' as const, name, current: entry === deps.uiStyle },
+        keywords: ['style', 'look', 'skin', 'appearance', 'theme'],
+        run: () => deps.chooseUiStyle(entry)
+      };
+    }),
     ...CONSOLE_PALETTES.map((entry) => {
       const name =
         entry === 'theme'

@@ -673,6 +673,8 @@ notices:
     activityBarStated: '"ui.activityBar" was added to {file}, turned on. A row above the console
       says what the character is doing; set it to false, or turn off Activity Bar under MudEngine,
       to put it away.'
+    uiStyleStated: '"ui.style" was added to {file}, set to glass, the look the client has now. Press
+      Ctrl+K and Style to try the others.'
     alertRowsBecameEvents: Alert rows in {count} file(s) ({fileList}) now name events instead of
       channels. A channel only said what kind of thing a row was about, not what happened. Channel
       rows were moved to the closest event ({pairs}), which is narrower than a whole channel, so
@@ -2007,6 +2009,9 @@ palette:
     density:
       label: Spacing
       detail: How much fits in the window
+    styles:
+      label: Style
+      detail: How the cards, tabs and bars are drawn, in any theme's colors
     emptyCards:
       label: Hide cards while empty
       detail: Which cards leave when they have nothing to show
@@ -2144,8 +2149,9 @@ palette:
     themeCycleSystemHint: system · {themeLabel}
     themeFollowSystemLabel: 'Theme: follow the system'
     themeLabel: 'Theme: {themeLabel}'
-    themePickerDetail: The colors of the whole window
+    themePickerDetail: The colors and style of the whole window
     themePickerLabel: Theme
+    uiStyleLabel: 'Style: {styleLabel}'
     themeSystemHint: light or dark, as the OS says
 # The console chrome: search bar, jump to latest, selection and clipboard.
 terminal:
@@ -2442,9 +2448,10 @@ statusRail:
     none: no realm
   themes:
     tooltip: Themes
-# The theme picker: the Dark/Light switch and one swatch per theme.
+# The theme picker: the Dark/Light switch, one swatch per theme, then the styles.
 themePicker:
   close: Close
+  style: Style
   system: Follow the system
   title: Themes
 # The pane handles between the console and the rails.
@@ -6815,6 +6822,9 @@ settings:
       vitalsLegend: Vital Bar Thresholds
       vitalsColorsNote: The colors of the numbers in the console are under Rewrites › Vital Colors.
       colorsLegend: Colors
+      styleLabel: Style
+      styleHint: How the cards, tabs and bars are drawn, in any theme's colors. All but Glass
+        use their own font and text size.
       layoutLegend: Layout
       gameLegend: Game View
       fontsLegend: Fonts

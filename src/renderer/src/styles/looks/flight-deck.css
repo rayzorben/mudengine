@@ -1,0 +1,393 @@
+/* Flight Deck, a cockpit: cut corners, slanted tabs, bars of leaning cells with the figure beside them, a card's keys down its left side. */
+html[data-style='flight-deck'] {
+  --font-ui-family: var(--face-flight-deck) !important;
+  --font-mono: var(--face-flight-deck);
+  --font-ui-base: 14px !important;
+  --font-ui: 14px;
+  --font-micro: 12px;
+  --r-card: 0px;
+  --r-control: 0px;
+  --r-chip: 0px;
+  --r-pill: 0px;
+  --r-strip: 0px;
+  --gap: 10px;
+  --strip-h: 22px;
+  --cells: repeating-linear-gradient(108deg, var(--pure-black) 0 6px, transparent 6px 9px);
+  --cut: 14px;
+  --hull: polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut))
+  );
+}
+
+html[data-style='flight-deck'],
+html[data-style='flight-deck'] .card[data-card-theme] {
+  --wire: color-mix(in srgb, var(--accent) 42%, var(--ink-line));
+}
+
+html[data-style='flight-deck'] {
+  & .app {
+    font-variant-numeric: tabular-nums;
+  }
+  & body {
+    background: var(--ink-void);
+    background-image:
+      linear-gradient(color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  & .surface {
+    background: var(--ink-card);
+    border: 0;
+  }
+
+  /* A panel: two corners cut off, one thin wire round it, its keys down the left. */
+  & :is(.rail-cell, .float, .card-window, .dock) > .card {
+    background: var(--wire);
+    clip-path: var(--hull);
+    position: relative;
+    isolation: isolate;
+    &::before {
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--accent) 6%, var(--ink-card)),
+        var(--ink-card) 40%
+      );
+      clip-path: polygon(
+        0 0,
+        calc(100% - var(--cut) + 0.4px) 0,
+        100% calc(var(--cut) - 0.4px),
+        100% 100%,
+        calc(var(--cut) - 0.4px) 100%,
+        0 calc(100% - var(--cut) + 0.4px)
+      );
+      content: '';
+      inset: 1px;
+      position: absolute;
+      z-index: -1;
+    }
+  }
+  & .rail-cell > .card:has(> .card-side:not(:empty)),
+  & .float > .card:has(> .card-side:not(:empty)) {
+    padding-left: 30px;
+    padding-right: 0;
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > .card-side {
+    background: color-mix(in srgb, var(--accent) 7%, var(--ink-card));
+    border: 0;
+    border-right: 1px solid var(--wire);
+    bottom: calc(var(--cut) + 1px);
+    gap: 0;
+    left: 1px;
+    min-width: 29px;
+    padding: 30px 3px 0;
+    right: auto;
+    top: 1px;
+    & .card-key {
+      background: none;
+      border: 0;
+      color: color-mix(in srgb, var(--accent) 70%, var(--text-lo));
+    }
+    & .card-action {
+      flex-direction: row-reverse;
+      justify-content: flex-end;
+    }
+    &:is(:hover, :focus-within) {
+      background: var(--ink-raised);
+    }
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > header {
+    background:
+      repeating-linear-gradient(115deg, var(--wire) 0 1px, transparent 1px 6px) right 24px top 0 /
+        64px 5px no-repeat,
+      linear-gradient(var(--wire) 0 0) bottom / 100% 1px no-repeat;
+    gap: 6px;
+    height: 30px;
+    margin-left: 1px;
+    padding: 0 16px 0 0;
+    & h2 {
+      background: var(--accent);
+      clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%);
+      color: var(--on-accent);
+      font-size: 13px;
+      font-weight: 700;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      letter-spacing: 0.12em;
+      padding: 0 26px 0 12px;
+    }
+    & h2:has(.crumbs) {
+      background: none;
+      clip-path: none;
+      padding: 0;
+    }
+  }
+  & .crumbs {
+    gap: 0;
+    height: 100%;
+    margin: 0;
+  }
+  & .crumb {
+    background: color-mix(in srgb, var(--accent) 13%, var(--ink-card));
+    clip-path: polygon(13px 0, 100% 0, calc(100% - 13px) 100%, 0 100%);
+    color: var(--text-lo);
+    font-weight: 600;
+    height: 29px;
+    margin-left: -9px;
+    padding: 0 20px;
+    &:first-child {
+      clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%);
+      margin: 0;
+      padding-left: 12px;
+    }
+  }
+  & .crumb[data-active='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > .body {
+    padding: 10px 16px 12px 12px;
+  }
+  & .chip {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    border: 0;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+    padding: 1px 12px;
+  }
+
+  /* Bars are leaning cells that light up; the figure sits at the far end. */
+  & :is(.meter, .party-meter) {
+    background: none;
+    height: 18px;
+    overflow: visible;
+    &::before {
+      background: color-mix(in srgb, var(--accent) 16%, var(--ink-card));
+      content: '';
+      inset: 0;
+      mask: var(--cells);
+      position: absolute;
+    }
+  }
+  & .meter :is(.fill, .mine, .over),
+  & .party-bar {
+    background: var(--c) !important;
+    height: 100%;
+    mask: var(--cells);
+    position: absolute;
+    top: 0;
+  }
+  & .meter {
+    margin-right: 82px;
+  }
+  & .meter:has(> .meter-tag) {
+    margin-left: 28px;
+  }
+  & .meter.exp-meter {
+    margin-right: 172px;
+  }
+  & .meter-label {
+    font-size: 14px;
+    font-weight: 700;
+    inset: 0 auto 0 100%;
+    padding: 0 0 0 9px !important;
+  }
+  & .toolbar-card > .body {
+    padding-right: 6px;
+  }
+  & .party-bar {
+    opacity: 0.6;
+  }
+  & .meter-tag {
+    color: var(--text-hi);
+    font-size: 13px;
+    left: -28px;
+  }
+  & .party-meter-value {
+    font-weight: 700;
+    text-shadow:
+      0 0 2px var(--ink-card),
+      0 0 2px var(--ink-card),
+      0 0 3px var(--ink-card),
+      0 0 4px var(--ink-card),
+      0 0 4px var(--ink-card);
+  }
+  & .kpi {
+    background:
+      linear-gradient(var(--accent) 0 0) 0 0 / 8px 1px,
+      linear-gradient(var(--accent) 0 0) 0 0 / 1px 8px,
+      linear-gradient(var(--accent) 0 0) 100% 100% / 8px 1px,
+      linear-gradient(var(--accent) 0 0) 100% 100% / 1px 8px,
+      color-mix(in srgb, var(--accent) 5%, transparent);
+    background-repeat: no-repeat;
+    & > em {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    & > b {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+  }
+  & .readout dt {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  & .readout dd {
+    font-weight: 600;
+  }
+  & .ring-arc {
+    stroke-dasharray: revert-layer;
+    stroke-linecap: butt;
+    stroke-width: 3;
+  }
+  & .ring-track {
+    stroke-dasharray: 1.4 1.4;
+  }
+  & .split-bar {
+    border-radius: 0;
+    height: 8px;
+    transform: skewX(-18deg);
+  }
+
+  /* One strip of leaning keys, lit when on. */
+  & .toolbar-card > header h2 {
+    color: var(--accent);
+    letter-spacing: 0.14em;
+  }
+  & .toolbar-card > .card-side {
+    background: none;
+    border: 0;
+  }
+  & .toolbar-row {
+    gap: 0;
+  }
+  & .toolbar-key {
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    height: 30px;
+    margin-left: -4px;
+    width: 37px;
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+  }
+  & .toolbar-key.on {
+    background: color-mix(in srgb, var(--accent) 34%, var(--ink-card));
+    color: color-mix(in srgb, var(--accent) 80%, var(--text-hi));
+  }
+  & .activity-bar {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--t) 26%, var(--ink-card)),
+      var(--ink-card)
+    );
+    box-shadow: none;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+    padding-left: 0;
+    & .activity-chip {
+      background: var(--t);
+      box-shadow: none;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%);
+      font-weight: 700;
+      height: 100%;
+      letter-spacing: 0.1em;
+      padding: 0 26px 0 12px;
+      text-transform: uppercase;
+    }
+    &[data-tone='idle'] .activity-chip {
+      background: var(--ink-raised);
+      color: var(--text);
+    }
+  }
+
+  & .tab-rail {
+    & .tabs {
+      gap: 0;
+      padding-left: 10px;
+    }
+    & .tab {
+      background: color-mix(in srgb, var(--accent) 11%, var(--ink-card)) !important;
+      clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+      height: 40px;
+      margin-left: -10px;
+      padding: 0 28px !important;
+    }
+    & .tab[data-active='true'] {
+      background: var(--tab-accent) !important;
+    }
+    & .tab .name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    & .hp :is(.track, .fill) {
+      border-radius: 0;
+    }
+    & .new-character {
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+      padding: 0 18px;
+    }
+  }
+  & .card-rail-head {
+    background: var(--ink-void);
+    & .chip {
+      background: color-mix(in srgb, var(--accent) 13%, var(--ink-card));
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+      font-weight: 600;
+      padding-inline: 22px;
+    }
+  }
+  & button:not(.crumb, .toolbar-key, .primary) {
+    box-shadow: none;
+  }
+  & .loop-tiles button {
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  }
+  & .loop-tiles button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--accent) 30%, var(--ink-card));
+  }
+
+  /* The console sits between four brackets; with two panes, the one typed at has them lit. */
+  & .terminal-cell {
+    border: 0;
+  }
+  & .terminal-layers:not([style*='--panes: 1']) .terminal-layer:not([data-focused='true']) {
+    --bracket: var(--ink-edge);
+  }
+  & .terminal-layer {
+    --bracket: var(--accent);
+
+    background:
+      linear-gradient(var(--bracket) 0 0) 0 0 / 28px 2px,
+      linear-gradient(var(--bracket) 0 0) 0 0 / 2px 28px,
+      linear-gradient(var(--bracket) 0 0) 100% 0 / 28px 2px,
+      linear-gradient(var(--bracket) 0 0) 100% 0 / 2px 28px,
+      linear-gradient(var(--bracket) 0 0) 0 100% / 28px 2px,
+      linear-gradient(var(--bracket) 0 0) 0 100% / 2px 28px,
+      linear-gradient(var(--bracket) 0 0) 100% 100% / 28px 2px,
+      linear-gradient(var(--bracket) 0 0) 100% 100% / 2px 28px;
+    background-repeat: no-repeat;
+    padding: 6px;
+  }
+  & .status-rail {
+    background:
+      repeating-linear-gradient(115deg, var(--wire) 0 1px, transparent 1px 6px) 300px 50% / 220px
+        8px no-repeat,
+      var(--ink-card);
+    border-top: 1px solid var(--wire);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+  & .dot {
+    border-radius: 0;
+    transform: rotate(45deg);
+  }
+}

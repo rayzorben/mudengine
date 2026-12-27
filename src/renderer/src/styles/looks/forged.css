@@ -1,0 +1,596 @@
+/* Forged, riveted steel: engraved names, bars as glass tubes with a collar at each end, an orb for the odds, and what is on hot from the fire. */
+html[data-style='forged'] {
+  --font-ui-family: var(--face-forged) !important;
+  --font-mono: var(--face-forged);
+  --font-ui-base: 15px !important;
+  --font-ui: 15px;
+  --font-micro: 13px;
+  --display: var(--face-forged-head);
+  --r-card: 8px;
+  --r-control: 5px;
+  --r-chip: 4px;
+  --r-pill: 5px;
+  --r-strip: 3px;
+  --glass-shadow: 0 6px 16px color-mix(in srgb, var(--pure-black) 45%, transparent) !important;
+  --gap: 12px;
+  --strip-h: 25px;
+  --activity-h: 36px;
+}
+
+html[data-style='forged'],
+html[data-style='forged'] .card[data-card-theme] {
+  --steel: light-dark(
+    color-mix(in srgb, var(--style-steel-light) 74%, var(--ink-edge)),
+    color-mix(
+      in srgb,
+      var(--accent) 9%,
+      color-mix(in srgb, var(--style-steel) 62%, var(--ink-edge))
+    )
+  );
+  --bright: color-mix(in srgb, var(--pure-white) 60%, var(--steel));
+  --shade: color-mix(in srgb, var(--pure-black) 50%, var(--steel));
+  --edge: light-dark(
+    color-mix(in srgb, var(--pure-black) 58%, var(--steel)),
+    color-mix(in srgb, var(--pure-black) 78%, var(--ink-void))
+  );
+  --plate: light-dark(var(--ink-card), color-mix(in srgb, var(--pure-black) 10%, var(--ink-card)));
+  --pit: light-dark(
+    color-mix(in srgb, var(--pure-black) 9%, var(--ink-card)),
+    color-mix(in srgb, var(--pure-black) 40%, var(--ink-card))
+  );
+  /* Brushed steel, turned to catch the light twice. */
+  --rim: linear-gradient(
+    128deg,
+    var(--bright) 0,
+    var(--steel) 14%,
+    var(--shade) 31%,
+    var(--steel) 46%,
+    var(--bright) 56%,
+    var(--steel) 66%,
+    var(--shade) 84%,
+    var(--steel) 100%
+  );
+  --stud: radial-gradient(
+    circle at 36% 30%,
+    var(--pure-white) 0 8%,
+    var(--bright) 22%,
+    var(--steel) 46%,
+    var(--shade) 62%,
+    var(--edge) 68%,
+    transparent 74%
+  );
+  --boss: linear-gradient(
+    180deg,
+    light-dark(var(--pure-white), color-mix(in srgb, var(--pure-white) 17%, var(--ink-raised))),
+    var(--ink-raised) 45%,
+    light-dark(
+      color-mix(in srgb, var(--pure-black) 13%, var(--ink-raised)),
+      color-mix(in srgb, var(--pure-black) 24%, var(--ink-raised))
+    )
+  );
+  --boss-edge:
+    inset 0 1px 0
+      light-dark(var(--pure-white), color-mix(in srgb, var(--pure-white) 26%, transparent)),
+    inset 0 -1px 0 color-mix(in srgb, var(--pure-black) 18%, transparent), 0 0 0 1px var(--edge),
+    0 2px 3px color-mix(in srgb, var(--pure-black) 30%, transparent);
+  --sunk:
+    inset 0 2px 4px color-mix(in srgb, var(--pure-black) var(--depth), transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--pure-black) 25%, transparent),
+    0 1px 0 light-dark(var(--pure-white), color-mix(in srgb, var(--pure-white) 12%, transparent));
+  --depth: 45%;
+  /* A heading's ground, and the ground a tube of glass stands in. */
+  --slot: light-dark(
+    color-mix(in srgb, var(--pure-black) 12%, var(--ink-card)),
+    color-mix(in srgb, var(--pure-black) 34%, var(--ink-card))
+  );
+  --slot-foot: light-dark(
+    color-mix(in srgb, var(--pure-black) 4%, var(--ink-card)),
+    color-mix(in srgb, var(--pure-black) 14%, var(--ink-card))
+  );
+  --bore: light-dark(
+    color-mix(in srgb, var(--pure-black) 34%, var(--ink-card)),
+    color-mix(in srgb, var(--pure-black) 62%, var(--ink-card))
+  );
+  --collar: linear-gradient(
+    180deg,
+    var(--steel),
+    var(--bright) 26%,
+    var(--steel) 52%,
+    var(--shade)
+  );
+  /* What is on is hot: pale at the heart, dark at the edge, and it glows. */
+  --hot: radial-gradient(
+    120% 150% at 50% 38%,
+    color-mix(in srgb, var(--pure-white) 52%, var(--accent)),
+    var(--accent) 42%,
+    color-mix(in srgb, var(--pure-black) 38%, var(--accent))
+  );
+}
+
+html[data-style='forged'] {
+  & .app {
+    font-variant-numeric: tabular-nums;
+  }
+  & body {
+    background:
+      radial-gradient(
+        90vw 70vh at 50% 0,
+        color-mix(in srgb, var(--pure-white) 6%, transparent),
+        transparent 70%
+      ),
+      light-dark(
+        color-mix(in srgb, var(--pure-black) 15%, var(--ink-void)),
+        color-mix(in srgb, var(--pure-black) 30%, var(--ink-void))
+      );
+  }
+  & .surface {
+    background: var(--plate);
+    border: 0;
+  }
+
+  /* A plate in a steel rim: a rivet through each corner, a dark seam inside. */
+  & :is(.rail-cell, .float, .card-window) > .card,
+  & .toolbar-card.toolbar-card,
+  & .terminal-layer > .terminal-cell {
+    background:
+      var(--stud) 1px 1px / 7px 7px border-box no-repeat,
+      var(--stud) calc(100% - 1px) 1px / 7px 7px border-box no-repeat,
+      var(--stud) 1px calc(100% - 1px) / 7px 7px border-box no-repeat,
+      var(--stud) calc(100% - 1px) calc(100% - 1px) / 7px 7px border-box no-repeat,
+      linear-gradient(var(--plate-fill, var(--plate)) 0 0) padding-box,
+      var(--rim) border-box;
+    border: 7px solid transparent;
+    border-radius: 9px;
+    box-shadow:
+      0 0 0 1px var(--edge),
+      inset 0 0 0 1px var(--edge),
+      0 5px 14px color-mix(in srgb, var(--pure-black) 32%, transparent);
+    position: relative;
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > header {
+    background: linear-gradient(180deg, var(--slot), var(--slot-foot));
+    border-bottom: 1px solid var(--edge);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--pure-white) 13%, transparent);
+    height: 38px;
+    margin: 1px 1px 3px;
+    padding: 0 9px 0 13px;
+    & h2 {
+      background: linear-gradient(
+        180deg,
+        light-dark(var(--text-hi), var(--pure-white)) 18%,
+        light-dark(var(--text-hi), color-mix(in srgb, var(--accent) 62%, var(--text-hi))) 52%,
+        light-dark(var(--text-hi), color-mix(in srgb, var(--pure-black) 22%, var(--accent))) 90%
+      );
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(
+        0 1px 0
+          light-dark(var(--pure-white), color-mix(in srgb, var(--pure-black) 70%, transparent))
+      );
+      font-family: var(--display);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: none;
+    }
+    & h2:has(.crumbs) {
+      background: none;
+      filter: none;
+    }
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > .body {
+    padding: 8px 13px 11px;
+  }
+  & .crumbs {
+    gap: 5px;
+    margin: 0;
+  }
+  & .crumb {
+    background: var(--boss);
+    border-radius: 4px !important;
+    box-shadow: var(--boss-edge);
+    color: var(--text-lo);
+    font-family: var(--display);
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 0 11px;
+  }
+  & .crumb[data-active='true'] {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--pure-white) 44%, var(--accent)),
+      var(--accent) 55%,
+      color-mix(in srgb, var(--pure-black) 26%, var(--accent))
+    );
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--pure-white) 50%, transparent),
+      0 0 0 1px var(--edge),
+      0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--on-accent);
+    font-weight: 700;
+  }
+  & .chip {
+    background: var(--pit);
+    border: 0;
+    border-radius: 4px;
+    box-shadow: var(--sunk);
+    font-weight: 600;
+    letter-spacing: 0;
+    padding: 2px 9px;
+    text-transform: none;
+  }
+
+  /* The keys down the side are plain studs until the pointer reaches them. */
+  & :is(.rail-cell, .float, .card-window) > .card > .card-side {
+    background: linear-gradient(90deg, var(--slot), var(--slot-foot));
+    border-left: 1px solid var(--edge);
+    bottom: 1px;
+    gap: 6px;
+    padding-top: 8px;
+    right: 1px;
+    top: 1px;
+    & .card-key {
+      background: var(--boss);
+      border: 0;
+      border-radius: 50%;
+      box-shadow: var(--boss-edge);
+      color: var(--text-lo);
+    }
+    & .card-action:hover .card-key {
+      background: var(--hue);
+      color: var(--on-accent);
+    }
+  }
+
+  /* Bars are glass tubes held by a steel collar at each end. */
+  & :is(.meter, .party-meter) {
+    background: var(--bore);
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px var(--edge);
+    height: 25px;
+    margin-bottom: 8px;
+    &::before {
+      background:
+        var(--collar) left / 7px 100% no-repeat,
+        var(--collar) right / 7px 100% no-repeat,
+        linear-gradient(
+          180deg,
+          color-mix(in srgb, var(--pure-black) 40%, transparent),
+          transparent 30%
+        );
+      border-radius: inherit;
+      content: '';
+      inset: 0;
+      pointer-events: none;
+      position: absolute;
+      z-index: 2;
+    }
+  }
+  & .party-meter {
+    height: 20px;
+    margin: 0;
+    &::before {
+      background-size:
+        5px 100%,
+        5px 100%,
+        100% 100%;
+    }
+  }
+  & .party-meter-value {
+    line-height: 20px;
+    z-index: 3;
+  }
+  & .meter :is(.fill, .mine, .over),
+  & .party-bar {
+    --m: color-mix(in srgb, var(--c) 90%, var(--ink-card));
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--pure-black) 12%, var(--m)),
+      color-mix(in srgb, var(--pure-white) 62%, var(--m)) 20%,
+      color-mix(in srgb, var(--pure-white) 10%, var(--m)) 38%,
+      var(--m) 56%,
+      color-mix(in srgb, var(--pure-black) 48%, var(--m))
+    ) !important;
+    box-shadow: 0 0 9px color-mix(in srgb, var(--m) 55%, transparent);
+  }
+  & :is(.meter-label, .meter-tag, .party-meter-value) {
+    color: var(--pure-white);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-shadow:
+      0 0 2px var(--pure-black),
+      0 0 3px var(--pure-black),
+      0 1px 3px var(--pure-black);
+    z-index: 3;
+  }
+  & .party-meter-value {
+    font-size: 14px;
+  }
+  & .meter-tag {
+    font-family: var(--display);
+    font-size: 13px;
+    left: 14px;
+  }
+  & .kpis {
+    gap: 8px;
+  }
+  & .kpi {
+    background: var(--pit);
+    border-radius: 5px;
+    box-shadow: var(--sunk);
+    padding: 6px 10px;
+    & > b {
+      font-family: var(--display);
+      font-size: 18px;
+      font-weight: 700;
+    }
+  }
+  & .readout {
+    gap: 0;
+    & > :is(dt, dd) {
+      border-bottom: 1px solid
+        light-dark(
+          color-mix(in srgb, var(--pure-black) 11%, transparent),
+          color-mix(in srgb, var(--pure-black) 28%, transparent)
+        );
+      box-shadow: 0 1px 0 color-mix(in srgb, var(--pure-white) 6%, transparent);
+      padding: 2px 10px 2px 0;
+    }
+    & > dd {
+      font-weight: 600;
+    }
+  }
+
+  /* The odds are an orb in a steel ring. */
+  & .ring:not(.lap-ring) {
+    --o: var(--ok);
+    --ring-d: 46px;
+    background:
+      radial-gradient(
+        60% 34% at 50% 17%,
+        color-mix(in srgb, var(--pure-white) 75%, transparent),
+        transparent 100%
+      ),
+      radial-gradient(
+        circle at 50% 72%,
+        color-mix(in srgb, var(--pure-white) 26%, var(--o)),
+        color-mix(in srgb, var(--pure-black) 30%, var(--o)) 46%,
+        color-mix(in srgb, var(--pure-black) 78%, var(--o)) 82%
+      );
+    border-radius: 50%;
+    box-shadow:
+      inset 0 0 5px var(--pure-black),
+      0 0 0 1px var(--edge),
+      0 0 0 4px var(--steel),
+      0 0 0 5px var(--edge),
+      0 0 14px 3px color-mix(in srgb, var(--o) 35%, transparent);
+    margin: 5px;
+    & > svg {
+      opacity: 0;
+    }
+  }
+  & .ring:has([data-tone='foe'], [data-level='critical']) {
+    --o: var(--danger);
+  }
+  & .ring:not(.lap-ring) .ring-centre {
+    color: var(--pure-white);
+    font-weight: 700;
+    text-shadow:
+      0 0 3px var(--pure-black),
+      0 1px 3px var(--pure-black);
+  }
+  & .split-bar {
+    border-radius: 4px;
+    box-shadow: var(--sunk);
+    height: 10px;
+  }
+
+  & .toolbar-card.toolbar-card {
+    height: 52px;
+    & > header {
+      display: none;
+    }
+    & > .body {
+      padding: 0 8px;
+    }
+  }
+  & .toolbar-row {
+    gap: 5px;
+    padding: 3px 2px;
+    justify-content: space-between;
+  }
+  & .toolbar-key {
+    background: var(--boss);
+    border-radius: 6px;
+    box-shadow: var(--boss-edge);
+    color: var(--text-lo);
+    height: 30px;
+    width: 33px;
+  }
+  & .toolbar-key.on {
+    background: var(--hot);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--pure-white) 26%, transparent),
+      0 0 0 1px var(--edge),
+      0 0 11px color-mix(in srgb, var(--accent) 60%, transparent);
+    color: var(--on-accent);
+  }
+  & .activity-bar {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--t) 34%, var(--pit)),
+      var(--pit) 55%
+    );
+    border-radius: 6px;
+    box-shadow: var(--sunk);
+    padding: 0 12px 0 4px;
+    & .activity-chip {
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--pure-white) 40%, var(--t)),
+        var(--t) 52%,
+        color-mix(in srgb, var(--pure-black) 28%, var(--t))
+      );
+      border-radius: 5px;
+      box-shadow:
+        inset 0 1px 0 color-mix(in srgb, var(--pure-white) 45%, transparent),
+        0 0 0 1px var(--edge),
+        0 0 12px color-mix(in srgb, var(--t) 45%, transparent);
+      font-family: var(--display);
+      font-weight: 700;
+      height: 28px;
+      padding: 0 14px 0 9px;
+    }
+    &[data-tone='idle'] .activity-chip {
+      background: var(--boss);
+      box-shadow: var(--boss-edge);
+      color: var(--text);
+    }
+  }
+
+  /* Nameplates: the one shown is the one out of the fire. */
+  & .tab-rail {
+    & .tabs {
+      gap: 7px;
+      padding: 3px;
+    }
+    & .tab {
+      background:
+        var(--boss) padding-box,
+        var(--rim) border-box !important;
+      border: 3px solid transparent;
+      border-radius: 7px;
+      box-shadow:
+        0 0 0 1px var(--edge),
+        inset 0 0 0 1px var(--edge),
+        0 2px 4px color-mix(in srgb, var(--pure-black) 35%, transparent);
+      color: var(--text);
+      height: 42px;
+      padding: 0 14px !important;
+    }
+    & .tab[data-active='true'] {
+      background:
+        linear-gradient(
+            180deg,
+            color-mix(in srgb, var(--pure-white) 42%, var(--tab-accent)),
+            var(--tab-accent) 48%,
+            color-mix(in srgb, var(--pure-black) 30%, var(--tab-accent))
+          )
+          padding-box,
+        var(--rim) border-box !important;
+      box-shadow:
+        0 0 0 1px var(--edge),
+        inset 0 0 0 1px var(--edge),
+        0 0 16px color-mix(in srgb, var(--tab-accent) 55%, transparent);
+    }
+    & .tab .name {
+      font-family: var(--display);
+      font-size: 16px;
+      font-weight: 700;
+    }
+    & .tab .mark {
+      background: none !important;
+      font-size: 13px;
+      letter-spacing: 0;
+      padding: 0;
+      text-transform: none;
+    }
+    & .tab .track {
+      background: color-mix(in srgb, var(--pure-black) 55%, var(--ink-card));
+    }
+    & .new-character {
+      background: var(--boss);
+      box-shadow: var(--boss-edge);
+      height: 38px;
+    }
+    & .rail-head {
+      gap: 7px;
+    }
+  }
+  & .tab-rail:is([data-side='left'], [data-side='right']) {
+    & .tab {
+      height: auto;
+      padding: 8px 10px !important;
+    }
+    & .char-badge {
+      background: radial-gradient(
+        circle at 50% 30%,
+        color-mix(in srgb, var(--pure-white) 30%, var(--tab-accent)),
+        color-mix(in srgb, var(--pure-black) 35%, var(--tab-accent)) 75%
+      );
+      border-radius: 50%;
+      box-shadow:
+        0 0 0 1px var(--edge),
+        inset 0 0 0 3px var(--steel),
+        inset 0 0 0 4px var(--edge);
+      color: var(--pure-white);
+      font-family: var(--display);
+      font-size: 16px;
+      text-shadow: 0 1px 2px var(--pure-black);
+    }
+    & .tab .track {
+      border-radius: 4px;
+      height: 10px;
+    }
+    & .tab-group-head {
+      font-family: var(--display);
+      font-size: 13px;
+      letter-spacing: 0.03em;
+      text-transform: none;
+    }
+  }
+  & .card-rail-head {
+    background: none;
+    position: static;
+    & .chip {
+      background: var(--boss);
+      box-shadow: var(--boss-edge);
+      color: var(--text-hi);
+      font-size: 14px;
+      height: 38px;
+    }
+  }
+  & .loop-tiles {
+    gap: 8px;
+    padding: 1px;
+    & button {
+      background: var(--boss);
+      border: 0;
+      box-shadow: var(--boss-edge);
+    }
+    & button[aria-pressed='true'] {
+      background: color-mix(in srgb, var(--accent) 34%, var(--pit));
+      box-shadow: var(--sunk);
+    }
+  }
+  & .loop-tile-name {
+    font-size: 14px;
+  }
+  & .conversation-card input {
+    background: var(--pit);
+    border: 0;
+    box-shadow: var(--sunk);
+  }
+  & .terminal-layer > .terminal-cell {
+    --plate-fill: var(--ink-slate);
+  }
+  & .map-view {
+    background: var(--pit);
+    border-radius: 5px;
+    box-shadow: var(--sunk);
+  }
+  & .status-rail {
+    background: var(--boss);
+    border-top: 1px solid var(--edge);
+    font-size: 14px;
+    & :is(.metric, .detail) {
+      color: var(--text);
+    }
+    & kbd {
+      background: var(--pit);
+      border: 0;
+      box-shadow: var(--sunk);
+    }
+  }
+}

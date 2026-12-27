@@ -1,0 +1,289 @@
+/*
+ * The character tabs down a side, in every style but the default. After the
+ * styles' own files, whose tab is drawn for the strip across the top.
+ */
+html[data-style] .tab-rail:is([data-side='left'], [data-side='right']) {
+  & .tabs {
+    gap: 8px;
+    margin: 0;
+    padding: 4px 0 0;
+  }
+  & .tab-group {
+    background: none;
+    box-shadow: none;
+    gap: 8px;
+    margin: 2px 0;
+  }
+  & .tab-group-head {
+    background: none;
+    border: 0;
+    color: var(--text-lo);
+    font-size: var(--font-micro);
+    height: auto;
+    padding: 2px 6px 0;
+    &::before {
+      display: none;
+    }
+  }
+  & .tab {
+    align-self: stretch;
+    height: auto;
+    margin: 0;
+    min-width: 0;
+    padding: 8px 11px;
+    row-gap: 3px;
+    &::after {
+      display: none;
+    }
+  }
+  /* Name, realm, then what it is doing at the row's end. */
+  & .tab .who {
+    align-items: center;
+  }
+  & .tab .name {
+    flex: 0 1 auto;
+  }
+  & .tab .on {
+    flex: 0 6 auto;
+  }
+  & .tab .mark {
+    margin-left: auto;
+    order: 1;
+  }
+  & .tab .where {
+    color: inherit;
+    font-size: var(--font-micro);
+    height: auto;
+    opacity: 0.85;
+  }
+  & .tab .track {
+    height: 8px;
+  }
+  & .tab .fill {
+    border-radius: inherit;
+  }
+  & .tab .figures {
+    color: inherit;
+    font-size: var(--font-micro);
+    font-weight: 600;
+  }
+}
+
+/*
+ * With the rail out all the time: name and state, health with its figure, then
+ * the room and the exp rate. The hidden rail keeps the client's own placing,
+ * whose circles and pills have to stand in the column that is left showing.
+ */
+html[data-style]
+  .workspace:not([data-tabs-hide])
+  > .tab-rail:is([data-side='left'], [data-side='right'])
+  .tab {
+  --badge-d: 38px;
+
+  column-gap: 9px;
+  grid-template-columns: var(--badge-d) minmax(0, 1fr) auto;
+  & > .char-badge {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  & > .who {
+    grid-area: 1 / 2 / 2 / 4;
+  }
+  & > .tab-controls {
+    grid-area: 2 / 2 / 3 / 4;
+  }
+  & > .where {
+    grid-area: 3 / 1 / 4 / 3;
+  }
+  & > .exp-pill {
+    align-self: center;
+    grid-area: 3 / 3 / 4 / 4;
+    position: static;
+    translate: none;
+  }
+  /* A rate at its usual pace is a figure; one that is behind keeps its red pill. */
+  & > .exp-pill:not([data-pace], [data-down]) {
+    background: none;
+    border: 0;
+    color: inherit;
+    font-weight: 600;
+    padding: 0;
+  }
+  & > .level-waiting {
+    align-self: end;
+    box-shadow: none;
+    grid-area: 1 / 1 / 3 / 2;
+    justify-self: center;
+    left: auto;
+    position: relative;
+    top: 5px;
+    translate: none;
+  }
+}
+
+/* Put away, only the circles show, so a tab's own box is not drawn cut in half behind them. */
+html[data-style]
+  .workspace[data-tabs-hide]
+  > .tab-rail:not(:hover, :focus-within, [data-held], :has([aria-expanded='true']))
+  .tab {
+  background: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+  &::before,
+  &::after {
+    display: none !important;
+  }
+}
+html[data-style]
+  .workspace[data-tabs-hide]
+  > .tab-rail:not(:hover, :focus-within, [data-held], :has([aria-expanded='true']))
+  .tab[data-active='true']
+  > .char-badge {
+  color: var(--tab-accent);
+}
+html[data-style] .workspace[data-tabs-hide] > .tab-rail[data-side='left'] .tab {
+  padding-left: var(--column-inset) !important;
+}
+html[data-style] .workspace[data-tabs-hide] > .tab-rail[data-side='right'] .tab {
+  padding-right: var(--column-inset) !important;
+}
+
+html[data-style='text-mode'] .tab-rail:is([data-side='left'], [data-side='right']) {
+  & .tabs {
+    gap: 8px;
+  }
+  & .tab {
+    border: 1px solid var(--rule-line);
+    height: auto;
+    padding: 7px 9px !important;
+    row-gap: 4px;
+  }
+  & .tab[data-active='true'] {
+    border-color: var(--tab-accent);
+  }
+  & .char-badge {
+    background: var(--ink-raised);
+    border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--tab-accent);
+  }
+  & .tab[data-active='true'] .char-badge {
+    background: var(--on-accent);
+    color: var(--tab-accent);
+  }
+  & .tab .track {
+    background: radial-gradient(circle at 1px 1px, var(--rule-line) 0.8px, transparent 1px) 0 0 /
+      4px 4px;
+    border-radius: 0;
+    height: 12px;
+  }
+  & .tab .fill {
+    mask: repeating-linear-gradient(90deg, var(--pure-black) 0 7px, transparent 7px 8px);
+  }
+  & .tab-group-head {
+    background: linear-gradient(var(--rule-line) 0 0) center / 100% 1px no-repeat;
+    padding: 0 8px;
+    & > * {
+      background: var(--ink-void);
+      padding: 0 6px;
+    }
+  }
+}
+
+/* Ribbons laid in from the edge of the page. */
+html[data-style='codex'] .tab-rail:is([data-side='left'], [data-side='right']) {
+  margin-top: 0;
+  & .rail-head {
+    padding-top: 0;
+  }
+  & .tabs {
+    padding-top: 8px;
+  }
+  & .tab {
+    clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%);
+    height: auto;
+    margin-right: 12px;
+    padding: 6px 20px 6px 10px !important;
+    row-gap: 1px;
+  }
+  & .tab[data-active='true'] {
+    height: auto;
+    margin-right: 0;
+  }
+  & .char-badge {
+    background: none;
+    border: 1px solid currentColor;
+    color: inherit;
+    font-family: var(--display);
+    font-weight: 400;
+    outline: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+    outline-offset: 2px;
+    transform: scale(0.86);
+  }
+  & .tab .name {
+    font-size: 18px;
+    line-height: 1.15;
+  }
+  & .tab .track {
+    background: none;
+    border: 1px solid color-mix(in srgb, currentColor 60%, transparent);
+    border-radius: 0;
+    height: 9px;
+  }
+  & .tab .where {
+    font-style: italic;
+  }
+  & .tab-group-head {
+    font-size: 14px;
+    font-style: italic;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+html[data-style='flight-deck'] .tab-rail:is([data-side='left'], [data-side='right']) {
+  & .tabs {
+    gap: 6px;
+    padding: 4px 0 0;
+  }
+  & .tab {
+    clip-path: polygon(
+      0 0,
+      calc(100% - 14px) 0,
+      100% 14px,
+      100% 100%,
+      10px 100%,
+      0 calc(100% - 10px)
+    );
+    height: auto;
+    margin: 0;
+    padding: 8px 14px 8px 11px !important;
+  }
+  & .char-badge {
+    background: color-mix(in srgb, var(--tab-accent) 20%, transparent);
+    border-radius: 0;
+    clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  }
+  & .tab[data-active='true'] .char-badge {
+    background: var(--on-accent);
+  }
+  & .tab .track {
+    background: color-mix(in srgb, var(--accent) 16%, var(--ink-card));
+    height: 11px;
+    mask: repeating-linear-gradient(108deg, var(--pure-black) 0 4px, transparent 4px 6px);
+  }
+  & .tab-group-head {
+    color: var(--accent);
+    letter-spacing: 0.1em;
+  }
+}
+
+/* Beside the side tabs a card is narrower: experience says its percentage and leaves the rest to the bar. */
+html:is([data-style='flight-deck'], [data-style='16-bit'])
+  .workspace:is([data-tabs='left'], [data-tabs='right'])
+  .card[data-card='vitals']
+  .meter.exp-meter {
+  margin-right: 58px;
+  & .meter-state {
+    display: none;
+  }
+}

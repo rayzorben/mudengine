@@ -1,0 +1,326 @@
+/* Text Mode, a DOS screen: the IBM VGA face, windows with their name in a double border, bars of blocks, inverse video for what is on. */
+html[data-style='text-mode'] {
+  --font-ui-family: var(--face-text-mode) !important;
+  --font-mono: var(--face-text-mode);
+  --font-ui-base: 16px !important;
+  --font-ui: 16px;
+  --font-micro: 16px;
+  --r-card: 0px;
+  --r-control: 0px;
+  --r-chip: 0px;
+  --r-pill: 0px;
+  --r-strip: 0px;
+  --gap: 8px;
+  --strip-h: 16px;
+}
+
+html[data-style='text-mode'],
+html[data-style='text-mode'] .card[data-card-theme] {
+  --rule-line: color-mix(in srgb, var(--text-lo-normal) 70%, var(--ink-card));
+}
+
+html[data-style='text-mode'] {
+  & .app {
+    -webkit-font-smoothing: none;
+    font-synthesis: none;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 16px;
+  }
+  & .app :not(.xterm, .xterm *, svg, svg *) {
+    font-size: 16px;
+    font-weight: 400 !important;
+    letter-spacing: 0;
+    line-height: 16px;
+    transition: none !important;
+  }
+  & .app .icon {
+    shape-rendering: crispEdges;
+  }
+  & body {
+    background: var(--ink-void);
+    background-image: radial-gradient(circle at 1px 1px, var(--ink-line) 1px, transparent 1.2px);
+    background-size: 4px 4px;
+  }
+  & .surface {
+    background: var(--ink-card);
+    border: 0;
+  }
+
+  /* A window: a double line drawn in, its name standing in the top of it. */
+  & .rail-cell > .card,
+  & .float > .card {
+    padding: 0;
+  }
+  & :is(.rail-cell, .float, .card-window) > .card::before {
+    border: 3px double var(--rule-line);
+    content: '';
+    inset: 7px 3px 3px;
+    pointer-events: none;
+    position: absolute;
+  }
+  & :is(.rail-cell, .float, .card-window) > .card:hover::before {
+    border-color: var(--accent);
+  }
+  & .card {
+    position: relative;
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > header {
+    gap: 0;
+    height: 18px;
+    justify-content: center;
+    padding: 0 16px;
+    position: relative;
+    z-index: 1;
+    & h2 {
+      background: var(--ink-card);
+      color: var(--text-hi);
+      margin: 0 auto 0 0;
+      padding: 0 8px;
+      text-transform: none;
+    }
+    & .badge {
+      background: var(--ink-card);
+      padding: 0 4px;
+    }
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > .body {
+    padding: 6px 16px 14px;
+  }
+  & .card-side {
+    padding: 0 4px;
+    right: 14px;
+    top: 0;
+    gap: 0;
+    & .card-key {
+      background: none;
+      border: 0;
+      width: 24px;
+      height: 18px;
+      color: var(--text-hi);
+    }
+    & .card-action {
+      height: 18px;
+    }
+  }
+
+  & .crumbs {
+    gap: 8px;
+    margin: 0;
+  }
+  & .crumb {
+    background: none;
+    color: var(--text-lo);
+    padding: 0;
+  }
+  & .crumb[data-active='true'] {
+    background: var(--crumb-hue);
+    color: var(--on-accent);
+    padding: 0 8px;
+  }
+  & .chip {
+    background: none;
+    border: 0;
+    padding: 0;
+    text-transform: none;
+  }
+  & .badge .chip::before {
+    content: '[';
+    color: var(--rule-line);
+  }
+  & .badge .chip::after {
+    content: ']';
+    color: var(--rule-line);
+  }
+
+  /* Bars are blocks on a dither, eight pixels a block. */
+  & :is(.meter, .party-meter) {
+    background: radial-gradient(circle at 1px 1px, var(--rule-line) 0.8px, transparent 1px) 0 0 /
+      4px 4px;
+    border-radius: 0;
+    height: 16px;
+    margin-bottom: 8px;
+  }
+  & .party-meter {
+    margin: 0;
+  }
+  & .meter :is(.fill, .mine, .over),
+  & .party-bar {
+    background: var(--c) !important;
+    mask: repeating-linear-gradient(90deg, var(--pure-black) 0 7px, transparent 7px 8px);
+  }
+  & .party-meter {
+    --c: color-mix(in srgb, var(--party-fill) 52%, var(--ink-card));
+  }
+  & .meter-label {
+    inset: 0 auto 0 50%;
+    padding: 0 8px !important;
+    translate: -50% 0;
+    background: var(--ink-card);
+  }
+  & .meter-tag {
+    background: var(--ink-card);
+    color: var(--text-hi);
+    left: 0;
+    padding-right: 8px;
+  }
+  & .party-meter-value {
+    --o: var(--ink-card);
+    line-height: 16px;
+    padding: 0 4px;
+    text-shadow:
+      1px 0 var(--o),
+      -1px 0 var(--o),
+      0 1px var(--o),
+      0 -1px var(--o),
+      2px 0 var(--o),
+      -2px 0 var(--o),
+      1px 1px var(--o),
+      -1px -1px var(--o),
+      1px -1px var(--o),
+      -1px 1px var(--o);
+  }
+  & .split-bar {
+    height: 8px;
+    border-radius: 0;
+  }
+  & .ring-arc {
+    stroke-linecap: butt;
+    stroke-width: 5;
+  }
+  & .kpis {
+    gap: 0 16px;
+  }
+  & .kpi {
+    background: none;
+    border-left: 1px solid var(--rule-line);
+    padding: 0 0 0 8px;
+  }
+  & .kpi > b {
+    font-size: 16px;
+  }
+  & .readout {
+    gap: 0 16px;
+  }
+  & .hint {
+    color: var(--text-lo);
+  }
+
+  /* Keys are inverse video when they are on. */
+  & .toolbar-card {
+    border: 0;
+    & > header h2 {
+      text-transform: none;
+      color: var(--text-hi);
+    }
+  }
+  & .toolbar-row {
+    gap: 0;
+  }
+  & .toolbar-key {
+    height: 24px;
+    width: 32px;
+  }
+  & .toolbar-key.on {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  & .toolbar-key.on + .toolbar-key.on {
+    border-left: 1px solid var(--ink-card);
+  }
+  & button:not(.crumb, .toolbar-key, .primary, .tab-controls button) {
+    box-shadow: none;
+  }
+
+  & .activity-bar {
+    background: var(--t);
+    color: var(--on-accent);
+    height: 18px;
+    padding: 0 8px;
+    & :is(.activity-chip, .activity-trail, .activity-trail > span, .activity-count) {
+      background: none !important;
+      box-shadow: none;
+      color: var(--on-accent) !important;
+      padding: 0;
+    }
+  }
+  & .activity-bar.activity-bar[data-tone='idle'] {
+    background: var(--ink-raised);
+    & :is(.activity-chip, .activity-chip *) {
+      color: var(--text) !important;
+    }
+  }
+
+  & .tab-rail .tabs {
+    gap: 8px;
+  }
+  & .tab-rail .tab {
+    background: var(--ink-card) !important;
+    height: 24px;
+    padding: 0 10px !important;
+  }
+  & .tab-rail .tab[data-active='true'] {
+    background: var(--tab-accent) !important;
+  }
+  & .tab .who {
+    align-items: center;
+  }
+  & .tab .mark {
+    text-transform: none;
+    background: none !important;
+    padding: 0;
+  }
+  & .tab .hp :is(.track, .fill) {
+    height: 8px;
+    border-radius: 0;
+  }
+  & .tab-rail .new-character,
+  & .card-rail-head .chip {
+    background: var(--ink-card);
+    height: 24px;
+    border: 0;
+    padding: 0 8px;
+  }
+  & .card-rail-head {
+    background: var(--ink-void);
+    min-height: var(--topbar-h);
+  }
+  & .loop-tiles button {
+    background: none;
+    padding: 0 4px;
+  }
+  & .loop-tiles button[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+    & * {
+      color: var(--on-accent);
+    }
+  }
+  & .terminal-cell {
+    border: 3px double var(--rule-line);
+  }
+
+  /* The bottom line of the screen, as a function key bar. */
+  & .status-rail {
+    background: color-mix(in srgb, var(--text-lo-normal) 26%, var(--ink-card));
+    padding: 4px 8px;
+    & :is(.metric, .metric b, .detail, button, .phase) {
+      color: var(--text-hi);
+      font-size: 16px;
+      height: 16px;
+      line-height: 16px;
+      padding-block: 0;
+    }
+    & kbd {
+      background: var(--accent);
+      border: 0;
+      box-shadow: none;
+      color: var(--on-accent);
+      padding: 0 8px;
+    }
+  }
+  & .dot {
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

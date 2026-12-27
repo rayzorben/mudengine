@@ -1,0 +1,746 @@
+/* 16-Bit, a console RPG: pixel windows, health in hearts and mana in gems, item slots for the toolbar, hills and trees behind. */
+html[data-style='16-bit'] {
+  --px-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M1 1h2v1h-2zM4 1h2v1h-2zM0 2h7v1h-7zM0 3h7v1h-7zM1 4h5v1h-5zM2 5h3v1h-3zM3 6h1v1h-1z'/%3E%3C/svg%3E");
+  --px-gem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h1v1h-1zM2 1h3v1h-3zM1 2h5v1h-5zM0 3h7v1h-7zM1 4h5v1h-5zM2 5h3v1h-3zM3 6h1v1h-1z'/%3E%3C/svg%3E");
+  --px-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h1v1h-1zM3 1h1v1h-1zM0 2h7v1h-7zM1 3h5v1h-5zM2 4h3v1h-3zM1 5h2v1h-2zM4 5h2v1h-2zM1 6h1v1h-1zM5 6h1v1h-1z'/%3E%3C/svg%3E");
+  --px-hand: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='14' viewBox='0 0 8 7' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM0 1h3v1h-3zM0 2h5v1h-5zM0 3h7v1h-7zM0 4h5v1h-5zM0 5h3v1h-3zM0 6h1v1h-1z'/%3E%3C/svg%3E");
+  --px-far: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='960' height='192' viewBox='0 0 240 48' shape-rendering='crispEdges'%3E%3Cpath d='M195 3h12v1h-12zM49 4h4v1h-4zM107 4h8v1h-8zM193 4h16v1h-16zM45 5h12v1h-12zM104 5h14v1h-14zM191 5h20v1h-20zM42 6h18v1h-18zM101 6h19v1h-19zM189 6h24v1h-24zM40 7h22v1h-22zM100 7h22v1h-22zM188 7h26v1h-26zM38 8h25v1h-25zM98 8h26v1h-26zM186 8h29v1h-29zM15 9h10v1h-10zM37 9h28v1h-28zM97 9h28v1h-28zM185 9h32v1h-32zM12 10h17v1h-17zM35 10h31v1h-31zM95 10h32v1h-32zM135 10h13v1h-13zM184 10h34v1h-34zM10 11h22v1h-22zM34 11h33v1h-33zM94 11h34v1h-34zM131 11h20v1h-20zM183 11h36v1h-36zM8 12h61v1h-61zM93 12h60v1h-60zM182 12h38v1h-38zM6 13h64v1h-64zM92 13h63v1h-63zM181 13h40v1h-40zM5 14h66v1h-66zM91 14h65v1h-65zM180 14h42v1h-42zM3 15h69v1h-69zM90 15h68v1h-68zM179 15h44v1h-44zM2 16h71v1h-71zM89 16h70v1h-70zM166 16h8v1h-8zM178 16h46v1h-46zM1 17h73v1h-73zM88 17h72v1h-72zM161 17h64v1h-64zM226 17h12v1h-12zM0 18h75v1h-75zM87 18h153v1h-153zM0 19h76v1h-76zM86 19h154v1h-154zM0 20h76v1h-76zM85 20h155v1h-155zM0 21h77v1h-77zM84 21h156v1h-156zM0 22h78v1h-78zM84 22h156v1h-156zM0 23h79v1h-79zM83 23h157v1h-157zM0 24h80v1h-80zM82 24h158v1h-158zM0 25h240v1h-240zM0 26h240v1h-240zM0 27h240v1h-240zM0 28h240v1h-240zM0 29h240v1h-240zM0 30h240v1h-240zM0 31h240v1h-240zM0 32h240v1h-240zM0 33h240v1h-240zM0 34h240v1h-240zM0 35h240v1h-240zM0 36h240v1h-240zM0 37h240v1h-240zM0 38h240v1h-240zM0 39h240v1h-240zM0 40h240v1h-240zM0 41h240v1h-240zM0 42h240v1h-240zM0 43h240v1h-240zM0 44h240v1h-240zM0 45h240v1h-240zM0 46h240v1h-240zM0 47h240v1h-240z'/%3E%3C/svg%3E");
+  --px-near: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='960' height='120' viewBox='0 0 240 30' shape-rendering='crispEdges'%3E%3Cpath d='M4 8h3v1h-3zM53 8h1v1h-1zM101 8h1v1h-1zM148 8h3v1h-3zM197 8h1v1h-1zM3 9h5v1h-5zM40 9h3v1h-3zM52 9h3v1h-3zM89 9h1v1h-1zM100 9h3v1h-3zM137 9h1v1h-1zM147 9h5v1h-5zM184 9h3v1h-3zM196 9h3v1h-3zM233 9h1v1h-1zM2 10h7v1h-7zM29 10h1v1h-1zM39 10h5v1h-5zM52 10h3v1h-3zM76 10h3v1h-3zM88 10h3v1h-3zM100 10h3v1h-3zM125 10h1v1h-1zM136 10h3v1h-3zM146 10h7v1h-7zM173 10h1v1h-1zM183 10h5v1h-5zM196 10h3v1h-3zM220 10h3v1h-3zM232 10h3v1h-3zM1 11h9v1h-9zM17 11h1v1h-1zM28 11h3v1h-3zM38 11h7v1h-7zM51 11h5v1h-5zM65 11h1v1h-1zM75 11h5v1h-5zM88 11h3v1h-3zM99 11h5v1h-5zM112 11h3v1h-3zM124 11h3v1h-3zM136 11h3v1h-3zM145 11h9v1h-9zM161 11h1v1h-1zM172 11h3v1h-3zM182 11h7v1h-7zM195 11h5v1h-5zM209 11h1v1h-1zM219 11h5v1h-5zM232 11h3v1h-3zM0 12h11v1h-11zM16 12h3v1h-3zM28 12h3v1h-3zM37 12h9v1h-9zM51 12h5v1h-5zM64 12h3v1h-3zM74 12h7v1h-7zM87 12h5v1h-5zM99 12h5v1h-5zM111 12h5v1h-5zM124 12h3v1h-3zM135 12h5v1h-5zM144 12h11v1h-11zM160 12h3v1h-3zM172 12h3v1h-3zM181 12h9v1h-9zM195 12h5v1h-5zM208 12h3v1h-3zM218 12h7v1h-7zM231 12h5v1h-5zM0 13h12v1h-12zM16 13h3v1h-3zM27 13h5v1h-5zM36 13h11v1h-11zM50 13h7v1h-7zM64 13h3v1h-3zM73 13h9v1h-9zM87 13h5v1h-5zM98 13h7v1h-7zM110 13h7v1h-7zM123 13h5v1h-5zM135 13h5v1h-5zM144 13h12v1h-12zM160 13h3v1h-3zM171 13h5v1h-5zM180 13h11v1h-11zM194 13h7v1h-7zM208 13h3v1h-3zM217 13h9v1h-9zM231 13h5v1h-5zM0 14h12v1h-12zM15 14h5v1h-5zM27 14h5v1h-5zM36 14h12v1h-12zM50 14h7v1h-7zM63 14h5v1h-5zM72 14h11v1h-11zM86 14h7v1h-7zM98 14h7v1h-7zM109 14h9v1h-9zM123 14h5v1h-5zM134 14h7v1h-7zM144 14h12v1h-12zM159 14h5v1h-5zM171 14h5v1h-5zM180 14h12v1h-12zM194 14h7v1h-7zM207 14h5v1h-5zM216 14h11v1h-11zM230 14h7v1h-7zM0 15h12v1h-12zM15 15h5v1h-5zM26 15h7v1h-7zM36 15h12v1h-12zM49 15h9v1h-9zM63 15h5v1h-5zM72 15h12v1h-12zM86 15h7v1h-7zM97 15h9v1h-9zM108 15h11v1h-11zM122 15h7v1h-7zM134 15h7v1h-7zM144 15h12v1h-12zM159 15h5v1h-5zM170 15h7v1h-7zM180 15h12v1h-12zM193 15h9v1h-9zM207 15h5v1h-5zM216 15h12v1h-12zM230 15h7v1h-7zM0 16h12v1h-12zM14 16h7v1h-7zM26 16h7v1h-7zM36 16h12v1h-12zM49 16h9v1h-9zM62 16h7v1h-7zM72 16h12v1h-12zM85 16h9v1h-9zM97 16h9v1h-9zM108 16h12v1h-12zM122 16h7v1h-7zM133 16h9v1h-9zM144 16h12v1h-12zM158 16h7v1h-7zM170 16h7v1h-7zM180 16h12v1h-12zM193 16h9v1h-9zM206 16h7v1h-7zM216 16h12v1h-12zM229 16h9v1h-9zM0 17h12v1h-12zM14 17h7v1h-7zM25 17h9v1h-9zM36 17h23v1h-23zM62 17h7v1h-7zM72 17h12v1h-12zM85 17h9v1h-9zM96 17h11v1h-11zM108 17h12v1h-12zM121 17h9v1h-9zM133 17h9v1h-9zM144 17h12v1h-12zM158 17h7v1h-7zM169 17h9v1h-9zM180 17h23v1h-23zM206 17h7v1h-7zM216 17h12v1h-12zM229 17h9v1h-9zM0 18h12v1h-12zM13 18h9v1h-9zM25 18h9v1h-9zM36 18h24v1h-24zM61 18h9v1h-9zM72 18h23v1h-23zM96 18h24v1h-24zM121 18h9v1h-9zM132 18h11v1h-11zM144 18h12v1h-12zM157 18h9v1h-9zM169 18h9v1h-9zM180 18h24v1h-24zM205 18h9v1h-9zM216 18h23v1h-23zM0 19h12v1h-12zM13 19h9v1h-9zM24 19h11v1h-11zM36 19h24v1h-24zM61 19h9v1h-9zM72 19h59v1h-59zM132 19h24v1h-24zM157 19h9v1h-9zM168 19h11v1h-11zM180 19h24v1h-24zM205 19h9v1h-9zM216 19h24v1h-24zM0 20h23v1h-23zM24 20h47v1h-47zM72 20h95v1h-95zM168 20h47v1h-47zM216 20h24v1h-24zM0 21h240v1h-240zM0 22h240v1h-240zM0 23h240v1h-240zM0 24h240v1h-240zM0 25h240v1h-240zM0 26h240v1h-240zM0 27h240v1h-240zM0 28h240v1h-240zM0 29h240v1h-240z'/%3E%3C/svg%3E");
+  --font-ui-family: var(--face-16-bit) !important;
+  --font-mono: var(--face-16-bit);
+  --font-ui-base: 19px !important;
+  --font-ui: 19px;
+  --font-micro: 18px;
+  --r-card: 0px;
+  --r-control: 0px;
+  --r-chip: 0px;
+  --r-pill: 0px;
+  --r-strip: 0px;
+  --activity-h: 36px;
+  --gap: 12px;
+  --strip-h: 24px;
+  --notch: polygon(
+    0 6px,
+    3px 6px,
+    3px 3px,
+    6px 3px,
+    6px 0,
+    calc(100% - 6px) 0,
+    calc(100% - 6px) 3px,
+    calc(100% - 3px) 3px,
+    calc(100% - 3px) 6px,
+    100% 6px,
+    100% calc(100% - 6px),
+    calc(100% - 3px) calc(100% - 6px),
+    calc(100% - 3px) calc(100% - 3px),
+    calc(100% - 6px) calc(100% - 3px),
+    calc(100% - 6px) 100%,
+    6px 100%,
+    6px calc(100% - 3px),
+    3px calc(100% - 3px),
+    3px calc(100% - 6px),
+    0 calc(100% - 6px)
+  );
+}
+
+html[data-style='16-bit'],
+html[data-style='16-bit'] .card[data-card-theme] {
+  --rule-line: light-dark(
+    color-mix(in srgb, var(--text-hi) 88%, var(--pure-black)),
+    color-mix(in srgb, var(--pure-black) 74%, var(--ink-void))
+  );
+  --frame: light-dark(
+    color-mix(in srgb, var(--pure-white) 80%, var(--ink-raised)),
+    color-mix(in srgb, var(--text-hi) 88%, var(--accent))
+  );
+  --top: light-dark(
+    color-mix(in srgb, var(--accent) 9%, var(--pure-white)),
+    color-mix(
+      in srgb,
+      var(--marker) 20%,
+      color-mix(in srgb, var(--pure-white) 11%, var(--ink-raised))
+    )
+  );
+  --low: light-dark(
+    color-mix(in srgb, var(--accent) 17%, var(--ink-card)),
+    color-mix(in srgb, var(--pure-black) 26%, var(--ink-card))
+  );
+  /* The ground of a part gone, of a field, and the shadow under a word. */
+  --spent: light-dark(
+    color-mix(in srgb, var(--pure-black) 22%, var(--ink-card)),
+    color-mix(in srgb, var(--pure-black) 48%, var(--ink-card))
+  );
+  --field: light-dark(
+    color-mix(in srgb, var(--pure-white) 48%, var(--ink-card)),
+    color-mix(in srgb, var(--pure-black) 30%, var(--ink-card))
+  );
+  --drop: light-dark(
+    color-mix(in srgb, var(--accent) 24%, transparent),
+    color-mix(in srgb, var(--pure-black) 55%, transparent)
+  );
+  /* A window's ground falls in bands, as a palette of sixteen shades makes it. */
+  --bands: linear-gradient(
+    180deg,
+    var(--top) 0 9%,
+    color-mix(in srgb, var(--top) 86%, var(--low)) 0 20%,
+    color-mix(in srgb, var(--top) 71%, var(--low)) 0 32%,
+    color-mix(in srgb, var(--top) 56%, var(--low)) 0 45%,
+    color-mix(in srgb, var(--top) 42%, var(--low)) 0 59%,
+    color-mix(in srgb, var(--top) 28%, var(--low)) 0 73%,
+    color-mix(in srgb, var(--top) 14%, var(--low)) 0 87%,
+    var(--low) 0
+  );
+}
+
+html[data-style='16-bit'] {
+  & .app {
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: none;
+  }
+  & .app :not(.xterm *, svg *) {
+    font-weight: 400 !important;
+  }
+  & .app {
+    line-height: 1.05;
+  }
+
+  /* Sky, far hills, a tree line. It shows in the gaps and under the characters. */
+  & body {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--pure-black) 30%, var(--ink-void)) 0 22%,
+      color-mix(in srgb, var(--pure-black) 20%, var(--ink-void)) 0 42%,
+      color-mix(in srgb, var(--marker) 10%, var(--ink-void)) 0 60%,
+      color-mix(in srgb, var(--marker) 20%, var(--ink-void)) 0 76%,
+      color-mix(in srgb, var(--pending) 24%, var(--ink-void)) 0 88%,
+      color-mix(in srgb, var(--pending) 36%, var(--ink-void)) 0
+    );
+    position: relative;
+    &::before,
+    &::after {
+      bottom: 30px;
+      content: '';
+      inset-inline: 0;
+      position: fixed;
+    }
+    &::before {
+      background: color-mix(in srgb, var(--marker) 38%, var(--ink-void));
+      height: 192px;
+      margin-bottom: 40px;
+      mask: var(--px-far) 0 100% repeat-x;
+    }
+    &::after {
+      background: color-mix(
+        in srgb,
+        var(--ok) 34%,
+        color-mix(in srgb, var(--pure-black) 40%, var(--ink-void))
+      );
+      height: 120px;
+      mask: var(--px-near) 0 100% repeat-x;
+    }
+  }
+  &[data-appearance='light'] body {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent) 34%, var(--ink-void)) 0 22%,
+      color-mix(in srgb, var(--accent) 25%, var(--ink-void)) 0 44%,
+      color-mix(in srgb, var(--accent) 16%, var(--ink-void)) 0 66%,
+      color-mix(in srgb, var(--pending) 14%, var(--ink-void)) 0 84%,
+      color-mix(in srgb, var(--pending) 24%, var(--ink-void)) 0
+    );
+    &::after {
+      background: color-mix(in srgb, var(--ok) 62%, var(--ink-void));
+    }
+  }
+  & #root {
+    position: relative;
+    z-index: 1;
+  }
+  & .surface {
+    background: var(--ink-card);
+    border: 0;
+  }
+
+  /* A menu window: dark edge, light frame, dark line, banded ground, corners knocked off. */
+  & :is(.rail-cell, .float, .card-window, .dock) > .card,
+  & .activity-bar,
+  & .tab-rail .tab,
+  & .terminal-layer > .terminal-cell {
+    background: var(--rule-line);
+    clip-path: var(--notch);
+    isolation: isolate;
+    position: relative;
+  }
+  & :is(.rail-cell, .float, .card-window, .dock) > .card::before,
+  & .activity-bar::before,
+  & .tab-rail .tab::before {
+    background: var(--frame);
+    clip-path: var(--notch);
+    content: '';
+    inset: 3px;
+    position: absolute;
+    z-index: -2;
+  }
+  & :is(.rail-cell, .float, .card-window, .dock) > .card::after,
+  & .activity-bar::after,
+  & .tab-rail .tab.tab::after {
+    background: var(--bands);
+    border: 0;
+    border-radius: 0;
+    box-shadow: 0 0 0 0 transparent;
+    clip-path: var(--notch);
+    content: '';
+    display: block;
+    height: auto;
+    inset: 6px;
+    position: absolute;
+    z-index: -1;
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > header {
+    gap: 0;
+    height: 40px;
+    padding: 6px 18px 0;
+    & h2 {
+      color: var(--text-hi);
+      font-size: 23px;
+      letter-spacing: 0.02em;
+      text-shadow: 2px 2px 0 var(--drop);
+      text-transform: none;
+    }
+  }
+  & :is(.rail-cell, .float, .card-window) > .card > .body {
+    padding: 3px 18px 16px;
+  }
+  & .crumbs {
+    gap: 16px;
+    margin: 0;
+  }
+  & .crumb {
+    background: none;
+    color: var(--text-lo);
+    font-weight: 500;
+    padding: 0;
+  }
+  /* The pointer stands beside what is chosen. */
+  & .crumb[data-active='true'] {
+    background: none;
+    color: var(--text-hi);
+    font-weight: 500;
+    &::before {
+      background: var(--accent);
+      content: '';
+      height: 14px;
+      margin-right: 6px;
+      mask: var(--px-hand) no-repeat;
+      width: 14px;
+    }
+  }
+  & .chip {
+    background: none;
+    border: 0;
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: 0;
+    padding: 0;
+    text-transform: none;
+  }
+  & .card-side {
+    background: var(--rule-line);
+    gap: 0;
+    padding: 3px 5px;
+    right: 14px;
+    top: 10px;
+    & .card-key {
+      background: none;
+      border: 0;
+      color: var(--pure-white);
+    }
+  }
+
+  /*
+   * Health is hearts and mana is gems. A heart part gone is a heart part drawn.
+   * A healthy heart is red, so low health is said by another colour: amber at
+   * caution, and at critical a pale heart that flashes red.
+   */
+  & {
+    --heart: var(--danger);
+    --heart-low: color-mix(in srgb, var(--danger) 45%, var(--pure-white));
+  }
+  & .meter {
+    --tile: var(--px-star);
+    background: none;
+    border-radius: 0;
+    height: 20px;
+    margin-bottom: 6px;
+    margin-right: 78px;
+    overflow: visible;
+    &::before {
+      background: var(--spent);
+      content: '';
+      inset: 0;
+      mask: var(--tile) 0 50% repeat-x;
+      position: absolute;
+    }
+    & :is(.fill, .mine, .over) {
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--pure-white) 48%, var(--c)) 0 34%,
+        var(--c) 0 62%,
+        color-mix(in srgb, var(--pure-black) 26%, var(--c)) 0
+      ) !important;
+      height: 100%;
+      mask: var(--tile) 0 50% repeat-x;
+      position: absolute;
+      top: 0;
+    }
+    & :is(.mine, .over) {
+      mask: none;
+    }
+  }
+  & .meter:is(.hp, .target-meter) {
+    --tile: var(--px-heart);
+  }
+  & .meter:is(.hp, .target-meter):not([data-level='caution'], [data-level='critical']) {
+    --c: var(--heart);
+  }
+  & .meter:is(.hp, .target-meter)[data-level='critical'] {
+    --c: var(--heart-low);
+  }
+  & .meter.mana {
+    --tile: var(--px-gem);
+  }
+  & .meter[data-level='critical'] .fill,
+  & .party-meter[data-level='critical'] .party-bar,
+  & .tab .hp[data-level='critical'] .fill {
+    animation: bit-flash var(--dur-point) steps(1) infinite;
+  }
+  & .meter:has(> .meter-tag) {
+    margin-left: 30px;
+  }
+  /* Experience is a plain bar in a pixel frame: it has two ends to show. */
+  & .meter:not(.hp, .mana, .target-meter) {
+    --c: var(--pending);
+
+    background: var(--rule-line);
+    height: 16px;
+    margin-block: 4px 9px;
+    margin-right: 168px;
+    padding: 3px;
+    &::before {
+      display: none;
+    }
+    & :is(.fill, .mine, .over) {
+      background-clip: content-box !important;
+      mask: none;
+      padding-block: 3px;
+    }
+    & .over {
+      --c: var(--ok);
+    }
+    & .fill {
+      left: 0;
+    }
+  }
+  & .meter-tag {
+    color: var(--text-hi);
+    font-size: 20px;
+    font-weight: 500;
+    left: -30px;
+    letter-spacing: 0;
+  }
+  & .meter-label {
+    font-size: 20px;
+    font-weight: 500;
+    inset: 0 auto 0 100%;
+    padding: 0 0 0 9px !important;
+  }
+  & .meter-state {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  & .party-meter {
+    background: var(--rule-line);
+    border-radius: 0;
+    clip-path: polygon(
+      0 3px,
+      3px 3px,
+      3px 0,
+      calc(100% - 3px) 0,
+      calc(100% - 3px) 3px,
+      100% 3px,
+      100% calc(100% - 3px),
+      calc(100% - 3px) calc(100% - 3px),
+      calc(100% - 3px) 100%,
+      3px 100%,
+      3px calc(100% - 3px),
+      0 calc(100% - 3px)
+    );
+    height: 22px;
+    & .party-bar {
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--pure-white) 34%, var(--party-fill)) 0 26%,
+        var(--party-fill) 0 66%,
+        color-mix(in srgb, var(--pure-black) 28%, var(--party-fill)) 0
+      );
+      inset-block: 3px;
+      left: 3px;
+      max-width: calc(100% - 6px);
+    }
+    &.hp:not([data-level='caution'], [data-level='critical']) {
+      --party-fill: var(--heart);
+    }
+    &.hp[data-level='critical'] {
+      --party-fill: var(--heart-low);
+    }
+  }
+  & .party-meter-value {
+    color: var(--pure-white);
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 21px;
+    text-shadow:
+      1px 0 var(--pure-black),
+      -1px 0 var(--pure-black),
+      0 1px var(--pure-black),
+      0 -1px var(--pure-black),
+      1px 1px var(--pure-black),
+      -1px -1px var(--pure-black),
+      1px -1px var(--pure-black),
+      -1px 1px var(--pure-black);
+  }
+  & .kpis {
+    gap: 6px 14px;
+  }
+  & .kpi {
+    background: none;
+    padding: 0;
+    & > em {
+      color: var(--text-lo);
+      letter-spacing: 0;
+    }
+    & > b {
+      font-size: 25px;
+      font-weight: 500;
+    }
+  }
+  & .readout {
+    gap: 1px 14px;
+  }
+  /* The odds are a coin. */
+  & .ring:not(.lap-ring) {
+    --ring-d: 48px;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--pure-white) 42%, var(--pending)) 0 25%,
+      var(--pending) 0 70%,
+      color-mix(in srgb, var(--pure-black) 28%, var(--pending)) 0
+    );
+    box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--pure-black) 42%, var(--pending));
+    clip-path: polygon(
+      30% 0,
+      70% 0,
+      70% 7%,
+      86% 7%,
+      86% 16%,
+      94% 16%,
+      94% 31%,
+      100% 31%,
+      100% 69%,
+      94% 69%,
+      94% 84%,
+      86% 84%,
+      86% 93%,
+      70% 93%,
+      70% 100%,
+      30% 100%,
+      30% 93%,
+      14% 93%,
+      14% 84%,
+      6% 84%,
+      6% 69%,
+      0 69%,
+      0 31%,
+      6% 31%,
+      6% 16%,
+      14% 16%,
+      14% 7%,
+      30% 7%
+    );
+    & > svg {
+      opacity: 0;
+    }
+    & .ring-centre {
+      color: var(--style-coin-ink);
+      font-size: 20px;
+      font-weight: 600;
+    }
+  }
+  & .split-bar {
+    background: var(--rule-line);
+    border-radius: 0;
+    gap: 0;
+    height: 12px;
+    padding: 3px;
+  }
+  & .map-view {
+    background: var(--field);
+    border: 3px solid var(--rule-line);
+    & svg {
+      shape-rendering: crispEdges;
+    }
+  }
+
+  /* The toolbar is a row of item slots. */
+  & .toolbar-card {
+    height: 52px !important;
+    & > header {
+      display: none;
+    }
+    & > .body {
+      padding: 0 0 0 13px;
+    }
+    & > .card-side {
+      padding-right: 16px;
+    }
+  }
+  & .toolbar-row {
+    gap: 4px;
+    justify-content: space-between;
+  }
+  & .toolbar-key {
+    background: var(--spent);
+    box-shadow:
+      inset 3px 3px 0 color-mix(in srgb, var(--pure-black) 45%, transparent),
+      inset -3px -3px 0 color-mix(in srgb, var(--pure-white) 12%, transparent);
+    color: light-dark(var(--text), color-mix(in srgb, var(--pure-white) 58%, var(--ink-card)));
+    height: 32px;
+    width: 34px;
+    & .icon {
+      shape-rendering: crispEdges;
+      stroke-width: 2.4;
+    }
+  }
+  & .toolbar-key.on.on {
+    background: var(--accent);
+    box-shadow:
+      inset 3px 3px 0 color-mix(in srgb, var(--pure-white) 58%, var(--accent)),
+      inset -3px -3px 0 color-mix(in srgb, var(--pure-black) 30%, var(--accent));
+    color: var(--on-accent);
+  }
+  /* What the character is doing, said in the battle window. */
+  & .activity-bar {
+    border-radius: 0;
+    box-shadow: none;
+    overflow: hidden;
+    padding: 0 16px;
+    & .activity-chip {
+      background: none !important;
+      box-shadow: none;
+      color: color-mix(in srgb, var(--t) 70%, var(--text-hi));
+      font-size: 22px;
+      font-weight: 500;
+      padding: 0;
+      & .icon {
+        display: none;
+      }
+      &::before {
+        animation: bit-point var(--dur-point) steps(1) infinite;
+        background: var(--accent);
+        content: '';
+        height: 14px;
+        mask: var(--px-hand) no-repeat;
+        width: 14px;
+      }
+    }
+    & .activity-trail > span {
+      color: var(--text-hi);
+      font-size: 21px;
+    }
+  }
+
+  & .toolbar-card.toolbar-card::after,
+  & .activity-bar.activity-bar::after,
+  & .tab-rail .tab.tab.tab::after {
+    background: color-mix(in srgb, var(--top) 42%, var(--low));
+    display: block !important;
+    pointer-events: none;
+  }
+  & .tab-rail .tab.tab[data-active='true']::after {
+    background: color-mix(in srgb, var(--tab-accent) 26%, var(--low));
+  }
+  & .tab-rail {
+    & .tabs {
+      gap: 6px;
+    }
+    & .level-waiting {
+      background: var(--tab-accent);
+      padding: 0 5px 0 3px;
+    }
+    & .tab {
+      background: var(--rule-line) !important;
+      border-radius: 0;
+      color: var(--text);
+      height: 44px;
+      padding: 0 18px !important;
+    }
+    & .tab[data-active='true'] {
+      color: var(--text-hi);
+      &::before {
+        background: var(--tab-accent);
+      }
+      & .name::before {
+        animation: bit-point var(--dur-point) steps(1) infinite;
+        background: var(--tab-accent);
+        content: '';
+        display: inline-block;
+        height: 14px;
+        margin-right: 7px;
+        mask: var(--px-hand) no-repeat;
+        translate: 0 1px;
+        width: 14px;
+      }
+    }
+    & .tab .name {
+      font-size: 22px;
+    }
+    & .tab .mark {
+      background: none !important;
+      font-size: 18px;
+      letter-spacing: 0;
+      padding: 0;
+      text-transform: none;
+    }
+    & .tab .track {
+      background: var(--rule-line);
+      border-radius: 0;
+      height: 8px;
+    }
+    & .tab .hp {
+      --c: var(--heart);
+    }
+    & .tab .hp[data-level='caution'] {
+      --c: var(--pending);
+    }
+    & .tab .hp[data-level='critical'] {
+      --c: var(--heart-low);
+    }
+    & .tab .hp .fill {
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--pure-white) 34%, var(--c)) 0 40%,
+        var(--c) 0
+      );
+      border-radius: 0 !important;
+    }
+    & .new-character {
+      background: var(--rule-line);
+      clip-path: var(--notch);
+      color: var(--pure-white);
+    }
+  }
+  & .tab-rail:is([data-side='left'], [data-side='right']) {
+    & .tab {
+      height: auto;
+      padding: 13px 16px 12px !important;
+      row-gap: 4px;
+    }
+    & .char-badge {
+      background: var(--rule-line);
+      border-radius: 0;
+      box-shadow: inset 0 0 0 3px var(--tab-accent);
+      font-size: 26px;
+      font-weight: 500;
+    }
+    & .tab .track {
+      height: 10px;
+    }
+    & .tab-group-head {
+      color: var(--text-hi);
+      letter-spacing: 0;
+      text-transform: none;
+      text-shadow: 2px 2px 0 var(--drop);
+    }
+  }
+  & .card-rail-head {
+    background: none;
+    position: static;
+    & .chip {
+      background: var(--rule-line);
+      clip-path: var(--notch);
+      color: var(--pure-white);
+      font-size: 20px;
+      font-weight: 500;
+      padding-inline: 16px;
+    }
+  }
+  & button:not(.toolbar-key) {
+    box-shadow: none;
+  }
+  & .loop-tiles button {
+    background: none;
+    border: 0;
+    padding: 3px 0;
+  }
+  & .loop-tiles button[aria-pressed='true'] .loop-tile-name {
+    color: var(--accent);
+  }
+  & .loop-tile-name {
+    font-weight: 500;
+  }
+  & .conversation-card input {
+    background: var(--field);
+    border: 0;
+  }
+  & .terminal-layer > .terminal-cell {
+    background: var(--ink-slate);
+    border: 3px solid var(--rule-line);
+    border-radius: 0;
+    outline: 3px solid var(--frame);
+    outline-offset: -6px;
+    padding: 10px 11px;
+  }
+  /* Ground: a course of pixel turf over the last line. */
+  & .status-rail {
+    background:
+      repeating-linear-gradient(
+          90deg,
+          transparent 0 8px,
+          color-mix(in srgb, var(--pure-black) 22%, transparent) 8px 12px,
+          transparent 12px 20px,
+          color-mix(in srgb, var(--pure-white) 14%, transparent) 20px 24px
+        )
+        0 0 / 100% 4px no-repeat,
+      linear-gradient(color-mix(in srgb, var(--ok) 60%, var(--ink-void)) 0 0) 0 0 / 100% 4px
+        no-repeat,
+      var(--rule-line);
+    border: 0;
+    font-size: 20px;
+    padding-top: 10px;
+    & :is(.metric, .metric b, .detail, button, .phase) {
+      color: color-mix(in srgb, var(--pure-white) 82%, var(--rule-line));
+      font-weight: 500;
+    }
+    & kbd {
+      background: color-mix(in srgb, var(--pure-white) 16%, var(--rule-line));
+      border: 0;
+      box-shadow: none;
+      color: var(--pure-white);
+    }
+  }
+  & .dot {
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+@keyframes bit-flash {
+  50% {
+    filter: brightness(0.62) saturate(2.4);
+  }
+}
+@keyframes bit-point {
+  50% {
+    transform: translateX(3px);
+  }
+}
