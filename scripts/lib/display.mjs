@@ -16,6 +16,14 @@ import { spawn, spawnSync } from 'node:child_process';
  */
 export const VIRTUAL_SCREEN = { width: 1920, height: 1080 };
 
+/*
+ * RANDR is off because Xvfb 26.1 answers it with a 1280x1024 monitor whatever
+ * `-screen` says, and Electron sizes the window from the monitor. Without it
+ * Electron reads the screen's own size. Xvfb 26.1's `-crtcs` option would set
+ * the monitor, but an older Xvfb does not know it and exits.
+ */
+const XVFB_ARGS = `-screen 0 ${VIRTUAL_SCREEN.width}x${VIRTUAL_SCREEN.height}x24 -extension RANDR`;
+
 const hasXvfbRun = () =>
   spawnSync('sh', ['-c', 'command -v xvfb-run'], { stdio: 'ignore' }).status === 0;
 
@@ -52,10 +60,8 @@ export function spawnElectron(virtual, electron, args, options) {
   if (!virtual) return spawn(electron, args, options);
   const env = { ...(options.env ?? process.env) };
   delete env.WAYLAND_DISPLAY;
-  const { width, height } = VIRTUAL_SCREEN;
-  return spawn(
-    'xvfb-run',
-    ['-a', '-s', `-screen 0 ${width}x${height}x24`, electron, '--ozone-platform=x11', ...args],
-    { ...options, env }
-  );
+  return spawn('xvfb-run', ['-a', '-s', XVFB_ARGS, electron, '--ozone-platform=x11', ...args], {
+    ...options,
+    env
+  });
 }
