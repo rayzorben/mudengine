@@ -9127,7 +9127,9 @@ automation:
     refusalStillLacks: '{who} still has none of {items} for {spell} after being given one.'
     refusalNoCounter: 'nothing within reach sells {items}, wanted for {spell}'
     refusalUnpriced: 'the price of {item} at {shop} is not known'
+    handingSpare: 'Handing {item} to {who}, from the spares carried.'
     refusalPurse: 'the cash on hand and in the bank does not cover {item} at {price}'
+    refusalPurseAsked: 'the cash on hand does not cover {item} at {price}'
     refusalErrand: 'the walk to buy {item} did not start: {why}'
     refusalNotBought: '{item} was not bought'
     refusalNotHere: '{who} did not arrive to be handed {item} in time'
@@ -10259,6 +10261,8 @@ automation:
   loops:
     heldForErrand: 'Loop paused: going shopping. It continues from the shop.'
     walkingOnAfterErrand: Continuing from the shop.
+    fetching: 'The loop waits while {items} is fetched for the way.'
+    fetchesSpent: 'what the way needs was not in hand after {tries} trips for it'
     giveUpReason: 'could not reach {stopName}: {why}'
     giveUpFrom: 'could not reach {stopName} from {from}: {why}'
     mended: Fixed; the loop continues.

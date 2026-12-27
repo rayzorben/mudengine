@@ -1019,7 +1019,7 @@ export class SessionManager {
     );
     // An errand letting a held lap go, and a lap stopped with its walk: one each.
     const releaseErrand = (): void => {
-      this.loops.noteErrandOver();
+      if (!this.travel.legFetch.busy) this.loops.noteErrandOver();
       this.travel.walkOnAfterErrand();
     };
     const stopLap = (reason: string): void => {
@@ -1373,7 +1373,7 @@ export class SessionManager {
         wantsCombat: () => this.travel.combatOnForLap(),
         willFight: () => this.combat.wouldFight,
         legRefused: (leg) => this.sink.legRefused?.(leg),
-        ...lapTries(() => this.travel.retry),
+        ...lapTries(() => this.travel),
         arrivedAt: (stop) => this.stopArrival.arrived(stop),
         stopped: () => this.stopArrival.reset(),
         suppliesChanged: () => this.configure(...this.configured)

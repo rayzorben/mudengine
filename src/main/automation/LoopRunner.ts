@@ -123,6 +123,12 @@ export interface LoopEvents {
   roomHurts?(state: CharacterState): string | null;
   /** A leg the plan refused, for the capture to keep (`RefusedLeg`). */
   legRefused?(leg: RefusedLeg): void;
+  /**
+   * What a leg into or out of a stop with a clock waits for before it is walked
+   * (`LegFetch`). `held` takes the errand (`noteErrand`), and the leg is planned
+   * again once it is given back. Unanswered is `go`.
+   */
+  legNeeds?(leg: Route, to: RoomId): LegNeeds;
   /** A leg the walker took, planned from this room; null where the client could not place it. */
   legPlanned?(from: RoomId | null): void;
   /** The lap stopped on `walk.failedLegs` failed legs, said already; `reason` is the stop's. */
@@ -140,6 +146,9 @@ export interface LoopEvents {
   /** A loop with supplies of its own started or stopped: the settings are laid again (`laidOver`). */
   suppliesChanged?(): void;
 }
+
+/** Whether a leg may be walked, waits for a trip that has the lap, or is given up as `why`. */
+export type LegNeeds = { kind: 'go' } | { kind: 'held' } | { kind: 'refused'; why: string };
 
 /** The leg is being planned on the route worker: asked again a beat later, it is the answer. */
 export interface LegPlanning {
@@ -1604,9 +1613,12 @@ export class LoopRunner implements SessionModule {
       }
       return this.waitThenAdvance(sheetWaitMs);
     }
+    const needs = this.legNeeds(loop, stop, route);
+    if (needs.kind === 'held') return null;
     if (route.blocked) {
       this.events.legRefused?.(refusedLegOf(this.planner.hereNow(), stop.room, kind, route));
     }
+    if (needs.kind === 'refused') return this.fail(needs.why);
     const refused = this.planner.walk(
       route,
       kind,
@@ -2455,6 +2467,15 @@ export class LoopRunner implements SessionModule {
     if (loop.runToBosses !== true) return null;
     const from = this.leftFrom === null ? undefined : loop.stops[this.leftFrom];
     return to.every !== undefined || from?.every !== undefined ? splitStop(to).name : null;
+  }
+
+  /** A leg into or out of a stop with a clock may wait for what it needs; a ring's own is skipped, as always. */
+  private legNeeds(loop: Loop, to: LoopStop, leg: Route): LegNeeds {
+    const from = this.leftFrom === null ? undefined : loop.stops[this.leftFrom];
+    const room = this.stopRooms[this.index] ?? null;
+    if (room === null || (to.every === undefined && from?.every === undefined))
+      return { kind: 'go' };
+    return this.events.legNeeds?.(leg, room) ?? { kind: 'go' };
   }
 
   private roomsOf(loop: Loop): Array<RoomId | null> {

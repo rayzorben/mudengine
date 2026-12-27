@@ -574,6 +574,8 @@ export const DECISION_SETTINGS = {
     'automation.hunting.betterSpotRadius'
   ],
   'loop-fail': ['automation.walk.failedLegs'],
+  // A leg to or from a stop with a clock, held while its items are fetched (`LegFetch`).
+  'loop-fetch': ['loop.every'],
   // A loop stopped on failed legs, tried again or left stopped (`LoopRetry`).
   'loop-retry': ['automation.walk.retryFailedLoop'],
   'loop-escape-settle': {

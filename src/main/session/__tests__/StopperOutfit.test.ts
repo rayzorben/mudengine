@@ -90,6 +90,7 @@ let sent: string[];
 let notices: string[];
 let decisions: SafetyDecision[];
 let fetched: Array<{ name: string; min: number; max: number; shop: string }>;
+let askedFor: Array<{ name: string; copies: number }>;
 let fetching: boolean;
 let retried: number;
 let now: number;
@@ -111,6 +112,7 @@ beforeEach(() => {
   notices = [];
   decisions = [];
   fetched = [];
+  askedFor = [];
   fetching = false;
   retried = 0;
   now = START;
@@ -156,6 +158,11 @@ beforeEach(() => {
     priceAt: () => RAFT_COPPER,
     fetch: (row) => {
       fetched.push({ name: row.name, min: row.min, max: row.max, shop: row.shop });
+      fetching = true;
+      return null;
+    },
+    askFor: ({ item }, copies) => {
+      askedFor.push({ name: item.name, copies });
       fetching = true;
       return null;
     },
@@ -572,5 +579,55 @@ describe('a spell this character wards off its own pack', () => {
         items: 'waterskin'
       })
     ]);
+  });
+});
+
+/* The gnome alchemist hands a potion of levitation over for 100 gold; no shop sells one (Rayzor, 2026-12-27). */
+describe('an item a person hands over', () => {
+  const POTION: OutfitWant = {
+    key: 'item:992',
+    name: 'the exit into Waterfall, Dirt Path',
+    items: [{ id: 992, name: 'potion of levitation' }]
+  };
+  const HUT = {
+    room: '6/645',
+    at: { map: 6, room: 645 },
+    shop: "Alchemist's Hut",
+    item: { id: 992, name: 'potion of levitation' },
+    asked: { say: 'ask gnome alchemist potion', price: 10_000 }
+  };
+  beforeEach(() => {
+    parts.counterFor = () => HUT;
+    parts.priceAt = () => null;
+  });
+
+  it('is asked for, a copy beside the one carried, at the price the person takes', () => {
+    const state = leading({ wealth: 10_000 });
+    state.inventory.items = [wireItem('potion of levitation')];
+    walkWithNo(state, { way: POTION });
+    expect(askedFor).toEqual([{ name: 'potion of levitation', copies: 2 }]);
+    expect(fetched).toEqual([]);
+  });
+
+  /* A hand-over that failed leaves the copy in the pack, and a lap asks again by itself. */
+  it('hands over the spare a failed hand-over left, and asks for no other', () => {
+    const state = leading({ wealth: 10_000 });
+    state.inventory.items = [wireItem('potion of levitation'), wireItem('potion of levitation')];
+    walkWithNo(state, { way: POTION });
+    expect(askedFor).toEqual([]);
+    expect(sent).toEqual(['give potion of levitation to Brakkle']);
+  });
+
+  it('is refused where the purse is short, whatever the bank holds, since nothing draws it', () => {
+    const state = { ...leading({ wealth: 9_999 }), banks: [{ copper: 1_000_000 }] };
+    walkWithNo(state as unknown as CharacterState, { way: POTION });
+    expect(askedFor).toEqual([]);
+    expect(sent).toEqual([]);
+    expect(decisions.at(-1)?.refused).toBe(
+      t('automation.stoppers.refusalPurseAsked', {
+        item: 'potion of levitation',
+        price: coinWords(10_000)
+      })
+    );
   });
 });

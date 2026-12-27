@@ -14,7 +14,8 @@ import { runStarted } from '../automation/walk/startWords';
 import type { AutoHunt } from '../automation/AutoHunt';
 import type { CommandQueue } from '../automation/CommandQueue';
 import { wantedFrom, type ItemErrand, type Wanted } from '../automation/ItemErrand';
-import { plannedFetches } from '../../shared/navigation';
+import type { PartyStoppers } from '../automation/PartyStoppers';
+import { plannedFetches, type PlannedFetch } from '../../shared/navigation';
 import type { LightAhead } from '../automation/LightAhead';
 import { LoopRetry, type LapCollect, type LoopRetryPorts } from '../automation/LoopRetry';
 import type { LoopRunner } from '../automation/LoopRunner';
@@ -78,6 +79,8 @@ import { recordOf } from '../../shared/players';
 import type { PortalsShut } from '../../shared/portalsShut';
 import { KeptResume, deadlySteps, keptWords } from './KeptResume';
 import { KeyBuying } from './KeyBuying';
+import { askedCounter } from './askedCounter';
+import { LegFetch } from './LegFetch';
 import { lapFetch, retryHeld } from './lapRetry';
 import { roomNameOf } from './roomName';
 import { RunLanding } from './runLanding';
@@ -88,7 +91,7 @@ import { GoingRound } from './GoingRound';
 import { ChosenRoute } from './ChosenRoute';
 import { portalRefusal, portalWords } from './portalAsk';
 import { outfitLines } from './outfitLines';
-import { PartyKeys, type PartyKeysParts } from './PartyKeys';
+import { keyWant, PartyKeys, type PartyKeysParts } from './PartyKeys';
 import {
   StopperOutfit,
   stopperWant,
@@ -247,6 +250,7 @@ export interface TravelParts {
     | 'asked'
     | 'nearestAhead'
     | 'refusedWays'
+    | 'itemSources'
   >;
   /** A room's spell against the character: what a way wants carried, where it is sold, whether it hurts. */
   readonly roomHazards: Pick<
@@ -277,6 +281,8 @@ export interface TravelParts {
     | 'resume'
     | 'restate'
     | 'release'
+    | 'noteErrand'
+    | 'noteErrandOver'
     | 'noteEscaped'
     | 'notePvpWindow'
     | 'noteOnline'
@@ -306,7 +312,9 @@ export interface TravelParts {
     | 'stopRegroup'
     | 'whereUnsettled'
   > & {
-    stoppers: StopperOutfitParts['stoppers'] & PartyKeysParts['stoppers'];
+    stoppers: StopperOutfitParts['stoppers'] &
+      PartyKeysParts['stoppers'] &
+      Pick<PartyStoppers, 'used'>;
   };
   readonly trainLevel: Pick<TrainErrand, 'busy' | 'abandon'>;
   readonly outgrown: Pick<OutgrownGear, 'busy' | 'abandon'>;
@@ -648,6 +656,8 @@ export class Travel implements SessionModule {
   private readonly heldCombat: CombatWhileHeld;
   /** A lap that stopped on failed legs, tried again. The session hands it the lap's events. */
   readonly retry: LoopRetry;
+  /** A running lap's boss leg waits here while its items are fetched. */
+  readonly legFetch: LegFetch;
   /** When the realm's teleport went that has not landed or been refused; 0 for none. */
   private teleportAt = 0;
 
@@ -810,10 +820,19 @@ export class Travel implements SessionModule {
     });
     this.outfit = new StopperOutfit({
       stoppers: this.remotes.stoppers,
-      counterFor: (items) => this.roomHazards.counterFor(items),
+      counterFor: (items) =>
+        this.roomHazards.counterFor(items) ??
+        askedCounter(items, {
+          item: (id) => this.world?.item(id),
+          asks: (item) => this.errands.itemSources(item, null).asks
+        }),
       priceAt: (name, room) => this.errands.priceAt(name, room),
       fetch: (row, state) => this.supplies.fetch(row, state),
-      fetching: () => this.supplies.current !== null,
+      askFor: ({ item, room, asked: { say } }, count, state) => {
+        const from: PlannedFetch = { step: { kind: 'ask', item, room, say }, moves: 0 };
+        return this.itemErrand.collect([{ ...item, count, from }], null, state);
+      },
+      fetching: () => this.supplies.current !== null || this.itemErrand.running,
       ...outfitLines(this.queue),
       tellDo: (who, command) =>
         this.remotes.ask(who, 'do', this.tracker.current, command, 'party-stoppers'),
@@ -894,6 +913,16 @@ export class Travel implements SessionModule {
       restate: (reason) => this.loops.restate(reason),
       notice: (message, decision) => this.session.notice(message, decision)
     });
+    this.legFetch = new LegFetch({
+      // The lap plans the leg again once the party has theirs, and this character's own is asked for then.
+      collect: (leg, to) => this.collectForLeg(leg, to, () => {}),
+      outfitParty: (leg, to, afresh) => this.outfitForLeg(leg, to, afresh),
+      // Any trip: a shop trip begun meanwhile ending would be read as the lap reaching its stop.
+      collecting: () => this.errandUnderWay(),
+      hold: () => this.loops.noteErrand(),
+      release: () => this.loops.noteErrandOver(),
+      notice: (message, decision) => this.session.notice(message, decision)
+    });
   }
 
   /** Out of a room that hurts the character every tick, out of a fight (`LeaveHarm`). */
@@ -927,6 +956,7 @@ export class Travel implements SessionModule {
     this.outfit.onCharacter(state);
     this.fareCash.onCharacter(state);
     this.retry.onCharacter(state);
+    this.legFetch.onCharacter();
   }
 
   /** Each second: a party question about the way's stoppers lapses on a quiet wire. */
@@ -1032,6 +1062,7 @@ export class Travel implements SessionModule {
     this.keyBuying.reset();
     this.partyKeys.reset();
     this.outfit.reset();
+    this.legFetch.reset();
     this.fareCash.reset();
     this.pressOwed.letGo(t('session.walk.stoppedConnectionClosed'));
     this.leaveHarm.reset();
@@ -1458,12 +1489,13 @@ export class Travel implements SessionModule {
 
   /**
    * To the room where the item is asked for (todo 806), as a leg: the
-   * lap stopped out loud first, one movement at a time, and standing
-   * there already is nothing to walk rather than a refusal.
+   * lap stopped out loud first, one movement at a time, unless it is the
+   * lap the trip is for, which waits held (`LegFetch`). Standing there
+   * already is nothing to walk rather than a refusal.
    */
   walkLegTo(room: RoomId): string | null {
     if (roomAddress(this.tracker.current.room) === room) return null;
-    if (this.loops.progress.status === 'running') {
+    if (this.loops.progress.status === 'running' && !this.legFetch.busy) {
       this.loops.stop(t('session.loop.stoppedForRoute'));
       this.walker.stop(t('session.loop.stoppedForRoute'));
     }
@@ -2879,6 +2911,7 @@ export class Travel implements SessionModule {
   ): string | null {
     const portals = this.portalsRefused(route, 'person');
     if (portals !== null) return portals;
+    this.dropLegFetch(t('session.loop.stoppedForRoute'));
     this.outfit.abandon(t('session.loop.stoppedForRoute'));
     // The way on the card is the way chosen: the walk after the fetch joins it (issue 26).
     return this.choosing(
@@ -2964,16 +2997,53 @@ export class Travel implements SessionModule {
       this.session.notice(t('automation.loopRetry.planningLong'), 'loop-retry');
       return { kind: 'nothing' };
     }
-    const fetch = lapFetch(leg, (items) => this.fetchesFor(items, heading));
-    if (fetch.kind !== 'fetch') return fetch;
-    const refused = this.collectOutfitted(fetch.wanted, fetch.way, null, () => {
+    return this.collectForLeg(leg, heading, () => {
       const next = this.collectForLap();
       if (next.kind === 'refused') this.session.notice(next.why, 'loop-retry');
     });
+  }
+
+  /** What a refused leg to `to` wants fetched, set going; `again` is called once the party has theirs. */
+  private collectForLeg(leg: Route | string, to: RoomId, again: () => void): LapCollect {
+    const fetch = lapFetch(leg, (items) => this.fetchesFor(items, to));
+    if (fetch.kind !== 'fetch') return fetch;
+    const refused = this.collectOutfitted(fetch.wanted, fetch.way, null, again);
     if (refused !== null) return { kind: 'refused', why: refused };
     return this.collectingForLap
       ? { kind: 'collecting', items: fetch.wanted.map((item) => item.name).join(', ') }
       : { kind: 'nothing' };
+  }
+
+  /** The lap a boss leg's trip was for is replaced: its trip ends with it, said. */
+  private dropLegFetch(reason: string): void {
+    if (this.legFetch.busy) this.itemErrand.abandon(reason);
+    this.legFetch.reset();
+  }
+
+  /**
+   * Every member led along a boss leg gets what its rooms' spells and exits
+   * ask of each of them, the way past a random landing read from one of its
+   * rooms. Nobody is there to choose on the card, so the running loop is the
+   * consent (`PartyKeys` asks the player before a route). `afresh` asks every
+   * member again: the last trip used up the potion they said they carry.
+   */
+  private outfitForLeg(leg: Route, to: RoomId, afresh: boolean): OutfitVerdict {
+    const members = ledMembers(this.tracker.current);
+    if (members.length === 0) return { kind: 'go' };
+    const landing = leg.steps.at(-1)?.scatter?.landing;
+    const past =
+      landing === undefined
+        ? null
+        : this.errands.routeBetween(roomId(landing.map, landing.low), to, 'lap');
+    const steps =
+      past === null || typeof past === 'string' ? leg.steps : [...leg.steps, ...past.steps];
+    const wants = [
+      ...this.roomHazards.stoppersAlong(this.roomsOn(steps)).map(stopperWant),
+      ...this.keysAlong(steps).map(keyWant)
+    ];
+    if (afresh)
+      for (const want of wants) for (const who of members) this.remotes.stoppers.used(who, want);
+    return this.outfit.consider(wants, this.tracker.current, false, () => {});
   }
 
   /** The stopped lap's leg to `heading`, or null where it takes long to plan (`world.routeReadMainMs`). */
@@ -3371,6 +3441,7 @@ export class Travel implements SessionModule {
     }
     this.errandOwes = null;
     // And the party being bought for the last walk: its hold would take this one (issue 27).
+    this.dropLegFetch(t('session.loop.stoppedForRoute'));
     this.outfit.abandon(t('session.loop.stoppedForRoute'));
     const last = route.steps.at(-1);
     const drawing = fareDrawn ? null : this.drawFareFirst(route, run);
@@ -3787,6 +3858,7 @@ export class Travel implements SessionModule {
     // lap has just replaced.
     this.journey = null;
     this.errandOwes = null;
+    this.dropLegFetch(t('session.loop.stoppedForLoop'));
     this.outfit.abandon(t('session.loop.stoppedForLoop'));
     this.leaveTheBackSteps();
     this.keyBuying.drop();

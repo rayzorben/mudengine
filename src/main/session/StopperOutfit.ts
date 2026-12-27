@@ -48,6 +48,9 @@ export function stopperWant(stopper: WayStopper): OutfitWant {
 export type OutfitVerdict =
   { kind: 'go' } | { kind: 'held'; said: string } | { kind: 'refused'; why: string };
 
+/** A counter whose item is asked for rather than bought. */
+export type AskedCounter = StopperCounter & Required<Pick<StopperCounter, 'asked'>>;
+
 export interface StopperOutfitParts {
   stoppers: Pick<
     PartyStoppers,
@@ -59,6 +62,8 @@ export interface StopperOutfitParts {
   priceAt(name: string, room: RoomId): number | null;
   /** A supply errand for the row; its refusal, or null once walking (`Supplies.fetch`). */
   fetch(row: SupplyItem, state: CharacterState): string | null;
+  /** The same for an item a person hands over, `copies` in the pack (`ItemErrand.collect`). */
+  askFor(counter: AskedCounter, copies: number, state: CharacterState): string | null;
   fetching(): boolean;
   /** `give <item> to <who>`; whether the queue took it. */
   give(item: string, who: string, stillWanted: () => boolean): boolean;
@@ -324,22 +329,33 @@ export class StopperOutfit {
     if (counter === null) {
       return this.refuse(t('automation.stoppers.refusalNoCounter', { items, spell: stopper.name }));
     }
-    const quoted = this.parts.priceAt(counter.item.name, counter.room);
+    const { asked } = counter;
+    const quoted = asked?.price ?? this.parts.priceAt(counter.item.name, counter.room);
     if (quoted === null) {
       return this.refuse(
         t('automation.stoppers.refusalUnpriced', { item: counter.item.name, shop: counter.shop })
       );
     }
-    const price = chargedInCopper(quoted, state.progress.charm);
-    const copies = carriedCount(state, counter.item.name) + (selfLacks ? 1 : 0) + lacking.length;
-    const buy: Buying = { stopper, counter, self: selfLacks, lacking, copies };
-    const owed = price * ((selfLacks ? 1 : 0) + lacking.length);
-    if (coveredBy(owed, state.inventory.wealth, state.banks) === true) {
+    const price = asked?.price ?? chargedInCopper(quoted, state.progress.charm);
+    // A copy past this character's own is handed over first: one bought for a member who was not there.
+    const held = carriedCount(state, counter.item.name);
+    const spare = Math.max(0, held - 1);
+    const bought = (selfLacks ? 1 : 0) + Math.max(0, lacking.length - spare);
+    const buy: Buying = { stopper, counter, self: selfLacks, lacking, copies: held + bought };
+    if (bought === 0) return this.handSpares(job, buy, state);
+    const owed = price * bought;
+    // Nobody draws from a bank for a person's price (`ItemErrand`), so the purse alone pays it.
+    const banks = asked === undefined ? state.banks : [];
+    if (coveredBy(owed, state.inventory.wealth, banks) === true) {
       return this.buy(job, buy, owed, state);
     }
-    if (selfLacks) {
+    // A member is told `@do buy`, which gets nothing from a person.
+    if (selfLacks || asked !== undefined) {
+      const words = { item: counter.item.name, price: coinWords(owed) };
       return this.refuse(
-        t('automation.stoppers.refusalPurse', { item: counter.item.name, price: coinWords(owed) })
+        asked === undefined
+          ? t('automation.stoppers.refusalPurse', words)
+          : t('automation.stoppers.refusalPurseAsked', words)
       );
     }
     // The leader cannot pay for them: each member is asked what they carry in coin.
@@ -355,6 +371,19 @@ export class StopperOutfit {
     return line;
   }
 
+  /** The pack holds a spare for everyone short: nothing is bought, and each is handed one. */
+  private handSpares(job: Job, buy: Buying, state: CharacterState): string {
+    job.held = true;
+    const line = t('automation.stoppers.handingSpare', {
+      who: buy.lacking.join(', '),
+      item: buy.counter.item.name
+    });
+    this.parts.notice(line, KIND);
+    this.phase = { kind: 'handing', job, buy, given: null, since: this.now() };
+    this.hand(this.phase, state);
+    return line;
+  }
+
   /** The leader's errand for every copy wanted, the walk owed back through `retry`. */
   private buy(job: Job, buy: Buying, owed: number, state: CharacterState): string | null {
     const { counter, copies, lacking } = buy;
@@ -366,7 +395,10 @@ export class StopperOutfit {
       at: counter.at,
       ...BOUGHT_ROW
     };
-    const refused = this.parts.fetch(row, state);
+    const refused =
+      counter.asked === undefined
+        ? this.parts.fetch(row, state)
+        : this.parts.askFor({ ...counter, asked: counter.asked }, copies, state);
     if (refused !== null) {
       return this.refuse(
         t('automation.stoppers.refusalErrand', { item: counter.item.name, why: refused })

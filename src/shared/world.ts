@@ -4288,6 +4288,8 @@ export function itemsWanted(route: Route): Array<{ id: number; name: string }> {
  * With each, what the plan fetches ahead to be given it (`RouteFetch.wants`): the opal brooch
  * the sleazy shopkeeper takes for the glowing key. */
 export function needsAlong(route: Route): Array<{ id: number; name: string }> {
+  // Past a random landing the way is not among its steps, so all it needs is wanted.
+  if (route.steps.some((step) => step.scatter !== undefined)) return route.needs ?? [];
   const kept = itemsDemandedAlong(route);
   // A fetch comes after everything it is given for, so the last is read first.
   for (const fetch of [...(route.fetches ?? [])].reverse()) {

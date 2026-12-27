@@ -15,6 +15,7 @@ import type { LoopRetry, LoopRetryPorts } from '../automation/LoopRetry';
 import type { LoopEvents } from '../automation/LoopRunner';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import type { FleeGoto } from './FleeGoto';
+import type { LegFetch } from './LegFetch';
 import type { PlacingStep } from './PlacingStep';
 import { itemsWanted, type Route, type WantedItem } from '../../shared/world';
 
@@ -83,14 +84,21 @@ export function findingRoom(parts: () => FindingRoom): LoopRetryPorts['findRoom'
   };
 }
 
-/** What the lap tells its retry, which is built after it. */
+/** The two units a lap's legs are fetched for and tried again by. */
+export interface LapTrips {
+  readonly retry: Pick<LoopRetry, 'legPlanned' | 'gaveUp' | 'givenUp'>;
+  readonly legFetch: Pick<LegFetch, 'needs'>;
+}
+
+/** What the lap tells its retry and asks its fetch, both built after it. */
 export function lapTries(
-  retry: () => Pick<LoopRetry, 'legPlanned' | 'gaveUp' | 'givenUp'>
-): Required<Pick<LoopEvents, 'legPlanned' | 'gaveUp' | 'givenUp'>> {
+  trips: () => LapTrips
+): Required<Pick<LoopEvents, 'legPlanned' | 'gaveUp' | 'givenUp' | 'legNeeds'>> {
   return {
-    legPlanned: (from) => retry().legPlanned(from),
-    gaveUp: (reason) => retry().gaveUp(reason),
-    givenUp: () => retry().givenUp()
+    legPlanned: (from) => trips().retry.legPlanned(from),
+    gaveUp: (reason) => trips().retry.gaveUp(reason),
+    givenUp: () => trips().retry.givenUp(),
+    legNeeds: (leg, to) => trips().legFetch.needs(leg, to)
   };
 }
 

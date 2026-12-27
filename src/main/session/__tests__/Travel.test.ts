@@ -147,7 +147,8 @@ function travel(
         return here === null || at === undefined ? null : { room: here, at };
       }),
       // As `Errands.refusedWays` before the realm refused anything.
-      refusedWays: () => new Set()
+      refusedWays: () => new Set(),
+      itemSources: () => ({ shops: [], asks: [], droppers: [], lairs: [] })
     },
     roomHazards: {
       stoppersAlong: vi.fn(() => []),
@@ -201,6 +202,8 @@ function travel(
       resume: vi.fn<TravelParts['loops']['resume']>(() => t('automation.loops.refusalNotStopped')),
       restate: vi.fn(),
       release: vi.fn(),
+      noteErrand: vi.fn(),
+      noteErrandOver: vi.fn(),
       noteEscaped: vi.fn(),
       notePvpWindow: vi.fn(),
       noteOnline: vi.fn(),
@@ -241,6 +244,7 @@ function travel(
         forget: vi.fn(),
         gave: vi.fn(),
         askAgainWhoLacked: vi.fn(),
+        used: vi.fn(),
         sweep: vi.fn()
       },
       ask: vi.fn(() => true),
@@ -2416,6 +2420,83 @@ describe('a lap that stopped on failed legs', () => {
     master.on = true;
     moving.beforeWalkTick(state);
     expect(parts.loops.resume).toHaveBeenCalledWith(state, 'retry');
+  });
+});
+
+/*
+ * Rayzor's necromancer (2026-12-27): a boss leg refused for want of a potion a
+ * person hands over. The trip's first walk stops a running lap, which nothing
+ * would start again.
+ */
+describe('a running lap waiting for what its boss leg needs', () => {
+  const POTION = { id: 992, name: 'potion of levitation' };
+  const HUT = '6/645';
+  const CAVE = '9/1431';
+  const way = {
+    steps: [
+      {
+        from: '1/1',
+        to: HUT,
+        direction: 'n',
+        command: 'n',
+        name: 'Hut',
+        requirement: null,
+        dark: false
+      }
+    ],
+    cost: 1,
+    blocked: false
+  } as unknown as Route;
+  const refused = {
+    steps: [],
+    cost: 0,
+    blocked: true,
+    unlocks: {
+      ...way,
+      needs: [POTION],
+      steps: [{ ...way.steps[0], requirement: { kind: 'item', raw: '', keyId: POTION.id } }]
+    }
+  } as unknown as Route;
+
+  /** A running lap, the errand double walking as `ItemErrand` does for an item asked for. */
+  const looping = () => {
+    const state = beside();
+    const made = travel({ ...state, room: { ...state.room, map: 1, number: 1 } }, 'none', false);
+    const { parts } = made;
+    (parts.loops as { progress: unknown }).progress = { ...NO_LOOP, status: 'running' };
+    vi.mocked(parts.errands.planFromHere).mockReturnValue(way);
+    vi.mocked(parts.errands.planTo).mockReturnValue({
+      kind: 'plan',
+      steps: [{ kind: 'ask', item: POTION, room: HUT, say: 'ask gnome alchemist potion' }]
+    } as never);
+    vi.mocked(parts.itemErrand.collect).mockImplementation(() => {
+      (parts.itemErrand as { running: boolean }).running = true;
+      return made.travel.walkLegTo(HUT);
+    });
+    return made;
+  };
+
+  it('holds the lap and never stops it, and gives it back when the errand ends', () => {
+    const { travel: moving, parts } = looping();
+    expect(moving.legFetch.needs(refused, CAVE)).toEqual({ kind: 'held' });
+    expect(parts.walker.start).toHaveBeenCalledTimes(1);
+    expect(parts.loops.stop).not.toHaveBeenCalled();
+    expect(parts.loops.noteErrand).toHaveBeenCalledTimes(1);
+
+    // A shop trip begun meanwhile keeps it held.
+    (parts.itemErrand as { running: boolean }).running = false;
+    (parts.supplies as { current: unknown }).current = {};
+    moving.beforeWalkTick(parts.tracker.current);
+    expect(parts.loops.noteErrandOver).not.toHaveBeenCalled();
+    (parts.supplies as { current: unknown }).current = null;
+    moving.beforeWalkTick(parts.tracker.current);
+    expect(parts.loops.noteErrandOver).toHaveBeenCalledTimes(1);
+  });
+
+  it('still stops a lap the trip is not for', () => {
+    const { travel: moving, parts } = looping();
+    expect(moving.walkLegTo(HUT)).toBeNull();
+    expect(parts.loops.stop).toHaveBeenCalledTimes(1);
   });
 });
 

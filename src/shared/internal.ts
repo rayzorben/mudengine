@@ -2053,6 +2053,13 @@ const TUNING_DEFAULTS = {
      */
     missedClockShare: 0.5,
     /**
+     * Trips a lap makes for what one leg to or from a stop with a clock needs,
+     * before the stop is given up until it is looked at again. The leg to the
+     * necromancer takes three (a potion, a raft, a potion for the party); the
+     * rest is room for one that is interrupted.
+     */
+    legFetchTries: 5,
+    /**
      * In a loop picking by regen (`byRefill`), how soon a stop found empty
      * once its clock is up is looked at again. A lair slot comes back on the
      * first entry after its delay (on Omniverse at the start of the third

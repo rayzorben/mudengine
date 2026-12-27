@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { t } from '../../app/i18n';
-import { LoopRunner, type LoopPlanner, type LoopProgress } from '../LoopRunner';
+import { LoopRunner, type LoopPlanner, type LoopProgress, type LegNeeds } from '../LoopRunner';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import type { Loop } from '../../../shared/loops';
@@ -1484,6 +1484,57 @@ describe('a stop that states its own clock', () => {
     lap(runner, true);
     // Positive control: without the kill read again, Throne is walked again here.
     expect(walked.slice(-2)).toEqual(['Arena', 'Road']);
+  });
+
+  /*
+   * Rayzor's necromancer (2026-12-27): the leg needs a potion of levitation and
+   * a raft each trip, and was skipped for the ring.
+   */
+  describe('a leg to a stop with a clock that needs something fetched', () => {
+    const boss: Loop = {
+      name: 'Ring and boss',
+      arriveAfter: 60,
+      stops: [{ room: 'Arena' }, { room: 'Road' }, { room: 'Throne', every: 7_200 }]
+    };
+    const rooms: Record<string, string> = { Arena: '1/10', Road: '1/11', Throne: '1/12' };
+    const begin = (needs: () => LegNeeds) => {
+      const asked: string[] = [];
+      const { planner: p, walked } = planner({ roomOf: (stop) => rooms[stop.name] ?? null });
+      const runner = new LoopRunner(p, {
+        legNeeds: (_leg, to) => {
+          asked.push(to);
+          const answer = needs();
+          if (answer.kind === 'held') runner.noteErrand();
+          return answer;
+        }
+      });
+      runner.start(boss, state());
+      lap(runner, true);
+      return { runner, walked, asked };
+    };
+
+    it('holds the lap, and walks to the stop once the trip gives it back', () => {
+      let answer: LegNeeds = { kind: 'held' };
+      const { runner, walked, asked } = begin(() => answer);
+      expect(walked).toEqual(['Arena']);
+      expect(asked).toEqual(['1/12']);
+      expect(runner.progress.hold).toBe('errand');
+      // The trip's own walk ending is no arrival of the lap's.
+      runner.onWalkEnded(true, null, state());
+      expect(walked).toEqual(['Arena']);
+      answer = { kind: 'go' };
+      runner.noteErrandOver();
+      runner.onCharacter(state());
+      expect(walked).toEqual(['Arena', 'Throne']);
+    });
+
+    it('goes back to the ring when it is refused, and asks nothing for the ring itself', () => {
+      const { runner, walked, asked } = begin(() => ({ kind: 'refused', why: 'no potion' }));
+      expect(walked).toEqual(['Arena', 'Arena']);
+      lap(runner, true);
+      expect(walked).toEqual(['Arena', 'Arena', 'Road']);
+      expect(asked).toEqual(['1/12']);
+    });
   });
 
   /*

@@ -43,13 +43,15 @@ import type { SessionModule } from '../automation/Module';
 import { RoomDamageSeen } from './RoomDamageSeen';
 import type { HangUpWatch } from '../automation/HangUp';
 
-/** A counter selling one of a spell's stoppers, nearest from here. */
+/** A counter selling one of a spell's stoppers, nearest from here, or a person handing one over. */
 export interface StopperCounter {
   room: RoomId;
   /** The same room as the realm addresses it, for a supply row. */
   at: { map: number; room: number };
   shop: string;
   item: { id: number; name: string };
+  /** Asked for with `say` rather than bought: `price` is the copper the script takes a copy, which charm does not move. */
+  asked?: { say: string; price: number };
 }
 
 export interface RoomHazardsParts {

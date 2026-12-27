@@ -222,6 +222,8 @@ type Phase =
       run: boolean;
       place: ItemAsk;
       said: boolean;
+      /** Copies in the pack when it is said: one more, still short of the count, and it is said again. */
+      had: number;
       /** When the queue first refused the phrase, which bounds the retrying. */
       refusedAt: number | null;
       pack: PackCheck;
@@ -485,6 +487,7 @@ export class ItemErrand implements SessionModule {
         run,
         place: ask,
         said: false,
+        had: 0,
         refusedAt: null,
         pack: packCheck()
       };
@@ -620,7 +623,7 @@ export class ItemErrand implements SessionModule {
       return;
     }
     if (this.phase.kind === 'asking') {
-      this.onAsking(this.phase);
+      this.onAsking(this.phase, state);
       return;
     }
     /*
@@ -771,7 +774,7 @@ export class ItemErrand implements SessionModule {
    * it cannot be said or nothing comes of it. The pack holding the item is
    * read before this, by `onCharacter`, as for every other errand.
    */
-  private onAsking(phase: Extract<Phase, { kind: 'asking' }>): void {
+  private onAsking(phase: Extract<Phase, { kind: 'asking' }>, state: CharacterState): void {
     const { item, place, pack } = phase;
     if (!phase.said) {
       if (this.planner.walking()) return;
@@ -793,7 +796,7 @@ export class ItemErrand implements SessionModule {
         }
         return;
       }
-      this.phase = { ...phase, said: true };
+      this.phase = { ...phase, said: true, had: carriedCount(state, item.name) };
       return;
     }
     // Still in the queue, or dropped from it: the queue's own lapse — its
@@ -821,6 +824,11 @@ export class ItemErrand implements SessionModule {
       return;
     }
     if (read !== 'read') return;
+    // One copy a phrase: the listing gained it, and more are wanted (a party's potions).
+    if (carriedCount(state, item.name) > phase.had) {
+      this.phase = { ...phase, said: false, refusedAt: null, pack: packCheck() };
+      return;
+    }
     /*
      * Our own listing lacks it. Asked again while a script could still be
      * holding its `giveitem` behind an `adddelay` (todo 814, `packAgain`),

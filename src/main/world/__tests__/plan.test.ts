@@ -485,6 +485,17 @@ describe('a way through a room spell an item stops', () => {
     );
   });
 
+  /* The bridge jump on the way to the necromancer (Rayzor, 2026-12-27): the potion is for a step past the landing. */
+  it('wants everything a way through a random landing needs, its later steps not being listed', () => {
+    const POTION = { id: 992, name: 'potion of levitation' };
+    const landing = { spell: 923, name: 'bridge jump', map: 1, low: 2590, high: 2594 };
+    const jump = { ...step('bridge', 'goal'), scatter: { landing, rooms: 5, moves: 70 } };
+    const jumped: Route = { steps: [jump], cost: 1, blocked: false, needs: [POTION] };
+    expect(itemsWanted(jumped)).toEqual([POTION]);
+    // Short of the jump, as a Walk here prefix is, nothing is wanted.
+    expect(itemsWanted({ ...jumped, steps: [step('here', 'bridge')] })).toEqual([]);
+  });
+
   /* Todo 20261105-1440-01: Rayzor's refusal named neither the river room nor what walled the dry way. */
   it('names the first river room and how many more, and keeps the way round for the trace', () => {
     const dry = way('here', 'water');

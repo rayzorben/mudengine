@@ -1108,6 +1108,29 @@ describe('collecting what saying something gets', () => {
     expect(walked).toEqual([OWED]);
   });
 
+  /* The gnome alchemist gives one potion a phrase; a party of two wants two (Rayzor, 2026-12-27). */
+  it('says it again for each copy wanted, and stops at the count', () => {
+    sources = { shops: [], ...dropped([]), asks: [{ ...SHOPKEEPER, steps: 0 }] };
+    at = '8/486';
+    const auto = asking();
+    expect(auto.collect([{ ...MOLDY, count: 2 }], null, ready())).toBeNull();
+    const phrase = (before: CharacterState, after: CharacterState): void => {
+      auto.onCharacter(before);
+      sentHooks.shift()!();
+      auto.onCharacter(before);
+      sentHooks.shift()!();
+      auto.noteListing('inventory');
+      auto.onCharacter(after);
+    };
+    phrase(ready(), carrying('moldy key'));
+    expect(said).toHaveLength(1);
+    expect(auto.running).toBe(true);
+    phrase(carrying('moldy key'), carrying('moldy key', 'moldy key'));
+    expect(said).toHaveLength(2);
+    expect(auto.running).toBe(false);
+    expect(decisions.map((each) => each.acted)).toEqual([true]);
+  });
+
   /*
    * A script may `adddelay` before its `giveitem` (`mine ore`: `adddelay 10`
    * then `giveitem 1162`, Textblocks 2622), so the listing asked straight after
