@@ -14975,21 +14975,29 @@ button.gear-tile[data-missing='true'] {
 }
 
 /* How a banded row fights its monster (todo 816): the spell takes what the
-   line has and its casts and the two waits follow, so the placeholder shows
-   whole and no wait drops to a line of its own (ui_cleanup 04, F2). The
-   three switches are the row's third line. The row's own column gap keeps
-   the lines apart. */
+   line has and its casts and mana floor follow, so the placeholder shows
+   whole (ui_cleanup 04, F2), and the two waits sit under those two (issue
+   34: all five on one line left the spell no room). The three switches are
+   the row's last line. The row's own column gap keeps the lines apart. */
 .settings-mob-rules .mob-rule-detail {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 6px;
+}
+
+.settings-mob-rules .mob-rule-detail [data-field='waitHealth'] {
+  grid-column: 2;
 }
 
 /* Under the form's 800px floor the line stacks, as a check takes its row. */
 @media (max-width: 799px) {
   .settings-mob-rules .mob-rule-detail {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-mob-rules .mob-rule-detail [data-field='waitHealth'] {
+    grid-column: auto;
   }
 }
 
@@ -17048,9 +17056,19 @@ button.gear-tile[data-missing='true'] {
   white-space: nowrap;
 }
 
-/* The spell and its casts on one line and the two waits on the next: a panel is narrower than the form. */
+/* The spell on a line of its own and the four numbers wrapping whole under it: a panel is
+   narrower than the form, and a grid broke a label's words at 320px. */
 .settings-mob-rules.mob-rule-face .mob-rule-detail {
-  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 14px;
+  display: flex;
+}
+
+.settings-mob-rules.mob-rule-face .mob-rule-detail > .spell-picker {
+  flex: 1 0 100%;
+}
+
+.settings-mob-rules.mob-rule-face .mob-rule-detail > label {
+  white-space: nowrap;
 }
 
 .mob-rule-foot {

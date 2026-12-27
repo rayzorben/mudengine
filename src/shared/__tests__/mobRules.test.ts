@@ -90,6 +90,24 @@ describe('a row may say what a monster is', () => {
     expect(waitOf(rows[2])).toBeNull();
   });
 
+  /* Issue 34: a stated 0 casts to empty, so anything unreadable is absent and never 0. */
+  it("keeps a spell's own mana floor, a stated 0 included, and drops one that is no share", () => {
+    const floorOf = (minMana: unknown): unknown => {
+      const [row] = normalizeMobRules([
+        { mob: 'orc chieftain', treat: 'first', cast: { spell: 'harm', times: 0, minMana } }
+      ]);
+      return row !== undefined && isBanded(row) ? row.cast : undefined;
+    };
+    const plain = { spell: 'harm', times: 0 };
+    expect(floorOf(0)).toEqual({ ...plain, minMana: 0 });
+    expect(floorOf(0.05)).toEqual({ ...plain, minMana: 0.05 });
+    expect(floorOf(40)).toEqual({ ...plain, minMana: 0.4 });
+    expect(floorOf(400)).toEqual({ ...plain, minMana: 1 });
+    for (const none of [undefined, null, '', 'low', -1]) {
+      expect(floorOf(none)).toStrictEqual(plain);
+    }
+  });
+
   it('is short of a wait until both figures reach it, and short while one is unknown', () => {
     const wait = { health: 0.25, mana: 0.5 };
     const vitals = { hp: 100, hpMax: 100, mana: 11, manaMax: 100 };

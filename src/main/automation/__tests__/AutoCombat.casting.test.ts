@@ -1111,6 +1111,60 @@ describe('an attack spell opens the fight', () => {
     expect(sent).toEqual(['mmis tall kobold thief', 'harm tall kobold thief']);
   });
 
+  /* Issue 34: a boss's spell cast on under Melee Below Mana %, for that monster alone. */
+  describe("a row's own mana floor", () => {
+    const named = (minMana?: number, mob = 'tall kobold thief') =>
+      fights({
+        mobRules: [
+          {
+            mob,
+            treat: 'default' as const,
+            cast: { spell: 'mmis', times: 0, ...(minMana === undefined ? {} : { minMana }) }
+          }
+        ]
+      });
+    const opensAt = (mana: number, config: CombatConfig, spells = caster({ minMana: 0.15 })) => {
+      sent.length = 0;
+      const auto = make(config, true, spells);
+      auto.onCharacter(standing(mana));
+      drain();
+      return { auto, sent: [...sent] };
+    };
+
+    it('waits on the usual floor where the row states none', () => {
+      expect(opensAt(10, named()).sent).toEqual(['a tall kobold thief']);
+      expect(opensAt(15, named()).sent).toEqual(['mmis tall kobold thief']);
+    });
+
+    it('casts under the usual floor down to its own', () => {
+      expect(opensAt(10, named(0)).sent).toEqual(['mmis tall kobold thief']);
+      expect(opensAt(10, named(0.05)).sent).toEqual(['mmis tall kobold thief']);
+      expect(opensAt(4, named(0.05)).sent).toEqual(['a tall kobold thief']);
+    });
+
+    it('leaves a monster the row does not name to the usual floor', () => {
+      expect(opensAt(10, named(0, 'orc chieftain')).sent).toEqual(['a tall kobold thief']);
+    });
+
+    it('gives the round back to the attack verb once mana is under its own floor', () => {
+      const { auto } = opensAt(10, named(0.05));
+      engaged(auto, 10);
+      repeat(auto, 'mmis');
+      round();
+      expect(sent).toEqual(['mmis tall kobold thief']);
+      auto.onCharacter(fighting(4));
+      repeat(auto, 'mmis');
+      round();
+      expect(sent).toEqual(['mmis tall kobold thief', 'a tall kobold thief']);
+    });
+
+    it('is not cast by the usual attack spell under a floor above the usual one', () => {
+      const same = caster({ attack: 'mmis', attackFallback: 'harm', minMana: 0.15 });
+      expect(opensAt(40, named(0.5), same).sent).toEqual(['harm tall kobold thief']);
+      expect(opensAt(60, named(0.5), same).sent).toEqual(['mmis tall kobold thief']);
+    });
+  });
+
   /* The room spell opens only a room crowded enough for it (the crowded case is Cretin's, below). */
   it('opens a room too small for the room spell with the attack', () => {
     const auto = make(

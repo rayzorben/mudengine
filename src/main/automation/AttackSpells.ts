@@ -700,9 +700,10 @@ export class AttackSpells {
    *
    * The monster's own row first — the player named the spell for this one —
    * then the room spell when the fight is crowded enough, then the derived or
-   * typed spell. Each is passed over once refused on this monster, capped, or
-   * beyond the pool, and a row's spell spent is not cast again by the path
-   * behind it. A single-target spell is held back for a round of `swing`
+   * typed spell. Each is passed over once refused on this monster, capped, under
+   * its mana floor (the row's own where it states one) or beyond the pool,
+   * and a row's spell spent is not cast again by the path behind it. A
+   * single-target spell is held back for a round of `swing`
    * where `SpellHold` says so (todo 54); a drain and the room spell are not,
    * since one mends the character and the other is for the rest.
    */
@@ -764,14 +765,14 @@ export class AttackSpells {
       target.entity === null ? target.name : { name: target.name, mob: target.entity }
     );
     const own: MobCast | undefined = row !== undefined && isBanded(row) ? row.cast : undefined;
-    const spent = own !== undefined && !this.usable(own.spell, own.times);
-    if (
+    const aboveUsual = above(this.spells.minMana);
+    // The row's own floor stands in for the character's, for its spell alone (issue 34).
+    const aboveOwn = own?.minMana === undefined ? aboveUsual : above(own.minMana);
+    const spent =
       own !== undefined &&
-      !spent &&
-      held === null &&
-      above(this.spells.minMana) &&
-      !this.ruledOut(own.spell, target)
-    ) {
+      (!this.usable(own.spell, own.times) || (own.minMana !== undefined && !aboveOwn));
+    const ownDue = own !== undefined && !spent && aboveOwn;
+    if (ownDue && held === null && !this.ruledOut(own.spell, target)) {
       const cast = this.payable(state, own.spell, false, opening, 'attack-spell');
       if (cast !== null) return cast;
     }
@@ -797,16 +798,14 @@ export class AttackSpells {
     );
     if (room !== null) return room;
 
-    if (!above(this.spells.minMana)) return null;
     if (held !== null) {
       // Said only where a spell would have gone: the row's, the chosen or the typed one.
       const wouldCast =
-        (own !== undefined && !spent) ||
-        this.spells.autoChoose ||
-        this.spells.attack.trim().length > 0;
+        ownDue || (aboveUsual && (this.spells.autoChoose || this.spells.attack.trim().length > 0));
       if (wouldCast) this.hold.say(held, target, swing);
       return null;
     }
+    if (!aboveUsual) return null;
     // *Auto Choose Best Spell*: the round spell is derived, not typed (todo 09).
     if (this.spells.autoChoose) {
       const chosen = this.chosenSpell(state, target, passedOver);

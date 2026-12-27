@@ -2576,7 +2576,10 @@ automation:
     # A banded row may also say how its monster is fought -- MegaMUD's monster
     # table. `cast` is the spell that opens on it in place of the attack verb,
     # cast at most `times` times (0 is no limit) before the character's own
-    # spells and then `attack` carry the fight; `noBackstab` keeps the `bs`
+    # spells and then `attack` carry the fight, and `minMana` inside it is the
+    # share of maximum mana that one spell is cast down to at this monster, in
+    # place of `spells.minMana` (0 casts until there is not enough mana for it,
+    # and left out it keeps `spells.minMana`); `noBackstab` keeps the `bs`
     # opener for something else; `notHostile` says it does not attack first,
     # whatever the realm says -- it is rested beside and opened on only at
     # `engage: all`, and the Room and Reference cards show both words;
@@ -2593,6 +2596,7 @@ automation:
     #     - { mob: old hermit, treat: default, notHostile: true }
     #     - { mob: cave bear, treat: high, stopToKill: true }
     #     - { mob: gravedigger, treat: default, cast: { spell: harm, times: 0 }, waitMana: 0.5 }
+    #     - { mob: orc chieftain, treat: first, cast: { spell: harm, times: 0, minMana: 0 } }
     #
     # Where a banded monster is in the room the band decides outright and the
     # client's own weighing is skipped -- which is the point: a ranking the

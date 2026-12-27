@@ -69,10 +69,16 @@ export type MobRule =
  * of the attack verb; past `times` confirmed casts, or once the server says it
  * has no effect, the character's own spells and then the melee round carry the
  * fight. `times` 0 is no limit, as `spells.attackCasts` reads it.
+ *
+ * `minMana` is this spell's own mana floor, in place of `spells.minMana` and
+ * for this monster only (issue 34): a hybrid spends on a boss what it keeps
+ * back from everything else. 0 casts until the pool cannot pay; absent keeps
+ * `spells.minMana`, so a stated 0 is never dropped.
  */
 export interface MobCast {
   spell: string;
   times: number;
+  minMana?: number;
 }
 
 /**
@@ -601,7 +607,8 @@ export function normalizeMobRules(value: unknown, most = MOB_RULES_MOST): MobRul
 /**
  * How a banded row says to fight its monster, each key only where it says
  * something: a cast naming no spell is dropped rather than kept as a cast of
- * nothing, and its count is clamped to `MOB_CAST_MOST`.
+ * nothing, and its count is clamped to `MOB_CAST_MOST`. A cast's `minMana`
+ * that is not a share is absent, never 0, which would cast to empty.
  */
 function fightingOf(entry: Record<string, unknown>): {
   cast?: MobCast;
@@ -614,10 +621,11 @@ function fightingOf(entry: Record<string, unknown>): {
   const raw = isRecord(entry['cast']) ? entry['cast'] : {};
   const spell = str(raw['spell'], '').trim();
   const times = int(raw['times'], 0, 0, MOB_CAST_MOST);
+  const minMana = fraction(raw['minMana'], -1);
   const waitHealth = fraction(entry['waitHealth'], 0);
   const waitMana = fraction(entry['waitMana'], 0);
   return {
-    ...(spell.length > 0 ? { cast: { spell, times } } : {}),
+    ...(spell.length > 0 ? { cast: { spell, times, ...(minMana < 0 ? {} : { minMana }) } } : {}),
     ...(entry['noBackstab'] === true ? { noBackstab: true } : {}),
     ...(entry['notHostile'] === true ? { notHostile: true } : {}),
     ...(entry['stopToKill'] === true ? { stopToKill: true } : {}),

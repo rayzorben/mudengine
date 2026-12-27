@@ -1,14 +1,14 @@
 /**
  * How a banded monster rule fights its monster (todo 816, 818): the spell
- * that opens on it and how many casts, the health and mana waited for, and
- * the three switches. Drawn under a row of the settings form's monster list
+ * that opens on it, how many casts and down to what mana, the health and mana
+ * waited for, and the three switches. Drawn under a row of the settings form's monster list
  * and on the monster card's Settings face, so one rule has one set of fields.
  */
 import { fieldHintId } from './FormField';
 import { Hint } from './Hint';
 import { SpellCombo } from './SpellPicker';
 import ToggleChip from './ToggleChip';
-import { fractionOf, percentOf } from '../lib/form';
+import { fractionOf, percentOf, shareOf } from '../lib/form';
 import { t } from '../lib/i18n';
 import { MOB_CAST_MOST, type BandedRule } from '@shared/mobRules';
 import { int } from '@shared/values';
@@ -32,16 +32,18 @@ export default function MobRuleFighting({
   number,
   onChange
 }: MobRuleFightingProps): React.JSX.Element {
+  const cast = row.cast ?? { spell: '', times: 0 };
+  const noSpell = cast.spell.trim().length === 0;
   return (
     <>
       <div className="mob-rule-detail">
         <SpellCombo
           ariaLabel={t('settings.combat.mobRuleSpellAria', { number })}
           name={`${name}-spell`}
-          onChange={(spell) => onChange({ ...row, cast: { spell, times: row.cast?.times ?? 0 } })}
+          onChange={(spell) => onChange({ ...row, cast: { ...cast, spell } })}
           placeholder={t('settings.combat.mobRuleSpellPlaceholder')}
           spells={attacks}
-          value={row.cast?.spell ?? ''}
+          value={cast.spell}
         />
         <label>
           <span>{t('settings.combat.mobRuleTimes')}</span>
@@ -49,21 +51,38 @@ export default function MobRuleFighting({
             aria-describedby={fieldHintId(`${name}-times`)}
             aria-label={t('settings.combat.mobRuleTimesAria', { number })}
             className="number"
-            disabled={(row.cast?.spell ?? '').trim().length === 0}
+            disabled={noSpell}
             inputMode="numeric"
             name={`${name}-times`}
             onChange={(event) =>
               onChange({
                 ...row,
-                cast: {
-                  spell: row.cast?.spell ?? '',
-                  times: int(event.target.value, 0, 0, MOB_CAST_MOST)
-                }
+                cast: { ...cast, times: int(event.target.value, 0, 0, MOB_CAST_MOST) }
               })
             }
-            value={row.cast?.times ?? 0}
+            value={cast.times}
           />
           <Hint id={fieldHintId(`${name}-times`)}>{t('settings.combat.mobRuleTimesHint')}</Hint>
+        </label>
+        <label>
+          <span>{t('settings.combat.mobRuleMinMana')}</span>
+          <input
+            aria-describedby={fieldHintId(`${name}-min-mana`)}
+            aria-label={t('settings.combat.mobRuleMinManaAria', { number })}
+            className="number"
+            disabled={noSpell}
+            inputMode="numeric"
+            name={`${name}-min-mana`}
+            onChange={(event) => {
+              const minMana = shareOf(event.target.value);
+              const { minMana: _, ...rest } = cast;
+              onChange({ ...row, cast: minMana === undefined ? rest : { ...rest, minMana } });
+            }}
+            value={cast.minMana === undefined ? '' : percentOf(cast.minMana)}
+          />
+          <Hint id={fieldHintId(`${name}-min-mana`)}>
+            {t('settings.combat.mobRuleMinManaHint')}
+          </Hint>
         </label>
         <WaitField
           aria={t('settings.combat.mobRuleWaitHealthAria', { number })}
@@ -139,7 +158,7 @@ function WaitField({
   onChange(row: BandedRule): void;
 }): React.JSX.Element {
   return (
-    <label>
+    <label data-field={field}>
       <span>{label}</span>
       <input
         aria-describedby={fieldHintId(name)}

@@ -6961,6 +6961,12 @@ settings:
     mobRuleTimes: Casts
     mobRuleTimesHint: How many times the spell is cast at this monster before the usual attack takes
       over, 0 for no limit.
+    mobRuleMinMana: Cast Down to Mana %
+    mobRuleMinManaAria: 'Mana % to cast the spell for monster {number} down to'
+    mobRuleMinManaHint:
+      The spell is cast at this monster while mana is at least this much of maximum,
+      whatever Melee Below Mana % says. 0 casts until there is not enough mana for it. Blank uses
+      Melee Below Mana %.
     mobRuleWaitHealth: Wait for HP %
     mobRuleWaitHealthAria: 'Health % to wait for before attacking monster {number}'
     mobRuleWaitMana: Wait for Mana %

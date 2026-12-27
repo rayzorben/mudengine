@@ -94,6 +94,27 @@ describe("a monster's rule on its card", () => {
     expect(write).toHaveBeenCalledWith('character', { mob: 'drunken brawler', treat: 'never' });
   });
 
+  it("takes a mana floor for the row's spell, blank until stated and gone once cleared", () => {
+    const floor = (): ReactTestInstance['props'] =>
+      probe
+        .root()
+        .find((node) => node.type === 'input' && /-min-mana$/.test(String(node.props.name))).props;
+    draw(NONE);
+    expect(floor()).toMatchObject({ value: '', disabled: true });
+
+    const cast = { spell: 'mmis', times: 2 };
+    const row: MobRule = { mob: 'drunken brawler', treat: 'first', cast };
+    let write = draw({ ...NONE, character: row });
+    expect(floor()).toMatchObject({ value: '', disabled: false });
+    floor().onChange({ target: { value: '0' } });
+    expect(write).toHaveBeenCalledWith('character', { ...row, cast: { ...cast, minMana: 0 } });
+
+    write = draw({ ...NONE, character: { ...row, cast: { ...cast, minMana: 0 } } });
+    expect(floor().value).toBe(0);
+    floor().onChange({ target: { value: '' } });
+    expect(write.mock.calls[0]?.[1]).toStrictEqual(row);
+  });
+
   it('writes into the list picked', () => {
     const write = draw(NONE);
     scopePill('global').props.onClick();
