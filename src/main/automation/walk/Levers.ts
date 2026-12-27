@@ -21,6 +21,7 @@ import {
   type RouteStep
 } from '../../../shared/world';
 import type { CharacterState } from '../../../shared/character';
+import { packHolds } from '../../../shared/gates';
 import type { MovementConfig } from '../../../shared/config';
 import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
@@ -111,7 +112,8 @@ export class Levers {
    * route* — the step counters are reset by the walk to the lever, so a step's
    * count could never bound this. The bound is `leverTries`, as it is for a
    * lever pulled in place: a gate shuts again on its own clock, so one that
-   * refuses after its lever is sent for again (Ray, 2026-12-27). Cleared by
+   * refuses after its lever is sent for again (Ray, 2026-12-27), and one the
+   * realm rolls for has none (`triesSpent`). Cleared by
    * `begin` for a new journey; kept with an errand a fight interrupted
    * (`suspended`), whose gate is still being opened.
    */
@@ -368,15 +370,11 @@ export class Levers {
      * loop's leg too: it is the record of why the setting's count is passed.
      */
     const past = this.levered >= this.walk.movement().leverTries;
-    const rolled = this.rolledHere(step);
-    if (past && !rolled) return false;
+    if (past && !this.rolled(step)) return false;
     const phrases = need!.actions!.flatMap((act) => act.say.slice(0, 1));
     if (past && !this.chanceSaid) {
       this.chanceSaid = true;
-      this.events.notice?.(
-        t('automation.walk.leverChance', { phrase: phrases.join('", "') }),
-        'lever-pull'
-      );
+      this.sayChance(phrases);
     }
     this.levered += 1;
     this.pull(phrases, step.name);
@@ -451,7 +449,7 @@ export class Levers {
      * lever room the journey's destination and fired `ended(true)` on reaching
      * it, a loop booking a leg it never walked, so a second gate was left to
      * the barrier ladder and a chain of five levers lapped its rooms until the
-     * rounds ran out. Bounded by depth, and by `leverTries` a gate.
+     * rounds ran out. Bounded by depth, and by `triesSpent` a gate.
      */
     const key = edgeKey(step.from, step.direction);
     // Made ahead of a refusal once; after that the way is tried, and its refusal sends for the lever.
@@ -464,7 +462,7 @@ export class Levers {
       (errand) => errand.way !== undefined && edgeKey(errand.way.from, errand.way.direction) === key
     );
     if (!onItsOwnWay && this.errands.length >= tuning().walk.leverErrandDepth) return false;
-    if (onItsOwnWay || this.triesSpent(key)) {
+    if (onItsOwnWay || this.triesSpent(step, key)) {
       this.spent = true;
       return false;
     }
@@ -491,11 +489,9 @@ export class Levers {
      */
     const here = rooms.get(step.from);
     if (here !== undefined) {
-      this.countTry(key);
-      this.pull(
-        here.map((lever) => lever.say),
-        step.name
-      );
+      const phrases = here.map((lever) => lever.say);
+      this.countTry(key, phrases);
+      this.pull(phrases, step.name);
       this.walk.stepAgain();
       return true;
     }
@@ -533,9 +529,10 @@ export class Levers {
     }
 
     const pulling = rooms.get(best.at)!;
-    this.countTry(key);
+    const say = pulling.map((lever) => lever.say);
+    this.countTry(key, say);
     this.errands.push({
-      rooms: [{ at: best.at, say: pulling.map((lever) => lever.say) }],
+      rooms: [{ at: best.at, say }],
       back: destination.to,
       backName: destination.name,
       way
@@ -564,14 +561,40 @@ export class Levers {
     return true;
   }
 
-  /** Whether this exit has had every errand a walk makes for it. */
-  private triesSpent(key: string): boolean {
-    return (this.detoured.get(key) ?? 0) >= this.walk.movement().leverTries;
+  /** How many errands this journey has made for this exit (`detoured`). */
+  private tries(key: string): number {
+    return this.detoured.get(key) ?? 0;
   }
 
-  /** An errand made for this exit. */
-  private countTry(key: string): void {
-    this.detoured.set(key, (this.detoured.get(key) ?? 0) + 1);
+  /**
+   * Whether this exit has had every errand a walk makes for it. A lever the
+   * realm rolls for has no count here either, only a way to it that is not
+   * there: the winch at Entrance Hall 12/2099 opens a plain `Door`, so its
+   * pulls are this rung's, and it stayed shut after two (Rayzor, 2026-12-27).
+   */
+  private triesSpent(step: RouteStep, key: string): boolean {
+    const tries = this.tries(key);
+    if (tries < this.walk.movement().leverTries) return false;
+    return tries === Infinity || !this.rolled(step);
+  }
+
+  /**
+   * An errand made for this exit, to say `phrases`. The first past the
+   * setting's count says why it goes on, once a journey: only a lever the
+   * realm rolls for gets there (`triesSpent`).
+   */
+  private countTry(key: string, phrases: readonly string[]): void {
+    const tries = this.tries(key);
+    if (tries === this.walk.movement().leverTries) this.sayChance(phrases);
+    this.detoured.set(key, tries + 1);
+  }
+
+  /** These are said past the setting's count, and why. */
+  private sayChance(phrases: readonly string[]): void {
+    this.events.notice?.(
+      t('automation.walk.leverChance', { phrase: phrases.join('", "') }),
+      'lever-pull'
+    );
   }
 
   /**
@@ -811,7 +834,10 @@ export class Levers {
     }
 
     const opening = first as Route;
-    this.countTry(key);
+    this.countTry(
+      key,
+      chain.flatMap((room) => room.say)
+    );
     this.errands.push({ rooms: chain, back: destination.to, backName: destination.name, way });
     const words = { roomCount: chain.length, stepName: step.name };
     this.sayErrand(
@@ -916,7 +942,7 @@ export class Levers {
      * route for the session (todo 01).
      */
     if (openableHere(need)) {
-      return !this.rolledHere(step) && this.levered >= this.walk.movement().leverTries;
+      return !this.rolled(step) && this.levered >= this.walk.movement().leverTries;
     }
     /*
      * And an exit the realm names a lever for **anywhere** is not blamed until
@@ -947,11 +973,26 @@ export class Levers {
     return true;
   }
 
-  /** Whether a lever pulled in this step's own room is one the realm rolls for (`RemoteLever.chance`). */
-  private rolledHere(step: RouteStep): boolean {
+  /**
+   * Whether a lever for this step is one the realm rolls for
+   * (`RemoteLever.chance`), so another pull may work. Not one whose item a
+   * listed pack lacks: without the crowbar, `use crowbar` at 1/1104 fails
+   * every time. An unread pack or a shared name may hold it (`packHolds`).
+   */
+  private rolled(step: RouteStep): boolean {
     if (step.direction === 'portal') return false;
     const levers = this.events.leversFor?.(step.from, step.direction) ?? [];
-    return levers.some((lever) => lever.at === step.from && lever.chance === true);
+    return levers.some(
+      ({ chance, item }) => chance === true && (item === undefined || !this.packLacks(item))
+    );
+  }
+
+  /** Whether the pack has been read and cannot hold this item. */
+  private packLacks(item: number): boolean {
+    const pack = this.events.stateNow?.()?.inventory;
+    if (pack === undefined) return false;
+    const facts = { keys: pack.rows, maybeKeys: pack.maybeRows, packKnown: pack.listedAt !== null };
+    return packHolds(facts, item) === 'absent';
   }
 
   /**
@@ -965,7 +1006,7 @@ export class Levers {
    */
   private leverAhead(step: RouteStep): boolean {
     if (step.direction === 'portal') return false;
-    if (this.triesSpent(edgeKey(step.from, step.direction))) return false;
+    if (this.triesSpent(step, edgeKey(step.from, step.direction))) return false;
     return (this.events.leversFor?.(step.from, step.direction) ?? []).length > 0;
   }
 }

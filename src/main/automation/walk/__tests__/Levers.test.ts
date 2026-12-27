@@ -4,6 +4,7 @@ import { Levers, type LeversWalk } from '../Levers';
 import { t } from '../../../app/i18n';
 import { DEFAULT_INTERNAL } from '../../../../shared/internal';
 import { DEFAULT_CONFIG } from '../../../../shared/config';
+import type { CharacterState } from '../../../../shared/character';
 import type { RemoteLever, Requirement } from '../../../../shared/world';
 import { ROUTE, at, moves, printing, settle, routeOf, stepOf, wire, useRigs } from './walking';
 
@@ -325,6 +326,112 @@ describe('the gate at the Grand Stair', () => {
     walker.onCharacter(at(1, 9));
     expect(walker.progress.reason).toBe('no way on');
     expect(walker.unfinished).toEqual({ to: '1/2', name: 'Courtyard', left: 0, from: '1/9' });
+  });
+});
+
+/*
+ * Paradigm, 2026-12-27: Rayzor at Entrance Hall 12/2099, whose winch rolls
+ * strength and opens `Door [251 picklocks/strength]` west. `You heave mightily
+ * on the winch, but it does not budge.` twice, and the walk stood there
+ * sending `w`. The realm data names a plain door's lever on the lever alone,
+ * so these pulls are `fetchLever`'s and not `pullLevers`'.
+ */
+describe('a lever the realm rolls for, at a door', () => {
+  const WINCH: RemoteLever = { at: '1/1', roomName: 'Hall', say: 'pull winch', chance: true };
+  const WEST = routeOf(stepOf(1, 2, 'w', { requirement: GATE, name: 'Fortress Gates' }));
+  const ROUNDS = MOVE.leverTries * 5;
+  type Walk = ReturnType<typeof walkerOn>;
+
+  /** The gate refusing `rounds` times over. */
+  const refused = ({ walker }: Walk, rounds: number): void => {
+    for (let round = 0; round < rounds; round += 1) {
+      walker.onBlock(wire('direction-failed', { barrier: 'gate' }));
+      settle();
+    }
+  };
+  const count = ({ sent }: Walk, command: string): number =>
+    sent.filter((each) => each === command).length;
+
+  // Mutants: the pulls bounded at `leverTries`; the notice said at every pull.
+  it('pulls it until the way opens, said once', () => {
+    const walk = walkerOn({ leversFor: () => [WINCH], stateNow: () => at(1, 1) });
+    walk.walker.start(WEST, at(1, 1));
+    refused(walk, ROUNDS);
+    expect(count(walk, 'pull winch')).toBe(ROUNDS);
+    expect(walk.notices.filter((line) => line.includes('some of the time'))).toHaveLength(1);
+    expect(walk.walker.progress.status).toBe('walking');
+    walk.walker.onCharacter(at(1, 2));
+    expect(walk.ends).toEqual([[true, null]]);
+  });
+
+  // The control: one that always works, and leaves the gate shut, is not pulled for ever.
+  it('still counts a lever that is not rolled for', () => {
+    const { chance: _chance, ...sure } = WINCH;
+    const walk = walkerOn({ leversFor: () => [sure], stateNow: () => at(1, 1) });
+    walk.walker.start(WEST, at(1, 1));
+    refused(walk, ROUNDS);
+    expect(count(walk, 'pull winch')).toBe(MOVE.leverTries);
+  });
+
+  // 1/1104's crowbar. Mutants: the item not asked about; an unread pack or a shared name read as none.
+  it('counts one said with an item a listed pack lacks', () => {
+    const pulls = (pack: Partial<CharacterState['inventory']>): number => {
+      const state = at(1, 1);
+      state.inventory = { ...state.inventory, ...pack };
+      const walk = walkerOn({
+        leversFor: () => [{ ...WINCH, say: 'use crowbar', item: 570 }],
+        stateNow: () => state
+      });
+      walk.walker.start(WEST, at(1, 1));
+      refused(walk, ROUNDS);
+      return count(walk, 'use crowbar');
+    };
+    expect(pulls({ listedAt: 1 })).toBe(MOVE.leverTries);
+    expect(pulls({ listedAt: 1, rows: [570] })).toBe(ROUNDS);
+    expect(pulls({ listedAt: 1, maybeRows: [570] })).toBe(ROUNDS);
+    expect(pulls({ listedAt: null })).toBe(ROUNDS);
+  });
+
+  // 12/2118's winch opens 12/2122 east. Mutants: the trips bounded; no way there tried for ever;
+  // the notice said again on each trip, whose steps land.
+  it('goes back for one in another room until the way opens, while there is a way to it', () => {
+    let reachable = true;
+    const asked: string[] = [];
+    const notices: string[] = [];
+    const levers = new Levers(
+      { enqueue: () => true },
+      {
+        notice: (message) => notices.push(message),
+        leversFor: () => [{ ...WINCH, at: '1/9' }],
+        stateNow: () => at(1, 1),
+        replan: (to) => {
+          asked.push(to);
+          return reachable ? routeOf(stepOf(1, 9, 'e')) : 'no way there';
+        }
+      },
+      {
+        quiet: () => true,
+        stop: () => {},
+        stepAgain: () => {},
+        kind: () => 'walk',
+        destination: () => WEST.steps[0],
+        plan: () => null,
+        movement: () => MOVE,
+        detour: () => {}
+      }
+    );
+    const gate = WEST.steps[0]!;
+    for (let trip = 0; trip < ROUNDS; trip += 1) {
+      expect(levers.fetchLever(gate)).toBe(true);
+      levers.landed();
+      expect(levers.finishErrand(at(1, 9))).toBe(true);
+    }
+    expect(notices.filter((line) => line.includes('some of the time'))).toHaveLength(1);
+    reachable = false;
+    asked.length = 0;
+    expect(levers.fetchLever(gate)).toBe(false);
+    expect(levers.fetchLever(gate)).toBe(false);
+    expect(asked).toEqual(['1/9']);
   });
 });
 
