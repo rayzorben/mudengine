@@ -860,8 +860,22 @@ export const HAZARD_ABILITY = {
   castsSpell: 43
 } as const;
 
+/** The abilities whose figure comes off the target's health when the cast lands. */
+const HITS_ON_CAST = [
+  HAZARD_ABILITY.damage,
+  HAZARD_ABILITY.damageWithMr,
+  HAZARD_ABILITY.drain
+] as const;
+export type HitOnCast = (typeof HITS_ON_CAST)[number];
+
+/** Whether an ability is one of `HITS_ON_CAST`. */
+export function hitsOnCast(ability: number): ability is HitOnCast {
+  return (HITS_ON_CAST as readonly number[]).includes(ability);
+}
+
 /**
- * The abilities that take hit points off whoever a spell lands on.
+ * The abilities that take hit points off whoever a spell lands on: the hits
+ * on the cast, and poison's on every tick.
  *
  * The damaging quarter of `menace.hazardOf`'s switch and nothing else: a spell
  * trap's price is what it costs to walk through, and being held or blinded for
@@ -869,12 +883,7 @@ export const HAZARD_ABILITY = {
  * because only a *negative* one is a wound, which is a value test rather than
  * an id test.
  */
-export const HURTS: ReadonlySet<number> = new Set([
-  HAZARD_ABILITY.damage,
-  HAZARD_ABILITY.damageWithMr,
-  HAZARD_ABILITY.drain,
-  HAZARD_ABILITY.poison
-]);
+export const HURTS: ReadonlySet<number> = new Set([...HITS_ON_CAST, HAZARD_ABILITY.poison]);
 
 /**
  * Whether one `[ability, value]` pair wounds whoever the spell lands on

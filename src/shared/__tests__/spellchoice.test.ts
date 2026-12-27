@@ -31,6 +31,7 @@ const REALM: Record<string, WorldSpell> = {
     mana: 2,
     targets: 8,
     power: [20, 24],
+    abilities: [[17, 0]],
     element: 'normal'
   },
   'lightning bolt': {
@@ -41,6 +42,7 @@ const REALM: Record<string, WorldSpell> = {
     mana: 3,
     targets: 8,
     power: [40, 60],
+    abilities: [[17, 0]],
     element: 'lightning'
   },
   'fire jet': {
@@ -51,6 +53,7 @@ const REALM: Record<string, WorldSpell> = {
     mana: 5,
     targets: 8,
     power: [30, 55],
+    abilities: [[17, 0]],
     element: 'fire'
   },
   shield: { id: 20, name: 'shield', short: 'shld', level: 1, mana: 4, targets: 1, power: [5, 5] }
@@ -156,6 +159,7 @@ describe('choosing the round spell', () => {
         mana: 2,
         targets: 8,
         power: [10, 20],
+        abilities: [[17, 0]],
         element: 'poison'
       }
     };
@@ -183,7 +187,13 @@ describe('choosing the round spell', () => {
    * zombie.` and broke the fight at 6 hit points.
    */
   it('never casts a spell the world database says has no effect on the target', () => {
-    const living: WorldSpell = { ...REALM['fire jet']!, abilities: [[108, 0]] };
+    const living: WorldSpell = {
+      ...REALM['fire jet']!,
+      abilities: [
+        [17, 0],
+        [108, 0]
+      ]
+    };
     const nonLiving = {
       remaining: 100,
       magicRes: null,
@@ -262,6 +272,67 @@ describe('choosing the round spell', () => {
     expect(choice.considered.map((c) => c.spell.name)).not.toContain('song of charming');
   });
 
+  /* Rayzor, MajorBBS, 2026-12-27: `slow` was "156–156, the strongest spell"
+     at a stitched zombie, round after round. Rows as the MajorMUD world
+     database states them. */
+  it('never weighs a spell whose power is the size of a condition, and keeps the drains', () => {
+    const rows: Record<string, WorldSpell> = {
+      slow: {
+        id: 59,
+        name: 'slow',
+        level: 10,
+        mana: 12,
+        duration: 10,
+        targets: 8,
+        power: [125, 125],
+        abilities: [
+          [87, 0],
+          [52, 0],
+          [68, 200]
+        ]
+      },
+      sleep: {
+        id: 1110,
+        name: 'sleep',
+        short: 'slep',
+        level: 15,
+        mana: 30,
+        duration: 1,
+        targets: 8,
+        power: [100, 100],
+        abilities: [
+          [71, 0],
+          [52, 0]
+        ]
+      },
+      'vampiric touch': {
+        id: 54,
+        name: 'vampiric touch',
+        level: 11,
+        mana: 8,
+        targets: 8,
+        power: [8, 20],
+        abilities: [
+          [8, 0],
+          [108, 0]
+        ]
+      }
+    };
+    const choose = (names: string[]) =>
+      chooseAttackSpell(
+        input({
+          book: names.map((name) => ({ name, short: null })),
+          realm: (name) => rows[name] ?? null,
+          level: 24,
+          mana: 215
+        })
+      );
+    const drained = choose(['slow', 'sleep', 'vampiric touch']);
+    expect(drained.chosen?.spell.name).toBe('vampiric touch');
+    expect(drained.considered).toHaveLength(1);
+    expect(choose(['slow', 'sleep']).refusal).toBe('no-attack-spells');
+  });
+
   /* The server's own answer, this fight or kept for the realm, counts as the
      world database's does, so the refusal says no effect rather than that
      nothing in the book attacks. */
@@ -331,7 +402,8 @@ describe('casts to kill', () => {
           mana: 3,
           targets: 8,
           element: 'lightning',
-          power: [12, 20]
+          power: [12, 20],
+          abilities: [[17, 0]]
         }
       : null;
   const sheet = { level: 10, spellcasting: 65 } as unknown as ProwessSheet;
@@ -386,7 +458,8 @@ describe('casts to kill', () => {
   it('prices no casting where the only spell has no effect on the monster', () => {
     const living = (name: string): WorldSpell | null => {
       const row = realm(name);
-      return row === null ? null : { ...row, abilities: [[108, 0]] };
+      if (row === null) return null;
+      return { ...row, abilities: [...(row.abilities ?? []), [108, 0]] };
     };
     const zombie = { nonLiving: true, animal: false, undead: true, spellImmunity: [0, 0] as const };
     expect(

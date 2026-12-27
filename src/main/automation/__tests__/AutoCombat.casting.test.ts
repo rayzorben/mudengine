@@ -79,6 +79,7 @@ describe('casting in a fight', () => {
             mana: 3,
             targets: 8,
             power: [40, 60],
+            abilities: [[17, 0]],
             element: 'lightning'
           },
           'fire jet': {
@@ -89,6 +90,7 @@ describe('casting in a fight', () => {
             mana: 5,
             targets: 8,
             power: [30, 55],
+            abilities: [[17, 0]],
             element: 'fire'
           }
         }) as Record<string, WorldSpell>
@@ -167,7 +169,8 @@ describe('casting in a fight', () => {
             level: 1,
             mana: 1,
             targets: 8,
-            power: [5, 10]
+            power: [5, 10],
+            abilities: [[17, 0]]
           },
           'fire jet': {
             id: 9,
@@ -177,6 +180,7 @@ describe('casting in a fight', () => {
             mana: 5,
             targets: 8,
             power: [30, 55],
+            abilities: [[17, 0]],
             element: 'fire'
           }
         }) as Record<string, WorldSpell>
@@ -2422,7 +2426,8 @@ describe('draining when hurt', () => {
         level: 6,
         mana: 5,
         targets: 8,
-        power: [30, 55]
+        power: [30, 55],
+        abilities: [[17, 0]]
       } as WorldSpell,
       // A hit that ends in a heal on the caster: a drain by its EndCast.
       'soul rend': {

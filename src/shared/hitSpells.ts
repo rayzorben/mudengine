@@ -7,7 +7,7 @@
  * counts no miss or resistance. A martial attack casts none
  * (`ApplyWeaponHitSpell`).
  */
-import { HAZARD_ABILITY } from './abilities';
+import { HAZARD_ABILITY, hitsOnCast, type HitOnCast } from './abilities';
 import { between, type Random } from './dice';
 import { itemHitProcs } from './items';
 import { magicResistance, RESIST_ROLL_CEILING } from './menace';
@@ -39,12 +39,12 @@ export function hitSpellsOf(
   });
 }
 
-/** The abilities whose figure comes off the target's health on the cast, and whether magic resistance scales it. */
-const DAMAGE: ReadonlyMap<number, { magicRes: boolean; element: boolean }> = new Map([
-  [HAZARD_ABILITY.damage, { magicRes: false, element: true }],
-  [HAZARD_ABILITY.damageWithMr, { magicRes: true, element: true }],
-  [HAZARD_ABILITY.drain, { magicRes: false, element: false }]
-]);
+/** Whether magic resistance and the element scale each hit a cast can land. */
+const DAMAGE: Readonly<Record<HitOnCast, { magicRes: boolean; element: boolean }>> = {
+  [HAZARD_ABILITY.damage]: { magicRes: false, element: true },
+  [HAZARD_ABILITY.damageWithMr]: { magicRes: true, element: true },
+  [HAZARD_ABILITY.drain]: { magicRes: false, element: false }
+};
 
 /** One hit spell as it meets a target: the chance a damaging blow casts it and lands, and its damage per roll. */
 export interface HitSpellCast {
@@ -80,8 +80,8 @@ export function hitSpellCasts(
     for (let roll = low; roll <= high; roll++) {
       let total = 0;
       for (const [ability, stated] of spell.abilities ?? []) {
-        const how = DAMAGE.get(ability);
-        if (how === undefined) continue;
+        if (!hitsOnCast(ability)) continue;
+        const how = DAMAGE[ability];
         // A figure the row states is hit as it stands, past every modifier (`abil.Sum == 0 ? modifiedValue : abil.Sum`, Spell.cs).
         if (stated !== 0) {
           total += Math.max(0, stated);

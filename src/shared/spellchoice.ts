@@ -8,7 +8,7 @@
  * `CheckResistance`). See `mudengine-automation` § *A spell the server says
  * has no effect is not cast again this fight*.
  */
-import { HAZARD_ABILITY } from './abilities';
+import { HAZARD_ABILITY, hitsOnCast } from './abilities';
 import type { Vitals } from './character';
 import type { SpellsConfig } from './config';
 import { MAGIC_RES_PIVOT, magicResistance, scaledPower } from './menace';
@@ -607,24 +607,23 @@ export type KillCasting = Omit<SpellChoiceInput, 'target' | 'excluded'> & {
 
 /**
  * Whether `chooseAttackSpell` weighs this realm row at all: aimed at a single
- * monster, with power. `DrainWhenHurt` asks it before announcing a drain the
- * choice could pick (todo 841). A spell aimed at any creature (`Targets` 4)
- * can be a charm or a heal (`enslave`, `godheal`), so it counts only with a
- * damage row priced off its power: `turn undead`, `disrupt`.
+ * monster, with damage priced off its power. `DrainWhenHurt` asks it before
+ * announcing a drain the choice could pick (todo 841). Power alone is no
+ * damage: `slow` states 125 and `confusion` 25, each the size of its
+ * condition, and a spell aimed at any creature (`Targets` 4) can be a
+ * charm or a heal (`enslave`, `godheal`).
  */
 export function weighsAsAttack(realm: WorldSpell): boolean {
   if ((realm.power?.[1] ?? 0) <= 0) return false;
   const aim = spellTargeting(realm.targets);
-  return aim === 'enemy' || (aim === 'creature' && damagesByPower(realm));
+  return (aim === 'enemy' || aim === 'creature') && damagesByPower(realm);
 }
 
 /**
- * Whether the row carries damage (`DamageNoMR`, `DamageWithMR`) whose figure
- * is the spell's power (`AbilVal` 0), which is what `scaledPower` prices.
+ * Whether the row carries a hit (`hitsOnCast`) whose figure is the spell's
+ * power (`AbilVal` 0), which is what `scaledPower` prices. `vampiric touch`
+ * and `deathtouch` hit by `DrainLife` alone.
  */
 export function damagesByPower(realm: WorldSpell): boolean {
-  return (realm.abilities ?? []).some(
-    ([id, value]) =>
-      (id === HAZARD_ABILITY.damage || id === HAZARD_ABILITY.damageWithMr) && value === 0
-  );
+  return (realm.abilities ?? []).some(([id, value]) => hitsOnCast(id) && value === 0);
 }
