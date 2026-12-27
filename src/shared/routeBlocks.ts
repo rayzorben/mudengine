@@ -1,10 +1,21 @@
 /**
  * What stands in a route's way, as facts and as one sentence each: the
- * `RouteBlock` union, its runtime list, `describeBlock` and the item a block
- * wants (`blockItem`). Out of `world.ts`, which re-exports it, so the route's
- * vocabulary and its words sit together. See `mudengine-world` › `parts/routing.md`.
+ * `RouteBlock` union, its runtime list, `describeBlock`, the item a block
+ * wants (`blockItem`) and the room spell a walk went round (`RouteRound`).
+ * Out of `world.ts`, which re-exports it, so the route's vocabulary and its
+ * words sit together. See `mudengine-world` › `parts/routing.md`.
  */
 import type { RoomId } from './world';
+
+/** What a walk says of a room spell it went round, beside `Route`'s blocks. */
+export interface RouteRound {
+  /**
+   * Why this walk goes round a room spell the router's cheaper way crosses:
+   * nobody can get what stops it from here (`navigation/plan.ts` ›
+   * `dryRound`), in words, said once by the trip. Absent on any other walk.
+   */
+  roundSpell?: string;
+}
 
 /**
  * Why a route could not be walked — the condition, not a sentence about it.

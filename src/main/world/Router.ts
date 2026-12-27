@@ -490,6 +490,12 @@ export interface RouteOptions {
    * Morukai's rod and the probe found nothing to fetch.
    */
   keepWayFound?: boolean;
+  /**
+   * The hazards of a way whose stoppers nobody can get: every room casting a
+   * spell one of them wants a stopper for is walled for this search
+   * (`stopperRooms`), the way's own ends aside. Set by the plan's `dryRound`.
+   */
+  dryOf?: readonly RouteHazard[];
 }
 
 /** Thrown out of a search when `budgeted`'s time is spent; caught there and nowhere else. */
@@ -1871,11 +1877,29 @@ export class Router {
       };
     }
     if (from === to) return { steps: [], cost: 0, blocked: false };
+    const walker =
+      options.dryOf === undefined ? traveller : this.dry(from, to, traveller, options.dryOf);
     if (options.fewest !== undefined) {
-      const fewest = this.fewestMoves(from, to, traveller, options.fewest);
+      const fewest = this.fewestMoves(from, to, walker, options.fewest);
       return fewest ?? unrouted(t('cards.route.reasons.noneFewer'));
     }
-    return this.roundRanFrom(from, to, goal, traveller, options);
+    return this.roundRanFrom(from, to, goal, walker, options);
+  }
+
+  /**
+   * The traveller with every room a hazard's stopper is wanted for walled
+   * (`RouteOptions.dryOf`), the way's own ends aside.
+   */
+  private dry(
+    from: RoomId,
+    to: RoomId,
+    traveller: Traveller,
+    hazards: readonly RouteHazard[]
+  ): Traveller {
+    const walled = new Set([...(traveller.walled ?? []), ...this.stopperRooms(hazards)]);
+    walled.delete(from);
+    walled.delete(to);
+    return { ...traveller, walled };
   }
 
   /**
@@ -2308,14 +2332,9 @@ export class Router {
     traveller: Traveller,
     draws: DrawAsk
   ): Route | null {
-    const hurting = (route.hazards ?? []).filter(hurtsWithout);
-    if (hurting.length === 0) return null;
-    const avoid = new Set(traveller.avoid ?? []);
-    for (const { id, corridor, first } of hurting) {
-      // A passage is kept out of at the room its way in lands in.
-      if (corridor !== undefined && first !== undefined) avoid.add(first.room);
-      for (const room of this.castingRooms(id)) avoid.add(room);
-    }
+    const wet = this.stopperRooms(route.hazards ?? []);
+    if (wet.size === 0) return null;
+    const avoid = new Set([...(traveller.avoid ?? []), ...wet]);
     avoid.delete(to);
     const round = this.search(from, to, goal, { ...traveller, avoid }, true, draws).found;
     if (round === null) return null;
@@ -2336,6 +2355,21 @@ export class Router {
       traveller.usesWards,
       (spell) => this.index.itemsCasting(spell)
     );
+  }
+
+  /**
+   * Every room of the realm casting a spell these hazards want a stopper for
+   * (`hurtsWithout`), not only a route's, or the way round is the next stretch
+   * of the same river; a passage's at the room its way in lands in. What
+   * `withoutStopper` goes round, and what `RouteOptions.dryOf` walls.
+   */
+  private stopperRooms(hazards: readonly RouteHazard[]): Set<RoomId> {
+    const rooms = new Set<RoomId>();
+    for (const { id, corridor, first } of hazards.filter(hurtsWithout)) {
+      if (corridor !== undefined && first !== undefined) rooms.add(first.room);
+      for (const room of this.castingRooms(id)) rooms.add(room);
+    }
+    return rooms;
   }
 
   /** The rooms casting a spell. */
@@ -2552,7 +2586,16 @@ export class Router {
   private fewestMoves(from: RoomId, to: RoomId, traveller: Traveller, under: number): Route | null {
     const goal = this.rooms.get(to);
     if (goal === undefined || !this.rooms.has(from) || under < 2) return null;
-    const found = this.search(from, to, goal, countingMoves(traveller), false, false, false, under - 1).found;
+    const found = this.search(
+      from,
+      to,
+      goal,
+      countingMoves(traveller),
+      false,
+      false,
+      false,
+      under - 1
+    ).found;
     if (found === null) return null;
     const cost = this.costAlong(found.cameFrom, to, traveller);
     const other = this.buildRoute(found.cameFrom, to, cost, traveller, false);

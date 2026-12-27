@@ -603,6 +603,55 @@ describe('a way through a room spell an item stops', () => {
       { kind: 'buy', item: PLANNED, room: 'launch' }
     ]);
   });
+
+  /*
+   * 2026-12-27: from the White Marble Corridor the router preferred the
+   * Bridge's jump into the Silver River to a walk round it to the Fortress, and the
+   * leg was refused for a raft nobody sells this side of the water.
+   */
+  it('walks the way that enters no river room, where the raft is out of reach', () => {
+    const dry: Route = {
+      steps: [step('here', 'bank'), step('bank', 'water')],
+      cost: 9,
+      blocked: false
+    };
+    const walled: Array<readonly number[]> = [];
+    const parched: PlanRealm = {
+      ...wet,
+      route: (from, to, traveller: Traveller, options) => {
+        if (to === 'docks') return river(traveller.keys ?? []);
+        if (to !== 'water') return way(from, to);
+        if (options?.dryOf !== undefined) {
+          walled.push(options.dryOf.map(({ id }) => id));
+          return dry;
+        }
+        return river(traveller.keys ?? []);
+      },
+      sources: (): ItemSource[] => [{ kind: 'buy', room: 'docks' }],
+      stopperPlace: () => ({
+        item: { ...RAFT, spent: false },
+        room: 'docks',
+        shop: 'Albion Docks',
+        detour: 0
+      })
+    };
+    const walked = leg(parched, odds(WON), 'here', 'water', nobody);
+    expect(walked.blocked).toBe(false);
+    expect(walked.steps).toBe(dry.steps);
+    // The river's spell walled, and the walk says why.
+    expect(walled[0]).toEqual([753]);
+    expect(walked.roundSpell).toBe(
+      [
+        t('navigation.crossesSpell', { spell: 'river damage', items: 'log raft' }),
+        t('navigation.walksRoundSpell')
+      ].join('; ')
+    );
+    const made = plan(parched, odds(WON), 'here', 'water', nobody);
+    expect(made.kind === 'plan' && made.steps.map((each) => each.kind)).toEqual(['walk']);
+    // A raft on sale still buys the shorter way through the water.
+    const sold = { ...parched, stopperPlace: wet.stopperPlace, sources: wet.sources };
+    expect(leg(sold, odds(WON), 'here', 'water', nobody).unlocks?.needs).toEqual([PLANNED]);
+  });
 });
 
 describe('a walk with what is held now', () => {

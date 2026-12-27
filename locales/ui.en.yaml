@@ -9010,6 +9010,7 @@ session:
     roundRanFrom: This trip goes round {rooms}, where you ran from a fight a few minutes ago.
     throughRanFrom: This trip goes through {rooms}, where you ran from a fight a few minutes ago.
       There is no safe way round.
+    roundSpell: 'This trip walks the long way: {why}.'
     exitRefused: The world data says there is an exit {direction}, but the game refuses it; routes
       will avoid it.
     # Todo 65: a room command refused by a check that can pass later (a room to empty, a roll).
@@ -11672,6 +11673,7 @@ navigation:
   # each spell, then the keys that open the way round.
   crossesSpell: 'the way crosses {spell}, which hurts without {items}'
   roundTheSpell: 'none of these can be had from here, so the way round needs {keys} first'
+  walksRoundSpell: 'none of these can be had from here, so this walk goes round them'
   oddsUnread: the fight with {monster} is still being worked out
   outOfReach: everywhere that gives {item} is out of reach
   unearned: '{item} is handed over only at one step of a quest, and nothing read says this

@@ -442,6 +442,8 @@ export class Errands implements SessionModule {
   private readonly shunned = new Map<RoomId, number>();
   /** The rooms run from that a trip's route has been said to meet, each once per run (todo 19). */
   private readonly ranFromSaid = new Set<RoomId>();
+  /** The walks round a room spell said this run (`Route.roundSpell`), by their words. */
+  private readonly roundSpellSaid = new Set<string>();
   /** The corridors of this character's preferred routes; null until asked, and after the loops change. */
   private preferred: ReadonlySet<string> | null = null;
   /** The loops and movement settings `preferred` was derived under, as one string. */
@@ -623,6 +625,7 @@ export class Errands implements SessionModule {
     this.forNowEdges.clear();
     this.shunned.clear();
     this.ranFromSaid.clear();
+    this.roundSpellSaid.clear();
     this.refusedLegs.clear();
     this.clocks.reset();
     this.speed.reset();
@@ -855,6 +858,7 @@ export class Errands implements SessionModule {
   legReadDone(answer: RouteReadAnswer, to: RoomId, options: PlanOptions, kind: WalkKind): Route {
     putToBook(this.session.odds(), (id) => this.world?.byId(id), answer.owed);
     this.sayRanFrom(answer.route);
+    this.sayRoundSpell(answer.route);
     const leg = this.finishedLeg(answer.route, options, kind);
     this.refusedLegs.keep(() => this.legKeyNow(to, options, kind), leg, Infinity);
     return leg;
@@ -940,7 +944,7 @@ export class Errands implements SessionModule {
     return rooms.has(here);
   }
 
-  /** `planFromHere` for a traveller already made, with the counters asked and a room run from said. */
+  /** `planFromHere` for a traveller already made, with the counters asked, a room run from and a spell gone round said. */
   private planFromHereAs(
     to: RoomId,
     traveller: Traveller,
@@ -953,6 +957,7 @@ export class Errands implements SessionModule {
       t('session.loop.noRealmData');
     if (typeof plan !== 'string') {
       this.sayRanFrom(plan);
+      this.sayRoundSpell(plan);
     }
     return plan;
   }
@@ -1144,6 +1149,14 @@ export class Errands implements SessionModule {
         : t('session.walk.throughRanFrom', { rooms }),
       'route-shun'
     );
+  }
+
+  /** A walk round a room spell whose stopper nobody can get (`Route.roundSpell`), said once a run. */
+  private sayRoundSpell(plan: Route): void {
+    const round = plan.roundSpell;
+    if (round === undefined || this.roundSpellSaid.has(round)) return;
+    this.roundSpellSaid.add(round);
+    this.session.notice(t('session.walk.roundSpell', { why: round }));
   }
 
   /**

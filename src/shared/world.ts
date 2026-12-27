@@ -21,7 +21,7 @@ import type { MobLoreEntry } from './lore';
 import type { ItemKind } from './items';
 import { keptByText, SPELLINGS_KEPT } from './keptByParts';
 import type { AlignmentCost, MobAvoid, MobDisposition, RowShare } from './mobs';
-import { blockItem, describeBlock, type RouteBlock } from './routeBlocks';
+import { blockItem, describeBlock, type RouteBlock, type RouteRound } from './routeBlocks';
 // The route's blocks moved out whole (2026-11-03); every importer still reads them here.
 export {
   ROUTE_BLOCK_KINDS,
@@ -3905,7 +3905,7 @@ export interface PlanFight {
   odds: FightOdds;
 }
 
-export interface Route {
+export interface Route extends RouteRound {
   steps: RouteStep[];
   /** Total A* cost, not step count: a door costs more than a corridor. */
   cost: number;

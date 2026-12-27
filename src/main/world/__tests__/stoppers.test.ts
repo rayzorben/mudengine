@@ -83,31 +83,59 @@ describe('a draw into rooms of one spell', () => {
    * room entered and no raft asked for (2026-12-26).
    */
   const stock = path.resolve('resources/world/majormud.jsonl.gz');
-  it.skipIf(!fs.existsSync(stock))('marks the jump for a character who opens the doors past it', () => {
-    const world = WorldGraph.load(stock);
-    const rayzor = {
-      level: 24,
-      strength: 60,
-      pickSkill: 60,
-      own: { picklocks: 60, strength: 60 },
-      wealth: 300_000,
-      keys: [191, 283],
-      packKnown: true
-    };
-    const route = world.route('6/866', '15/335', rayzor);
-    const jump = route.steps.at(-1);
-    // The control: the way that jumps.
-    expect(jump).toMatchObject({ from: '1/180', command: 'jump west' });
-    expect(jump?.scatter).toMatchObject({ landing: { spell: 923, low: 2590, high: 2594 }, rooms: 5 });
-    expect(route.hazards?.find(({ spell }) => spell === 'silver river')).toMatchObject({
-      first: { room: '1/2590' }
-    });
-    const oracle: NavigationOracle = {
-      fight: () => ({ kind: 'win', survives: 1 }),
-      affords: () => true
-    };
+  let loaded: WorldGraph | null = null;
+  const stockWorld = (): WorldGraph => (loaded ??= WorldGraph.load(stock));
+  const rayzor = {
+    level: 24,
+    strength: 60,
+    pickSkill: 60,
+    own: { picklocks: 60, strength: 60 },
+    wealth: 300_000,
+    keys: [191, 283],
+    packKnown: true
+  };
+  const oracle: NavigationOracle = {
+    fight: () => ({ kind: 'win', survives: 1 }),
+    affords: () => true
+  };
+  it.skipIf(!fs.existsSync(stock))(
+    'marks the jump for a character who opens the doors past it',
+    () => {
+      const world = stockWorld();
+      const route = world.route('6/866', '15/335', rayzor);
+      const jump = route.steps.at(-1);
+      // The control: the way that jumps.
+      expect(jump).toMatchObject({ from: '1/180', command: 'jump west' });
+      expect(jump?.scatter).toMatchObject({
+        landing: { spell: 923, low: 2590, high: 2594 },
+        rooms: 5
+      });
+      expect(route.hazards?.find(({ spell }) => spell === 'silver river')).toMatchObject({
+        first: { room: '1/2590' }
+      });
+      const walked = leg(planRealmOf(world), oracle, '6/866', '15/335', rayzor);
+      expect(walked.steps.at(-1)?.command).not.toBe('jump west');
+    }
+  );
+
+  /*
+   * And no raft is sold this side of the river, so the leg was refused for it,
+   * though a walk of 124 steps (253 against the jump's 237) enters no river
+   * room. The plan walks that instead, and says why (2026-12-27).
+   */
+  it.skipIf(!fs.existsSync(stock))('walks the way round the river where no raft can be had', () => {
+    const world = stockWorld();
     const walked = leg(planRealmOf(world), oracle, '6/866', '15/335', rayzor);
-    expect(walked.steps.at(-1)?.command).not.toBe('jump west');
+    expect(walked.blocked).toBe(false);
+    expect(walked.steps).toHaveLength(124);
+    const river = world
+      .route('6/866', '15/335', rayzor)
+      .hazards?.find(({ spell }) => spell === 'silver river');
+    const spellOf = (room: string) => world.byId(room)?.spell;
+    expect(
+      roomsEntered(walked.steps, spellOf).filter((room) => spellOf(room) === river?.id)
+    ).toEqual([]);
+    expect(walked.roundSpell).toContain('silver river');
   });
 });
 

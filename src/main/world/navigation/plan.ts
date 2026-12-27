@@ -245,16 +245,20 @@ function goesRound(direct: Route, needs: readonly PlannedItem[]): boolean {
   );
 }
 
-/** Why a walkable way is refused where the plan goes round its spells through doors `needs` open. */
-function roundWords(direct: Route, needs: readonly PlannedItem[]): string {
-  const spells = (direct.hazards ?? []).filter(hurtsWithout).map((hazard) =>
+/** Each spell a walkable way crosses that hurts without what the pack lacks, in words. */
+function spellsCrossed(direct: Route): string[] {
+  return (direct.hazards ?? []).filter(hurtsWithout).map((hazard) =>
     t('navigation.crossesSpell', {
       spell: hazard.spell,
       items: hazard.needs.map((item) => item.name).join(', ')
     })
   );
+}
+
+/** Why a walkable way is refused where the plan goes round its spells through doors `needs` open. */
+function roundWords(direct: Route, needs: readonly PlannedItem[]): string {
   const keys = t('navigation.roundTheSpell', { keys: needs.map((need) => need.name).join(', ') });
-  return [...spells, keys].join('; ');
+  return [...spellsCrossed(direct), keys].join('; ');
 }
 
 /** The stoppers a leg's walks still want (`stoppersWanted`), each once. */
@@ -485,7 +489,7 @@ export function plan(
 ): Plan {
   return realm.asking(() => {
     const direct = realm.route(from, to, traveller, options);
-    return planAfter(realm, oracle, direct, from, to, traveller, fetching);
+    return planAfter(realm, oracle, direct, from, to, traveller, fetching, options);
   });
 }
 
@@ -567,11 +571,21 @@ function legAnswer(
   options: RouteOptions,
   fetching: Fetching
 ): Route {
-  const direct = realm.route(from, to, traveller, options);
+  const asked = realm.route(from, to, traveller, options);
   const reads = options.alternatives === true;
   // The read the panel opens on leaves the counters and the way through keys to the next.
   const whole = readsWhole(options);
-  const made = planAfter(realm, oracle, direct, from, to, traveller, fetching);
+  // The way walked: the router's, or the walk round a spell whose stopper cannot be had (`dryRound`).
+  const { made, walked: direct } = wayAfter(
+    realm,
+    oracle,
+    asked,
+    from,
+    to,
+    traveller,
+    fetching,
+    options
+  );
   const keyed = made.kind === 'refused' ? null : keyedRoute(realm, made);
   // For a reader, the most direct way rides on every answer, a refusal too: it is the way shown.
   const most = reads ? mostDirect(realm, oracle, from, to, traveller, direct, keyed) : undefined;
@@ -866,18 +880,69 @@ function planAfter(
   from: RoomId,
   to: RoomId,
   traveller: Traveller,
-  fetching: Fetching = FETCHES_ALL
+  fetching: Fetching = FETCHES_ALL,
+  options: RouteOptions = {}
 ): Plan {
+  return wayAfter(realm, oracle, direct, from, to, traveller, fetching, options).made;
+}
+
+/**
+ * The plan once the direct way is known, and the route it walks fetching
+ * nothing: `direct`, or the walk round the spell that took its place (`dryRound`).
+ */
+function wayAfter(
+  realm: PlanRealm,
+  oracle: NavigationOracle,
+  direct: Route,
+  from: RoomId,
+  to: RoomId,
+  traveller: Traveller,
+  fetching: Fetching,
+  options: RouteOptions
+): { made: Plan; walked: Route } {
+  const as = (made: Plan): { made: Plan; walked: Route } => ({ made, walked: direct });
   if (walkable(direct)) {
     const stoppers = stoppersWanted(realm, direct, from, traveller, fetching);
-    if (stoppers.length === 0) return finish(realm, oracle, from, to, traveller, [], 0, direct);
+    if (stoppers.length === 0) return as(finish(realm, oracle, from, to, traveller, [], 0, direct));
     const fetched = planKeys(realm, oracle, from, to, traveller, stoppers, fetching);
-    if (fetched.kind !== 'refused' || !unobtainable(fetched.refusals)) return fetched;
-    return keyedRound(realm, oracle, from, to, traveller) ?? fetched;
+    if (fetched.kind !== 'refused' || !unobtainable(fetched.refusals)) return as(fetched);
+    const round = keyedRound(realm, oracle, from, to, traveller);
+    const dry = dryRound(realm, direct, from, to, traveller, fetching, options);
+    const walked = dry === null ? null : finish(realm, oracle, from, to, traveller, [], 0, dry);
+    if (dry !== null && walked?.kind === 'plan' && (round === null || walked.cost <= round.cost)) {
+      const roundSpell = [...spellsCrossed(direct), t('navigation.walksRoundSpell')].join('; ');
+      return { made: walked, walked: { ...dry, roundSpell } };
+    }
+    return as(round ?? fetched);
   }
   const needs = keysWanted(realm, from, to, traveller, direct);
-  if (needs.length === 0) return { kind: 'refused', refusals: [noWay(direct)] };
-  return planKeys(realm, oracle, from, to, traveller, needs, fetching);
+  if (needs.length === 0) return as({ kind: 'refused', refusals: [noWay(direct)] });
+  return as(planKeys(realm, oracle, from, to, traveller, needs, fetching));
+}
+
+/**
+ * Where nobody can get the stopper a walkable way's spell wants, the walk
+ * that never enters a room casting it (`stopperRooms`, walled for the
+ * traveller) and so wants none; null where there is none. The router may
+ * prefer the river when a raft is only priced, never had: from the White
+ * Marble Corridor (6/866) the Bridge's `jump west` into the Silver River
+ * beat a walk of 124 steps round it to the Fortress (15/335), and the leg was
+ * refused for a raft nobody sells this side of it (2026-12-27).
+ */
+function dryRound(
+  realm: PlanRealm,
+  direct: Route,
+  from: RoomId,
+  to: RoomId,
+  traveller: Traveller,
+  fetching: Fetching,
+  options: RouteOptions
+): Route | null {
+  const hurting = (direct.hazards ?? []).filter(hurtsWithout);
+  if (hurting.length === 0) return null;
+  const way = realm.route(from, to, traveller, { ...options, dryOf: hurting });
+  if (!walkable(way)) return null;
+  return stoppersWanted(realm, way, from, traveller, fetching).length === 0 ? way : null;
 }
 
 /**
@@ -894,7 +959,7 @@ function keyedRound(
   from: RoomId,
   to: RoomId,
   traveller: Traveller
-): Plan | null {
+): Extract<Plan, { kind: 'plan' }> | null {
   return throughNamedKeys(
     realm,
     oracle,
