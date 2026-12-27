@@ -252,6 +252,8 @@ interface ResidentHunt {
   out: NextDoor;
   /** The lap count when the camp was first reached; null until then. */
   laps: number | null;
+  /** Copies in the pack at the last pass: one more, and the tries start over. */
+  had: number;
   tries: Retries;
 }
 
@@ -531,6 +533,7 @@ export class ItemErrand implements SessionModule {
             room: lair.name,
             out,
             laps: null,
+            had: 0,
             tries: new Retries(tuning().walk.stepOutTries)
           };
     // Running before the lap starts, so what a starting lap sets off (a light
@@ -637,7 +640,7 @@ export class ItemErrand implements SessionModule {
       this.refuse(item, t('automation.collect.refusalNotBought', { item: item.name }));
       return;
     }
-    if (this.passMissed(item)) return;
+    if (this.passMissed(item, state)) return;
     /*
      * And the lap stopping means the fights are over one way or another,
      * unless the party stopped it: that stop walks the lap on by itself, and
@@ -657,16 +660,25 @@ export class ItemErrand implements SessionModule {
    * Said each time, and past `walk.stepOutTries` the hunt ends out loud.
    * Whether it ended.
    */
-  private passMissed(item: Wanted): boolean {
+  private passMissed(item: Wanted, state: CharacterState): boolean {
     if (this.phase.kind !== 'hunting' || this.phase.stepOut === null) return false;
     const stepOut = this.phase.stepOut;
     const laps = this.planner.laps();
     if (stepOut.laps === null) {
-      if (this.planner.here() === stepOut.camp) stepOut.laps = laps;
+      if (this.planner.here() === stepOut.camp) {
+        stepOut.laps = laps;
+        stepOut.had = carriedCount(state, item.name);
+      }
       return false;
     }
     if (laps <= stepOut.laps) return false;
     stepOut.laps = laps;
+    const have = carriedCount(state, item.name);
+    if (have > stepOut.had) {
+      stepOut.had = have;
+      stepOut.tries = new Retries(tuning().walk.stepOutTries);
+      return false;
+    }
     const words = { item: item.name, mob: stepOut.mob, room: stepOut.room };
     if (stepOut.tries.fail() === 'again') {
       this.events.notice?.(

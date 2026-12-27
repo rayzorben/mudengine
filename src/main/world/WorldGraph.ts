@@ -18,7 +18,6 @@ import { handoverSteps } from './navigation/handoverSteps';
 import { ItemSources, type ItemSource } from './navigation/sources';
 import { planRealmOf } from './navigation/realm';
 import { SpawnRooms, type MobSpawnRoom } from './spawnRooms';
-import type { NavigationOracle } from '../../shared/navigation';
 import type { PlanStep, Quest, QuestErrand, QuestStep } from '../../shared/quests';
 import {
   type WorldLair,
@@ -1680,17 +1679,8 @@ export class WorldGraph {
   }
 
   /** One step of a quest's plan, priced from where the last ends — `QuestPlanner.planStep`. */
-  planStep(
-    quest: Quest,
-    step: QuestStep,
-    from: RoomId | null,
-    carrying: readonly number[] | null,
-    traveller: Traveller,
-    odds: NavigationOracle,
-    supplies?: readonly number[],
-    lap?: Traveller
-  ): PlanStep {
-    return this.planner.planStep(quest, step, from, carrying, traveller, odds, supplies, lap);
+  planStep(...asked: Parameters<QuestPlanner['planStep']>): PlanStep {
+    return this.planner.planStep(...asked);
   }
 
   /**

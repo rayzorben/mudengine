@@ -8,7 +8,7 @@ import type { Traveller } from '../WorldGraph';
 import type { Route, RouteBlock } from '../../../shared/world';
 import { itemsWanted, needsAlong } from '../../../shared/world';
 import { tuning } from '../../app/tuning';
-import type { QuestStep } from '../../../shared/quests';
+import type { PlanItem, QuestStep } from '../../../shared/quests';
 import { WINS, makeWorld } from './WorldGraph.harness';
 
 describe('itemsWanted', () => {
@@ -278,6 +278,58 @@ describe('the order a step fetches its items in', () => {
       const planned = graph.planStep(graph.quests()[0]!, stepOf(graph), '1/1', [10], {}, WINS);
       expect(planned.items[0]?.held).toBe(true);
       expect(planned.items[0]?.source).toEqual({ how: 'carried' });
+    });
+
+    it('says how many a party needs, and where more come from while the pack is short of one each', () => {
+      const graph = errandWorld(asker);
+      const quest = graph.quests()[0]!;
+      const row = (carried: number) =>
+        graph.planStep(
+          quest,
+          stepOf(graph),
+          '1/1',
+          [10],
+          {},
+          WINS,
+          [],
+          {},
+          {
+            size: 3,
+            carried: () => carried
+          }
+        ).items[0];
+      expect(row(1)).toMatchObject({ held: true, copies: 3, source: { how: 'buy' } });
+      expect(row(3)).toMatchObject({ held: true, copies: 3, source: { how: 'carried' } });
+    });
+
+    it('asks for no more copies than the realm keeps, and none of what has no source', () => {
+      const world = (item: object): PlanItem | undefined => {
+        const graph = makeWorld(
+          street(7),
+          {
+            items: [item],
+            shops: [{ id: 1, n: 'Near Shop', items: [10], t: 0 }],
+            quests: [{ id: 131, name: 'ErrandQuest', steps: [asker] }]
+          },
+          25
+        );
+        return graph.planStep(
+          graph.quests()[0]!,
+          stepOf(graph),
+          '1/1',
+          [],
+          {},
+          WINS,
+          [],
+          {},
+          {
+            size: 3,
+            carried: () => 0
+          }
+        ).items[0];
+      };
+      expect(world({ id: 10, n: 'near thing' })?.copies).toBe(3);
+      expect(world({ id: 10, n: 'near thing', lim: 1 })?.copies).toBeUndefined();
     });
 
     it('names an item the realm places nowhere as a snag, never a guess', () => {
@@ -641,6 +693,26 @@ describe('the order a step fetches its items in', () => {
       expect(planned.snags).toEqual([
         expect.objectContaining({ kind: 'hazard', spell: 'desert spell 2', safeWith: 'waterskin' })
       ]);
+    });
+
+    it('keeps a party its copies on a hunt only a bought stopper opens', () => {
+      const graph = backWay('1/1');
+      const head = (carrying: number[]) =>
+        graph.planStep(
+          graph.quests()[0]!,
+          stepOf(graph),
+          '1/1',
+          carrying,
+          walled(graph),
+          WINS,
+          [],
+          walled(graph),
+          { size: 2, carried: () => carrying.length }
+        ).items[1];
+      const hunted = { copies: 2, source: { how: 'kill', at: { room: '1/100' } } };
+      expect(head([])).toMatchObject({ held: false, ...hunted });
+      // The leader's own in the pack, and one more to get.
+      expect(head([1152])).toMatchObject({ held: true, ...hunted });
     });
 
     /*

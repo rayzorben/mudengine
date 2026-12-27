@@ -975,6 +975,20 @@ describe("hunting a room resident's drop", () => {
     expect(notesOf(notices, 'automation.collect.refusalLapStopped')).toEqual([]);
   });
 
+  it('starts the passes over at each copy it gets, where several are wanted', () => {
+    const auto = resident();
+    auto.collect([{ ...LION, count: 2 }], null, ready());
+    auto.onCharacter(ready());
+    const most = tuning().walk.stepOutTries;
+    for (laps = 1; laps <= most; laps += 1) auto.onCharacter(ready());
+    laps = most + 1;
+    auto.onCharacter(carrying(LION.name));
+    expect(auto.running).toBe(true);
+    laps = most + 2;
+    auto.onCharacter(carrying(LION.name));
+    expect(notices).toContain(t('automation.collect.steppingBackIn', { ...words, tries: 1, most }));
+  });
+
   it('camps as before where the room has no resident to walk back in on', () => {
     sources = {
       shops: [],

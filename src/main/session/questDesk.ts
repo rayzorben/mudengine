@@ -84,7 +84,7 @@ export function questDesk(parts: QuestDeskParts): QuestDesk {
       if (quest === undefined) {
         return t('automation.quests.refusalUnknownStep', { block: step.block });
       }
-      const plan = await parts.errands.questPlan(step, marked);
+      const plan = await parts.errands.questPlan(step, marked, party?.length ?? 0);
       if (plan === null) return t('automation.quests.refusalNoPlan');
       return parts.runner.start(plan, quest, parts.state(), party);
     },

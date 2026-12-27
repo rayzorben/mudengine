@@ -9375,6 +9375,11 @@ automation:
       refusalFollowing: This character follows a leader. Only the leader can take members along.
       refusalNames: The members to take along were not all player names.
       notInParty: 'Left out of the rest of the quest, no longer in the party: {who}.'
+      getting: 'Getting {item} for {who} too, who said they carry none.'
+      notGot: 'Could not get enough {item} for {who}. Going on with the step.'
+      reasonGive: 'giving {who} the {item} this quest step needs'
+      handed: 'Gave {who} {item} for this quest step.'
+      notTaken: '{who} was not handed {item}: nothing left the pack.'
       lacks: '{who} does not carry {item}, so they are left out of this step.'
       silent: '{who} did not say whether they carry {item}. They are told the step anyway.'
       unnamed: Item {id} has no name in the realm data, so the party is not asked for it.

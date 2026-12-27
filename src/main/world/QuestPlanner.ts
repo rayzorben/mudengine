@@ -75,6 +75,12 @@ interface Opening {
   odds: NavigationOracle;
 }
 
+/** Who a step's items are gathered for: how many, and the copies already in the pack. */
+export interface StepParty {
+  size: number;
+  carried(name: string): number;
+}
+
 /** What the planner reads of the realm's rows. */
 type PlannerCatalogue = Pick<
   Catalogue,
@@ -448,14 +454,20 @@ export class QuestPlanner {
     traveller: Traveller,
     odds: NavigationOracle,
     supplies: readonly number[] = [],
-    lap: Traveller = traveller
+    lap: Traveller = traveller,
+    party: StepParty | null = null
   ): PlanStep {
     const at = this.planPlace(step.room);
     const index = quest.steps.indexOf(step);
     const brought = itemsBrought(step);
-    let own = brought.map((item) =>
-      this.planItem(quest, index, item, from, at?.room ?? null, carrying, traveller, lap)
-    );
+    let own = brought.map((item) => {
+      const to = at?.room ?? null;
+      const row = this.planItem(quest, index, item, from, to, carrying, traveller, lap);
+      if (party === null) return row;
+      return this.forParty(row, party, () =>
+        this.sourceOf(quest, index, item, from, to, traveller, lap)
+      );
+    });
     const snags: PlanSnag[] = unplacedSnags(own);
     // What the way wants, gathered before anything the step itself wants:
     // every walk this step makes leaves from `from`, and the hunts leave first.
@@ -527,7 +539,9 @@ export class QuestPlanner {
           snags.push({ kind: 'unreachable', reason: way.reason ?? '' });
           continue;
         }
-        if (round !== null) own = own.map((each, j) => (j === k ? round.item : each));
+        if (round !== null) {
+          own = own.map((each, j) => (j === k ? { ...each, source: round.source } : each));
+        }
         hunts.push(round?.way ?? way);
         cursor = round?.to ?? to;
       }
@@ -805,18 +819,18 @@ export class QuestPlanner {
     to: RoomId | null,
     extra: readonly number[],
     opening: Opening
-  ): { item: PlanItem; to: RoomId; way: Route } | null {
+  ): { source: PlanSource; to: RoomId; way: Route } | null {
     const { quest, index, item } = ask;
-    const { from, carrying, traveller, lap, inHand, odds } = opening;
+    const { from, traveller, lap, inHand, odds } = opening;
     const open = this.quietened(lap, [...inHand, ...extra]);
-    const placed = this.planItem(quest, index, item, from, to, carrying, traveller, open);
-    const there = placed.source.how === 'kill' ? (placed.source.at?.room as RoomId) : undefined;
+    const source = this.sourceOf(quest, index, item, from, to, traveller, open);
+    const there = source.how === 'kill' ? (source.at?.room as RoomId) : undefined;
     if (there === undefined || !this.rooms.has(there)) return null;
     const leaning = this.huntLeg(odds, cursor, there, open);
     if (leaning.blocked) return null;
     const wanted = this.waySupplies([leaning], opening).map((supply) => supply.id);
     const way = this.huntLeg(odds, cursor, there, this.quietened(lap, [...inHand, ...wanted]));
-    return way.blocked ? null : { item: placed, to: there, way };
+    return way.blocked ? null : { source, to: there, way };
   }
 
   /**
@@ -972,8 +986,54 @@ export class QuestPlanner {
       hand: item.hand
     };
     if (held === true) return { ...base, source: { how: 'carried' } };
+    return { ...base, source: this.sourceOf(quest, index, item, from, to, traveller, lap) };
+  }
+
+  /**
+   * A row every one of a party needs: how many copies a run may gather, and
+   * where from, a carried row included while the pack holds fewer than one
+   * each. Unchanged where no more can be got: an item the realm keeps one of,
+   * an earlier step's, which each member was handed there, or one with no source.
+   */
+  private forParty(row: PlanItem, party: StepParty, sourceOf: () => PlanSource): PlanItem {
+    if (row.name === undefined) return row;
+    const copies = Math.min(party.size, this.catalogue.item(row.id)?.limit ?? Infinity);
+    if (copies < 2) return row;
+    const short = row.source.how === 'carried' && party.carried(row.name) < copies;
+    const source = short ? sourceOf() : row.source;
+    switch (source.how) {
+      case 'buy':
+      case 'kill':
+        return { ...row, copies, source };
+      case 'ask':
+      case 'said':
+        return source.at === undefined || source.say === undefined
+          ? row
+          : { ...row, copies, source };
+      case 'carried':
+        return { ...row, copies };
+      case 'earlier':
+      case 'unplaced':
+        return row;
+      default: {
+        const never: never = source;
+        return never;
+      }
+    }
+  }
+
+  /** Where the realm says an item not in the pack comes from, for one step. */
+  private sourceOf(
+    quest: Quest,
+    index: number,
+    item: { id: number; name?: string },
+    from: RoomId | null,
+    to: RoomId | null,
+    traveller: Traveller,
+    lap: Traveller
+  ): PlanSource {
     const earlier = earlierHandover(quest, index, item.id);
-    if (earlier !== null) return { ...base, source: { how: 'earlier', rank: earlier } };
+    if (earlier !== null) return { how: 'earlier', rank: earlier };
     const source = quest.steps[index]?.sources?.find((known) => known.id === item.id);
     const shops = source?.shops ?? [];
     if (shops.length > 0) {
@@ -982,13 +1042,10 @@ export class QuestPlanner {
         origin === null ? undefined : this.index.buyingPlaces(item.id, origin, to, traveller)[0];
       const at = best === undefined ? undefined : this.planPlace(roomId(best.map, best.room));
       return {
-        ...base,
-        source: {
-          how: 'buy',
-          shops,
-          ...(at === undefined ? {} : { at }),
-          ...(best === undefined ? {} : { detour: best.detour })
-        }
+        how: 'buy',
+        shops,
+        ...(at === undefined ? {} : { at }),
+        ...(best === undefined ? {} : { detour: best.detour })
       };
     }
     for (const handover of source?.from ?? []) {
@@ -998,19 +1055,16 @@ export class QuestPlanner {
       const placed = at === undefined ? {} : { at };
       switch (asks.kind) {
         case 'kill':
-          return { ...base, source: { how: 'kill', mob: asks.monster, ...placed } };
+          return { how: 'kill', mob: asks.monster, ...placed };
         case 'ask':
           return {
-            ...base,
-            source: {
-              how: 'ask',
-              who: asks.who,
-              ...(asks.word === undefined ? {} : { say: asks.word }),
-              ...placed
-            }
+            how: 'ask',
+            who: asks.who,
+            ...(asks.word === undefined ? {} : { say: asks.word }),
+            ...placed
           };
         case 'said':
-          return { ...base, source: { how: 'said', say: asks.word, ...placed } };
+          return { how: 'said', say: asks.word, ...placed };
         default: {
           const never: never = asks;
           return never;
@@ -1021,15 +1075,12 @@ export class QuestPlanner {
     if (who !== undefined) {
       const start = this.huntStart(item, who, from, lap);
       return {
-        ...base,
-        source: {
-          how: 'kill',
-          mob: start?.mob ?? who,
-          ...(start === undefined ? {} : { at: start.at })
-        }
+        how: 'kill',
+        mob: start?.mob ?? who,
+        ...(start === undefined ? {} : { at: start.at })
       };
     }
-    return { ...base, source: { how: 'unplaced' } };
+    return { how: 'unplaced' };
   }
 
   /**

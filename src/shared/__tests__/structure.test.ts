@@ -131,7 +131,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the landing's and teleport map's comments, condensed as a script's draw came (format 95).
   // Lowered by room marks, read by `roomMarks` in `shared/world.ts` as the way walked one fixed way came (format 96).
   // Lowered by the passage's sweep, out to `navigation/passages.ts` as an exit's own cast came to open one (2026-12-24).
-  'src/main/world/WorldGraph.ts': 2115,
+  // Lowered by the plan step's arguments, passed on whole as a party's copies came (2026-12-27).
+  'src/main/world/WorldGraph.ts': 2105,
   // Lowered by the record's seeding, one helper for `reset` and `forgetBelongings` (todo 05).
   // Lowered by the scroll's comment, shortened as `user-reads-known` came (todo 20).
   // Lowered by the death sentence's name, read by `deathNamed` beside `DeathSummons` (todo 57).

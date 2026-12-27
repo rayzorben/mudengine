@@ -1287,6 +1287,237 @@ describe('taking party members along on a quest run', () => {
     );
   });
 
+  /* Rayzor and Brakkle, OCI, 2026-12-27 22:42: one saracen head hunted, Brakkle left out for want of one. */
+  describe('an item every member needs', () => {
+    const TORCH = STEP_TWO.items[0]!;
+    const party = (item: Partial<PlanItem>): QuestPlan =>
+      plan({ ...STEP_TWO, items: [{ ...TORCH, copies: 3, ...item }] });
+    const HUNTED: Partial<PlanItem> = {
+      source: { how: 'kill', mob: 'saracen raider', at: { room: '1/4' } }
+    };
+    const carrying = (count: number, room = '1/3', who = ['Smith']): CharacterState =>
+      leading(
+        withHere(
+          inRealm(Array<string>(count).fill('torch'), {
+            abilities: { sums: { 134: 1 }, complete: true, at: 1 }
+          }),
+          room,
+          who
+        ),
+        members
+      );
+    const answer = (who: string, words: string): void =>
+      void stoppers.heard(who, parseRemoteReply(words)!);
+    const gave = (who: string): string =>
+      t('automation.quests.party.handed', { who, item: 'torch' });
+
+    it('is hunted for each member who lacks one, then handed over at the asker', () => {
+      const hunts: Array<number | undefined> = [];
+      let hunting = false;
+      const runner = make({
+        hunt: (item) => {
+          hunts.push(item.count);
+          hunting = true;
+          return null;
+        },
+        hunting: () => hunting
+      });
+      here = '1/3';
+      runner.start(party(HUNTED), QUEST, carrying(0), members);
+      expect(hunts).toEqual([undefined]);
+      expect(telepaths).toEqual([]);
+
+      // The leader's own is in the pack: the members are asked, and the errand ends.
+      runner.onCharacter(carrying(1));
+      hunting = false;
+      expect(telepaths).toEqual(['/Soul @have torch', '/Brakkle @have torch']);
+      answer('Soul', '{yes: 1}');
+      answer('Brakkle', '{no}');
+      runner.onCharacter(carrying(1));
+      expect(hunts).toEqual([undefined, 2]);
+      expect(notices).toContain(
+        t('automation.quests.party.getting', { who: 'Brakkle', item: 'torch' })
+      );
+
+      hunting = false;
+      runner.onCharacter(carrying(2));
+      answer('Soul', '{yes: 1}');
+      answer('Brakkle', '{no}');
+      runner.onCharacter(carrying(2));
+      drain();
+      expect(sent).toEqual(['give torch to Brakkle']);
+
+      // Nobody acts until it left the pack.
+      runner.onCharacter(carrying(2));
+      drain();
+      expect(sent).toEqual(['give torch to Brakkle']);
+      runner.onCharacter(carrying(1));
+      expect(notices).toContain(gave('Brakkle'));
+      runner.onCharacter(carrying(1));
+      drain();
+      expect(sent).toEqual(['give torch to Brakkle', 'ask Smith forge', '.@party ask Smith forge']);
+    });
+
+    it('is given again where the pack did not change, then the member is left out, said', () => {
+      const runner = make();
+      here = '1/3';
+      runner.start(party({ source: { how: 'carried' } }), QUEST, carrying(3), members);
+      const settle = (): void => {
+        answer('Soul', '{yes: 1}');
+        answer('Brakkle', '{no}');
+        runner.onCharacter(carrying(3));
+        drain();
+      };
+      settle();
+      settle();
+      const tries = tuning().quests.listingAsks;
+      for (let i = 1; i <= tries; i += 1) {
+        expect(sent.filter((line) => line === 'give torch to Brakkle')).toHaveLength(i);
+        clock += tuning().quests.replyMs;
+        vi.setSystemTime(clock);
+        runner.onCharacter(carrying(3));
+        drain();
+      }
+      expect(notices).toContain(
+        t('automation.quests.party.notTaken', { who: 'Brakkle', item: 'torch' })
+      );
+      expect(notices).toContain(
+        t('automation.quests.party.lacks', { who: 'Brakkle', item: 'torch' })
+      );
+      expect(sent.at(-1)).toBe('ask Smith forge');
+      expect(telepaths.at(-1)).toBe('/Soul @do ask Smith forge');
+    });
+
+    it('goes on without the copies once the setbacks are spent', () => {
+      const runner = make({ hunt: () => 'no way there' });
+      here = '1/3';
+      runner.start(party(HUNTED), QUEST, carrying(1), members);
+      answer('Soul', '{yes: 1}');
+      answer('Brakkle', '{no}');
+      const notGot = t('automation.quests.party.notGot', { who: 'Brakkle', item: 'torch' });
+      for (let i = 0; i < tuning().quests.setbacks; i += 1) {
+        runner.onCharacter(carrying(1));
+        expect(notices).not.toContain(notGot);
+        clock += tuning().quests.retryMs;
+      }
+      runner.onCharacter(carrying(1));
+      expect(notices).toContain(notGot);
+      expect(runner.running).toBe(true);
+    });
+
+    it('is asked for by the members themselves where a script hands it over', () => {
+      const runner = make();
+      here = '1/4';
+      const source = { how: 'ask', who: 'Keeper', say: 'torch', at: { room: '1/4' } } as const;
+      const atKeeper = carrying(1, '1/4', ['Keeper']);
+      runner.start(party({ source }), QUEST, atKeeper, members);
+      answer('Soul', '{no}');
+      answer('Brakkle', '{no}');
+      runner.onCharacter(atKeeper);
+      drain();
+      expect(sent).toEqual(['.@party ask Keeper torch']);
+
+      // The leader stands there through the script's delay, then has them list their packs.
+      const wait = (ms: number): void => {
+        clock += ms;
+        vi.setSystemTime(clock);
+        runner.onCharacter(atKeeper);
+        drain();
+      };
+      runner.onCharacter(atKeeper);
+      expect(walked).toEqual([]);
+      wait(tuning().walk.handoverDelayMs);
+      expect(sent.slice(1)).toEqual(['.@party i']);
+      expect(walked).toEqual([]);
+      wait(tuning().quests.replyMs);
+      expect(walked).toHaveLength(1);
+
+      // Asked again at the smith: the script gave Brakkle none, and he is left out, said.
+      telepaths = [];
+      here = '1/3';
+      runner.onWalkEnded(true, null, carrying(1));
+      expect(telepaths).toEqual(['/Soul @have torch', '/Brakkle @have torch']);
+      answer('Soul', '{yes: 1}');
+      answer('Brakkle', '{no}');
+      runner.onCharacter(carrying(1));
+      drain();
+      expect(sent.at(-1)).toBe('ask Smith forge');
+      expect(telepaths.at(-1)).toBe('/Soul @do ask Smith forge');
+      expect(notices).toContain(
+        t('automation.quests.party.lacks', { who: 'Brakkle', item: 'torch' })
+      );
+    });
+
+    it('is handed over before the way in to a kill, whose death is what checks it', () => {
+      const runner = make();
+      const kill = { ...STEP_TWO, act: { verb: 'kill', mob: 'Enigma Lord' } } as const;
+      const torch: PlanItem = { ...TORCH, copies: 2, source: { how: 'carried' } };
+      here = '1/4';
+      const both = carrying(2, '1/4', []);
+      runner.start(plan({ ...kill, items: [torch] }), QUEST, both, members);
+      for (let i = 0; i < 2; i += 1) {
+        answer('Soul', '{yes: 1}');
+        answer('Brakkle', '{no}');
+        runner.onCharacter(both);
+      }
+      drain();
+      expect(sent).toEqual(['give torch to Brakkle']);
+      expect(walked).toEqual([]);
+      runner.onCharacter(carrying(1, '1/4', []));
+      runner.onCharacter(carrying(1, '1/4', []));
+      expect(walked).toHaveLength(1);
+    });
+
+    it('goes on without the copies where the pack no longer goes round and has no source', () => {
+      const runner = make();
+      here = '1/3';
+      runner.start(party({ source: { how: 'carried' } }), QUEST, carrying(1), members);
+      answer('Soul', '{yes: 1}');
+      answer('Brakkle', '{no}');
+      runner.onCharacter(carrying(1));
+      expect(runner.running).toBe(true);
+      expect(notices).toContain(
+        t('automation.quests.party.notGot', { who: 'Brakkle', item: 'torch' })
+      );
+    });
+
+    it('is not got twice for a member still holding the one a step only checked', () => {
+      const quest: Quest = {
+        ...QUEST,
+        steps: [
+          { ...QUEST.steps[1]!, block: 12, takes: [], needs: [QUEST.steps[1]!.needs[0]!], to: 2 },
+          { ...QUEST.steps[1]!, block: 13, needs: [], from: 2, to: 3 }
+        ]
+      };
+      const torch: PlanItem = { ...TORCH, copies: 2, source: { how: 'carried' } };
+      const rows = [
+        { ...STEP_TWO, block: 12, to: 2, items: [torch] },
+        { ...STEP_TWO, block: 13, to: 3, items: [torch] }
+      ];
+      const runner = make();
+      here = '1/3';
+      const pack = (count: number): CharacterState => leading(carrying(count), ['Brakkle']);
+      runner.start(plan(...rows), quest, pack(2), ['Brakkle']);
+      answer('Brakkle', '{no}');
+      runner.onCharacter(pack(2));
+      answer('Brakkle', '{no}');
+      runner.onCharacter(pack(2));
+      drain();
+      runner.onCharacter(pack(1));
+      runner.onCharacter(pack(1));
+      drain();
+      expect(sent.slice(0, 2)).toEqual(['give torch to Brakkle', 'ask Smith forge']);
+
+      telepaths = [];
+      sent.length = 0;
+      clock += 1;
+      runner.onCharacter(listed(pack(1), 2, clock));
+      drain();
+      expect(sent).toEqual(['ask Smith forge', '.@party ask Smith forge']);
+      expect(telepaths).toEqual([]);
+    });
+  });
+
   it('refuses to take members along while this character follows a leader', () => {
     const runner = make();
     const following = leading(atSage(), members, 'Rand');

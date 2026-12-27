@@ -35,6 +35,7 @@ import { type QuestsConfig } from '../../shared/config';
 import { BOUGHT_ROW, type SupplyItem } from '../../shared/packConfig';
 import {
   IDLE_QUEST_RUN,
+  itemsBrought,
   questReading,
   stepRoll,
   type PlanItem,
@@ -96,7 +97,7 @@ export interface QuestRunPlanner {
    */
   restock(to: RoomId | null, later: readonly RoomId[]): PlanItem | null;
   /** Hunt an item off the monsters that drop it, through the item errand. */
-  hunt(item: { id: number; name: string }): string | null;
+  hunt(item: { id: number; name: string; count?: number }): string | null;
   hunting(): boolean;
   /** Both errands, given up: a run that stops takes what it started with it. */
   abandonErrands(reason: string): void;
@@ -228,7 +229,7 @@ export class QuestRunner implements SessionModule {
     private readonly events: QuestRunEvents = {},
     private readonly now: () => number = () => Date.now()
   ) {
-    this.party = new QuestParty(queue, () => planner.partyRemotes(), events.notice);
+    this.party = new QuestParty(queue, () => planner.partyRemotes(), events.notice, now);
     this.combat = new LentCombat({
       switches: planner.switches,
       notice: (message) => events.notice?.(message, 'quest-run')
@@ -589,11 +590,36 @@ export class QuestRunner implements SessionModule {
     }
     while (run.item < step.items.length) {
       const item = step.items[run.item]!;
-      if (this.held(state, item) === true) {
+      // The leader's own first: a member may pick one up in the same fight.
+      if (this.held(state, item) !== true) {
+        this.gather(run, step, item, state);
+        return;
+      }
+      const wanting = this.wanting(run, item, state);
+      if (wanting === null) return;
+      // A script hands one to whoever asks it, so the members ask it themselves.
+      const handedOver = item.source.how === 'ask' || item.source.how === 'said';
+      const each = { ...item, count: Math.min(item.copies ?? 1, wanting.length + 1) };
+      if (wanting.length === 0 || (!handedOver && this.held(state, each) === true)) {
         run.item += 1;
         continue;
       }
-      this.gather(run, step, item, state);
+      // The plan read enough in the pack to go round, and it no longer does: no source to go to.
+      if (item.source.how === 'carried') {
+        this.party.gaveUp(item.name ?? `#${item.id}`, wanting);
+        run.item += 1;
+        continue;
+      }
+      // The errand that got the leader's own is let end before the next begins.
+      if (this.planner.hunting() || this.planner.buying()) return;
+      this.gather(run, step, handedOver ? item : each, state, wanting);
+      return;
+    }
+    // A kill's death is what checks the items, so they are handed over before the way in.
+    if (
+      step.act?.verb === 'kill' &&
+      this.party.ready(run.at, itemsBrought(realm), state) === null
+    ) {
       return;
     }
     const here = this.planner.here();
@@ -634,7 +660,29 @@ export class QuestRunner implements SessionModule {
 
   // ---------------------------------------------------------------- gathering
 
-  private gather(run: Run, step: PlanStep, item: PlanItem, state: CharacterState): void {
+  /**
+   * The members an item the leader holds is still to be got for, or null while
+   * one is being asked. None once the setbacks are spent on their copies: the
+   * step goes on, and the members without one are left out of it.
+   */
+  private wanting(run: Run, item: PlanItem, state: CharacterState): readonly string[] | null {
+    if ((item.copies ?? 1) < 2 || item.name === undefined) return [];
+    const wanting = this.party.wanting(run.at, { id: item.id, name: item.name }, state);
+    if (wanting === null || wanting.length === 0) return wanting;
+    if (run.setbacks < tuning().quests.setbacks) return wanting;
+    this.party.gaveUp(item.name, wanting);
+    run.setbacks = 0;
+    return [];
+  }
+
+  /** `wanting` are the members to get it for, the leader's own already in the pack. */
+  private gather(
+    run: Run,
+    step: PlanStep,
+    item: PlanItem,
+    state: CharacterState,
+    wanting: readonly string[] = []
+  ): void {
     const nth = run.at + 1;
     const name = item.name ?? `#${item.id}`;
     const source = item.source;
@@ -698,7 +746,11 @@ export class QuestRunner implements SessionModule {
           this.refuse(t('automation.quests.refusalItemUnnamed', { id: item.id }));
           return;
         }
-        const refused = this.planner.hunt({ id: item.id, name: item.name });
+        const refused = this.planner.hunt({
+          id: item.id,
+          name: item.name,
+          ...(item.count === undefined ? {} : { count: item.count })
+        });
         if (refused !== null) {
           this.setback(t('automation.quests.refusalNotHunted', { item: name, why: refused }));
           return;
@@ -732,6 +784,11 @@ export class QuestRunner implements SessionModule {
           return;
         }
         if (fightIsRunning(state) || this.planner.moveInFlight()) return;
+        if (wanting.length > 0) {
+          // Only the members ask, and the next state goes on.
+          this.party.tellToGet(command, item.id, wanting, state);
+          return;
+        }
         const pack = packCheck();
         run.phase = {
           kind: 'fetching',
@@ -775,7 +832,8 @@ export class QuestRunner implements SessionModule {
       // has the character, so the lap is held again until the run ends.
       if (this.heldLap) this.planner.hold();
       if (run.stock !== null && item === run.stock) run.stock = null;
-      else run.item += 1;
+      // One the party needs too is asked about before the run goes on (`decide`).
+      else if ((item.copies ?? 1) < 2) run.item += 1;
       run.setbacks = 0;
       run.phase = { kind: 'deciding', since: this.now() };
       this.decide(state);
@@ -1000,8 +1058,9 @@ export class QuestRunner implements SessionModule {
     } else {
       command = act.phrase;
     }
-    // The members taken along are asked what the step takes before anyone acts; a retry is the leader's roll alone.
-    const along = run.tries === 0 ? this.party.ready(run.at, realm.takes, state) : [];
+    // The members taken along are asked what the step takes or checks, and handed what the
+    // leader has spare, before anyone acts; a retry is the leader's roll alone.
+    const along = run.tries === 0 ? this.party.ready(run.at, itemsBrought(realm), state) : [];
     if (along === null) return;
     const before = new Map<number, number>();
     for (const item of [

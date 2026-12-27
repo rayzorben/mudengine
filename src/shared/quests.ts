@@ -1412,6 +1412,12 @@ export interface PlanItem {
    * when the plan wanted six has still done the job.
    */
   stock?: number;
+  /**
+   * The most copies a run with party members along gathers, one each, on an
+   * item every one of them needs: never past the realm's limit on it. Absent
+   * is the leader's own, where no more can be got or nobody comes along.
+   */
+  copies?: number;
 }
 
 /**

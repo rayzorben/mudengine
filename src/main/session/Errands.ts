@@ -1902,9 +1902,10 @@ export class Errands implements SessionModule {
    * the card's own mark handed in, so the plan and the track cannot start
    * from two different ranks. The traveller carries the counter the
    * character *will* hold at each step, since the way into a chain's later
-   * rooms is routinely gated on the rank the step before hands out.
+   * rooms is routinely gated on the rank the step before hands out. `along`
+   * is how many party members a run takes, whose copies it gathers too.
    */
-  async questPlan(ref: StepRef, marked: number | null): Promise<QuestPlan | null> {
+  async questPlan(ref: StepRef, marked: number | null, along = 0): Promise<QuestPlan | null> {
     const world = this.world;
     const odds = this.navigation.weighing();
     if (world === undefined || odds === null) return null;
@@ -1924,6 +1925,15 @@ export class Errands implements SessionModule {
     const here = roomAddress(state.room);
     const carrying = packRows(state.inventory);
     const traveller = this.travellerNow(state);
+    // With party members along, the copies earlier steps take are no longer in the pack.
+    const taken = new Map<string, number>();
+    const party =
+      along === 0
+        ? null
+        : {
+            size: along + 1,
+            carried: (name: string) => carriedCount(state, name) - (taken.get(name) ?? 0)
+          };
     const steps: PlanStep[] = [];
     // What earlier legs decided to buy against a spell on the way, so a later
     // leg through the same rooms reads the spell as stopped rather than
@@ -1949,7 +1959,7 @@ export class Errands implements SessionModule {
       // The hunts are the errand's laps, so the plan reads them on the lap's
       // own traveller, carrying the same counter.
       const lap = { ...this.lapTraveller(state), counters: priced.counters };
-      const planned = world.planStep(quest, step, at, carrying, priced, odds, supplies, lap);
+      const planned = world.planStep(quest, step, at, carrying, priced, odds, supplies, lap, party);
       // The odds of the step's roll off this character's own sheet, where
       // the sheet prints the stat the script names (todo 106).
       const chance =
@@ -1968,6 +1978,9 @@ export class Errands implements SessionModule {
       moves += planned.moves ?? 0;
       for (const item of planned.items) {
         if (item.stops !== undefined && !supplies.includes(item.id)) supplies.push(item.id);
+        if (item.hand && item.copies !== undefined && item.name !== undefined) {
+          taken.set(item.name, (taken.get(item.name) ?? 0) + item.copies);
+        }
       }
       if (stocking.length > 0 && at !== null) {
         const to = planned.at === undefined ? null : planned.at.room;
