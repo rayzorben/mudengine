@@ -57,6 +57,12 @@ export function nameWords(text: string): string[] {
   return words;
 }
 
+/** Whether every typed word starts a word of `name`. */
+export function startsWords(typed: readonly string[], name: string): boolean {
+  const words = nameWords(name);
+  return typed.every((each) => words.some((word) => word.startsWith(each)));
+}
+
 /** The typed line as a query, or null where it holds no word to match. */
 export function readNameQuery(text: string): NameQuery | null {
   const words = nameWords(text);

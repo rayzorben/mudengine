@@ -9,10 +9,12 @@ import { tuning } from '../../app/tuning';
 import { domainOf, type Block, type BlockType } from '../../../shared/blocks';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
+import { coinReader, currencyOf } from '../../../shared/coins';
 import { wireItem } from '../../../shared/entities';
 import type { KeyBindings } from '../../../shared/keys';
 import type { RoomMatch } from '../../../shared/loops';
 import type { ReturnCommand } from '../../../shared/returnCommand';
+import type { RealmFamily } from '../../../shared/realm';
 import type { RoomReference } from '../../../shared/world';
 
 let seq = 0;
@@ -56,6 +58,7 @@ describe('a macro', () => {
   let returns: ReturnCommand[];
   /** The move into a room that wants its ward used first (`RoomAhead`), or null. */
   let wardedMove: string | null;
+  let family: RealmFamily | null;
 
   const parts = (): MacroRunnerParts => ({
     // The session's door: a line the runner wants at Enter is run, any other is on the wire.
@@ -68,6 +71,12 @@ describe('a macro', () => {
     connected: () => true,
     notice: (message) => notices.push(message),
     published: () => undefined,
+    realm: {
+      get family() {
+        return family;
+      },
+      coins: coinReader({})
+    },
     state: () => state,
     mob: () => mob,
     automation: () => ({
@@ -124,6 +133,7 @@ describe('a macro', () => {
     notices = [];
     returns = [];
     wardedMove = null;
+    family = null;
     mob = null;
     keys = {};
     aliases = {};
@@ -345,6 +355,124 @@ describe('a macro', () => {
     it('sends a marked line as typed, mark off and braces kept', () => {
       runner.run('\\a {mob}');
       expect(typed).toEqual(['a {mob}']);
+    });
+  });
+
+  // MajorMUD answers `drop 2 golden vial` with `Syntax: DROP 2 {Currency}` (Soul, 2026-12-24).
+  describe('a count before an item on MajorMUD', () => {
+    beforeEach(() => {
+      family = 'majormud';
+    });
+
+    it.each(['get', 'g', 'drop', 'sell', 'buy'])('sends %s once per item', (verb) => {
+      expect(runner.wants(`${verb} 2 golden vial`)).toBe(true);
+      runner.run(`${verb} 2 golden vial`);
+      prompts(3);
+      expect(sent).toEqual([`${verb} golden vial`, `${verb} golden vial`]);
+      expect(typed).toEqual([]);
+    });
+
+    it.each(['greatermud', null] as const)('leaves the count to %s', (other) => {
+      family = other;
+      expect(runner.wants('g 2 raft')).toBe(false);
+      runner.run('g 2 raft');
+      expect(typed).toEqual(['g 2 raft']);
+      expect(sent).toEqual([]);
+    });
+
+    it('leaves a coin its count, however the coin is shortened', () => {
+      const cash = currencyOf({ platinum: 52, gold: 10 });
+      const items = [wireItem('platinum key', { count: 2 })];
+      state = { ...state, room: { ...state.room, items, cash } };
+      for (const line of ['g 52 plat', 'get 3 gold crowns', 'drop 5 silver']) runner.run(line);
+      expect(typed).toEqual(['g 52 plat', 'get 3 gold crowns', 'drop 5 silver']);
+    });
+
+    it('takes the item a coin’s word names where there is none of that coin', () => {
+      const items = [wireItem('platinum key', { count: 2 })];
+      state = { ...state, room: { ...state.room, items } };
+      runner.run('g 2 plat');
+      prompts(2);
+      expect(sent).toEqual(['g platinum key', 'g platinum key']);
+    });
+
+    // Coins another player dropped are uncounted: `g 30 plat` is not thirty keys.
+    it('leaves the count to the server where fewer of the item are here', () => {
+      const items = [wireItem('platinum key')];
+      state = { ...state, room: { ...state.room, items, cash: null } };
+      runner.run('g 30 plat');
+      expect(typed).toEqual(['g 30 plat']);
+      expect(sent).toEqual([]);
+    });
+
+    it('leaves coins a search found their count', () => {
+      const items = [wireItem('platinum key', { count: 2 })];
+      const hiddenCash = currencyOf({ platinum: 2 });
+      state = { ...state, room: { ...state.room, items, hiddenCash } };
+      runner.run('g 2 plat');
+      expect(typed).toEqual(['g 2 plat']);
+    });
+
+    it('keeps a line typed after it behind every one of its commands', () => {
+      runner.run('drop 3 vial');
+      expect(sent).toEqual(['drop vial']);
+      expect(runner.wants('n')).toBe(true);
+      expect(runner.wants('')).toBe(false);
+      runner.run('n');
+      runner.run('\\drop 2 vial');
+      expect(typed).toEqual([]);
+      prompts(5);
+      expect(sent).toEqual(['drop vial', 'drop vial', 'drop vial', 'n', 'drop 2 vial']);
+      // Once they have gone, a line goes straight out again.
+      runner.run('e');
+      expect(typed).toEqual(['e']);
+    });
+
+    it('holds a line of several counts to the most one line can come to', () => {
+      const limit = tuning().session.macroCommands;
+      runner.run(`sell ${limit - 1} torch;sell 2 vial`);
+      prompts(limit + 2);
+      expect(sent).toHaveLength(limit - 1);
+      expect(sent).not.toContain('sell vial');
+      expect(notices).toEqual([t('session.macro.tooMany', { limit })]);
+    });
+
+    it('works a macro’s count out at its turn, and keeps the lines after it behind', () => {
+      runner.run('sw;g 2 {item};ne');
+      state = { ...state, room: { ...state.room, items: [wireItem('raft')] } };
+      prompts(4);
+      expect(sent).toEqual(['sw', 'g raft', 'g raft', 'ne']);
+    });
+
+    it('sends a marked line as typed, alone and in a macro', () => {
+      expect(runner.wants('\\drop 2 vial')).toBe(true);
+      runner.run('\\drop 2 vial');
+      expect(typed).toEqual(['drop 2 vial']);
+      runner.run('n;\\drop 2 vial');
+      prompts(2);
+      expect(sent).toEqual(['n', 'drop 2 vial']);
+    });
+
+    it('sends none of a count past the most one line can come to, and says so', () => {
+      const limit = tuning().session.macroCommands;
+      runner.run(`sell ${limit + 1} torch`);
+      // Positive control: the refusal is what the turn came to.
+      expect(notices).toEqual([t('session.macro.tooMany', { limit })]);
+      prompts(2);
+      expect(sent).toEqual([]);
+      runner.run(`sell ${limit} torch`);
+      prompts(limit);
+      expect(sent).toHaveLength(limit);
+    });
+
+    it('leaves a macro waiting on its walk alone', () => {
+      runner.run('{goto 1/297};l');
+      runner.run('drop 2 vial');
+      prompts(2);
+      expect(sent).toEqual(['drop vial', 'drop vial']);
+      runner.onWalkEnded(true, null, at(1, 297));
+      prompts(1);
+      expect(sent).toEqual(['drop vial', 'drop vial', 'l']);
     });
   });
 

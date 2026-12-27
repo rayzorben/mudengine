@@ -354,6 +354,16 @@ export function readsItemCount(family: RealmFamily | null): boolean {
 }
 
 /**
+ * Whether the server is known to refuse a count in front of an item's name.
+ * Not the opposite of `readsItemCount`: an unread family may take one, as
+ * Paradigm does (`You took 2 log raft.`, OCI log), so a player's own counted
+ * line is left alone there.
+ */
+export function refusesItemCount(family: RealmFamily | null): boolean {
+  return family === 'majormud';
+}
+
+/**
  * What follows `get` to take `count` of `name`: one counted ask where the
  * server reads the count, else the bare name once a copy.
  */

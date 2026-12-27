@@ -1487,7 +1487,7 @@ export class SessionManager {
       send: (data) => this.send(data),
       queue: this.queue,
       connected: () => this.client.connected,
-      notice,
+      ...{ notice, realm: this.vocabulary },
       published: changed,
       state: () => this.tracker.current,
       mob: (state) => this.combat.pick(state),

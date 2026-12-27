@@ -23,8 +23,11 @@ import { channelPrefix } from './talk';
 
 /** What one line of a macro does. Closed; `MACRO_STEP_KINDS` is its list. */
 export type MacroStep =
-  /** Sent to the server, `times` over, each `fills` value filled in at its turn. */
-  | { kind: 'send'; command: string; times: number; fills: readonly string[] }
+  /**
+   * Sent to the server, `times` over, each `fills` value filled in at its turn. `asTyped` is one
+   * marked `AS_TYPED`, whose own count (`drop 2 vial`) is left to the server.
+   */
+  | { kind: 'send'; command: string; times: number; fills: readonly string[]; asTyped?: true }
   /** Run by the client at its turn (`get all`). */
   | { kind: 'client'; command: ClientCommand; words: string }
   /** Another macro's lines, run here: a key by its name, or an alias word. */
@@ -86,7 +89,7 @@ function actionStep(action: MacroAction, request: string): MacroStep | MacroFaul
 /** One command of a macro, read. */
 function stepOf(command: string, times: number): MacroStep | MacroFault {
   const sent = asTyped(command);
-  if (sent !== null) return { kind: 'send', command: sent, times, fills: [] };
+  if (sent !== null) return { kind: 'send', command: sent, times, fills: [], asTyped: true };
   const whole = WHOLE.exec(command);
   if (whole !== null) return braced(whole[1]!, times, command);
   const names = placeholdersIn(command);
@@ -159,7 +162,7 @@ export interface MacroBook {
 }
 
 /** How many commands a step puts on the wire: a `{sneak}` may send `sn`. */
-function commandsOf(step: MacroStep): number {
+export function commandsOf(step: MacroStep): number {
   return step.kind === 'send' ? step.times : 1;
 }
 

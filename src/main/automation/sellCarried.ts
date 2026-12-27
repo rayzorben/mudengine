@@ -9,7 +9,7 @@
  */
 import type { CharacterState } from '../../shared/character';
 import { bareName, sameItem } from '../../shared/items';
-import { nameWords } from '../../shared/nameMatch';
+import { nameWords, startsWords } from '../../shared/nameMatch';
 
 export type Sold =
   /** `count` sells of `name` went to `send`. */
@@ -20,12 +20,6 @@ export type Sold =
   | { kind: 'none' }
   /** The words fit more than one kind of item; nothing was sent. */
   | { kind: 'several'; names: readonly string[] };
-
-/** Whether every typed word starts a word of `name`. */
-function startsWords(typed: readonly string[], name: string): boolean {
-  const words = nameWords(name);
-  return typed.every((each) => words.some((word) => word.startsWith(each)));
-}
 
 export function sellCarried(
   state: CharacterState,

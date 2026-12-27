@@ -17,7 +17,7 @@ import type { MovementConfig } from '../../shared/config';
 import type { KeyBindings } from '../../shared/keys';
 import type { MacroPlaceholder } from '../../shared/macro';
 import { macroBook } from '../../shared/macroBook';
-import { expandMacros, typedSteps, type MacroStep } from '../../shared/macroSteps';
+import { commandsOf, expandMacros, typedSteps, type MacroStep } from '../../shared/macroSteps';
 import type { RoomMatch } from '../../shared/loops';
 import { returnCommandOf, type ReturnCommand } from '../../shared/returnCommand';
 import { SneakWait } from '../../shared/sneakWait';
@@ -25,6 +25,7 @@ import { roomAddress, roomId, type RoomId, type RoomReference } from '../../shar
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from '../automation/Module';
+import { repeatCounted } from '../automation/repeatCounted';
 import { isSneakAnswer } from '../automation/walk/Sneak';
 import { answerAlias, type AliasFile } from './aliasAnswers';
 import { anyMove, sneakBeforeMoves, type MoveSneak, type RunStep } from './moveSneaks';
@@ -131,12 +132,15 @@ export class MacroRunner implements SessionModule {
   private readonly refusedHere = new SneakWait<MoveSneak>();
   /** A line is going out as typed or on its turn in the queue, so `wants` leaves it alone. */
   private passing = false;
+  /** The queue key of the last line `queueAlone` queued, which later lines go behind. */
+  private aloneKey: string | null = null;
 
   constructor(private readonly parts: MacroRunnerParts) {}
 
   reset(): void {
     this.clearDeadline();
     this.running = null;
+    this.aloneKey = null;
     this.telepathFrom = null;
     this.refusedHere.forget();
   }
@@ -164,7 +168,11 @@ export class MacroRunner implements SessionModule {
       // what the room ahead wants first, but never into a held queue or over
       // a macro still waiting, as it never has. Behind a typed line still
       // waiting on its `sn` it is queued, so `n` then `e` go in that order.
-      const queued = asTyped(line) === null && this.queues(plain);
+      const marked = asTyped(line) !== null;
+      const queued = !marked && this.queues(plain);
+      if (!queued && ((!marked && this.repeats(plain)) || this.goesBehind(plain))) {
+        return this.queueAlone(marked ? { ...step, asTyped: true } : step);
+      }
       // Sent as typed over a waiting macro or a held queue: said, since the room ahead wanted something.
       if (!queued) this.sayNothingAhead(plain);
       if (!queued) return this.sendAsTyped(plain);
@@ -187,7 +195,36 @@ export class MacroRunner implements SessionModule {
    */
   wants(line: string): boolean {
     if (this.passing || typedSteps(line) !== null) return false;
+    // One marked `AS_TYPED` is taken back too, for its mark to come off.
+    const plain = asTyped(line) ?? line;
+    if (this.repeats(plain) || this.goesBehind(plain)) return true;
     return this.queues(line) || this.parts.ahead.lineOwes(line, this.parts.state());
+  }
+
+  /** Whether a plain line's count is one this server does not take, so it goes as that many commands. */
+  private repeats(plain: string): boolean {
+    const { queue, realm } = this.parts;
+    return queue.holding === null && repeatCounted(plain, realm, this.parts.state()) !== null;
+  }
+
+  /**
+   * Whether a plain line waits behind a counted one's commands still queued:
+   * `n` typed after `drop 6 vial` would leave the room with one dropped. A
+   * bare Enter says nothing an order matters to.
+   */
+  private goesBehind(plain: string): boolean {
+    const { queue } = this.parts;
+    const key = this.aloneKey;
+    if (key === null || queue.holding !== null || plain.trim() === '') return false;
+    return queue.queued((intent) => intent.coalesceKey?.startsWith(key) === true);
+  }
+
+  /** A line queued on its own, beside a macro still waiting, which it does not replace. */
+  private queueAlone(step: SendStep): void {
+    this.runs += 1;
+    const batch = this.batchFor(step.command, [step]);
+    this.aloneKey = batch.key;
+    if (queueStep(step, batch, this.parts)) this.parts.published();
   }
 
   /**
@@ -287,7 +324,7 @@ export class MacroRunner implements SessionModule {
     const first = steps[0];
     if (first?.kind === 'send') parts.ahead.beforeLine(first.command, parts.state());
     const rest = this.sneaksMoves(steps) ? sneakBeforeMoves(steps) : [...steps];
-    const run: Run = { batch: this.batchFor(line), rest, waiting: null, typed };
+    const run: Run = { batch: this.batchFor(line, steps), rest, waiting: null, typed };
     this.running = run;
     this.advance(run);
   }
@@ -528,13 +565,15 @@ export class MacroRunner implements SessionModule {
     this.sneakDeadline = null;
   }
 
-  private batchFor(line: string): MacroBatch {
+  private batchFor(line: string, steps: readonly MacroStep[]): MacroBatch {
     let stopped = false;
     let n = 0;
+    let commands = steps.reduce((sum, step) => sum + commandsOf(step), 0);
     return {
       line,
       key: `macro:${this.runs}:`,
       next: () => (n += 1),
+      grow: (extra) => (commands += extra),
       stopped: () => stopped,
       stop: () => {
         stopped = true;

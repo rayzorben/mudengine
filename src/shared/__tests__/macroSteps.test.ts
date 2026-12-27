@@ -19,7 +19,7 @@ describe('a macro read into steps', () => {
         { kind: 'call', name: 'f2' },
         { kind: 'goto', request: '1/297' },
         { kind: 'sneak' },
-        { kind: 'send', command: 'get all', times: 1, fills: [] }
+        { kind: 'send', command: 'get all', times: 1, fills: [], asTyped: true }
       ]
     });
   });

@@ -16,16 +16,19 @@ import {
   type MacroPlaceholder
 } from '../../shared/macro';
 import type { MacroFault, MacroStep } from '../../shared/macroSteps';
+import { refusesItemCount } from '../../shared/realm';
 import { t } from '../app/i18n';
 import type { CommandQueue, Intent } from '../automation/CommandQueue';
 import { interpolate } from '../automation/RuleEngine';
 import type { Aliases } from '../../shared/aliases';
+import { repeatCounted, type CountingRealm } from '../automation/repeatCounted';
+import { tuning } from '../app/tuning';
 import { clientCommandWords } from './clientCommands';
 
 export interface MacroParts {
   /** A line that is not a macro goes out as typed. */
   send(data: string): void;
-  queue: Pick<CommandQueue, 'holding' | 'enqueue' | 'cancel'>;
+  queue: Pick<CommandQueue, 'holding' | 'enqueue' | 'cancel' | 'queued'>;
   connected(): boolean;
   notice: NoticeSink;
   /** The queue moved: the window is told. */
@@ -34,6 +37,8 @@ export interface MacroParts {
   state(): CharacterState;
   /** The monster auto-combat would open on (`AutoCombat.pick`), for `{mob}`. */
   mob(state: CharacterState): string | null;
+  /** Whether this server takes a count before an item, and its words for the coins (`Vocabulary`). */
+  realm: CountingRealm;
   /** The character's aliases, and the most a `get all` takes, as the file states them now. */
   automation(): { aliases: Aliases; remotes: { maxGets: number } };
 }
@@ -46,6 +51,8 @@ export interface MacroBatch {
   readonly key: string;
   /** A number no earlier command of this run used. */
   next(): number;
+  /** Adds the commands a count came to beyond its own line, and gives what the whole line comes to. */
+  grow(extra: number): number;
   /** Whether the rest has been dropped. */
   stopped(): boolean;
   /** Drops the rest: what follows was written for what the stopping step did. */
@@ -118,9 +125,11 @@ export function refused(command: string, batch: MacroBatch, parts: MacroParts): 
 
 /**
  * How a step's words are worked out at its turn, or nothing for a step sent
- * as written. A client command with nothing to do drops alone; a value the
- * client does not know (no monster to attack, no leader) stops the line,
- * because what follows it was written for what that step does.
+ * as written. A count the server does not take before an item is that many
+ * commands (`repeatCounted`), counted against what one line may come to. A
+ * client command with nothing to do drops alone; a value the client does not
+ * know (no monster to attack, no leader) stops the line, because what follows
+ * it was written for what that step does.
  */
 function lateWords(
   step: QueuedStep,
@@ -140,7 +149,8 @@ function lateWords(
     };
   }
   const { command, fills } = step;
-  if (fills.length === 0) return {};
+  const counts = step.asTyped !== true && refusesItemCount(parts.realm.family);
+  if (fills.length === 0 && !counts) return {};
   const halt = (message: string): string[] => {
     batch.stop();
     parts.notice(message);
@@ -168,7 +178,12 @@ function lateWords(
       if (unread !== undefined) {
         return halt(t('session.macro.noValue', { command, name: `{${unread}}` }));
       }
-      return [filled];
+      const repeated = counts ? repeatCounted(filled, parts.realm, state) : null;
+      if (repeated === null) return [filled];
+      const limit = tuning().session.macroCommands;
+      if (batch.grow(repeated.count - 1) > limit)
+        return halt(t('session.macro.tooMany', { limit }));
+      return Array.from({ length: repeated.count }, () => repeated.command);
     }
   };
 }
