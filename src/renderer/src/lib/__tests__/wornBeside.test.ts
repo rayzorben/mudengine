@@ -67,6 +67,21 @@ describe('every stat of a worn piece against the item looked up', () => {
     expect(row('worth')?.change).toEqual({ by: -70, tone: 'worse' });
   });
 
+  it('compares accuracy once, on armour and weapons, with its sign', () => {
+    const shield: ComparedItem = { armour: { ac: 60 }, abilities: [[22, -6]] };
+    const griffon: ComparedItem = { armour: { ac: 50 }, abilities: [[22, 5]] };
+    const both = compareRows(side(griffon, 0), side(shield, 0), { by: 'armour' }, NAMES);
+    expect(both.filter((each) => each.label === 'Accuracy')).toEqual([
+      {
+        key: 'effect-22',
+        label: 'Accuracy',
+        worn: '+5',
+        item: '-6',
+        change: { by: -11, tone: 'worse' }
+      }
+    ]);
+  });
+
   it('leaves out a stat neither states', () => {
     expect(row('speed')).toBeUndefined();
     expect(row('price')).toBeUndefined();

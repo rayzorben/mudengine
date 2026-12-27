@@ -5153,7 +5153,6 @@ cards:
         none: none
         present: 'yes'
         unread: Effects not read
-        accuracy: Accuracy
         hands: Hands
         rowUnknown: 'The world data has no single item named {item}, so its stats are unknown.'
       effectPercent: '{value}%'
@@ -5268,7 +5267,6 @@ cards:
       usesUnlimited: Unlimited
       usesOnce: Single use / 1 charge
       weapon:
-        accuracyNote: ' · +{accuracy} accuracy'
         damageLabel: Damage
         needsLabel: Needs
         needsStrength: '{strength} strength'

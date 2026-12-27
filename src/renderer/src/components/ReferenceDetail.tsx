@@ -53,11 +53,6 @@ function WeaponRows({ weapon }: { weapon: NonNullable<WorldItem['weapon']> }) {
       <dt>{t('cards.reference.item.weapon.damageLabel')}</dt>
       <dd>
         {weapon.min}–{weapon.max}
-        {weapon.accuracy !== undefined && (
-          <span className="quiet">
-            {t('cards.reference.item.weapon.accuracyNote', { accuracy: weapon.accuracy })}
-          </span>
-        )}
       </dd>
       {weapon.speed !== undefined && (
         <>

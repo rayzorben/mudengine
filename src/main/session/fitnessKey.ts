@@ -64,7 +64,7 @@ export function fitnessKey(): FitnessKey {
         // The race row's crits and martial rows (`realmClass`).
         state.race,
         JSON.stringify(wieldedWeapon(state.inventory.items)),
-        // The martial rows of what is worn (`gearEffect`): gloves move a punch and leave the printed sheet as it is.
+        // The accuracy and martial rows of what is worn (`gearEffect`): gloves move a punch and leave the printed sheet as it is.
         JSON.stringify(gearEffect(state.inventory.items)),
         family,
         JSON.stringify(statedNow(state)),

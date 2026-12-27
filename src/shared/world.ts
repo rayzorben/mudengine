@@ -794,8 +794,6 @@ export interface WorldItem {
     speed?: number;
     /** Strength needed to wield it. */
     strength?: number;
-    /** Accuracy bonus. Absent when zero. */
-    accuracy?: number;
     /** What skill it is swung with, as a word (`shared/items.ts`). */
     type?: string;
     /**

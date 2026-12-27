@@ -176,7 +176,7 @@ export type FightingClass = ProwessClass & {
 };
 
 /**
- * What of a weapon the arithmetic reads (`Items.Min/Max/Accy/Speed/StrReq`)
+ * What of a weapon the arithmetic reads (`Items.Min/Max/Speed/StrReq`)
  * and the hit spells its ability rows name, joined in by the catalogue
  * (`hitSpellsOf`). Absent `hits` is a weapon that casts none.
  */
@@ -262,8 +262,8 @@ export function accuracy(
   if (weapon !== null && weaponHeavy({ weapon }, sheet) !== null) acc -= 15;
 
   /*
-   * `source` only when every term is in hand. A weapon may grant accuracy the
-   * client cannot enumerate, and an **unread pack** withholds the light-load
+   * `source` only when every term is in hand. A weapon the world data does not name may
+   * carry accuracy unseen, and an **unread pack** withholds the light-load
    * bonus above rather than granting it — so either makes this a floor, and a
    * floor is a `bound`. Measured 2026-09-05 (`npm run probe:statall`): with the
    * pack unread the client said 30 where the server printed 45, and the 15 it

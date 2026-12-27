@@ -110,8 +110,14 @@ describe.runIf(available)('the shipped realm reads its own effects', () => {
     const { rows, unread } = read('staff-sling');
     expect(unread).toBe(0);
     expect(rows.get(59)).toEqual([12, 5]);
-    // One row, not two: `ClassOk Mage, Priest` rather than the heading twice.
-    expect(rows.size).toBe(1);
+    // Its `Accy` column, beside one `ClassOk` row rather than that heading twice.
+    expect(rows.get(22)).toEqual([5]);
+    expect(rows.size).toBe(2);
+  });
+
+  it('states accuracy below zero on a weapon and on a shield', () => {
+    expect(read('halberd').rows.get(22)).toEqual([-5]);
+    expect(read('spiked shield').rows.get(22)).toEqual([-3]);
   });
 
   /** The realm's class table rides on the lookup, so the ids can be named. */

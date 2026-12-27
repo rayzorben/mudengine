@@ -54,7 +54,7 @@ async function festus(): Promise<{
         { id: 831, n: 'large silvery cross', type: 0, worn: 12, uses: -1, ab: [[43, 448]] },
         {
           ...{ id: 1213, n: 'stormmetal greataxe', type: 1, worn: 1, uses: -1 },
-          wpn: { min: 25, max: 65, spd: 3200, str: 110, acc: 8, kind: 3 }
+          wpn: { min: 25, max: 65, spd: 3200, str: 110, kind: 3 }
         }
       ],
       spells: [{ id: 448, n: 'cross of vengeance', short: 'cross', mana: 15, dur: 600, tg: 1 }]

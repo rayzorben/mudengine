@@ -12,6 +12,7 @@ import {
   abilityPairs,
   dropSlots,
   inGame,
+  itemAbilityPairs,
   number,
   shopSlots,
   statedClock,
@@ -207,8 +208,9 @@ import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
  * | 95 | **Where a script always lands whoever it is cast on.** The vine bridge's trap (16/1206 east, spell 851) runs `random 2776`, six lines each a `teleport` to a mud pit and `cast 850`, `fall from bridge` at 80–150, and a script that moves anybody was read as a wall, so the walk from the wreck to the Large Mound bought a skiff and went through Tasloi Village, where Cretin hung up at 12% health (2026-12-18). `BuiltSpell.dw` is the map, each room with its share of tries and the spells the run casts (`scriptDraw`), read as a draw with its hit (`drawAfter`), or a teleport where it is one room; 12 spells in Paradigm on 42 exits (the bridge, the Great Pyramid's fourth floor, 14/10023's `study`), 5 in stock on 41 |
  * | 96 | **A way walked one fixed way.** On the Great Pyramid's fourth floor (12/2052 to 12/2076, the same in stock MajorMUD and Paradigm) the way in (12/2058 w, spell 735, block 2687) lets through only a character carrying spell 734, which the way out (12/2072 s, spell 733) casts, and sends anybody else to a random room; no exit can say what the character carries, so the router walked `e,e,n,n,n,w,s,u` from 12/2052. `resources/world/pinned-ways.csv` (`pinnedWays.ts`) names the first room and its moves, joined by map, room and name as the protected rooms are: `WorldRoom.pinnedWays` (`pw`), walked as one way by the router (`navigation/pinnedWays.ts`) |
  * | 97 | **A gang house's inner rooms by the names the stock server prints.** Format 82 gave the 106 rooms of the ten houses that are neither an entrance nor a shop Paradigm's names (`Violet House Room`, `Violet House Vault`, `White House Room, Upstairs`), and the 1.11p server prints `Normal Violet House Room` and `Vault Violet House Room` (Yang on Omniverse, 2026-12-20, 22 and 2 blocks; Soul's `Normal Blue House Room`, 31), so no room block inside a house matched and the Map card never placed the character there. `blank-room-names.csv` names them `Normal <Colour> House Room` and `Vault <Colour> House Room` with Paradigm's in the `paradigm` column. Only Violet's vault and the Violet and Blue rooms are captured; the six upstairs rooms of White and Gold carry nothing in the database that tells them from a normal room and take the normal name. The vault finder reads Paradigm's name (`ganghouseVaults.ts`) |
+ * | 99 | **An item's accuracy, below zero and on armour.** `Items.Accy` was written for weapons alone and only above zero, so a halberd's -5, a tower shield's -6 and a golden belt's +2 were shown nowhere and weighed nothing. The server loads the column as the item's Accuracy row (`ItemType.cs:83`), and `BuiltItem.ab` carries it as that row for every item (`itemAbilityPairs`); `wpn.acc` is gone. 261 items in stock MajorMUD state one, 72 of them below zero; 479 and 123 in Paradigm. 98 is taken by unmerged routing work |
  */
-export const REALM_FORMAT = 97;
+export const REALM_FORMAT = 99;
 
 /**
  * The slowest room-spell way the file keeps (format 77), in ticks expected:
@@ -408,8 +410,8 @@ export interface BuiltItem {
   type?: number;
   /** `Worn`, the realm's number. Absent when zero. */
   worn?: number;
-  /** A weapon's `Min`, `Max`, `Speed`, `StrReq`, `Accy`, `WeaponType`. Only when `type` is a weapon's. */
-  wpn?: { min: number; max: number; spd?: number; str?: number; acc?: number; kind?: number };
+  /** A weapon's `Min`, `Max`, `Speed`, `StrReq`, `WeaponType`. Only when `type` is a weapon's. */
+  wpn?: { min: number; max: number; spd?: number; str?: number; kind?: number };
   /** Armour's `ArmourClass`, `DamageResist`, `ArmourType`. Only when `type` is armour's. */
   arm?: { ac?: number; dr?: number; kind?: number };
   /**
@@ -431,6 +433,7 @@ export interface BuiltItem {
   ret?: 1;
   /**
    * `Abil-n` / `AbilVal-n`, the realm's effect system — format 12.
+   * An item's `Accy` column is the Accuracy row among them (format 99, `itemAbilityPairs`).
    *
    * `[id, value]` pairs in the realm's own numbering, decoded by
    * `src/shared/abilities.ts` at the point of display rather than here: the
@@ -2823,7 +2826,7 @@ export function indexItems(
      * fixed in the same change; a fix on only one side leaves a realm whose
      * effects were never *written*, which no reader can recover.
      */
-    const pairs = abilityPairs(item);
+    const pairs = itemAbilityPairs(item);
     if (pairs.length > 0) abilities.set(id, pairs);
 
     /*
@@ -2853,8 +2856,6 @@ export function indexItems(
       if (spd !== undefined) wpn.spd = spd;
       const str = positive(item, 'StrReq');
       if (str !== undefined) wpn.str = str;
-      const acc = positive(item, 'Accy');
-      if (acc !== undefined) wpn.acc = acc;
       const weaponType = number(item['WeaponType']);
       if (weaponType !== null) wpn.kind = weaponType;
       kind.wpn = wpn;

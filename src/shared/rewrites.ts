@@ -13,9 +13,10 @@
 import type { Denomination } from './character';
 import { DENOMINATIONS } from './character';
 import { copperSpread } from './coins';
+import { abilitySum } from './light';
 import { loadPercent } from './load';
 import { entityNumber, type CurrencyEntity, type ItemEntity } from './entities';
-import type { ReadEffect } from './abilities';
+import { EFFECT_ABILITY, type ReadEffect } from './abilities';
 import type { EquipVerdict } from './gear';
 import type { UseVerdict } from './canUse';
 import type { LearnRefusal, ScrollLesson } from './learning';
@@ -857,7 +858,8 @@ function realmFields(item: ItemEntity, slot: string | null, effects: ReadEffects
     realmSlot: fact(item.realmSlot),
     speed: fact(item.weapon?.speed),
     strength: fact(item.weapon?.strength),
-    accuracy: fact(item.weapon?.accuracy),
+    // Any item's: a shield's is usually below zero. Blank for none, as the other figures are.
+    accuracy: fact(abilitySum(item.abilities ?? [], EFFECT_ABILITY.accuracy) || undefined),
     weaponType: fact(item.weapon?.type),
     hands: fact(item.weapon?.hands),
     material: fact(item.armour?.material),

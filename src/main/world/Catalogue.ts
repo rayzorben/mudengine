@@ -2690,8 +2690,6 @@ function readItemKind(record: Record<string, unknown>, item: WorldItem): void {
     if (Number.isFinite(spd) && spd > 0) weapon.speed = spd;
     const str = Number(raw['str']);
     if (Number.isFinite(str) && str > 0) weapon.strength = str;
-    const acc = Number(raw['acc']);
-    if (Number.isFinite(acc) && acc > 0) weapon.accuracy = acc;
     const weaponType = Number(raw['kind']);
     const word = Number.isInteger(weaponType) ? WEAPON_TYPE[weaponType] : undefined;
     if (word !== undefined) weapon.type = word;

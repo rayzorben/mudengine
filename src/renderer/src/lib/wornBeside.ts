@@ -95,8 +95,8 @@ function armourFigure(item: ComparedItem, read: 'ac' | 'dr'): Figure {
   return { value: item.armour === undefined ? null : (item.armour[read] ?? 0) };
 }
 
-/** A weapon's speed, strength or accuracy: the realm omits a zero on a weapon, so it is a zero there. */
-function weaponFigure(item: ComparedItem, read: 'speed' | 'strength' | 'accuracy'): Figure {
+/** A weapon's speed or strength: the realm omits a zero on a weapon, so it is a zero there. */
+function weaponFigure(item: ComparedItem, read: 'speed' | 'strength'): Figure {
   return { value: item.weapon === undefined ? null : (item.weapon[read] ?? 0) };
 }
 
@@ -149,13 +149,6 @@ function columnRows(worn: CompareSide, item: CompareSide, ranking: SlotRanking):
       weaponFigure(worn.item, 'speed'),
       weaponFigure(item.item, 'speed'),
       'lower'
-    ),
-    figureRow(
-      'accuracy',
-      t('cards.reference.item.beside.accuracy'),
-      weaponFigure(worn.item, 'accuracy'),
-      weaponFigure(item.item, 'accuracy'),
-      'higher'
     ),
     figureRow(
       'strength',

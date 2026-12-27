@@ -1532,6 +1532,28 @@ describe('what kind of thing an item is', () => {
     expect(built.get(7)?.uses).toBeUndefined();
   });
 
+  // The server loads `Accy` as the item's Accuracy row, whatever its type (ItemType.cs:83).
+  it('carries the accuracy of weapons and armour, below zero too', () => {
+    const rows = [
+      { Number: 1, Name: 'halberd', ItemType: 1, Min: 5, Max: 20, Accy: -5 },
+      { Number: 2, Name: 'tower shield', ItemType: 0, Accy: -6, 'Abil-0': 27, 'AbilVal-0': -5 },
+      { Number: 3, Name: 'golden belt', ItemType: 0, Accy: 2, 'Abil-0': 22, 'AbilVal-0': 3 },
+      { Number: 4, Name: 'plain belt', ItemType: 0, Accy: 0 },
+      { Number: 5, Name: 'blank belt', ItemType: 0, Accy: 8224 }
+    ];
+    const items = indexItems(fake({ Items: rows }), new Set([1, 2, 3, 4, 5]));
+    expect(items.map((item) => item.ab)).toEqual([
+      [[22, -5]],
+      [
+        [27, -5],
+        [22, -6]
+      ],
+      [[22, 5]],
+      undefined,
+      undefined
+    ]);
+  });
+
   /* A derivative without the column names no kinds rather than defaulting one. */
   it('claims nothing about a row that has no ItemType', () => {
     expect(built.get(7)).toEqual({ id: 7, n: 'brass key' });

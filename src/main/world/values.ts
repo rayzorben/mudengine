@@ -14,7 +14,7 @@
  * cycle, and this project has one of those written down
  * (`src/shared/__tests__/module-cycle.test.ts`).
  */
-import { HAZARD_ABILITY } from '../../shared/abilities';
+import { EFFECT_ABILITY, HAZARD_ABILITY } from '../../shared/abilities';
 
 /**
  * A value that should be a number, or null.
@@ -83,6 +83,24 @@ export function abilityPairs(row: Record<string, unknown>): Array<[number, numbe
     pairs.push([which, value === null || value === BLANK_AS_NUMBER ? 0 : value]);
   }
   return pairs;
+}
+
+/**
+ * An item's ability pairs with its `Accy` column as the Accuracy row, which is
+ * how the server loads it whatever the item's type (`ItemType.cs:83`): a tower
+ * shield's -6 and a golden belt's +2 are the same row a weapon's is. One row
+ * for the item, summed as `Ability.Sum` does where the slots state it too.
+ */
+export function itemAbilityPairs(row: Record<string, unknown>): Array<[number, number]> {
+  const pairs = abilityPairs(row);
+  const column = number(row['Accy']);
+  if (column === null || column === 0 || column === BLANK_AS_NUMBER) return pairs;
+  const stated = pairs.filter(([ability]) => ability === EFFECT_ABILITY.accuracy);
+  const total = stated.reduce((sum, [, value]) => sum + value, column);
+  return [
+    ...pairs.filter(([ability]) => ability !== EFFECT_ABILITY.accuracy),
+    [EFFECT_ABILITY.accuracy, total]
+  ];
 }
 
 /** The spells using an item casts (`CastsSp`), in slot order. */
