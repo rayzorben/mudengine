@@ -255,6 +255,8 @@
   --dur-beacon: 2.4s;
   /* One breath of a ring that says "pending, look here" (`ring-pulse`). */
   --dur-pulse: 1.6s;
+  /* From one pulse of the update pill to the next (`update-pulse`). */
+  --dur-update-pulse: 10s;
   --dur-tint: 120ms;
   --dur-control: 180ms;
   --dur-surface: 260ms;

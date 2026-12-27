@@ -4,7 +4,7 @@ export interface UpdatePillProps {
   face: PillFace;
   /** The one word the face has room for. */
   word: string;
-  /** Breathe the ring: the offered build's panel has not been opened yet. */
+  /** Pulse every ten seconds: the offered build's panel has not been opened yet. */
   pulse: boolean;
 }
 
