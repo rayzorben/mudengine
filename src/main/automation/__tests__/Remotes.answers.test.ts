@@ -1971,3 +1971,18 @@ describe('a typed @do, beside a door hand’s', () => {
     expect(notices).toEqual([]);
   });
 });
+
+describe("a member's counter for the quest being run", () => {
+  it('is read off what they say aloud, and off nobody a run does not follow', () => {
+    const words = '{DaoLordQuest(134) - 2 (ask guard sergeant saracen) -> 3 (ask Meia tolgard)}';
+    const aloud = (): void => {
+      const block = said('conversation-directed', 'Rand', words);
+      peers.onBlock({ ...block, groups: { ...block.groups, target: 'you' } }, who());
+    };
+    aloud();
+    expect(peers.counters.counterOf('Rand')).toBeUndefined();
+    peers.counters.follow(134, ['Rand']);
+    aloud();
+    expect(peers.counters.counterOf('Rand')?.rank).toBe(2);
+  });
+});

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { QuestRunner, type QuestRunPlanner } from '../QuestRunner';
 import { CommandQueue } from '../CommandQueue';
+import { MemberCounters } from '../MemberCounters';
 import { PartyStoppers } from '../PartyStoppers';
 import { tuning } from '../../app/tuning';
 import { t } from '../../app/i18n';
@@ -185,6 +186,9 @@ let clock: number;
 /** Every telepath to a party member, as `/<who> @<word> <argument>`. */
 let telepaths: string[];
 let stoppers: PartyStoppers;
+let counters: MemberCounters;
+/** Whether the members run another client, whose counters nobody can read. */
+let otherClient: boolean;
 
 const planner = (over: Partial<QuestRunPlanner> = {}): QuestRunPlanner => ({
   here: () => here,
@@ -225,6 +229,7 @@ const planner = (over: Partial<QuestRunPlanner> = {}): QuestRunPlanner => ({
   watched: () => watched,
   partyRemotes: () => ({
     stoppers,
+    counters,
     ask: (who, name, _state, argument) => {
       telepaths.push(`/${who} @${name} ${argument ?? ''}`);
       return true;
@@ -269,6 +274,11 @@ beforeEach(() => {
   clock = Date.now();
   queue = new CommandQueue(automation, { send: (command) => sent.push(command) });
   offers = recordOffers(queue);
+  otherClient = true;
+  counters = new MemberCounters(
+    () => otherClient,
+    () => clock
+  );
   stoppers = new PartyStoppers(
     {
       ask: (who, name, argument) => {
@@ -1515,6 +1525,245 @@ describe('taking party members along on a quest run', () => {
       drain();
       expect(sent).toEqual(['ask Smith forge', '.@party ask Smith forge']);
       expect(telepaths).toEqual([]);
+    });
+  });
+
+  /*
+   * Soul at Chancellor Annora (Omniverse, 2026-12-27 22:48:46): the leader's `sys go` went ahead of
+   * the line telling her the step, and the run went on three ranks without her. Brakkle at Meia
+   * (Paradigm, 23:14:09): no heavy box, and the leader handed in his own.
+   */
+  describe('whose counters say whether each step was done', () => {
+    beforeEach(() => {
+      otherClient = false;
+    });
+    const says = (who: string, words: string): void => {
+      const reply = parseRemoteReply(words)!;
+      if (!counters.heard(who, reply)) stoppers.heard(who, reply);
+    };
+    const at = (who: string, rank: number): string =>
+      t('automation.quests.party.memberAt', { who, rank });
+    const counter = (who: string, rank: number): void =>
+      says(who, `{TestQuest(134) - ${rank} (ask Sage hello) -> ${rank + 1} (ask Smith forge)}`);
+    const pass = (runner: QuestRunner, state: CharacterState, ms = 0): void => {
+      clock += ms;
+      vi.setSystemTime(clock);
+      runner.onCharacter(state);
+      drain();
+    };
+    /** Both members at `rank`, asked and answered, with the leader standing at the sage. */
+    const begun = (rank = 0): QuestRunner => {
+      const runner = make();
+      here = '1/2';
+      runner.start(plan(STEP_ONE, { ...STEP_TWO, items: [] }), QUEST, atSage(), members);
+      drain();
+      expect(sent).toEqual(['.@abil 134']);
+      for (const who of members) counter(who, rank);
+      pass(runner, atSage(), 1);
+      return runner;
+    };
+    /** The leader's own counter read at 1 after the ask. */
+    const leaderDone = (runner: QuestRunner): CharacterState => {
+      const done = listed(atSage(), 1, clock + 1);
+      pass(runner, done, 1);
+      return done;
+    };
+
+    it('goes on once every member answered the step with a counter that has it', () => {
+      const runner = begun();
+      expect(sent.slice(1)).toEqual(['ask Sage hello', '.@party ask Sage hello']);
+      const done = leaderDone(runner);
+      says('Soul', '{ok: abil 134 0 -> 1}');
+      pass(runner, done, 1);
+      expect(walked).toEqual([]);
+      expect(runner.progress.phase).toBe('confirming');
+      says('Brakkle', '{ok: abil 134 0 -> 1}');
+      pass(runner, done, 1);
+      expect(walked).toHaveLength(1);
+      expect(notices).toContain(
+        t('automation.quests.party.settled', {
+          who: 'Soul, Brakkle',
+          quest: 'TestQuest',
+          rank: 1
+        })
+      );
+    });
+
+    it('asks with .@abil where the step was answered with a bare {ok}, then by telepath', () => {
+      const runner = begun();
+      const done = leaderDone(runner);
+      says('Soul', '{ok}');
+      pass(runner, done, tuning().remotes.stopperReplyMs);
+      expect(sent.at(-1)).toBe('.@abil 134');
+      counter('Soul', 1);
+      expect(telepaths).toEqual([]);
+      pass(runner, done, tuning().quests.replyMs + 1000);
+      expect(telepaths).toEqual(['/Brakkle @abil 134']);
+      counter('Brakkle', 1);
+      pass(runner, done, 1);
+      expect(walked).toHaveLength(1);
+    });
+
+    it('tells a member whose counter did not move again, then stops before the next step', () => {
+      const runner = begun();
+      const done = leaderDone(runner);
+      says('Brakkle', '{ok: abil 134 0 -> 1}');
+      const asks = tuning().quests.listingAsks;
+      for (let i = 1; i <= asks; i += 1) {
+        expect(telepaths).toHaveLength(i - 1);
+        expect(runner.running).toBe(true);
+        clock += 1;
+        counter('Soul', 0);
+        // The same answer read twice is one answer.
+        pass(runner, done);
+        if (i < asks) pass(runner, done);
+      }
+      expect(new Set(telepaths)).toEqual(new Set(['/Soul @do ask Sage hello']));
+      expect(runner.running).toBe(false);
+      expect(walked).toEqual([]);
+      const why = t('automation.quests.party.unmoved', {
+        who: at('Soul', 0),
+        quest: 'TestQuest',
+        nth: 1,
+        to: 1
+      });
+      expect(notices).toContain(refusedWith(why));
+      expect(decisions.at(-1)).toMatchObject({ acted: false, refused: why });
+    });
+
+    it('stops for a member who never answers', () => {
+      const runner = make();
+      here = '1/2';
+      runner.start(plan(STEP_ONE), QUEST, atSage(), members);
+      drain();
+      counter('Soul', 0);
+      for (let i = 0; i < tuning().quests.listingAsks; i += 1) {
+        expect(runner.running).toBe(true);
+        pass(runner, atSage(), tuning().quests.replyMs + 1000);
+      }
+      expect(runner.running).toBe(false);
+      expect(sent).not.toContain('ask Sage hello');
+      expect(notices).toContain(
+        refusedWith(t('automation.quests.party.abilSilent', { who: 'Brakkle', id: 134 }))
+      );
+    });
+
+    it('says a member went silent after the step, though they answered before it', () => {
+      const runner = begun();
+      const done = leaderDone(runner);
+      says('Soul', '{ok: abil 134 0 -> 1}');
+      for (let i = 0; i <= tuning().quests.listingAsks; i += 1) {
+        expect(runner.running).toBe(true);
+        pass(runner, done, tuning().quests.replyMs + 1000);
+      }
+      expect(runner.running).toBe(false);
+      expect(walked).toEqual([]);
+      expect(notices).toContain(
+        refusedWith(t('automation.quests.party.abilSilent', { who: 'Brakkle', id: 134 }))
+      );
+    });
+
+    it('stops before the leader hands anything over where a member lacks the item', () => {
+      const runner = make();
+      here = '1/3';
+      runner.start(plan(STEP_TWO), QUEST, atSmith(), members);
+      drain();
+      for (const who of members) counter(who, 1);
+      pass(runner, atSmith(), 1);
+      says('Soul', '{yes: 1}');
+      says('Brakkle', '{no}');
+      pass(runner, atSmith(), 1);
+      expect(runner.running).toBe(false);
+      expect(sent).toEqual(['.@abil 134']);
+      const without = t('automation.quests.party.without', { who: 'Brakkle', item: 'torch' });
+      expect(notices).toContain(refusedWith(without));
+    });
+
+    it('stops for a member whose counter is short of the rank the step starts at', () => {
+      const runner = make();
+      here = '1/3';
+      runner.start(plan(STEP_TWO), QUEST, atSmith(), members);
+      drain();
+      counter('Soul', 1);
+      counter('Brakkle', 0);
+      pass(runner, atSmith(), 1);
+      expect(runner.running).toBe(false);
+      expect(telepaths).toEqual([]);
+      const words = { who: at('Brakkle', 0), quest: 'TestQuest', nth: 1, low: 1 };
+      expect(notices).toContain(refusedWith(t('automation.quests.party.behind', words)));
+    });
+
+    it('asks no item of a member who has the step already, and does not tell them it', () => {
+      const runner = make();
+      here = '1/3';
+      runner.start(plan(STEP_TWO), QUEST, atSmith(), members);
+      drain();
+      counter('Soul', 1);
+      counter('Brakkle', 2);
+      pass(runner, atSmith(), 1);
+      expect(telepaths).toEqual(['/Soul @have torch']);
+      says('Soul', '{yes: 1}');
+      pass(runner, atSmith(), 1);
+      expect(telepaths.at(-1)).toBe('/Soul @do ask Smith forge');
+    });
+
+    it('reads the members for a rank the leader already has, and tells them no earlier line', () => {
+      const runner = begun();
+      // Both ranks at once: the leader's second step is behind them before it is begun.
+      const done = listed(atSage(), 2, clock + 1);
+      pass(runner, done, 1);
+      for (const who of members) counter(who, 1);
+      pass(runner, done, 1);
+      expect(runner.running).toBe(true);
+      const before = sent.length;
+      pass(runner, done, tuning().remotes.stopperReplyMs + 1);
+      expect(sent.slice(before)).toEqual(['.@abil 134']);
+      clock += 1;
+      counter('Soul', 2);
+      counter('Brakkle', 1);
+      pass(runner, done, 1);
+      expect(runner.running).toBe(false);
+      expect(walked).toEqual([]);
+      const words = { who: at('Brakkle', 1), quest: 'TestQuest', nth: 2, to: 2 };
+      expect(notices).toContain(refusedWith(t('automation.quests.party.unmoved', words)));
+    });
+
+    it('takes a question the queue refused for no silence', () => {
+      const runner = make();
+      here = '1/2';
+      queue.hold('a stat screen');
+      runner.start(plan(STEP_ONE), QUEST, atSage(), members);
+      for (let i = 0; i <= tuning().quests.listingAsks; i += 1) {
+        pass(runner, atSage(), tuning().quests.replyMs + 1000);
+      }
+      expect(sent).toEqual([]);
+      expect(runner.running).toBe(true);
+      queue.release();
+      pass(runner, atSage(), 1);
+      expect(sent).toEqual(['.@abil 134']);
+    });
+
+    it('says a counter came without a figure, where the realm states none', () => {
+      const runner = make();
+      here = '1/2';
+      runner.start(plan(STEP_ONE), QUEST, atSage(), members);
+      drain();
+      for (const who of members) says(who, '{TestQuest(134) - unknown}');
+      for (let i = 0; i < tuning().quests.listingAsks; i += 1) {
+        pass(runner, atSage(), tuning().quests.replyMs + 1000);
+      }
+      expect(notices).toContain(
+        refusedWith(t('automation.quests.party.abilUnstated', { who: 'Soul, Brakkle', id: 134 }))
+      );
+    });
+
+    it('checks nobody on a realm that prints no counter, and says so', () => {
+      const runner = make({ printsCounters: () => false });
+      here = '1/2';
+      runner.start(plan(STEP_ONE), QUEST, atSage(), members);
+      drain();
+      expect(sent).toEqual(['ask Sage hello', '.@party ask Sage hello']);
+      expect(notices).toContain(t('automation.quests.party.noCounters'));
     });
   });
 

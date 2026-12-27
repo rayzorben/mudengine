@@ -6,23 +6,33 @@
  * copy is got for each who lacks one and handed over at the asker
  * (`QuestHandover`). The leader's line then goes to the members who carry it:
  * `.@party <line>` where they are the whole party, `/<name> @do <line>` to
- * each where they are some of it. A member still without is named and left out
- * of that step; one who did not answer is told anyway, said so. The run reads
- * only the leader's counter. `mudengine-automation` › `parts/errands.md`.
+ * each where they are some of it. Their own counters say whether they have the
+ * step (`QuestMemberCheck`): one who does not is told again, and the run stops
+ * for one who still does not, or who lacks an item. Where a counter cannot be
+ * read, a member without the item is named and left out of that step.
+ * `mudengine-automation` › `parts/errands.md`.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import { partyMembers, type CharacterState } from '../../shared/character';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { playerKey } from '../../shared/players';
-import { partyLine } from '../../shared/remotes';
+import type { Quest } from '../../shared/quests';
+import { partyLine, saidRemote } from '../../shared/remotes';
 import type { CommandQueue } from './CommandQueue';
 import type { CarryQuestion, StopperAnswer } from './PartyStoppers';
 import { QuestHandover, type Lacking } from './QuestHandover';
+import {
+  memberRanks,
+  QuestMemberCheck,
+  stops,
+  type CheckedStep,
+  type MemberStop
+} from './QuestMemberCheck';
 import type { Remotes } from './Remotes';
 
-/** What the run needs of the remotes: the carry question and a member's `@do`. */
-export type QuestPartyRemotes = Pick<Remotes, 'ask'> & {
+/** What the run needs of the remotes: the carry question, a member's `@do` and their counter. */
+export type QuestPartyRemotes = Pick<Remotes, 'ask' | 'counters'> & {
   readonly stoppers: Pick<Remotes['stoppers'], 'settle' | 'used' | 'gave'>;
 };
 
@@ -58,13 +68,30 @@ export class QuestParty {
   /** What has been said this step, so a notice repeated per status line goes once. */
   private readonly told = new Set<string>();
   private readonly handover: QuestHandover;
+  private readonly check: QuestMemberCheck;
+  /** The members who had this step's rank before it, by `playerKey`: nothing is got or said for them. */
+  private readonly done = new Set<string>();
+  /** The members this step is done with; null until `ready` says, which a rank the leader had skips. */
+  private doing: readonly string[] | null = null;
+  /** The step's line as last sent to members, how often, and when; null for a kill, or before it goes. */
+  private act: { command: string; times: number; at: number } | null = null;
+  /** When the leader's own step was seen done, where no line was sent to the members. */
+  private leaderDone: number | null = null;
 
   constructor(
     private readonly queue: CommandQueue,
     private readonly remotes: () => QuestPartyRemotes,
     private readonly notice: NoticeSink | undefined,
-    private readonly now: () => number
+    private readonly now: () => number,
+    printsCounters: () => boolean
   ) {
+    this.check = new QuestMemberCheck({
+      counters: () => this.remotes().counters,
+      printsCounters,
+      ask: (id, who, again, state) => this.askCounter(id, who, again, state),
+      say: (message) => this.notice?.(message, 'quest-run'),
+      now
+    });
     this.handover = new QuestHandover(
       queue,
       (who, item) => {
@@ -81,10 +108,30 @@ export class QuestParty {
     return this.members;
   }
 
-  start(members: readonly string[]): void {
+  start(members: readonly string[], quest: Quest): void {
     this.members = [...members];
     this.onStep(null);
     this.given.clear();
+    this.check.start(quest, members);
+  }
+
+  /**
+   * Whether step `step` can be done for the members, before anything is got for
+   * it: null while a counter is being asked, or why it cannot.
+   */
+  standing(step: number, checked: CheckedStep, state: CharacterState): 'ready' | MemberStop | null {
+    this.onStep(step);
+    if (this.relaying()) return null;
+    const present = this.present(state);
+    const left = this.check.before(checked, present, state);
+    if (left === null || stops(left)) return left;
+    for (const who of present) {
+      if (left.includes(who)) continue;
+      this.done.add(playerKey(who));
+      const words = { who, quest: checked.quest.name, nth: checked.nth };
+      this.say(`done:${who}`, t('automation.quests.party.already', words));
+    }
+    return 'ready';
   }
 
   /**
@@ -100,7 +147,7 @@ export class QuestParty {
   ): string[] | null {
     this.onStep(step);
     if (this.stillTelling(state)) return null;
-    const answers = this.settle('get', carryQuestion(item), this.present(state));
+    const answers = this.settle('get', carryQuestion(item), this.due(state));
     if (answers === null) return null;
     const told = this.toldFor.get(item.id);
     const wanting = [...answers].flatMap(([who, answer]) =>
@@ -113,7 +160,7 @@ export class QuestParty {
     return wanting;
   }
 
-  /** No copy could be got for these members, and the step goes on. */
+  /** No copy could be got for these members; `ready` says what that means for the step. */
   gaveUp(item: string, who: readonly string[]): void {
     this.notice?.(t('automation.quests.party.notGot', { who: who.join(', '), item }), 'quest-run');
   }
@@ -148,17 +195,19 @@ export class QuestParty {
   }
 
   /**
-   * Who of the chosen members goes along on step `step`, or null while a
-   * member is still being asked about an item or handed one.
+   * Who of the chosen members goes along on step `step`, null while a member
+   * is still being asked about an item or handed one, or why it cannot be done
+   * for all of them: one whose counter is read and who lacks an item stops it
+   * before the leader hands over their own.
    */
   ready(
     step: number,
     brings: ReadonlyArray<{ id: number; name?: string; hand: boolean }>,
     state: CharacterState
-  ): string[] | null {
+  ): readonly string[] | MemberStop | null {
     this.onStep(step);
-    const present = this.present(state);
-    if (present.length === 0) return [];
+    const present = this.due(state);
+    if (present.length === 0) return (this.doing = []);
     let waiting = false;
     const lacking: Lacking[] = [];
     for (const { id, name, hand } of brings) {
@@ -184,26 +233,79 @@ export class QuestParty {
     if (waiting || this.handover.handing(lacking, state)) return null;
     for (const { who, item } of lacking) {
       const words = { who, item: item.name };
+      if (this.check.checks(who)) return { stop: t('automation.quests.party.without', words) };
       this.say(`lacks:${who}:${item.id}`, t('automation.quests.party.lacks', words));
     }
     const without = new Set(lacking.map(({ who }) => who));
-    return present.filter((who) => !without.has(who));
+    return (this.doing = present.filter((who) => !without.has(who)));
+  }
+
+  /** The leader's step sent on to `along`, whose counters are read after it (`settled`). */
+  tell(command: string, along: readonly string[], state: CharacterState): void {
+    if (along.length === 0) return;
+    const act = { command, times: (this.act?.times ?? 0) + 1, at: this.now() };
+    this.act = act;
+    this.check.fresh();
+    this.relay(command, along, state, () => void (act.at = this.now()));
+  }
+
+  /**
+   * The leader has the step: whether every member along has it too. One whose
+   * counter did not move is told again, `times` in all; null while that is
+   * being read, and why the run stops when one still has not got it. The run
+   * stands in the room until then, so nobody is walked or teleported off
+   * before they have done it (Soul at Chancellor Annora, 2026-12-27). A step
+   * the leader already had is told to nobody, and every member needs it.
+   */
+  settled(
+    step: number,
+    checked: CheckedStep,
+    times: number,
+    state: CharacterState
+  ): 'done' | MemberStop | null {
+    this.onStep(step);
+    if (this.relaying()) return null;
+    const left = this.present(state);
+    const along = this.doing?.filter((who) => left.includes(who)) ?? left;
+    this.leaderDone ??= this.now();
+    const since = (this.act?.at ?? this.leaderDone) + (checked.step.delaySeconds ?? 0) * 1000;
+    const short = this.check.after(checked, along, since, state);
+    if (short === null || stops(short)) return short;
+    const { quest, nth } = checked;
+    const to = checked.step.to ?? '?';
+    if (short.size === 0) {
+      const read = along.filter((who) => this.check.checks(who));
+      if (read.length > 0) {
+        const words = { who: read.join(', '), quest: quest.name, rank: to };
+        this.say('settled', t('automation.quests.party.settled', words));
+      }
+      return 'done';
+    }
+    if (this.act !== null && this.act.times < times) {
+      this.tell(this.act.command, [...short.keys()], state);
+      return null;
+    }
+    const words = { who: memberRanks(short), quest: quest.name, nth, to };
+    return { stop: t('automation.quests.party.unmoved', words) };
   }
 
   /** The leader's line, sent on to `along`: one `.@party` where they are the whole party, else an `@do` each. */
-  relay(command: string, along: readonly string[], state: CharacterState): void {
+  private relay(
+    command: string,
+    along: readonly string[],
+    state: CharacterState,
+    onSent?: () => void
+  ): void {
     if (along.length === 0) return;
-    const everyone = partyMembers(state).every((who) =>
-      along.some((each) => playerKey(each) === playerKey(who))
-    );
-    if (everyone) {
+    if (this.everyone(along, state)) {
       const taken = this.queue.enqueue({
         command: partyLine(command),
         priority: 'probe',
         // By the line, so an item's ask still queued is not lost to the step's own.
         coalesceKey: `${RELAY_KEY}${command}`,
         reason: t('automation.quests.party.reasonRelay', { command }),
-        decision: 'quest-run'
+        decision: 'quest-run',
+        onSent
       });
       this.notice?.(
         taken
@@ -229,6 +331,40 @@ export class QuestParty {
     }
   }
 
+  /** Whether `who` are the whole joined party, so one line said aloud reaches them all. */
+  private everyone(who: readonly string[], state: CharacterState): boolean {
+    return partyMembers(state).every((member) =>
+      who.some((each) => playerKey(each) === playerKey(member))
+    );
+  }
+
+  /** `.@abil <id>` where these members are the whole party, else, or asked again, a telepath each. */
+  private askCounter(
+    id: number,
+    who: readonly string[],
+    again: boolean,
+    state: CharacterState
+  ): readonly string[] {
+    if (again || !this.everyone(who, state)) {
+      return who.filter((each) => this.remotes().ask(each, 'abil', state, String(id), 'quest-run'));
+    }
+    const names = who.join(', ');
+    const taken = this.queue.enqueue({
+      command: saidRemote('abil', String(id)),
+      priority: 'probe',
+      coalesceKey: `${RELAY_KEY}abil`,
+      reason: t('automation.quests.party.reasonAbil', { who: names, id }),
+      decision: 'quest-run',
+      onSent: () => this.check.wentOut()
+    });
+    return taken ? who : [];
+  }
+
+  /** Whether a line for the members is still in the queue: nobody can have answered it. */
+  private relaying(): boolean {
+    return this.queue.queued((intent) => intent.coalesceKey?.startsWith(RELAY_KEY) === true);
+  }
+
   /** A run that stops takes back the `.@party` line and the give it had not sent yet. */
   takeBack(): void {
     this.handover.takeBack();
@@ -245,7 +381,17 @@ export class QuestParty {
     for (const item of this.takes) this.given.delete(item);
     this.takes.clear();
     this.told.clear();
+    this.done.clear();
+    this.doing = null;
+    this.act = null;
+    this.leaderDone = null;
+    this.check.fresh();
     this.handover.start();
+  }
+
+  /** The members still in the party this step is not already done for. */
+  private due(state: CharacterState): readonly string[] {
+    return this.present(state).filter((who) => !this.done.has(playerKey(who)));
   }
 
   /** The chosen members still in the party. One who left is named, and out for the rest of the run. */

@@ -37,6 +37,7 @@ import {
   EXTENDED_REMOTES,
   formatDeaths,
   formatAbilities,
+  formatStepAnswer,
   readAbilAsked
 } from '../remotes';
 import { readRecentDeath } from '../recentDeaths';
@@ -761,5 +762,24 @@ describe('@abil', () => {
     );
     const at0 = { ...phoenix, value: 0, setBy: [], next: { rank: 1, steps: [] } };
     expect(formatAbilities([at0], 255)).toBe('{PhoenixQuest(133) - 0 -> 1}');
+  });
+
+  // The leader of a quest run reads them back (`MemberCounters`).
+  it('reads a counter back out of every answer this client states one in', () => {
+    const reads = (text: string): unknown => parseRemoteReply(text);
+    const next = { rank: 9, steps: ['do throw egg there'] };
+    const told = { id: 133, name: 'PhoenixQuest', value: 8, setBy: ['ask morukai'], next };
+    const counter = { kind: 'counter', id: 133, value: 8 };
+    expect(reads(formatAbilities([told], 255))).toEqual(counter);
+    expect(reads(formatAbilities([{ ...told, setBy: [], next: null }], 255))).toEqual(counter);
+    expect(reads(formatAbilities([{ ...told, next: 'done' }], 255))).toEqual(counter);
+    expect(reads(formatAbilities([{ ...told, value: null }], 255))).toEqual({
+      ...counter,
+      value: null
+    });
+    expect(reads(formatStepAnswer(133, 7, 8))).toEqual(counter);
+    expect(reads(formatStepAnswer(133, null, null))).toEqual({ ...counter, value: null });
+    expect(reads('{ok}')).toEqual({ kind: 'ok' });
+    expect(reads('{Town Square (Exits: N,S) (1/1219)}')).toMatchObject({ kind: 'where' });
   });
 });

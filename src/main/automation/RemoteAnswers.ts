@@ -213,6 +213,7 @@ export class RemoteAnswers {
       case 'no-wards':
       case 'yes':
       case 'wealth':
+      case 'counter':
         return null;
       default: {
         const never: never = reply;

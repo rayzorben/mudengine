@@ -827,7 +827,13 @@ export type RemoteReply =
    */
   | { kind: 'yes'; figure: number }
   /** `{1234 copper}`: the answer to `@wealth` (`formatWealth`). */
-  | { kind: 'wealth'; copper: number };
+  | { kind: 'wealth'; copper: number }
+  /**
+   * An ability counter as this client states it: `@abil <id>`'s answer
+   * (`formatAbilities`, its first where several were asked) or the figure
+   * after a leader's `@party` line (`formatStepAnswer`). Null for `unknown`.
+   */
+  | { kind: 'counter'; id: number; value: number | null };
 
 /**
  * The words MegaMUD 2.1 may append to its `@health` answer, each after `, `
@@ -911,6 +917,11 @@ export const REFUSED_REPLY = '{command invalid or not allowed}';
 /** `@do`'s acknowledgement as MegaMUD sends it (the corpus, above), sent for every command carried out. */
 export const OK_REPLY = '{ok}';
 
+/** `{DaoLordQuest(134) - 2 (ask guard sergeant saracen) -> 3 (ask Meia tolgard)}` (Brakkle, OCI, 2026-12-27). */
+const ABIL_ANSWER = /^\{[^(){}]*\((?<id>\d+)\) - (?<value>-?\d+|unknown)(?:[ ,][^{}]*)?\}$/;
+/** `{ok: abil 126 3 -> 3}` (Soul, OCI, 2026-12-27). */
+const STEP_ANSWER = /^\{ok: abil (?<id>\d+) (?:-?\d+|unknown) -> (?<value>-?\d+|unknown)\}$/;
+
 export function parseRemoteReply(message: string): RemoteReply | null {
   const text = message.trim();
   if (/^\{\s*ok\s*\}$/i.test(text)) return { kind: 'ok' };
@@ -923,6 +934,12 @@ export function parseRemoteReply(message: string): RemoteReply | null {
   if (yes?.groups) return { kind: 'yes', figure: Number(yes.groups['figure']) };
   const wealth = /^\{\s*(?<copper>\d+)\s+copper\s*\}$/i.exec(text);
   if (wealth?.groups) return { kind: 'wealth', copper: Number(wealth.groups['copper']) };
+  const counter = (ABIL_ANSWER.exec(text) ?? STEP_ANSWER.exec(text))?.groups;
+  if (counter !== undefined) {
+    const value = counter['value']!;
+    const id = Number(counter['id']);
+    return { kind: 'counter', id, value: value === 'unknown' ? null : Number(value) };
+  }
   const unknown = UNKNOWN.exec(text);
   if (unknown?.groups) {
     const list = unknown.groups['list'];
@@ -1125,7 +1142,12 @@ export function formatWhat(items: readonly string[]): string {
  * read by each follower's client as `@party` (`Remotes`, MegaMUD's the same).
  */
 export function partyLine(command: string): string {
-  return `.@party ${command}`;
+  return saidRemote('party', command);
+}
+
+/** A remote said to the room, `.@abil 134`: every member standing there answers. */
+export function saidRemote(name: RemoteName, argument: string): string {
+  return `.@${name} ${argument}`;
 }
 
 /**
@@ -2030,7 +2052,9 @@ export const PARTY_GRANTS: readonly RemoteName[] = [
   'stats',
   'stoppers',
   'have',
-  'wealth'
+  'wealth',
+  // The leader's check that a member has a quest step (`QuestMemberCheck`, Ray, 2026-12-27).
+  'abil'
 ];
 
 /** What a joined member may ask for: the party list and what joining grants. One reading for the judge and the flyout. */

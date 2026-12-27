@@ -9377,12 +9377,31 @@ automation:
       refusalNames: The members to take along were not all player names.
       notInParty: 'Left out of the rest of the quest, no longer in the party: {who}.'
       getting: 'Getting {item} for {who} too, who said they carry none.'
-      notGot: 'Could not get enough {item} for {who}. Going on with the step.'
+      notGot: 'Could not get enough {item} for {who}.'
       reasonGive: 'giving {who} the {item} this quest step needs'
       handed: 'Gave {who} {item} for this quest step.'
       notTaken: '{who} was not handed {item}: nothing left the pack.'
       lacks: '{who} does not carry {item}, so they are left out of this step.'
       silent: '{who} did not say whether they carry {item}. They are told the step anyway.'
+      without: '{who} does not carry {item}, so the step was not started. Get them one and run it
+        again.'
+      noCounters: This realm does not print quest counters, so whether the party did each step is
+        not checked.
+      otherClient: '{who} runs another client, which does not answer @abil, so their steps are not
+        checked.'
+      already: '{who} already has step {nth} of {quest}, so they skip it.'
+      memberAt: '{who} at rank {rank}'
+      behind: 'Step {nth} of {quest} starts at rank {low}, and not everyone is there yet: {who}.'
+      settled: '{who} has {quest} at rank {rank} too.'
+      unmoved: 'Step {nth} of {quest} reaches rank {to}, and not everyone has it: {who}.'
+      unsettled: The party was not confirmed to have done step {nth} in time.
+      abilUnstated:
+        '{who} answered @abil {id} without a figure, so whether they did the quest step is
+        not known.'
+      abilSilent: '{who} did not answer @abil {id}, so whether they did the quest step is not known.'
+      abilRefused: '{who} does not allow @abil {id}, so whether they did the quest step is not known.'
+      reasonAbil: 'asking {who} for their quest counter {id}'
+      detailMembers: checking that the party did the step
       unnamed: Item {id} has no name in the realm data, so the party is not asked for it.
       reasonRelay: 'telling the party to {command}'
       relayedParty: 'Told the party to {command} (.@party): {who}.'

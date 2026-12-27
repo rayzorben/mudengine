@@ -61,6 +61,7 @@ import type { Pace } from '../../shared/walk';
 import type { SessionModule } from './Module';
 import { stoppedByPerson } from './personStop';
 import { QuestParty, type QuestPartyRemotes } from './QuestParty';
+import { stops, type CheckedStep } from './QuestMemberCheck';
 
 export interface QuestRunPlanner {
   /** Where the character stands, or null while unplaced. */
@@ -172,7 +173,9 @@ type Phase =
       before: ReadonlyMap<number, number>;
       /** And the pack after it, where no counter says. */
       pack: PackCheck;
-    };
+    }
+  /** The leader has the step: reading whether the members along have it too. */
+  | { kind: 'members'; since: number };
 
 /** The key the act goes out under, so a run that stops can take it back. */
 const ACT_KEY = 'quests:act';
@@ -229,7 +232,13 @@ export class QuestRunner implements SessionModule {
     private readonly events: QuestRunEvents = {},
     private readonly now: () => number = () => Date.now()
   ) {
-    this.party = new QuestParty(queue, () => planner.partyRemotes(), events.notice, now);
+    this.party = new QuestParty(
+      queue,
+      () => planner.partyRemotes(),
+      events.notice,
+      now,
+      () => planner.printsCounters()
+    );
     this.combat = new LentCombat({
       switches: planner.switches,
       notice: (message) => events.notice?.(message, 'quest-run')
@@ -291,7 +300,7 @@ export class QuestRunner implements SessionModule {
       return this.refuseStart(t('automation.quests.party.refusalFollowing'));
     }
 
-    this.party.start(members);
+    this.party.start(members, quest);
     this.run = {
       plan,
       quest,
@@ -467,6 +476,9 @@ export class QuestRunner implements SessionModule {
       case 'confirming':
         this.confirm(run, phase, state);
         return;
+      case 'members':
+        this.settleMembers(run, phase, state);
+        return;
     }
   }
 
@@ -538,7 +550,7 @@ export class QuestRunner implements SessionModule {
      * own. What the realm counts is what decides, never the plan's row.
      */
     if (realm.to !== undefined && this.rankNow(run, state) >= realm.to) {
-      this.advance(run, state);
+      this.membersToo(run, state);
       return;
     }
     /*
@@ -561,6 +573,13 @@ export class QuestRunner implements SessionModule {
         reason: t('automation.quests.reasonPack')
       });
       this.publish();
+      return;
+    }
+    // Nothing is got or done for a step a member taken along cannot do.
+    const standing = this.party.standing(run.at, this.checked(run, realm), state);
+    if (standing === null) return;
+    if (stops(standing)) {
+      this.refuse(standing.stop);
       return;
     }
     /*
@@ -616,11 +635,13 @@ export class QuestRunner implements SessionModule {
       return;
     }
     // A kill's death is what checks the items, so they are handed over before the way in.
-    if (
-      step.act?.verb === 'kill' &&
-      this.party.ready(run.at, itemsBrought(realm), state) === null
-    ) {
-      return;
+    if (step.act?.verb === 'kill') {
+      const ready = this.party.ready(run.at, itemsBrought(realm), state);
+      if (ready === null) return;
+      if (stops(ready)) {
+        this.refuse(ready.stop);
+        return;
+      }
     }
     const here = this.planner.here();
     if (step.at !== undefined && here !== step.at.room) {
@@ -645,6 +666,11 @@ export class QuestRunner implements SessionModule {
    */
   private realmStep(run: Run, step: PlanStep): QuestStep | undefined {
     return stepAt(run.quest, stepRefOf(step));
+  }
+
+  /** The step being carried, as the members' counters are read against it. */
+  private checked(run: Run, step: QuestStep): CheckedStep {
+    return { nth: run.at + 1, quest: run.quest, step };
   }
 
   /**
@@ -1062,6 +1088,10 @@ export class QuestRunner implements SessionModule {
     // leader has spare, before anyone acts; a retry is the leader's roll alone.
     const along = run.tries === 0 ? this.party.ready(run.at, itemsBrought(realm), state) : [];
     if (along === null) return;
+    if (stops(along)) {
+      this.refuse(along.stop);
+      return;
+    }
     const before = new Map<number, number>();
     for (const item of [
       ...realm.takes,
@@ -1080,7 +1110,7 @@ export class QuestRunner implements SessionModule {
     };
     const sent = this.send(command, t('automation.quests.reasonAct', { nth }), () => {
       pack.sentAt = this.now();
-      this.party.relay(command, along, state);
+      this.party.tell(command, along, state);
     });
     if (!sent) return;
     this.events.notice?.(
@@ -1334,12 +1364,48 @@ export class QuestRunner implements SessionModule {
       because: this.because(),
       acted: true
     });
-    this.advance(run, state);
+    this.membersToo(run, state);
+  }
+
+  /** The leader has the step; the run goes on once the members along have it. */
+  private membersToo(run: Run, state: CharacterState): void {
+    this.combatBack(run); // A rank already reached skips the confirmation that gives it back.
+    const phase = { kind: 'members' as const, since: this.now() };
+    run.phase = phase;
+    this.settleMembers(run, phase, state);
+  }
+
+  /**
+   * Whether the members have it: on to the next step, or the run stops for
+   * one who has not. Bounded like every other wait, and never a setback, which
+   * would read the leader's own counter and go on without them.
+   */
+  private settleMembers(
+    run: Run,
+    phase: Extract<Phase, { kind: 'members' }>,
+    state: CharacterState
+  ): void {
+    const step = run.plan.steps[run.at];
+    const realm = step === undefined ? undefined : this.realmStep(run, step);
+    if (realm === undefined) {
+      this.refuse(t('automation.quests.refusalUnknownStep', { block: step?.block ?? 0 }));
+      return;
+    }
+    const times = stepRoll(realm) === null ? tuning().quests.listingAsks : this.config.rollTries;
+    const settled = this.party.settled(run.at, this.checked(run, realm), times, state);
+    if (settled === 'done') {
+      this.advance(run, state);
+    } else if (settled !== null) {
+      this.refuse(settled.stop);
+    } else if (this.now() - phase.since > tuning().quests.waitForMs) {
+      this.refuse(t('automation.quests.party.unsettled', { nth: run.at + 1 }));
+    } else {
+      this.publish();
+    }
   }
 
   /** On to the next step of the plan, or the end of it. */
   private advance(run: Run, state: CharacterState): void {
-    this.combatBack(run); // A rank already reached skips the confirmation that gives it back.
     run.at += 1;
     run.item = 0;
     run.tries = 0;
@@ -1546,6 +1612,7 @@ export class QuestRunner implements SessionModule {
       case 'acting':
         return 'acting';
       case 'confirming':
+      case 'members':
         return 'confirming';
     }
   }
@@ -1578,6 +1645,8 @@ export class QuestRunner implements SessionModule {
               });
       case 'confirming':
         return t('automation.quests.detailConfirming');
+      case 'members':
+        return t('automation.quests.party.detailMembers');
     }
   }
 }

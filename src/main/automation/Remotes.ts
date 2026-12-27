@@ -166,6 +166,7 @@ import { RejoinAsk } from './RejoinAsk';
 import { MemberWhere } from './MemberWhere';
 import { WhereAsks } from './WhereAsks';
 import { HealthAsks } from './HealthAsks';
+import { MemberCounters } from './MemberCounters';
 import { PartyStoppers } from './PartyStoppers';
 import { ParOnWord } from './ParOnWord';
 import { roomAddress, type Direction, type Landing, type RoomId } from '../../shared/world';
@@ -557,6 +558,8 @@ export class Remotes implements SessionModule {
   private readonly parOnWord: ParOnWord;
   /** What each member carries against a room's spell on the way, asked and answered. See `PartyStoppers`. */
   readonly stoppers: PartyStoppers;
+  /** Where each member's counter for the quest being run stands. See `MemberCounters`. */
+  readonly counters: MemberCounters;
   /** Who left the party lately, for a held member's `@comeback`. See `PartyLeavers`. */
   private readonly leavers = new PartyLeavers();
   /** Taken out of the party for good, whatever the server still lists. See `RemovedMembers`. */
@@ -630,6 +633,7 @@ export class Remotes implements SessionModule {
       runsThisClient: (who) => this.runsThisClient(who),
       notice
     });
+    this.counters = new MemberCounters((who) => events.peer?.(who)?.extendedRemotes === 'no');
     // A request is another question to each member it reaches, so a refusal
     // from them is not read as the answer to a typed one (`RemoteAnswers`).
     this.aid = new AskForAid(
@@ -1295,6 +1299,7 @@ export class Remotes implements SessionModule {
     }
     // The leader's own question about the way, before the player's answers.
     if (this.stoppers.heard(from, reply)) return true;
+    if (this.counters.heard(from, reply)) return true;
     if (reply.kind === 'where' && this.whereAsks.heard(from)) {
       this.placedBy(from, reply.where, state);
       return true;
@@ -1420,6 +1425,7 @@ export class Remotes implements SessionModule {
     this.healthAsks.reset();
     this.parOnWord.reset();
     this.stoppers.reset();
+    this.counters.reset();
     this.leavers.forget();
     this.removals.clear();
     this.deaths.reset();
