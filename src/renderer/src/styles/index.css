@@ -1080,25 +1080,45 @@ button.quest-banner-dismiss {
   > li[data-progress='now']
   > .quest-banner-node {
   --pulse-hue: var(--accent);
-  --pulse-rest: 4px;
-  --pulse-reach: 8px;
-  animation: ring-pulse var(--dur-pulse) var(--ease-inout) infinite;
+  /* 4px outside the node's 1px border, which an inset is measured inside. */
+  --pulse-rest: 5px;
+  --pulse-scale: 1.27;
+  box-shadow: none;
 }
 
 /*
  * The one breathing ring: the connection dot while it dials, the quest run's
- * current step, the update pill until it has been opened. Each sets its hue
- * and how far the ring rests and reaches. Stopped with all chrome motion under
- * reduced motion and under stream pressure (`tokens.css`).
+ * current step. Each sets its hue, how far the ring rests outside it and how
+ * much it grows. The ring is a layer of its own under the mark's text, and only its
+ * transform and opacity move, so the compositor draws it: a moving
+ * `box-shadow` repainted the whole page every frame (2026-12-27, half a core
+ * in Firefox). Stopped with all chrome motion under reduced motion and under
+ * stream pressure (`tokens.css`), where it stands at rest.
  */
+.quest-banner[data-status='running']
+  .quest-banner-steps
+  > li[data-progress='now']
+  > .quest-banner-node::after,
+.dot:is(.connecting, .negotiating, .resolving, .closing, .planning)::after {
+  animation: ring-pulse var(--dur-pulse) var(--ease-inout) infinite;
+  background: color-mix(in srgb, var(--pulse-hue) var(--tone), transparent);
+  border-radius: inherit;
+  content: '';
+  inset: calc(-1 * var(--pulse-rest));
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
+
 @keyframes ring-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 var(--pulse-rest)
-      color-mix(in srgb, var(--pulse-hue) var(--tone), transparent);
+    opacity: 1;
+    transform: scale(1);
   }
   50% {
-    box-shadow: 0 0 0 var(--pulse-reach) color-mix(in srgb, var(--pulse-hue) 0%, transparent);
+    opacity: 0;
+    transform: scale(var(--pulse-scale));
   }
 }
 
@@ -9488,24 +9508,49 @@ button.gear-fold:hover:not(:disabled) {
   }
 }
 
-/* Center on my room, lit and calling while the map is held: the map is not live. */
+/*
+ * Center on my room, lit and calling while the map is held: the map is not
+ * live. The ring grows 6px out from under the key, which stays square when the
+ * strip opens and the button widens. Transform and opacity only, for the
+ * reason at `ring-pulse`.
+ */
 .map-card .card-action[data-action='locate'][aria-pressed='true'] {
+  /* Keeps the ring's negative z-index inside the button. */
+  isolation: isolate;
+}
+
+.map-card .card-action[data-action='locate'][aria-pressed='true'] .card-key {
+  position: relative;
+}
+
+.map-card .card-action[data-action='locate'][aria-pressed='true'] .card-key::after {
   animation: map-not-live var(--dur-beacon) ease-out infinite;
+  background: var(--accent);
+  border-radius: inherit;
+  content: '';
+  inset: -1px;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
 }
 
 @keyframes map-not-live {
   from {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
+    opacity: 0.7;
+    transform: scale(1);
   }
   to {
-    box-shadow: 0 0 0 6px transparent;
+    opacity: 0;
+    /* 34px over `--card-key`'s 22px. */
+    transform: scale(1.55);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .map-sonar,
   .map-plan[data-style='compass'] .map-away[data-kind='teleport'] .map-away-glyph,
-  .map-card .card-action[data-action='locate'][aria-pressed='true'] {
+  .map-card .card-action[data-action='locate'][aria-pressed='true'] .card-key::after {
     animation: none;
   }
 }
@@ -9699,9 +9744,9 @@ button.gear-fold:hover:not(:disabled) {
  * colour-only.
  */
 .dot {
-  /* A dot's ring at rest, and how far it breathes out while it pulses (`ring-pulse`). */
+  /* A dot's ring at rest, and how much it grows while it pulses (`ring-pulse`). */
   --pulse-rest: 3px;
-  --pulse-reach: 7px;
+  --pulse-scale: 1.57;
   background: var(--text-lo);
   border-radius: var(--r-pill);
   box-shadow: 0 0 0 var(--pulse-rest)
@@ -9730,8 +9775,11 @@ button.gear-fold:hover:not(:disabled) {
 .dot.closing,
 .dot.planning {
   --pulse-hue: var(--pending);
-  animation: ring-pulse var(--dur-pulse) var(--ease-inout) infinite;
   background: var(--pending);
+  box-shadow: none;
+  /* Keeps the ring's negative z-index inside the dot. */
+  isolation: isolate;
+  position: relative;
 }
 
 /*
@@ -11070,14 +11118,12 @@ button.gear-fold:hover:not(:disabled) {
  * Its longest word, INSTALLER, measures 53px at the default size, inside the
  * hidden rail's 56px column; letter spacing or 4px of padding puts it past.
  *
- * Until its panel has been opened it breathes the shared ring. The pill hangs
- * 2px under the mark and the ring reaches 2px past that, which together are
- * the rail's 4px gap between the head and the first tab.
+ * Until its panel has been opened it pulses once every ten seconds (Ray,
+ * 2026-12-27): a solid copy of the pill grows out from under its word and
+ * fades, and it is still between pulses. The 1px ring it breathed before could not be
+ * seen. Transform and opacity only, for the reason at `ring-pulse`.
  */
 .app-mark > .update-pill {
-  --pulse-hue: var(--accent);
-  --pulse-rest: 1px;
-  --pulse-reach: 2px;
   position: absolute;
   bottom: -2px;
   left: 50%;
@@ -11097,12 +11143,30 @@ button.gear-fold:hover:not(:disabled) {
 }
 
 .app-mark > .update-pill[data-update-pill='chosen'] {
-  --pulse-hue: var(--ok);
   background: var(--ok);
 }
 
-.app-mark > .update-pill[data-pulse] {
-  animation: ring-pulse var(--dur-pulse) var(--ease-inout) infinite;
+.app-mark > .update-pill[data-pulse]::after {
+  animation: update-pulse var(--dur-update-pulse) ease-out infinite;
+  background: inherit;
+  border-radius: inherit;
+  content: '';
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+  z-index: -1;
+}
+
+@keyframes update-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  15%,
+  100% {
+    opacity: 0;
+    transform: scale(1.35, 2.2);
+  }
 }
 
 /* The identity colour, resolved once per tab and read by everything below. */
