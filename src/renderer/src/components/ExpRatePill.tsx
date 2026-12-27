@@ -8,7 +8,7 @@ import { t } from '../lib/i18n';
 import { brief, rate, statsExpRate } from '../lib/rates';
 
 /**
- * A character's exp/hr on its portrait in the rail (user, 2026-11-28): the
+ * A character's exp/hr on its tab in the rail (user, 2026-11-28): the
  * Stats card's figure, written short. It owns its clock, like the status
  * rail's uptime, so the rail does not redraw once a second; the rate only
  * moves while the character is in the realm.

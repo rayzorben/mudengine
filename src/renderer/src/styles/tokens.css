@@ -129,13 +129,15 @@
   --crumb-hue-5: color-mix(in oklch, var(--accent), var(--marker));
 
   /*
-   * The character rail's BBS groups (`RAIL_GROUP_HUES`). Not `--pending` or
-   * `--danger`: the tab's status words are drawn in those, and a group in
-   * amber would read as a group that is fighting.
+   * The character rail's BBS groups (`RAIL_GROUP_HUES`): the marker and three
+   * turns of its hue, at its own lightness. Not `--pending` or `--danger`, the
+   * tab's status words, nor `--ok` and `--accent`, which are health and the
+   * character shown on the same rail (Ray, 2026-12-27).
    */
   --rail-group-0: var(--marker);
-  --rail-group-1: var(--ok);
-  --rail-group-2: var(--accent);
+  --rail-group-1: oklch(from var(--marker) l c calc(h - 100));
+  --rail-group-2: oklch(from var(--marker) l c calc(h + 100));
+  --rail-group-3: oklch(from var(--marker) l c calc(h - 45));
 
   /*
    * ------------------------------------------------- the way, pass by pass
@@ -504,17 +506,14 @@
   /* Wide enough for a name, health in numbers and a room name, beside the
      character's circle. See §3.8. */
   --tab-rail-w: calc(200px + var(--badge-d) + var(--badge-gap));
-  /* A character's circle and the client's mark: on a side rail's tab, the
-     height of its name and controls rows; then the space between the circle
-     and them. */
-  --badge-d: 40px;
+  /* A character's circle and the client's mark; then the space beside the mark. */
+  --badge-d: 44px;
   --badge-gap: 8px;
-  /* The hidden rail's column: a circle, its 2px ring either side and a 6px
-     margin. */
-  --tab-column-w: calc(var(--badge-d) + 16px);
-  /* The rail flown out over the console. Measured 2026-10-27: a six-letter
-     name, "waiting for party" (the longest status) and "GreaterMUD (local)"
-     take 313px of the row, and the circle, grip and padding 79px more. */
+  /* The hidden rail's column: a circle, and room each side for a six-letter
+     name and a `41 ^ 42` level tag under it. */
+  --tab-column-w: calc(var(--badge-d) + 32px);
+  /* The rail flown out over the console. Seen at this width 2026-12-27: "Level
+     45 Half-Ogre Paladin" and its rate fit the row whole. */
   --tab-flyout-w: 392px;
 }
 

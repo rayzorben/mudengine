@@ -642,10 +642,12 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
             return {
               mark: mark ? box(mark) : null,
               tabs: [...document.querySelectorAll('.tab-rail .tab')].map((tab) => {
-                const circle = tab.querySelector(':scope > .char-badge');
-                const pill = tab.querySelector(':scope > .exp-pill');
+                const circle = tab.querySelector('.tab-face > .char-badge');
+                const name = tab.querySelector('.tab-face .column-name');
                 return { tab: box(tab), circle: circle ? box(circle) : null,
-                         pill: pill ? box(pill) : null };
+                         name: name ? { ...box(name), text: name.innerText
+                                                               } : null
+                       };
               })
             };
           })())`)
@@ -701,23 +703,24 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       closed.tabs.every(
         (entry) =>
           entry.circle !== null &&
-          Math.abs(entry.circle.y - (entry.tab.top + entry.tab.height / 2)) <= 1 &&
-          Math.abs(entry.tab.height - closed.tabs[0].tab.height) <= 1
+          entry.circle.top >= entry.tab.top &&
+          Math.abs(
+            entry.circle.top - entry.tab.top - (closed.tabs[0].circle.top - closed.tabs[0].tab.top)
+          ) <= 0.5 &&
+          Math.abs(entry.tab.height - closed.tabs[0].tab.height) <= 0.5
       ),
-      'each circle centred on its tab, and every tab one height, so they step evenly',
+      'each circle at one place in its tab, and every tab one height, so they step evenly',
       JSON.stringify(closed.tabs)
     );
-    // The pill hangs under the circle in the hidden column (index.css, `.exp-pill`).
     check(
-      closed.tabs.some((entry) => entry.pill !== null) &&
-        closed.tabs.every(
-          (entry) =>
-            entry.pill === null ||
-            (entry.circle !== null &&
-              entry.pill.top >= entry.circle.top + entry.circle.height - 4 &&
-              entry.pill.top + entry.pill.height <= entry.tab.top + entry.tab.height + 0.5)
-        ),
-      'each exp/hr pill hangs under its circle, over the rim only, inside its tab',
+      closed.tabs.every(
+        (entry) =>
+          entry.name !== null &&
+          entry.name.text !== '' &&
+          entry.name.top >= entry.circle.top + entry.circle.height - 0.5 &&
+          entry.name.top + entry.name.height <= entry.tab.top + entry.tab.height + 0.5
+      ),
+      "and each character's name is under its circle, inside its tab",
       JSON.stringify(closed.tabs)
     );
     /*
@@ -738,7 +741,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
         const capsule = getComputedStyle(group, '::before');
         const box = group.getBoundingClientRect();
         const scroller = group.closest('.tabs').getBoundingClientRect();
-        const circle = group.querySelector('.tab > .char-badge').getBoundingClientRect();
+        const circle = group.querySelector('.tab .char-badge').getBoundingClientRect();
         const mid = box.left + Number.parseFloat(capsule.left);
         const width = Number.parseFloat(capsule.width);
         return {
@@ -793,6 +796,28 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       ),
       'and each circle stays where it was, level with its own tab',
       JSON.stringify({ closed: closed.tabs, opened: opened.tabs })
+    );
+    /*
+     * The pointer on a tab brings its keys out in the words' place, so no row
+     * grows and none below it moves (Ray, 2026-12-27).
+     */
+    const pointed = opened.tabs[0];
+    await pointAt(Math.round(pointed.circle.x), Math.round(pointed.circle.y));
+    const keysOut = () =>
+      evaluate(
+        `[...document.querySelectorAll('.tab-rail .side-tab:hover .tab-controls > button')].filter((key) => key.offsetWidth > 0).length`
+      );
+    const keyCount = await readUntil(keysOut, (now) => Number(now) > 1);
+    const held = await circles();
+    check(
+      Number(keyCount) > 1 &&
+        held.tabs.every(
+          (entry, i) =>
+            Math.abs(entry.circle.y - closed.tabs[i].circle.y) <= 0.5 &&
+            Math.abs(entry.tab.height - closed.tabs[i].tab.height) <= 0.5
+        ),
+      "and a tab's keys come out under the pointer with no tab moved",
+      JSON.stringify({ keys: keyCount, closed: closed.tabs, held: held.tabs })
     );
     const boxed = await readUntil(groupDrawing, (now) => now !== null && now.open === '1');
     check(

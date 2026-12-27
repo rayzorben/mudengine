@@ -4,8 +4,8 @@
  * its BBS stands on its own, and nothing about a group is saved.
  */
 
-/** How many group colours there are (`--rail-group-0` to `-2` in `tokens.css`). */
-export const RAIL_GROUP_HUES = 3;
+/** How many group colours there are (`--rail-group-0` to `-3` in `tokens.css`). */
+export const RAIL_GROUP_HUES = 4;
 
 export interface RailGroup<T> {
   /** The BBS the members share; a tab with no BBS named is always alone. */
@@ -14,9 +14,9 @@ export interface RailGroup<T> {
   from: number;
   members: readonly T[];
   /**
-   * Which colour, for two or more members; null for a tab alone. Handed out in
-   * the order the BBSes first appear, so the first groups down the rail never
-   * share one, and a BBS split by a drag keeps its colour in both places.
+   * Which colour; null for a tab with no BBS named. Handed out in the order
+   * the BBSes first appear, so the first groups down the rail never share
+   * one, and a BBS split by a drag keeps its colour in both places.
    */
   hue: number | null;
 }
@@ -31,7 +31,7 @@ export function railGroups<T extends { server: string }>(tabs: readonly T[]): Ra
   });
   const hues = new Map<string, number>();
   return runs.map((run) => {
-    if (run.members.length < 2) return { ...run, hue: null };
+    if (run.server === '') return { ...run, hue: null };
     const hue = hues.get(run.server) ?? hues.size % RAIL_GROUP_HUES;
     hues.set(run.server, hue);
     return { ...run, hue };

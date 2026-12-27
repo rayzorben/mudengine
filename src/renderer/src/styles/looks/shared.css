@@ -202,7 +202,8 @@ html[data-style] .tab-rail[data-side='top'] {
  */
 html[data-style]:not([data-style='16-bit']) .tab-rail .tab[data-active='true'] {
   color: var(--on-accent);
-  & :is(.name, .on, .mark, .figures, .tab-controls button) {
+  & :is(.name, .on, .mark, .figures, .where, .side-level, .side-kind, .tab-controls button),
+  & .side-line .exp-pill.exp-pill:not([data-pace], [data-down]) {
     color: var(--on-accent);
   }
   & .mark {

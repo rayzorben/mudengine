@@ -11,13 +11,16 @@
 import { memo, useEffect, useRef, useState } from 'react';
 
 import { PictureBadge } from './CharacterBadge';
+import { SideTabFace, SideTabText } from './SideTab';
 import HpTrack from './HpTrack';
 import Icon from './Icon';
 import { connectionMark, type ConnectionMark } from '../lib/connectionMark';
+import { sideCharacter, type SideTabCharacter } from '../lib/sideCharacter';
+import type { TabMark } from '../lib/tabMark';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { openedAs, type RemoteCharacter } from '../lib/remoteCharacters';
-import { figure, roomOf } from '../lib/sharedSheet';
+import { roomOf } from '../lib/sharedSheet';
 import type { CharacterState, VitalThresholds } from '@shared/character';
 import type { IpcApi, SessionId, SessionSummary } from '@shared/ipc';
 import { remoteSessionId } from '@shared/peerRelay';
@@ -42,15 +45,11 @@ export interface RemoteTabsProps {
 }
 
 /** One row as the rail draws it, from a session's state or a sharer's sheet. */
-interface Row {
+interface Row extends SideTabCharacter {
   readonly key: string;
-  readonly name: string;
   readonly viaName: string;
-  readonly className: string | null;
-  readonly race: string | null;
   readonly hp: number | null;
   readonly hpMax: number | null;
-  readonly level: number | null;
   readonly room: string;
   readonly fighting: boolean;
   /** Opened, and down on the sharer's client: shown, it is connected again from the status rail. */
@@ -63,14 +62,11 @@ interface Row {
 
 function openedRow(summary: SessionSummary, character: CharacterState | undefined): Row {
   return {
+    ...sideCharacter(summary.name, character),
     key: summary.id,
-    name: summary.name,
     viaName: summary.remote?.viaName ?? '',
-    className: character?.className ?? null,
-    race: character?.race ?? null,
     hp: character?.vitals.hp ?? null,
     hpMax: character?.vitals.hpMax ?? null,
-    level: character?.progress.level ?? null,
     room: character?.room.name ?? t('cards.players.shared.roomUnknown'),
     fighting: character?.inCombat === true,
     connection: connectionMark(summary.state.phase),
@@ -91,6 +87,8 @@ function sharerRow(sharer: RemoteCharacter): Row {
     hp: sheet.vitals?.hp ?? null,
     hpMax: sheet.vitals?.hpMax ?? null,
     level: sheet.level,
+    // A sheet has no experience figures.
+    waiting: null,
     room: roomOf(sheet),
     fighting: sheet.inCombat === true,
     connection: null,
@@ -169,11 +167,35 @@ function RemoteTabs({
           : row.connection !== null
             ? t('tabs.shared.offlineTooltip', { name: row.name })
             : t('tabs.shared.openTooltip', { name: row.name, via: row.viaName });
+        const marks: TabMark[] = [
+          ...(row.connection !== null ? [row.connection] : []),
+          ...(row.fighting
+            ? [{ level: 'info', label: t('tabs.tab.markFighting'), kind: 'fighting' } as const]
+            : [])
+        ];
+        const health = <HpTrack figures={stacked} hp={row.hp} hpMax={row.hpMax} thresholds={hp} />;
+        const via = <span className="on">{t('tabs.shared.via', { name: row.viaName })}</span>;
+        const close = row.session !== null && (
+          <button
+            aria-label={t('tabs.shared.closeAria', { name: row.name })}
+            className="close"
+            onClick={(event) => {
+              // Kept from the tab, so ending control leaves the pane as it is.
+              event.stopPropagation();
+              if (row.session !== null) onClose(row.session);
+            }}
+            onMouseDown={keepFocus}
+            title={t('tabs.shared.closeAria', { name: row.name })}
+            type="button"
+          >
+            <Icon name="close" />
+          </button>
+        );
         return (
           <div
             aria-disabled={row.control ? undefined : true}
             aria-selected={isActive}
-            className="tab remote-tab"
+            className={`tab remote-tab${stacked ? ' side-tab' : ''}`}
             data-accent="violet"
             data-active={isActive ? 'true' : 'false'}
             data-control={row.control ? 'true' : 'false'}
@@ -191,53 +213,42 @@ function RemoteTabs({
             tabIndex={row.control ? 0 : -1}
             title={title}
           >
-            {stacked && (
-              <PictureBadge
-                className={row.className}
-                name={row.name}
-                portrait={NO_PORTRAIT}
-                race={row.race}
-              />
+            {stacked ? (
+              <>
+                <SideTabFace character={row}>
+                  <PictureBadge
+                    className={row.className}
+                    name={row.name}
+                    portrait={NO_PORTRAIT}
+                    race={row.race}
+                  />
+                </SideTabFace>
+                <SideTabText
+                  character={row}
+                  hp={health}
+                  keys={<span className="tab-controls">{close}</span>}
+                  marks={marks}
+                  note={via}
+                  room={row.room}
+                />
+              </>
+            ) : (
+              <>
+                <span className="who">
+                  <span className="name">{row.name}</span>
+                  {marks.map((mark) => (
+                    <span className="mark" data-level={mark.level} key={mark.label}>
+                      {mark.label}
+                    </span>
+                  ))}
+                  {via}
+                </span>
+                <span className="tab-controls">
+                  {health}
+                  {close}
+                </span>
+              </>
             )}
-            <span className="who">
-              <span className="name">{row.name}</span>
-              {row.connection !== null && (
-                <span className="mark" data-level={row.connection.level}>
-                  {row.connection.label}
-                </span>
-              )}
-              {row.fighting && (
-                <span className="mark" data-level="info">
-                  {t('tabs.tab.markFighting')}
-                </span>
-              )}
-              <span className="on">{t('tabs.shared.via', { name: row.viaName })}</span>
-            </span>
-            <span className="tab-controls">
-              <HpTrack figures={stacked} hp={row.hp} hpMax={row.hpMax} thresholds={hp} />
-              {stacked && (
-                <span className="figures">
-                  {t('cards.gang.levelShort', { level: figure(row.level) })}
-                </span>
-              )}
-              {row.session !== null && (
-                <button
-                  aria-label={t('tabs.shared.closeAria', { name: row.name })}
-                  className="close"
-                  onClick={(event) => {
-                    // Kept from the tab, so ending control leaves the pane as it is.
-                    event.stopPropagation();
-                    if (row.session !== null) onClose(row.session);
-                  }}
-                  onMouseDown={keepFocus}
-                  title={t('tabs.shared.closeAria', { name: row.name })}
-                  type="button"
-                >
-                  <Icon name="close" />
-                </button>
-              )}
-            </span>
-            {stacked && <span className="where">{row.room}</span>}
           </div>
         );
       })}

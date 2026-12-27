@@ -1,7 +1,7 @@
 /**
  * The keys on a tab that move its character: a window of its own and beside
- * the console showing, or the one way back from either (2026-12-21). Drawn on
- * every tab so the move can be found without the palette, as the pencil is.
+ * the console showing, or the one way back from either (2026-12-21). On every
+ * tab, so the move can be found without the palette, as the pencil is.
  */
 import type { MouseEvent } from 'react';
 

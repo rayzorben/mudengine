@@ -4,10 +4,10 @@ import type { SessionSummary } from '@shared/ipc';
 import { railGroups } from '../lib/railGroups';
 
 /**
- * The rail's tabs, with neighbours on one BBS drawn as a group under a band
- * that names it (user, 2026-11-28), and the drag's drop gap among them. Only
- * down a side: across the top there is no room for a band. `tabs` is one
- * element per session, in the same order.
+ * The rail's tabs, each run of neighbours on one BBS under a band that names
+ * it (user, 2026-11-28), a character alone on its BBS too (Ray, 2026-12-27),
+ * and the drag's drop gap among them. Only down a side: across the top there
+ * is no room for a band. `tabs` is one element per session, in the same order.
  *
  * The gap is drawn where the held tab will land. At a group's edge that
  * depends on the held tab's BBS: on the same BBS it joins the group, so the
@@ -53,14 +53,13 @@ export default function TabGroups({
         key={`group-${group.members[0]?.id}`}
         style={{ '--group-hue': `var(--rail-group-${group.hue})` } as CSSProperties}
       >
-        <div
-          aria-hidden="true"
-          className="tab-group-head"
-          // The count again, for the capsule the column draws while the rail is closed.
-          data-count={group.members.length}
-        >
+        <div aria-hidden="true" className="tab-group-head">
           <span className="tab-group-name">{group.server}</span>
           <span className="tab-group-count">{group.members.length}</span>
+          {/* Over the pictures while the rail is closed to them: two short lines. */}
+          <span className="tab-group-short column-only">
+            <span>{group.server.replace(' - ', ' ')}</span>
+          </span>
         </div>
         {Array.from({ length: end - group.from }, (_, k) => k).flatMap((k) =>
           row(group.from + k, k > 0 || joins)

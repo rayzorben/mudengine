@@ -21,40 +21,27 @@ html[data-style] .tab-rail:is([data-side='left'], [data-side='right']) {
     font-size: var(--font-micro);
     height: auto;
     padding: 2px 6px 0;
-    &::before {
-      display: none;
-    }
   }
   & .tab {
     align-self: stretch;
     height: auto;
     margin: 0;
     min-width: 0;
-    padding: 8px 11px;
-    row-gap: 3px;
+    padding: 6px 8px;
     &::after {
       display: none;
     }
   }
-  /* Name, realm, then what it is doing at the row's end. */
-  & .tab .who {
-    align-items: center;
+  /* The BBS over the pictures: twelve letters across the column whatever the style's type. */
+  & .tab-group-short {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-style: normal;
   }
-  & .tab .name {
-    flex: 0 1 auto;
-  }
-  & .tab .on {
-    flex: 0 6 auto;
-  }
-  & .tab .mark {
-    margin-left: auto;
-    order: 1;
-  }
-  & .tab .where {
-    color: inherit;
-    font-size: var(--font-micro);
-    height: auto;
-    opacity: 0.85;
+  /* A style's words have no ground; an alert keeps its own. */
+  & .tab:not([data-active='true']) .mark[data-kind='alert'][data-level='critical'] {
+    background: var(--danger) !important;
+    padding-inline: 5px;
   }
   & .tab .track {
     height: 8px;
@@ -66,57 +53,6 @@ html[data-style] .tab-rail:is([data-side='left'], [data-side='right']) {
     color: inherit;
     font-size: var(--font-micro);
     font-weight: 600;
-  }
-}
-
-/*
- * With the rail out all the time: name and state, health with its figure, then
- * the room and the exp rate. The hidden rail keeps the client's own placing,
- * whose circles and pills have to stand in the column that is left showing.
- */
-html[data-style]
-  .workspace:not([data-tabs-hide])
-  > .tab-rail:is([data-side='left'], [data-side='right'])
-  .tab {
-  --badge-d: 38px;
-
-  column-gap: 9px;
-  grid-template-columns: var(--badge-d) minmax(0, 1fr) auto;
-  & > .char-badge {
-    grid-area: 1 / 1 / 3 / 2;
-  }
-  & > .who {
-    grid-area: 1 / 2 / 2 / 4;
-  }
-  & > .tab-controls {
-    grid-area: 2 / 2 / 3 / 4;
-  }
-  & > .where {
-    grid-area: 3 / 1 / 4 / 3;
-  }
-  & > .exp-pill {
-    align-self: center;
-    grid-area: 3 / 3 / 4 / 4;
-    position: static;
-    translate: none;
-  }
-  /* A rate at its usual pace is a figure; one that is behind keeps its red pill. */
-  & > .exp-pill:not([data-pace], [data-down]) {
-    background: none;
-    border: 0;
-    color: inherit;
-    font-weight: 600;
-    padding: 0;
-  }
-  & > .level-waiting {
-    align-self: end;
-    box-shadow: none;
-    grid-area: 1 / 1 / 3 / 2;
-    justify-self: center;
-    left: auto;
-    position: relative;
-    top: 5px;
-    translate: none;
   }
 }
 
@@ -138,14 +74,16 @@ html[data-style]
   .workspace[data-tabs-hide]
   > .tab-rail:not(:hover, :focus-within, [data-held], :has([aria-expanded='true']))
   .tab[data-active='true']
-  > .char-badge {
+  .char-badge {
   color: var(--tab-accent);
 }
 html[data-style] .workspace[data-tabs-hide] > .tab-rail[data-side='left'] .tab {
-  padding-left: var(--column-inset) !important;
+  margin-left: 0;
+  padding-left: 0 !important;
 }
 html[data-style] .workspace[data-tabs-hide] > .tab-rail[data-side='right'] .tab {
-  padding-right: var(--column-inset) !important;
+  margin-right: 0;
+  padding-right: 0 !important;
 }
 
 html[data-style='text-mode'] .tab-rail:is([data-side='left'], [data-side='right']) {
@@ -182,9 +120,12 @@ html[data-style='text-mode'] .tab-rail:is([data-side='left'], [data-side='right'
   & .tab-group-head {
     background: linear-gradient(var(--rule-line) 0 0) center / 100% 1px no-repeat;
     padding: 0 8px;
-    & > * {
+    & > :not(.tab-group-short) {
       background: var(--ink-void);
       padding: 0 6px;
+    }
+    & > .tab-group-short > span {
+      background: var(--ink-void);
     }
   }
 }
@@ -237,6 +178,23 @@ html[data-style='codex'] .tab-rail:is([data-side='left'], [data-side='right']) {
     font-style: italic;
     letter-spacing: 0;
     text-transform: none;
+  }
+}
+
+/* Its type is drawn small for its size. */
+html[data-style='16-bit'] .tab-rail:is([data-side='left'], [data-side='right']) .tab-group-short {
+  font-size: 12px;
+}
+
+/* On the right the pictures are at the window's edge, so the ribbon's end and its room are inward. */
+html[data-style='codex'] .tab-rail[data-side='right'] {
+  & .tab {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 9px 50%);
+    margin: 0 0 0 12px;
+    padding: 6px 10px 6px 20px !important;
+  }
+  & .tab[data-active='true'] {
+    margin-left: 0;
   }
 }
 

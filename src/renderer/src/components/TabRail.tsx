@@ -1,4 +1,4 @@
-import { Fragment, memo, useMemo, type CSSProperties } from 'react';
+import { Fragment, memo, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import AppMark from './AppMark';
@@ -12,31 +12,27 @@ import LevelWaitingBadge from './LevelWaitingBadge';
 import NewCharacterButton from './NewCharacterButton';
 import RemoteTabs, { type RemoteTabsApi } from './RemoteTabs';
 import AwayTabs from './AwayTabs';
-import TabPlaceKeys from './TabPlaceKeys';
+import { SideTabFace, SideTabText } from './SideTab';
+import TabKeys, { type TabKeysApi } from './TabKeys';
 import { useTabPlaces, type RailPanes, type TabPlacesApi } from '../hooks/useTabPlaces';
 import { useRemoteCharacters } from '../hooks/useRemoteCharacters';
 import type { SharesApi } from '../lib/shares';
 import { reordered } from '../lib/reorder';
 
-import { vitalLevel, type CharacterState, type VitalThresholds } from '@shared/character';
 import type { VitalsUiConfig } from '@shared/config';
 import type { ProfileSummary, SessionId, SessionSummary } from '@shared/ipc';
-import { doingOf, type Doing } from '@shared/doing';
 import type { AutomationSnapshot } from '@shared/automation';
 import { paceBehind } from '@shared/expPace';
-import type { WalkProgress } from '@shared/walk';
-import type { LoopProgress } from '@shared/loops';
 import type { CombatTally } from '@shared/tally';
 import { TAB_KEYS } from '@shared/keys';
-import { connectionMark } from '../lib/connectionMark';
 import { keepFocus } from '../lib/focus';
 import { clientChord } from '../lib/platform';
 import { ownTabs } from '../lib/roster';
 import { useTabDrag } from '../hooks/useTabDrag';
-import { afflictionWord } from '../lib/activity';
 import { t } from '../lib/i18n';
-import type { Unseen } from '../lib/unseen';
-import { connectionDown, dialWaits, type ConnectionState } from '@shared/types';
+import { sideCharacter } from '../lib/sideCharacter';
+import { sideMarks, tabMark, type MarkedView } from '../lib/tabMark';
+import { connectionDown } from '@shared/types';
 
 /**
  * Which edge the rail takes.
@@ -49,27 +45,14 @@ import { connectionDown, dialWaits, type ConnectionState } from '@shared/types';
 export type RailSide = 'top' | 'left' | 'right';
 
 /** What the rail needs to know about a character it is not showing. */
-export interface RailView {
-  state: ConnectionState;
-  character: CharacterState;
-  walk: WalkProgress;
-  /** The loop it is running, if any — the rail says `looping` off this. */
-  loop: LoopProgress;
-  /**
-   * Alerts raised while nobody was looking at this character.
-   *
-   * The point of running four characters is that three of them are unattended,
-   * and the point of this rail is that it reports on the ones whose terminal is
-   * not on screen. Vitals and walk state already reached it; alerts did not.
-   */
-  unseen: Unseen;
+export interface RailView extends MarkedView {
   /** The Stats card's baseline, so the portrait's exp/hr is the card's figure. */
   statsBase: CombatTally | null;
   /** Its exp against its usual pace, for the pill (`AutomationSnapshot.pace`). */
   automation: Pick<AutomationSnapshot, 'pace'>;
 }
 
-export interface TabRailProps {
+export interface TabRailProps extends TabKeysApi {
   sessions: SessionSummary[];
   views: Record<SessionId, RailView>;
   active: SessionId;
@@ -100,7 +83,6 @@ export interface TabRailProps {
    */
   editable: readonly SessionId[];
   onSelect(session: SessionId): void;
-  onClose(session: SessionId): void;
   /**
    * The rail, dragged into a new order.
    *
@@ -128,200 +110,10 @@ export interface TabRailProps {
    * reads as "the client, and one more of these".
    */
   onEditGlobal(): void;
-  /** Open this character's own settings. */
-  onEdit(session: SessionId): void;
-  /**
-   * Dial this character, or hang it up — whichever its phase calls for.
-   *
-   * Addressed, and deliberately not the window's own connect command: the rail
-   * reports on the characters nobody is looking at, so the one being dialled is
-   * usually not the one on screen. A control here that acted on the *shown*
-   * character would disconnect the wrong one, which on this realm is not free
-   * (docs/greatermud/combat.md).
-   */
-  onToggleConnection(session: SessionId): void;
-  /** Stop reconnecting this character: the tab's second control while a reconnect runs. */
-  onStopRetrying(session: SessionId): void;
 }
 
 function mentionLabel(count: number): string {
   return count === 1 ? t('tabs.tab.mentionSingular') : t('tabs.tab.mentionPlural', { count });
-}
-
-function alertLabel(count: number): string {
-  return count === 1 ? t('tabs.tab.alertSingular') : t('tabs.tab.alertPlural', { count });
-}
-
-/**
- * Whether somebody the roster lists as a person is among the attackers.
- *
- * The alert channel's own rule (`pvpNotice`): a name with no listing behind it
- * is as likely to be a quest NPC as a person, and crying wolf here is how the
- * mark stops being read. The chip covers the blows themselves — `attackers`
- * empties at `*Combat Off*` and on a move — not the five-minute hang-up
- * window a player's blow opens, which outlives it and is `HangUpWatch`'s to
- * judge.
- */
-function underPlayerAttack(character: CharacterState): boolean {
-  return character.combat.attackers.some((name) => {
-    const key = name.toLowerCase();
-    return character.online.some((entry) => entry.name.toLowerCase() === key);
-  });
-}
-
-/**
- * The tab's one chip: trouble first, then what the character is doing.
- *
- * Deliberately one word (`offline`, `fighting`, `resting`, `meditating`,
- * `recovering`, `walking`, `looping`, `stopped`) plus the marks that want a
- * person's eye — an alert raised while
- * nobody was looking, a vital in the red, a person attacking. Chat is not on
- * the list: a tab that lights up for every gossip line is a tab nobody reads.
- *
- * Trouble outranks activity, and among the activities a fight outranks the
- * rest it interrupted, which outranks the walk that was holding for it, which
- * outranks the loop that planned it -- each is the more specific answer to
- * *what is this character doing* than the one below it. A walk's own holds sit
- * with it rather than under `walking`, for the reason the loop's do: a tab
- * reading `walking` for a character standing still says the opposite of what
- * is happening. Returned as a word as well as a level, because §6 of the
- * design language forbids stating a condition by colour alone — and `info` is
- * the quiet register, for a status that is not a condition.
- */
-function attention(
-  view: RailView | undefined,
-  hpThresholds: VitalThresholds,
-  restTo: number
-): { level: 'critical' | 'warn' | 'info'; label: string; detail?: string } | null {
-  if (!view) return null;
-
-  /*
-   * Something was raised while nobody was looking. Above the connection and
-   * vital checks deliberately: those describe a *standing* condition that is
-   * still true and can be read off the tab at any time, and this describes
-   * something that happened once and will otherwise be missed.
-   */
-  if (view.unseen.critical > 0) {
-    return {
-      level: 'critical',
-      label: alertLabel(view.unseen.critical),
-      ...(view.unseen.latest !== null ? { detail: view.unseen.latest } : {})
-    };
-  }
-
-  const connection = connectionMark(view.state.phase);
-  if (connection !== null) return connection;
-
-  // A person's blow, above the number it moves: the window it opens is the
-  // thing nothing else on screen shows.
-  if (underPlayerAttack(view.character)) {
-    return { level: 'critical', label: t('tabs.tab.markPvp') };
-  }
-
-  const hp = vitalLevel(view.character.vitals.hp, view.character.vitals.hpMax, hpThresholds);
-  if (hp === 'critical') return { level: 'critical', label: t('tabs.tab.markHurt') };
-
-  // What it is doing, below the trouble above (`doingOf` has the order).
-  const doing = doingMark(doingOf(view.character, view.walk, view.loop), restTo);
-  if (doing !== null) return doing;
-
-  // Warnings come last: a failed command on an unattended character is worth
-  // knowing about, and worth knowing about less than a red health bar.
-  if (view.unseen.warning > 0) {
-    return {
-      level: 'warn',
-      label: alertLabel(view.unseen.warning),
-      ...(view.unseen.latest !== null ? { detail: view.unseen.latest } : {})
-    };
-  }
-  return null;
-}
-
-type Mark = { level: 'warn' | 'info'; label: string };
-const info = (label: string): Mark => ({ level: 'info', label });
-const warn = (label: string): Mark => ({ level: 'warn', label });
-
-/**
- * The tab's word for what the character is doing, or null where it is doing
- * nothing. `info` is the quiet register: a fight, a rest or a search is the
- * client at work. `warn` is a state somebody may want to come and look at: a
- * shut door nothing is working on, a condition to cure, a walk that stopped.
- */
-function doingMark(doing: Doing, restTo: number): Mark | null {
-  switch (doing.kind) {
-    case 'fighting':
-      return info(t('tabs.tab.markFighting'));
-    case 'partyFighting':
-      return info(t('tabs.tab.markPartyFighting'));
-    case 'resting':
-      return info(restingLabel(restTo));
-    case 'meditating':
-      return info(t('tabs.tab.markMeditating'));
-    case 'recovering':
-      return info(t('tabs.tab.markRecovering'));
-    case 'shopping':
-      return info(t('tabs.tab.markShopping'));
-    case 'offline':
-      return info(t('tabs.tab.markOffline'));
-    case 'blocked':
-      return warn(t('tabs.tab.markBlocked'));
-    case 'searching':
-      return info(t('tabs.tab.markSearching'));
-    case 'lighting':
-      return info(t('tabs.tab.markLighting'));
-    case 'regrouping':
-      return info(t('tabs.tab.markRegrouping'));
-    case 'passage':
-      return info(t('tabs.tab.markPassage'));
-    case 'roomSpell':
-      return info(t('tabs.tab.markRoomSpell'));
-    case 'afflicted':
-      return warn(afflictionWord(doing.hold));
-    case 'walking':
-      return info(t('tabs.tab.markWalking'));
-    case 'running':
-      return info(t('tabs.tab.markRunning'));
-    case 'looping':
-      return info(t('tabs.tab.markLooping'));
-    case 'stopped':
-      return warn(t('tabs.tab.markStopped'));
-    case 'idle':
-      return null;
-    default: {
-      const unreachable: never = doing;
-      return unreachable;
-    }
-  }
-}
-
-/**
- * What a rest is resting *to*, in the ceiling's own words.
- *
- * `restTo` is the fraction a stretch of resting is carried on to, and the
- * whole reason it is worth printing on a tab is that it answers "will this be
- * a moment or four minutes" without switching to the character. 0 is no
- * ceiling -- a single sit-down at the floor -- and claims nothing beyond the
- * flag itself; a full one is said in the word people use for it rather than as
- * `resting to 100%`.
- */
-function restingLabel(restTo: number): string {
-  if (restTo <= 0) return t('tabs.tab.markResting');
-  if (restTo >= 1) return t('tabs.tab.markRestingToFull');
-  return t('tabs.tab.markRestingTo', { percent: Math.round(restTo * 100) });
-}
-
-/** One line for what this character is doing, or nothing when it is just playing. */
-function activity(view: RailView | undefined): string | null {
-  if (!view) return null;
-  if (view.walk.status === 'walking') {
-    const steps = { done: view.walk.done, total: view.walk.total };
-    return view.walk.pace === 'running'
-      ? t('tabs.tab.activityRunning', steps)
-      : t('tabs.tab.activityWalking', steps);
-  }
-  if (view.state.phase === 'connecting') return t('tabs.tab.activityConnecting');
-  if (view.state.phase === 'closed') return t('tabs.tab.activityDisconnected');
-  return null;
 }
 
 /**
@@ -505,39 +297,74 @@ function TabRail({
         >
           {sessions.map((session, at) => {
             const view = views[session.id];
-            const vitals = view?.character.vitals;
-            const mark = attention(view, thresholds.hp, restToFor(session.id));
-            const doing = activity(view);
-            const room = view?.character.room.name ?? null;
+            const mark = tabMark(view, thresholds.hp, restToFor(session.id));
             const isActive = session.id === active;
             // `Alt 1` to `Alt 9` show the first nine (`useTabKeys`).
             const tabKey = TAB_KEYS[at];
             const phase = view?.state.phase ?? 'idle';
-            // Only a close is waited for. A dial with no answer yet, or a
-            // reconnect's wait, takes a press as *dial now* (todo 22).
-            const busy = dialWaits(phase);
-            /*
-             * A reconnect running gets its own Stop beside the dial.
-             *
-             * The phase during a ladder's wait is `closed`, so without it there
-             * was no control anywhere in the client that meant *stop trying*.
-             * It used to take the dial's place, which left a player watching a
-             * restarted realm with no way to dial now (todo 22). See
-             * `SessionSummary.retrying`.
-             */
-            const retrying = session.retrying && phase !== 'connected';
-            // One string for the dial's aria-label and its title, so the two
-            // cannot drift; the busy tooltips layer on top of it below.
-            const dialLabel =
-              phase === 'connected'
-                ? t('tabs.tab.dialDisconnectAria', { characterName: session.name })
-                : t('tabs.tab.dialConnectAria', { characterName: session.name });
+            const character = sideCharacter(session.name, view?.character);
+            const title =
+              tabKey === undefined
+                ? t('tabs.tab.whoTooltip', {
+                    characterName: session.name,
+                    realmName: session.server
+                  })
+                : t('tabs.tab.whoKeyTooltip', {
+                    characterName: session.name,
+                    realmName: session.server,
+                    chord: clientChord(tabKey)
+                  });
+            const mentioned = view !== undefined && view.unseen.mentions > 0 && (
+              /*
+               * Somebody wrote `@name` while the tab was not in front (todo
+               * 29). Its own mark beside the status: a mention says nothing
+               * about what the character is doing, and `tabMark`'s one mark
+               * per tab is for that.
+               */
+              <span className="mention" title={view.unseen.mention ?? undefined}>
+                {mentionLabel(view.unseen.mentions)}
+              </span>
+            );
+            const pill = (down: boolean): ReactNode =>
+              view !== undefined && (
+                <ExpRatePill
+                  baseline={view.statsBase}
+                  name={session.name}
+                  pace={view.automation.pace}
+                  tally={view.character.tally}
+                  ticking={phase === 'connected' && !down}
+                  down={down}
+                />
+              );
+            const behind = view !== undefined && paceBehind(view.automation.pace);
+            const keys = (health: ReactNode): ReactNode => (
+              <TabKeys
+                editable={editable.includes(session.id)}
+                onClose={onClose}
+                onEdit={onEdit}
+                onStopRetrying={onStopRetrying}
+                onToggleConnection={onToggleConnection}
+                phase={phase}
+                places={places}
+                session={session}
+              >
+                {health}
+              </TabKeys>
+            );
+            const health = (
+              <HpTrack
+                figures={stacked}
+                hp={view?.character.vitals.hp ?? null}
+                hpMax={view?.character.vitals.hpMax ?? null}
+                thresholds={thresholds.hp}
+              />
+            );
 
             return (
               <Fragment key={session.id}>
                 <div
                   aria-selected={isActive}
-                  className="tab"
+                  className={stacked ? 'tab side-tab' : 'tab'}
                   data-accent={session.accent}
                   data-active={isActive ? 'true' : 'false'}
                   data-dragging={drag.session === session.id ? 'true' : undefined}
@@ -554,7 +381,7 @@ function TabRail({
                   // on the hidden rail it is all of a tab that shows. A press that
                   // stays inside the slop is still the click that selects.
                   onPointerDown={(event) => {
-                    if (event.target instanceof Element && event.target.closest('.char-badge')) {
+                    if (event.target instanceof Element && event.target.closest('.tab-face')) {
                       drag.begin(session.id, event);
                     }
                   }}
@@ -590,238 +417,65 @@ function TabRail({
                     title={t('tabs.tab.dragHint')}
                   />
 
-                  {stacked && (
-                    <CharacterBadge
-                      api={api}
-                      className={view?.character.className ?? null}
-                      name={session.name}
-                      race={view?.character.race ?? null}
-                      session={session.id}
-                    />
-                  )}
-                  {stacked && view !== undefined && (
-                    <ExpRatePill
-                      baseline={view.statsBase}
-                      name={session.name}
-                      pace={view.automation.pace}
-                      tally={view.character.tally}
-                      ticking={phase === 'connected'}
-                      down={connectionDown(phase)}
-                    />
-                  )}
-                  {stacked && view !== undefined && (
-                    <LevelWaitingBadge name={session.name} progress={view.character.progress} />
-                  )}
-
-                  <span
-                    className="who"
-                    title={
-                      tabKey === undefined
-                        ? t('tabs.tab.whoTooltip', {
-                            characterName: session.name,
-                            realmName: session.server
-                          })
-                        : t('tabs.tab.whoKeyTooltip', {
-                            characterName: session.name,
-                            realmName: session.server,
-                            chord: clientChord(tabKey)
-                          })
-                    }
-                  >
-                    <span className="name">{session.name}</span>
-                    {/* Across the top there is no circle to carry them; the pill only while behind. */}
-                    {!stacked && view !== undefined && (
-                      <LevelWaitingBadge name={session.name} progress={view.character.progress} />
-                    )}
-                    {!stacked && view !== undefined && paceBehind(view.automation.pace) && (
-                      <ExpRatePill
-                        baseline={view.statsBase}
-                        name={session.name}
-                        pace={view.automation.pace}
-                        tally={view.character.tally}
-                        ticking={false}
-                        // The row's own `offline` mark says it there.
-                        down={false}
+                  {stacked ? (
+                    <>
+                      <SideTabFace
+                        alerts={view?.unseen}
+                        character={character}
+                        pace={(behind || connectionDown(phase)) && pill(connectionDown(phase))}
+                      >
+                        <CharacterBadge
+                          api={api}
+                          className={character.className}
+                          name={session.name}
+                          race={character.race}
+                          session={session.id}
+                        />
+                      </SideTabFace>
+                      <SideTabText
+                        character={character}
+                        hp={health}
+                        keys={keys(null)}
+                        marks={sideMarks(mark, view)}
+                        mention={mentioned}
+                        // Down, the mark says offline in the rate's place.
+                        note={!connectionDown(phase) && pill(false)}
+                        room={view?.character.room.name ?? null}
+                        title={title}
                       />
-                    )}
-                    {/*
-                Then the two right-aligned facts, in this order: what the
-                character is doing, and which realm it is doing it on.
+                    </>
+                  ) : (
+                    <>
+                      <span className="who" title={title}>
+                        <span className="name">{session.name}</span>
+                        <LevelWaitingBadge {...character} />
+                        {/* The pill only while behind; the row's own `offline` mark says that. */}
+                        {behind && pill(false)}
+                        {/*
+                          Then the two right-aligned facts, in this order: what the
+                          character is doing, and which realm it is doing it on.
 
-                The realm is the **rightmost** thing on the row and the status
-                sits against it, because the two are read differently. The
-                realm is an *address* — it is the same word on every tab of the
-                same realm, so it makes a column the eye runs down and finds
-                nothing in, which is exactly what a right edge is for. The
-                status is what changes, and it belongs where a change is
-                noticed: beside the edge rather than on it, next to the one
-                thing on the row that never moves.
-
-                They were the other way round, with the status on the edge and
-                the realm between it and the name — which put the *most*
-                variable thing in the column position and the least variable
-                thing where it had to be re-read. The name grows into whatever
-                is left (`.tab .name`, `flex: 1 1 auto`), so the marks hug the right
-                with no offset of their own.
-              */}
-                    {/*
-                    Somebody wrote `@name` while the tab was not in front (todo
-                    29). Its own mark beside the status: a mention says nothing
-                    about what the character is doing, and `attention()`'s one
-                    mark per tab is for that. When drawn it takes the push to
-                    the right edge and the status sits beside it.
-                  */}
-                    {view !== undefined && view.unseen.mentions > 0 && (
-                      <span className="mention" title={view.unseen.mention ?? undefined}>
-                        {mentionLabel(view.unseen.mentions)}
+                          The realm is the **rightmost** thing on the row and the status
+                          sits against it, because the two are read differently. The
+                          realm is an *address*, the same word on every tab of the
+                          same realm; the status is what changes, and it belongs where
+                          a change is noticed: beside the edge rather than on it. The
+                          name grows into whatever is left (`.tab .name`), so the marks
+                          hug the right with no offset of their own.
+                        */}
+                        {mentioned}
+                        {mark && (
+                          // The newest alert as the tooltip: the count says how much and
+                          // this says what, without the tab growing to hold a sentence.
+                          <span className="mark" data-level={mark.level} title={mark.detail}>
+                            {mark.label}
+                          </span>
+                        )}
+                        {session.server && <span className="on">{session.server}</span>}
                       </span>
-                    )}
-                    {mark && (
-                      // The newest alert as the tooltip: the count says how much and
-                      // this says what, without the tab growing to hold a sentence.
-                      <span className="mark" data-level={mark.level} title={mark.detail}>
-                        {mark.label}
-                      </span>
-                    )}
-                    {/*
-                Which realm, because a character name alone stops identifying
-                anyone the moment two of them are logged in — and a player with
-                one character on each of two realms is exactly who tabs are for.
-              */}
-                    {session.server && <span className="on">{session.server}</span>}
-                  </span>
-
-                  {/*
-              The controls row, one shape on every tab so the columns line up
-              across the rail: the dial, the health bar, the pencil, the close.
-              A real row rather than buttons absolutely positioned over the
-              padding, because alignment between tabs is the point and four
-              `right:` offsets are four chances to disagree with the bar they
-              sit beside.
-            */}
-                  <span className="tab-controls">
-                    {/*
-                Dial or hang up, from the tab that says who it is.
-
-                Until this existed the only way to reconnect a character was
-                `Ctrl/Cmd K` and a command whose label names *the character on
-                screen* — and the rail exists precisely because three of four
-                characters are not on screen. A player watching one tab go
-                `offline` had to switch to it, connect, and switch back.
-
-                It states the *action*, not the state: a play triangle where
-                the character is disconnected, a stop square where it is in
-                the realm. The phase is already on the tab in words and
-                colour, so a button repeating it would be a third statement of
-                the same fact and no way to act on it.
-              */}
-                    <button
-                      aria-label={dialLabel}
-                      className="dial"
-                      data-phase={phase}
-                      disabled={busy}
-                      onClick={(event) => {
-                        // The tab underneath would otherwise select the character
-                        // being dialled, which is a switch nobody asked for — and on
-                        // a hang-up it would put the character being disconnected on
-                        // screen, which is the opposite of what was asked.
-                        event.stopPropagation();
-                        onToggleConnection(session.id);
-                      }}
-                      // Clicked, never typed into: the caret stays in the game.
-                      onMouseDown={keepFocus}
-                      title={
-                        busy
-                          ? t('tabs.tab.dialClosingTooltip')
-                          : phase === 'connecting'
-                            ? t('tabs.tab.dialAgainTooltip', { characterName: session.name })
-                            : retrying
-                              ? t('tabs.tab.dialNowTooltip', { characterName: session.name })
-                              : dialLabel
-                      }
-                      type="button"
-                    >
-                      <Icon name={phase === 'connected' ? 'stop' : 'play'} />
-                    </button>
-
-                    {retrying && (
-                      <button
-                        aria-label={t('tabs.tab.dialStopRetryingAria', {
-                          characterName: session.name
-                        })}
-                        className="stop-retrying"
-                        onClick={(event) => {
-                          // Not a switch to this character, as for the dial.
-                          event.stopPropagation();
-                          onStopRetrying(session.id);
-                        }}
-                        onMouseDown={keepFocus}
-                        title={t('tabs.tab.dialStopRetryingAria', { characterName: session.name })}
-                        type="button"
-                      >
-                        <Icon name="stop" />
-                      </button>
-                    )}
-
-                    <HpTrack
-                      figures={stacked}
-                      hp={vitals?.hp ?? null}
-                      hpMax={vitals?.hpMax ?? null}
-                      thresholds={thresholds.hp}
-                    />
-
-                    <TabPlaceKeys places={places} session={session} />
-
-                    {/*
-                The character's own settings, one press instead of a menu.
-
-                It replaced a kebab whose menu held exactly this and Close —
-                two entries a button each can say directly, and a menu is a
-                second surface to dismiss. Always drawn, quiet until pointed
-                at, the card-grip rule: it is the way to a character's settings
-                and an affordance found only by hovering is one most people
-                never find. Only for a character that has a file — a session
-                whose file was deleted has nothing to open, and a button that
-                does nothing is worse than none.
-              */}
-                    {editable.includes(session.id) && (
-                      <button
-                        aria-label={t('tabs.tab.editAria', { characterName: session.name })}
-                        className="edit"
-                        onClick={(event) => {
-                          // The tab underneath would otherwise select the character
-                          // being edited, which is a switch nobody asked for.
-                          event.stopPropagation();
-                          onEdit(session.id);
-                        }}
-                        // The settings screen takes the caret itself; the button
-                        // must not fight it for one on the way there.
-                        onMouseDown={keepFocus}
-                        title={t('tabs.tab.editAria', { characterName: session.name })}
-                        type="button"
-                      >
-                        <Icon name="edit" />
-                      </button>
-                    )}
-
-                    <button
-                      aria-label={t('tabs.tab.closeAria', { characterName: session.name })}
-                      className="close"
-                      onClick={(event) => {
-                        // The tab underneath would otherwise select the character being
-                        // closed, which is a switch nobody asked for.
-                        event.stopPropagation();
-                        onClose(session.id);
-                      }}
-                      onMouseDown={keepFocus}
-                      title={t('tabs.tab.closeAria', { characterName: session.name })}
-                      type="button"
-                    >
-                      <Icon name="close" />
-                    </button>
-                  </span>
-
-                  {stacked && <span className="where">{doing ?? room}</span>}
+                      {keys(health)}
+                    </>
+                  )}
                 </div>
               </Fragment>
             );
