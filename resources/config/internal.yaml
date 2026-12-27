@@ -1730,6 +1730,10 @@ tuning:
     # answers at all.
     stopperReplyMs: 3000
 
+    # How often the room is printed again while a party member not listed in it
+    # is waited for, to be handed an item or told to buy one.
+    memberLookMs: 10000
+
     # How often a follower whose update waits for its leader telepaths that
     # leader @update-available again.
     updateAvailableEveryMs: 300000

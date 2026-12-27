@@ -61,7 +61,9 @@ export interface StopperOutfitParts {
   fetch(row: SupplyItem, state: CharacterState): string | null;
   fetching(): boolean;
   /** `give <item> to <who>`; whether the queue took it. */
-  give(item: string, who: string): boolean;
+  give(item: string, who: string, stillWanted: () => boolean): boolean;
+  /** The room printed again, to list whether `who` stands in it. */
+  look(who: string, stillWanted: () => boolean, onSent: () => void): void;
   /** `@do <command>` to a member; whether the queue took it. */
   tellDo(who: string, command: string): boolean;
   /** Walks the character to the counter as an errand's leg; a refusal, or null. */
@@ -97,21 +99,27 @@ interface Buying {
   copies: number;
 }
 
+/** Waiting for a member to stand here (`seek`). */
+interface Awaiting {
+  since: number;
+  /** When the room was last printed again to look for them; unset before the first look. */
+  lookedAt?: number;
+}
+
 type Phase =
   | { kind: 'idle' }
   | { kind: 'asking'; job: Job; said: string | null }
   | { kind: 'buying'; job: Job; buy: Buying }
-  | { kind: 'handing'; job: Job; buy: Buying; given: string | null; since: number }
+  | ({ kind: 'handing'; job: Job; buy: Buying; given: string | null } & Awaiting)
   | { kind: 'purses'; job: Job; buy: Buying; price: number }
-  | {
+  | ({
       kind: 'member-buying';
       job: Job;
       buy: Buying;
       who: string;
       rest: string[];
       told: number | null;
-      since: number;
-    }
+    } & Awaiting)
   | { kind: 'confirming'; job: Job; stopper: OutfitWant };
 
 const ACTION = 'outfit party';
@@ -192,12 +200,15 @@ export class StopperOutfit {
   /**
    * On a quiet wire, a question left unanswered past `remotes.stopperReplyMs`
    * lapses without waiting for a status line: a member who never granted
-   * `@have` sends nothing back, and nothing else may print.
+   * `@have` sends nothing back, and nothing else may print. A member waited
+   * for is looked for, given up on and asked again by the same clock.
    */
   onClock(state: CharacterState): void {
-    if (this.phase.kind !== 'asking' || state.phase !== 'in-game') return;
-    this.parts.stoppers.sweep(this.now());
-    this.decide(this.phase.job, state);
+    if (state.phase !== 'in-game') return;
+    const { kind } = this.phase;
+    if (kind === 'asking') this.parts.stoppers.sweep(this.now());
+    // Not `buying`: the errand lets go before the pack lists the copy.
+    if (kind !== 'buying' && kind !== 'purses') this.onCharacter(state);
   }
 
   /** `You give <item> to <who>.` confirms a hand-over. */
@@ -385,6 +396,23 @@ export class StopperOutfit {
     this.hand(this.phase, state);
   }
 
+  /**
+   * The room printed again for a member not listed in it, every
+   * `remotes.memberLookMs`. A follower comes in after the leader's room has
+   * printed, and stock MajorMUD announces neither that nor somebody sneaking
+   * in, so Soul stood at the Pier unlisted until the hand-over ran out
+   * (Rayzor, OCI, 2026-12-27 19:58:49).
+   */
+  private seek(phase: Phase & Awaiting, who: string): void {
+    const { lookedAt } = phase;
+    if (lookedAt !== undefined && this.now() - lookedAt < tuning().remotes.memberLookMs) return;
+    this.parts.look(
+      who,
+      () => this.phase === phase,
+      () => (phase.lookedAt = this.now())
+    );
+  }
+
   /** One member at a time: handed a copy once they stand here, confirmed by the server's echo. */
   private hand(phase: Extract<Phase, { kind: 'handing' }>, state: CharacterState): void {
     const { job, buy, given, since } = phase;
@@ -395,6 +423,15 @@ export class StopperOutfit {
       return;
     }
     const item = buy.counter.item.name;
+    // Before the wait is measured: the listing that shows them may be the first line in a while.
+    const here = standsHere(state, who);
+    if (given === null && here) {
+      const handed: Phase = { ...phase, given: who, since: this.now() };
+      // Set first: the give may go out, and ask whether it is still wanted, before `give` returns.
+      this.phase = handed;
+      if (this.parts.give(item, who, () => this.phase === handed)) return;
+      this.phase = phase;
+    }
     if (this.now() - since > tuning().remotes.replyMs) {
       this.refuse(
         given === null
@@ -403,9 +440,7 @@ export class StopperOutfit {
       );
       return;
     }
-    if (given !== null || !standsHere(state, who)) return;
-    if (!this.parts.give(item, who)) return;
-    this.phase = { ...phase, given: who, since: this.now() };
+    if (given === null && !here) this.seek(phase, who);
   }
 
   /** Each member's purse, once answered: enough, and the leader walks them to the counter. */
@@ -472,21 +507,25 @@ export class StopperOutfit {
             };
       return;
     }
+    const atCounter = roomAddress(state.room) === buy.counter.room;
+    const here = atCounter && standsHere(state, who);
+    if (here && this.parts.tellDo(who, `buy ${item}`)) {
+      this.phase = { ...phase, told: this.now() };
+      this.parts.notice(t('automation.stoppers.toldToBuy', { who, item }), KIND);
+      return;
+    }
     if (this.now() - since > tuning().walk.errandAskMs) {
       this.refuse(t('automation.stoppers.refusalNotHere', { who, item }));
       return;
     }
-    if (roomAddress(state.room) !== buy.counter.room) {
+    if (!atCounter) {
       if (this.parts.walking()) return;
       const refused = this.parts.walkTo(buy.counter.room);
       if (refused !== null)
         this.refuse(t('automation.stoppers.refusalErrand', { item, why: refused }));
       return;
     }
-    if (!standsHere(state, who)) return;
-    if (!this.parts.tellDo(who, `buy ${item}`)) return;
-    this.phase = { ...phase, told: this.now() };
-    this.parts.notice(t('automation.stoppers.toldToBuy', { who, item }), KIND);
+    if (!here) this.seek(phase, who);
   }
 
   /** Everyone carries one. A walk this took over is asked for again; one it never held goes on itself. */

@@ -87,6 +87,7 @@ import { PressOwed } from './PressOwed';
 import { GoingRound } from './GoingRound';
 import { ChosenRoute } from './ChosenRoute';
 import { portalRefusal, portalWords } from './portalAsk';
+import { outfitLines } from './outfitLines';
 import { PartyKeys, type PartyKeysParts } from './PartyKeys';
 import {
   StopperOutfit,
@@ -103,7 +104,6 @@ import { describedRoom } from './DescribedRoom';
 import { AimedHold } from './AimedHold';
 import { holdsMovement } from '../../shared/spellcraft';
 import { packHolds } from '../../shared/quests';
-import { playerKey } from '../../shared/players';
 import type { Movement, MovementConfirm, MovementStart, WalkStart } from '../../shared/movement';
 import type { CarriedRoute, KeptHangUp } from '../../shared/underway';
 import {
@@ -814,15 +814,7 @@ export class Travel implements SessionModule {
       priceAt: (name, room) => this.errands.priceAt(name, room),
       fetch: (row, state) => this.supplies.fetch(row, state),
       fetching: () => this.supplies.current !== null,
-      give: (item, who) =>
-        this.queue.enqueue({
-          command: `give ${item} to ${who}`,
-          priority: 'probe',
-          coalesceKey: `give:${playerKey(who)}`,
-          decision: 'party-stoppers',
-          expiresAt: Date.now() + tuning().remotes.replyMs,
-          reason: t('automation.stoppers.reasonGive', { who, item })
-        }),
+      ...outfitLines(this.queue),
       tellDo: (who, command) =>
         this.remotes.ask(who, 'do', this.tracker.current, command, 'party-stoppers'),
       walkTo: (room) => this.walkLegTo(room),

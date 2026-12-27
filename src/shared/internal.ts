@@ -2180,6 +2180,12 @@ const TUNING_DEFAULTS = {
      */
     stopperReplyMs: 3_000,
     /**
+     * How often the room is printed again while a member not listed in it is
+     * waited for, to be handed an item or told to buy one. Chosen, not
+     * measured: three looks in the hand-over's `replyMs`.
+     */
+    memberLookMs: 10_000,
+    /**
      * How often a follower holding an update for its leader says
      * `@update-available` again (Ray, 2026-12-09: "debounce every 5 minutes").
      */

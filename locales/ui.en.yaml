@@ -9112,6 +9112,7 @@ automation:
     abandonedDied: the character died
     abandonedLeftRealm: the character left the realm
     reasonGive: 'giving {item} to {who} for the way ahead'
+    reasonLook: 'printing the room again to see whether {who} is here'
   # An item an exit on the way asks of everyone who walks through it -- `PartyKeys`.
   # The leader asks each member; one without it leaves the choice to the player.
   partyKeys:

@@ -95,6 +95,9 @@ let retried: number;
 let now: number;
 let forgotten: string[];
 let given: string[];
+/** The rooms asked for again, and whether each goes out at once. */
+let looked: Array<{ who: string; stillWanted: () => boolean; onSent: () => void }>;
+let looksHeld: boolean;
 /** The members on another client where only a ward stops the spell. */
 let unasked: string[];
 let outfit: StopperOutfit;
@@ -113,6 +116,8 @@ beforeEach(() => {
   now = START;
   forgotten = [];
   given = [];
+  looked = [];
+  looksHeld = false;
   unasked = [];
   parts = {
     stoppers: {
@@ -158,6 +163,10 @@ beforeEach(() => {
     give: (item, who) => {
       sent.push(`give ${item} to ${who}`);
       return true;
+    },
+    look: (who, stillWanted, onSent) => {
+      looked.push({ who, stillWanted, onSent });
+      if (!looksHeld) onSent();
     },
     tellDo: (who, command) => {
       sent.push(`${who} @do ${command}`);
@@ -307,6 +316,96 @@ describe('outfitting the party against the river', () => {
       t('automation.stoppers.refusalNotHere', { who: 'Brakkle', item: 'log raft' })
     );
     expect(outfit.busy).toBe(false);
+  });
+
+  // Rayzor and Soul at the Pier, OCI, 2026-12-27 19:58:49: Soul came in behind, announced by nothing.
+  it('prints the room again for a member not listed, and hands the raft over once it lists them', () => {
+    walkWithNo(leading({ rafts: 1 }));
+    fetching = false;
+    const alone = leading({ rafts: 2, here: [] });
+    outfit.onCharacter(alone);
+    expect(looked.map((look) => look.who)).toEqual(['Brakkle']);
+    expect(looked[0]!.stillWanted()).toBe(true);
+    outfit.onCharacter(alone);
+    expect(looked).toHaveLength(1);
+    // Nothing prints: the clock looks again.
+    now += DEFAULT_INTERNAL.tuning.remotes.memberLookMs;
+    outfit.onClock(alone);
+    expect(looked).toHaveLength(2);
+    outfit.onCharacter(leading({ rafts: 2 }));
+    expect(sent).toEqual(['give log raft to Brakkle']);
+    // Found: a look still queued is not sent.
+    expect(looked[1]!.stillWanted()).toBe(false);
+    outfit.onBlock(gave('Brakkle'));
+    outfit.onCharacter(leading({ rafts: 1 }));
+    expect(retried).toBe(1);
+  });
+
+  it('counts the time to the next look from when the last one went out', () => {
+    const lookMs = DEFAULT_INTERNAL.tuning.remotes.memberLookMs;
+    walkWithNo(leading({ rafts: 1 }));
+    fetching = false;
+    looksHeld = true;
+    const alone = leading({ rafts: 2, here: [] });
+    outfit.onCharacter(alone);
+    now += lookMs - 1;
+    looked.at(-1)!.onSent();
+    const before = looked.length;
+    now += lookMs - 1;
+    outfit.onClock(alone);
+    expect(looked).toHaveLength(before);
+    now += 1;
+    outfit.onClock(alone);
+    expect(looked).toHaveLength(before + 1);
+  });
+
+  it('drops a give still queued once the hand-over is given up', () => {
+    let wanted = (): boolean => false;
+    parts.give = (_item, _who, stillWanted) => {
+      wanted = stillWanted;
+      return stillWanted();
+    };
+    walkWithNo(leading({ rafts: 1 }));
+    fetching = false;
+    outfit.onCharacter(leading({ rafts: 2 }));
+    expect(wanted()).toBe(true);
+    now += DEFAULT_INTERNAL.tuning.remotes.replyMs + 1;
+    outfit.onClock(leading({ rafts: 2 }));
+    expect(outfit.busy).toBe(false);
+    expect(wanted()).toBe(false);
+  });
+
+  it('hands the raft over when the listing that shows the member comes after the wait', () => {
+    walkWithNo(leading({ rafts: 1 }));
+    fetching = false;
+    outfit.onCharacter(leading({ rafts: 2, here: [] }));
+    now += DEFAULT_INTERNAL.tuning.remotes.replyMs + 1;
+    outfit.onCharacter(leading({ rafts: 2 }));
+    expect(sent).toEqual(['give log raft to Brakkle']);
+    expect(decisions).toEqual([]);
+  });
+
+  it('gives up on a member who never comes with nothing printing', () => {
+    walkWithNo(leading({ rafts: 1 }));
+    fetching = false;
+    const alone = leading({ rafts: 2, here: [] });
+    outfit.onCharacter(alone);
+    now += DEFAULT_INTERNAL.tuning.remotes.replyMs + 1;
+    outfit.onClock(alone);
+    expect(decisions.at(-1)?.refused).toBe(
+      t('automation.stoppers.refusalNotHere', { who: 'Brakkle', item: 'log raft' })
+    );
+    expect(outfit.busy).toBe(false);
+  });
+
+  it('looks for a member at the counter who is to buy their own', () => {
+    const poor = leading({ rafts: 1, wealth: 10, here: [] });
+    walkWithNo(poor);
+    purses.set('Brakkle', 10_000);
+    outfit.onCharacter(poor);
+    expect(looked).toEqual([]);
+    outfit.onCharacter({ ...poor, room: { ...poor.room, number: 1814 } });
+    expect(looked.map((look) => look.who)).toEqual(['Brakkle']);
   });
 
   it('has a member buy their own where this character cannot pay, at the counter, by @do', () => {
