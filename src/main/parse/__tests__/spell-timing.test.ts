@@ -433,6 +433,44 @@ describe('a knockdown, through the shipped table and realm', () => {
       expect(tracker.current.afflictions.held, release).toBe('no');
     }
   });
+
+  /*
+   * The mermex hunter's tendrils on OmniverseBBS (rayzor_cleric, OCI capture
+   * 2026-12-27): the release fits `The … you …!`, was read as a swing that
+   * missed, and `@held` went out again 50 seconds after it.
+   */
+  it('lets go on a release shaped like a swing that missed', () => {
+    const world = WorldGraph.load('resources/world/majormud.jsonl.gz');
+    const { tracker, feed } = feeder(shippedSpellLore(), world);
+    feed('[HP=194/194,MA=152/152]:');
+    expect(feed('The nasty mermex hunter lunges at you with its stinger, but misses!')).toBe(
+      'mob-misses'
+    );
+    expect(feed('You are bound by sticky threads!')).toBe('spell-onset');
+    expect(tracker.current.afflictions.held).toBe('yes');
+    expect(feed('The organic cords binding you dissolve!')).toBe('user-buff-expired');
+    expect(tracker.current.afflictions.held).toBe('no');
+  });
+});
+
+/*
+ * A shipped sentence read as a swing neither starts nor ends its spell, and
+ * counts a miss nobody threw. 24 of them fit a miss frame.
+ */
+describe('the shipped sentences against the miss frames', () => {
+  it('reads none of them as a swing', () => {
+    const lore = shippedSpellLore();
+    const rows = parseSpellMessagesCsv(
+      fs.readFileSync(path.resolve('resources/world/spell-messages.csv'), 'utf8')
+    );
+    const sentences = rows.flatMap((row) => [row.start, row.stop]).filter((text) => text !== null);
+    // Without the table the frame takes the line, so the table is what is tested.
+    expect(feeder().feed('The organic cords binding you dissolve!')).toBe('mob-misses');
+    expect(sentences).toContain('The organic cords binding you dissolve!');
+    const { feed } = feeder(lore);
+    const swings = sentences.filter((text) => feed(text).endsWith('-misses'));
+    expect(swings).toEqual([]);
+  });
 });
 
 /*

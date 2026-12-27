@@ -257,8 +257,11 @@ export interface BatchBlock extends Block {
 /** The frame a monster's spell at another player is read by, which `asAimedSpell` refines. */
 const AIMED_SPELL_SHAPED: ReadonlySet<BlockType> = new Set<BlockType>(['player-misses']);
 
-/** The verdicts an emote can wear before the action table is asked. See `asAction`. */
-const EMOTE_SHAPED: ReadonlySet<BlockType> = new Set<BlockType>([
+/**
+ * The miss frames and `unknown`: read by a line's shape alone, so a table that
+ * holds the whole sentence outranks them. See `asSpellMessage` and `asAction`.
+ */
+const READ_BY_SHAPE: ReadonlySet<BlockType> = new Set<BlockType>([
   'unknown',
   'user-misses',
   'mob-misses',
@@ -822,9 +825,11 @@ export class Classifier {
   /**
    * The spell message table's reading of a line, where the table has one.
    *
-   * Only three verdicts are open to correction: `unknown`, because the table
-   * knows sentences no frame does (`You are using pressure points!`, `You
-   * slow down.`); and the two frame-matched types it refines, `spell-onset`
+   * Open to correction: `unknown`, because the table knows sentences no frame
+   * does (`You are using pressure points!`, `You slow down.`); the miss frames,
+   * which 24 of its sentences fit (`The organic cords binding you dissolve!`
+   * was read as a swing, so a hold never ended and `@held` went out again,
+   * OmniverseBBS 2026-12-27); and the two types it refines, `spell-onset`
    * and `user-buff-expired`, which then carry *which* spells the sentence
    * belongs to rather than an effect word or a name to be resolved later.
    * Every other type stands — `You are blind!` is an affliction with its own
@@ -838,11 +843,8 @@ export class Classifier {
    */
   private asSpellMessage(line: StreamLine, text: string, block: Block): Block {
     if (!this.spells) return block;
-    if (
-      block.type !== 'unknown' &&
-      block.type !== 'spell-onset' &&
-      block.type !== 'user-buff-expired'
-    ) {
+    const byShape = READ_BY_SHAPE.has(block.type);
+    if (!byShape && block.type !== 'spell-onset' && block.type !== 'user-buff-expired') {
       return block;
     }
     /*
@@ -863,11 +865,13 @@ export class Classifier {
     const ends = hit.stops.length > 0;
     if (begins === ends) return block;
     const confidence = Math.max(block.confidence, tuning().parse.baseConfidence);
+    // A miss frame's captures name an attacker and a target this sentence does not have.
+    const groups = byShape ? {} : block.groups;
     if (begins) {
       return this.build(
         line,
         'spell-onset',
-        { ...block.groups, spells: hit.starts.join('|') },
+        { ...groups, spells: hit.starts.join('|') },
         text,
         confidence
       );
@@ -876,8 +880,8 @@ export class Classifier {
       line,
       'user-buff-expired',
       {
-        ...block.groups,
-        spell: block.groups['spell'] ?? hit.stops[0],
+        ...groups,
+        spell: groups['spell'] ?? hit.stops[0],
         spells: hit.stops.join('|')
       },
       text,
@@ -900,7 +904,7 @@ export class Classifier {
    * is how the Talk card already tells `You say` from `Soul says`.
    */
   private asAction(line: StreamLine, text: string, block: Block): Block {
-    if (!this.actions || !EMOTE_SHAPED.has(block.type)) return block;
+    if (!this.actions || !READ_BY_SHAPE.has(block.type)) return block;
     const hit = this.actions(text);
     if (hit === null) return block;
     return this.build(
