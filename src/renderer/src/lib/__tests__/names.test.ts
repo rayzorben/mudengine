@@ -197,9 +197,28 @@ describe('the people the console recognises', () => {
     ]);
   });
 
-  /* The same floor the realm's names get: a person called Bo would otherwise
-     make every `bo` in prose a link to them. */
-  it('leaves a very short name unlinked, as it does for the realm', () => {
+  /* Yin's log, 2026-12-27: Bob, Ray and Yar stood in the Arena and only the
+     longer names could be clicked. */
+  it('finds a very short name where the server spells it, while its owner is in the realm', () => {
+    const arena = realm({ mobs: ['nasty acid slime'] });
+    arena.setPlayers(['Bob', 'Brackle', 'Ice', 'Yar'], ['Bob', 'Brackle', 'Yar']);
+    expect(
+      arena
+        .find('Also here: Bob, Brackle, Yar, nasty acid slime.')
+        .map((hit) => [hit.name, hit.kind])
+    ).toEqual([
+      ['bob', 'player'],
+      ['brackle', 'player'],
+      ['yar', 'player'],
+      ['nasty acid slime', 'mob']
+    ]);
+    expect(arena.find('Ice covers the walls.')).toEqual([]);
+    arena.setPlayers(['Bob'], []);
+    expect(arena.find('Also here: Bob.')).toEqual([]);
+  });
+
+  /* A person called Bo would otherwise make every `bo` in prose a link to them. */
+  it('leaves a very short name unlinked in any other casing', () => {
     const short = realm({ items: [], mobs: ['orc rogue'], spells: [] });
     short.setPlayers(['Bo', 'Soul']);
     expect(

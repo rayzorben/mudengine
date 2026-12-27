@@ -98,6 +98,8 @@ export class NameIndex {
   private players = new Set<string>();
   /** The people in the realm now — the ones that outrank a realm name. */
   private present = new Set<string>();
+  /** The people in the realm now whose names are too short for `present`, spelled as the server does. */
+  private presentShort = new Set<string>();
   /**
    * The gangs this character has heard of.
    *
@@ -129,12 +131,13 @@ export class NameIndex {
   }
 
   /**
-   * Replaces the people the console recognises. Case-insensitive, and under
-   * the same floor as the realm's names: a character called `Bo` or `Rat`
-   * would turn every `bo` and `rat` the server prints into a link to a
-   * person — and, because a player outranks a realm name, take the realm's
-   * `rat` away in the same row. The floor costs a very short name its link,
-   * which is the trade `add` already makes for `net` and `sign`.
+   * Replaces the people the console recognises, case-insensitively.
+   *
+   * A name under the realm's length floor is matched only as the server
+   * spells it, and only while its owner is in the realm: `Bob` in `Also here:`
+   * is a link, a character called `Rat` does not take every `rat` in the
+   * prose, and the `Ice`, `Air` and `Lot` the registry holds do not turn a
+   * sentence's first word into a link while they are away.
    *
    * **Only somebody in the realm now outranks a realm name.** `present` is
    * the online half of `known`; a name that is only known — offline, or seen
@@ -148,6 +151,11 @@ export class NameIndex {
       new Set(names.map((name) => name.trim().toLowerCase()).filter((key) => worthLinking(key)));
     this.players = keys(known);
     this.present = keys(present);
+    this.presentShort = new Set(
+      present
+        .map((name) => name.trim())
+        .filter((name) => name.length > 0 && !worthLinking(name.toLowerCase()))
+    );
     this.revision += 1;
   }
 
@@ -170,8 +178,9 @@ export class NameIndex {
     return this.revision;
   }
 
-  private kindOf(candidate: string): NameKind | undefined {
-    if (this.present.has(candidate)) return 'player';
+  /** What a run of text names: `printed` in the server's casing, `candidate` the same lower-cased. */
+  private kindOf(printed: string, candidate: string): NameKind | undefined {
+    if (this.present.has(candidate) || this.presentShort.has(printed)) return 'player';
     const realm = this.kinds.get(candidate);
     if (realm !== undefined) return realm;
     if (this.players.has(candidate)) return 'player';
@@ -193,8 +202,10 @@ export class NameIndex {
       for (let span = Math.min(maxWords, words.length - at); span >= 1; span -= 1) {
         const first = words[at]!;
         const last = words[at + span - 1]!;
-        const candidate = row.slice(first.start, last.end).toLowerCase();
-        const kind = slotAt(row, first.start, last.end, candidate) ?? this.kindOf(candidate);
+        const printed = row.slice(first.start, last.end);
+        const candidate = printed.toLowerCase();
+        const kind =
+          slotAt(row, first.start, last.end, candidate) ?? this.kindOf(printed, candidate);
         if (kind === undefined) continue;
         hits.push({ name: candidate, kind, start: first.start, end: last.end });
         taken = span;
@@ -249,7 +260,7 @@ export class NameIndex {
     };
     const hitAt = (from: number, to: number): SpanHit | undefined => {
       const printed = joined.slice(from, to).replace(FOLD, ' ');
-      const kind = this.kindOf(printed.toLowerCase());
+      const kind = this.kindOf(printed, printed.toLowerCase());
       if (kind === undefined) return undefined;
       return {
         name: printed.toLowerCase(),
@@ -415,7 +426,8 @@ function slotAt(row: string, start: number, end: number, candidate: string): 'sl
  * Whether a name is worth underlining on sight. One-word names that are also
  * ordinary words — `sign`, `net`, `fist` — would turn prose into a field of
  * links, so a name has to be at least four characters or more than one word.
- * Stated once, for the realm's names and the people's alike.
+ * Stated once, for the realm's names and the people's alike; `setPlayers` says
+ * where a shorter name is still a person.
  */
 function worthLinking(key: string): boolean {
   return key.length > 0 && (key.length >= 4 || key.includes(' '));
