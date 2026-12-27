@@ -138,6 +138,8 @@ const ANSWER_FILLS: { readonly [K in keyof typeof Invoke]: Fill } = {
   walkOnWithoutParty: asSent,
   removeFromParty: asSent,
   undoPartyRemoval: asSent,
+  removeLeftBehind: asSent,
+  undoLeftBehind: asSent,
   answerPartyShort: asSent,
   stepBack: asSent,
   listLoops: asSent,

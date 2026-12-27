@@ -937,6 +937,10 @@ export const Invoke = {
   removeFromParty: 'party:remove',
   /** Take that back while it can be (`PartyHold.removed`). */
   undoPartyRemoval: 'party:undo-remove',
+  /** Take a hidden or dropped item, or a whole room, off the Left Behind list. See `LeftBehindRemoval`. */
+  removeLeftBehind: 'left-behind:remove',
+  /** Put the last one taken off back. */
+  undoLeftBehind: 'left-behind:undo',
   /** The player's answer to a party member without an item an exit asks of everyone (`PartyShort`). */
   answerPartyShort: 'move:party-short',
   /**
@@ -1771,6 +1775,13 @@ export interface IpcApi {
   removeFromParty(session: SessionId, who: string): Promise<string | null>;
   /** Take the last removal of `who` back; the refusal, or null once done. */
   undoPartyRemoval(session: SessionId, who: string): Promise<string | null>;
+  /**
+   * Take `item` off the Left Behind block `key` (`stashKey`, `pileKey`), or the
+   * whole block at null; the refusal, or null once done.
+   */
+  removeLeftBehind(session: SessionId, key: string, item: string | null): Promise<string | null>;
+  /** Put back the last removal, where it was this one; the refusal, or null once done. */
+  undoLeftBehind(session: SessionId, key: string, item: string | null): Promise<string | null>;
   /**
    * The player's answer to a party member without an item an exit on the way
    * asks of everyone: get each of them one, or walk another way

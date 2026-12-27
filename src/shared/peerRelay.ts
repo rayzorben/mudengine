@@ -100,6 +100,8 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   walkOnWithoutParty: forward,
   removeFromParty: forward,
   undoPartyRemoval: forward,
+  removeLeftBehind: forward,
+  undoLeftBehind: forward,
   answerPartyShort: forward,
   stepBack: forward,
   listLoops: forward,

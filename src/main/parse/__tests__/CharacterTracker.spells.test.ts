@@ -2265,8 +2265,8 @@ describe('the spellbook and the belongings record', () => {
     next.useBelongings(sink);
     next.reset();
     expect(next.current.deathPiles).toBe(state.deathPiles);
-    expect(next.amendDeathPiles((piles) => piles)).toBe(false);
-    expect(next.amendDeathPiles(() => [])).toBe(true);
+    expect(next.amendLeftBehind((held) => held)).toBe(false);
+    expect(next.amendLeftBehind(({ stash }) => ({ stash, deathPiles: [] }))).toBe(true);
     expect(state.deathPiles).toEqual([]);
   });
 

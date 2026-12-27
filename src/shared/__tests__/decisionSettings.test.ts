@@ -118,6 +118,7 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
       'loop-refill-empty',
       'loop-refill-leg',
       'party-removal-refused',
+      'left-behind',
       'room-art-held',
       'line-filtered',
       'gear-swap-row',

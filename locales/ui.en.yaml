@@ -4315,19 +4315,34 @@ cards:
     realmSlotTooltip: From the world data's Worn code; no list has shown this slot yet
     keysLabel: Keys
     removeTooltip: Unequip {item}
-    stashLabel: Hidden
-    stashRoom: '{items} in {room}'
-    stashTooltip: 'Last hidden {when}. Search the room to see it again.'
-    stashUnplaced: a room the client could not place
-    deathPileLabel: Death Pile
-    deathPileRoom: '{items} in {room}'
-    deathPileTooltip: Died {died}. Not picked up yet.
-    deathPileTooltipAcquired: Died {died}. Picked up {acquired}. What is still listed was not found.
     tableCaption: What this character is carrying
     tableEmpty: Carrying nothing.
     title: Inventory
     wealthLabel: Wealth
     purseMix: Wealth by coin
+  # The Inventory card's Left Behind face: hidden items and death piles.
+  leftBehind:
+    copyLine: '{label}, {room}: {items}'
+    deathPile: Death Pile
+    died: 'died {day}'
+    diedTooltip: Died {died}. Not picked up yet.
+    diedTooltipAcquired: Died {died}. Picked up {acquired}. What is still listed was not found.
+    face: Left Behind
+    hid: 'hidden {day}'
+    hidden: Hidden
+    hiddenTooltip: 'Last hidden {when}. Search the room to see it again.'
+    none: Nothing left behind.
+    pickedUp: 'Picked up: {itemList}'
+    removed: 'Removed {what}'
+    removeItem: 'Remove {item} from this list. Nothing is sent to the game.'
+    removeRoom: 'Remove everything in {room} from this list. Nothing is sent to the game.'
+    rooms:
+      many: '{count} rooms'
+      one: 1 room
+    undo: Undo
+    unsure: exact room unknown
+    unsureTooltip: The client could not tell which room this was. Picking the item up does not take
+      it off this list, so remove it here.
   # The Inventory card's Sell face: pick what to sell, plan the shops, walk them.
   sell:
     face: Sell
@@ -8560,6 +8575,12 @@ session:
     returnTooFar: 'Not walking back to {address}, where {who} was last seen: it is {steps} steps away, past Walk Back Up To ({rooms} rooms).'
     returnRestsFirst: "Walking back to {address} for {who}, left there by this character's teleport, once it has rested."
     returnWaitsForWhere: '{who} was last seen in {address}; waiting for their @where answer before walking there.'
+  # The Left Behind list's remove buttons and their undo, for the activity log.
+  leftBehind:
+    notListed: That is no longer on the Left Behind list.
+    nothingToUndo: There is nothing to put back on the Left Behind list.
+    removed: 'Removed from the Left Behind list: {items} in {room}.'
+    returned: 'Put back on the Left Behind list: {items} in {room}.'
   # The Party card's remove button and its undo.
   partyRemoval:
     removed: 'Removed {who} from the party, and not inviting them back.'

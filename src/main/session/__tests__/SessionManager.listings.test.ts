@@ -28,6 +28,7 @@ import { NO_RECORD } from '../../../shared/belongings';
 import { NO_PEER_GRANT } from '../../../shared/peerGrant';
 import type { SharedSheet } from '../../../shared/peers';
 import { afflicted, sharedSheet } from '../../../shared/__tests__/sharedSheets';
+import { stashKey, withHidden } from '../../../shared/stash';
 import {
   build,
   client,
@@ -1249,6 +1250,26 @@ describe('an extension configured', () => {
  * planner reading the book bought the same scroll 40 times.
  */
 describe('forgetting the character that was here before', () => {
+  it('ends the undo of a Left Behind removal, there and at another realm’s record', () => {
+    const { sink } = collect();
+    manager = build(sink, { automation: quiet });
+    const place = { map: 1, room: 334, name: 'General Store' };
+    const stash = withHidden([], place, 'torch', 3, 1);
+    const record = { ...NO_RECORD, recallStash: () => stash, forget: () => true };
+    const key = stashKey(place);
+    const { leftBehind } = manager;
+    manager.useRealm(NO_REALM_PLAYERS, record);
+    // The control: with nothing in between, the undo is taken.
+    expect(leftBehind.remove(key, null)).toBeNull();
+    expect(leftBehind.undo(key, null)).toBeNull();
+    expect(leftBehind.remove(key, null)).toBeNull();
+    expect(manager.forgetCharacter()).toBe(true);
+    expect(leftBehind.undo(key, null)).not.toBeNull();
+    expect(leftBehind.remove(key, null)).toBeNull();
+    manager.useRealm(NO_REALM_PLAYERS, { ...record });
+    expect(leftBehind.undo(key, null)).not.toBeNull();
+  });
+
   it('lists the book again, so the new character has one', async () => {
     const { sink } = collect();
     manager = build(sink, { automation: quiet });

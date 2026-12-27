@@ -53,6 +53,7 @@ export type IconName =
   | 'copy'
   | 'more'
   | 'grip'
+  | 'gravestone'
   | 'trash'
   | 'download'
   | 'upload'
@@ -394,6 +395,13 @@ const ICONS: Record<IconName, ReactNode> = {
       <circle cx="15" cy="12" r="1.4" fill="currentColor" stroke="none" />
       <circle cx="9" cy="18" r="1.4" fill="currentColor" stroke="none" />
       <circle cx="15" cy="18" r="1.4" fill="currentColor" stroke="none" />
+    </>
+  ),
+  /* A gravestone, for what a death left on the floor. */
+  gravestone: (
+    <>
+      <path d="M6 20V10a6 6 0 0 1 12 0v10M3.5 20h17" />
+      <path d="M12 8v6M9.8 10h4.4" />
     </>
   ),
   /* A bin, for striking a record out. */

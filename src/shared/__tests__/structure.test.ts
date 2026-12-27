@@ -103,6 +103,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by one `changed` for the switches, the attendance and the macros, as the exp pace came (2026-12-15).
   // Lowered by `reconsider`'s comment, condensed as the heal before a run came (2026-12-15).
   // Lowered by the other realm's lap comment, condensed as the gear swap rows came (2026-12-26).
+  // Held by the trips' options comment, one line, as the Left Behind removals came (2026-12-27).
   'src/main/session/SessionManager.ts': 3057,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
@@ -141,7 +142,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the record's totals, read by `recalledTally` in `parse/tally.ts` (2026-12-11).
   // Lowered by the blow's groups, read by `FightTracker.userHits` as the area landing came (2026-12-15).
   // Lowered by the death's locks, changed by `GearLockWatch` through one door (2026-12-24).
-  'src/main/parse/CharacterTracker.ts': 2416,
+  // Lowered by the lists of what was left behind, changed by `withLeftBehind` in `record.ts` (2026-12-27).
+  'src/main/parse/CharacterTracker.ts': 2415,
   // Lowered by handing the settings screen its api whole (todo 03).
   // Lowered by the strips' cards and the drag's marks, out whole (`StripCards`,
   // `DragMarks`), and the rail's grid (`RailGrid`, todo 09).

@@ -53,4 +53,21 @@ describe('the stash record', () => {
       ['Newhaven, Village Entrance', ['padded gloves']]
     ]);
   });
+
+  it('keeps rooms nobody placed apart by the name they printed (Soul, 2026-12-27)', () => {
+    const shop: StashPlace = { map: null, room: null, name: 'Shop Silver House Room' };
+    const blue: StashPlace = { map: null, room: null, name: 'Normal Blue House Room' };
+    const one = withHidden([], shop, 'orc-head', 26, 1);
+    const stash = withHidden(
+      withHidden(one, blue, 'red dragon tail', 1, 2),
+      blue,
+      'orc-head',
+      1,
+      3
+    );
+    expect(stashRooms(stash).map((room) => [room.name, room.items.map(countedLabel)])).toEqual([
+      ['Normal Blue House Room', ['red dragon tail', 'orc-head']],
+      ['Shop Silver House Room', ['26 orc-head']]
+    ]);
+  });
 });

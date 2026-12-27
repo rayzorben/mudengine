@@ -10,6 +10,7 @@
  * room unknown, never guessed. Pure and dependency-free like all of `shared/`.
  */
 import { sameItem } from './items';
+import { roomId } from './world';
 
 /** One item hidden in one room, with how many and when last hidden. */
 export interface StashEntry {
@@ -41,8 +42,17 @@ export function placeOf(room: {
   return { map: room.map, room: room.number, name: room.name };
 }
 
+/**
+ * What tells one hidden pile's room from another. A room the client could not
+ * place goes by the name it read: two of those with different names are two
+ * rooms, and one line for both named whichever came first (Ray, 2026-12-27).
+ */
+export function stashKey({ map, room, name }: StashPlace): string {
+  return map === null || room === null ? `unplaced:${name ?? ''}` : roomId(map, room);
+}
+
 const samePlace = (entry: StashEntry, place: StashPlace): boolean =>
-  entry.map === place.map && entry.room === place.room;
+  stashKey(entry) === stashKey(place);
 
 /** `You hid` in `place`: the count added to that room's entry for the item, or a new one. */
 export function withHidden(
@@ -56,7 +66,12 @@ export function withHidden(
   if (held === undefined) return [...stash, { ...place, item, count, at }];
   return stash.map((entry) =>
     entry === held
-      ? { ...entry, count: entry.count + count, at, name: place.name ?? entry.name }
+      ? {
+          ...entry,
+          count: entry.count + count,
+          at: Math.max(entry.at, at),
+          name: place.name ?? entry.name
+        }
       : entry
   );
 }
@@ -98,6 +113,8 @@ export function isStashEntry(value: unknown): value is StashEntry {
 
 /** One room's part of the stash, as the Inventory card draws it: newest hide first. */
 export interface StashRoom {
+  /** `stashKey` of the room, for taking it off the list. */
+  key: string;
   map: number | null;
   room: number | null;
   name: string | null;
@@ -111,10 +128,11 @@ export function stashRooms(stash: Stash): StashRoom[] {
   const rooms: StashRoom[] = [];
   for (const entry of stash) {
     const named = { name: entry.item, count: entry.count };
-    const held = rooms.find((room) => room.map === entry.map && room.room === entry.room);
+    const key = stashKey(entry);
+    const held = rooms.find((room) => room.key === key);
     if (held === undefined) {
       const { map, room, name, at } = entry;
-      rooms.push({ map, room, name, items: [named], at });
+      rooms.push({ key, map, room, name, items: [named], at });
     } else {
       held.items.push(named);
       held.at = Math.max(held.at, entry.at);

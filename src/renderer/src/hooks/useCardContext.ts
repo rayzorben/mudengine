@@ -27,6 +27,7 @@ import { refusalSayer } from '../lib/heldNotices';
 import { t } from '../lib/i18n';
 import type { HuntPanelSlot } from '../lib/huntPanels';
 import type { MonsterRuleDoor } from '../lib/monsterRule';
+import type { LeftBehindActions } from '../lib/leftBehind';
 import type { PartyRemovalActions } from '../lib/partyRows';
 import type { HuntApi } from '../lib/huntPlanStore';
 import type { StepRef } from '@shared/quests';
@@ -209,6 +210,8 @@ export interface CardContext {
   answerPartyShort(choice: PartyShortChoice): void;
   /** The Party card's remove button and its undo, addressed at this card's character. */
   partyRemoval: PartyRemovalActions;
+  /** The Inventory card's Left Behind face, addressed at this card's character. */
+  leftBehind: LeftBehindActions;
   /** Treat a monster one way on this card's character's realm, or take its row out (todo 817). */
   treatMonster(name: string, treat: MobTreatment | null): void;
   /** This card's character's monster rules, for a monster's Settings face. */
@@ -300,6 +303,7 @@ export interface AddressedActions {
   walkOnWithoutParty(): void;
   answerPartyShort(choice: PartyShortChoice): void;
   partyRemoval: PartyRemovalActions;
+  leftBehind: LeftBehindActions;
   treatMonster(name: string, treat: MobTreatment | null): void;
   rules: MonsterRuleDoor;
   /** Re-base the Combat Stats card to this character's totals as they stand. */
@@ -365,6 +369,8 @@ export type CardApi = Pick<
   | 'answerPartyShort'
   | 'removeFromParty'
   | 'undoPartyRemoval'
+  | 'removeLeftBehind'
+  | 'undoLeftBehind'
   | 'treatMonster'
   | 'monsterRule'
   | 'setMonsterRule'
@@ -547,6 +553,12 @@ export function useCardContext({
     (sid: SessionId): AddressedActions => {
       const cached = boundCache.current.get(sid);
       if (cached) return cached;
+      /** An answer handed on to the card that asked, its refusal said in the console too. */
+      const saidToo = <T extends string | null>(asked: Promise<T>): Promise<T> =>
+        asked.then((refused) => {
+          sayRefusal(sid)(refused);
+          return refused;
+        });
       const bound: AddressedActions = {
         ask: (command) => void api.ask(sid, command),
         locate: () => void api.locate(sid),
@@ -570,20 +582,12 @@ export function useCardContext({
         loadBlessItems: () => api.gearBlessItems(sid),
         loadScrolls: () => api.gearScrolls(sid),
         planGear: (picks) => api.gearPlan(sid, picks),
-        goGear: (picks, run) =>
-          api.gearTrip(sid, picks, run).then((refused) => {
-            sayRefusal(sid)(refused);
-            return refused;
-          }),
+        goGear: (picks, run) => saidToo(api.gearTrip(sid, picks, run)),
         stopGear: () => void api.gearStop(sid),
         sell: {
           load: () => api.sellChoices(sid),
           plan: (picks) => api.sellPlan(sid, picks),
-          go: (picks) =>
-            api.sellRun(sid, picks).then((refused) => {
-              sayRefusal(sid)(refused);
-              return refused;
-            }),
+          go: (picks) => saidToo(api.sellRun(sid, picks)),
           stop: () => void api.sellStop(sid),
           search: () => void api.ask(sid, 'search')
         },
@@ -594,6 +598,10 @@ export function useCardContext({
         partyRemoval: {
           remove: (who) => void api.removeFromParty(sid, who).then(sayRefusal(sid)),
           undo: (who) => void api.undoPartyRemoval(sid, who).then(sayRefusal(sid))
+        },
+        leftBehind: {
+          remove: (key, item) => saidToo(api.removeLeftBehind(sid, key, item)),
+          undo: (key, item) => saidToo(api.undoLeftBehind(sid, key, item))
         },
         treatMonster: (name, treat) =>
           void api.treatMonster(sid, name, treat).then((refused) => sayRefusal(sid)(refused)),
@@ -869,6 +877,7 @@ export function useCardContext({
         walkOnWithoutParty: bound.walkOnWithoutParty,
         answerPartyShort: bound.answerPartyShort,
         partyRemoval: bound.partyRemoval,
+        leftBehind: bound.leftBehind,
         treatMonster: bound.treatMonster,
         rules: bound.rules,
         alertRules,

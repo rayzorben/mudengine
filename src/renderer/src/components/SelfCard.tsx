@@ -51,6 +51,8 @@ import { t } from '../lib/i18n';
 import { figure } from '../lib/stats';
 
 export interface SelfCardProps extends CardChrome, Omit<InventoryBodyProps, 'returnFocus'> {
+  /** Opens the route panel at a supply's shop. Null on a pinned float, which cannot. */
+  goToRoom?: ((room: string) => void) | null;
   character: CharacterState;
   session: SessionId;
   /** The tab's own name for the character, for the title before the sheet has printed. */
@@ -356,7 +358,6 @@ function SelfCard({
       character={character}
       finding={finding}
       gear={gear}
-      goToRoom={goToRoom}
       inspect={inspect}
       loadWearer={loadWearer}
       onFindDismiss={() => setFinding(false)}

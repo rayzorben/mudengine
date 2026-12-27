@@ -223,6 +223,21 @@ export function withoutPile(piles: DeathPiles, death: number): DeathPiles {
     : piles;
 }
 
+/** One list without its entry `name`, picked up or not; gone once nothing else is out. */
+export function withoutPileItem(piles: DeathPiles, death: number, name: string): DeathPiles {
+  const pile = piles.find((held) => held.at === death);
+  if (pile === undefined || !pile.items.some((item) => item.name === name)) return piles;
+  return replaced(piles, { ...pile, items: pile.items.filter((item) => item.name !== name) });
+}
+
+/** The lists with what was taken off `pile` back on it: its entries, or the list where it is gone. */
+export function returnedPile(piles: DeathPiles, pile: DeathPile): DeathPiles {
+  const held = piles.find((each) => each.at === pile.at);
+  if (held === undefined) return [...piles, pile].sort((a, b) => a.at - b.at);
+  const missing = pile.items.filter(({ name }) => !held.items.some((item) => item.name === name));
+  return amended(piles, pile.at, (now) => ({ ...now, items: [...now.items, ...missing] }));
+}
+
 /** Parsed, not trusted: the record is a file on disk anything may have edited. */
 export function isDeathPile(value: unknown): value is DeathPile {
   if (typeof value !== 'object' || value === null) return false;

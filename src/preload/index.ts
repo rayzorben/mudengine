@@ -99,6 +99,10 @@ const api: WireApi = {
   walkOnWithoutParty: (session) => ipcRenderer.invoke(Invoke.walkOnWithoutParty, session),
   removeFromParty: (session, who) => ipcRenderer.invoke(Invoke.removeFromParty, session, who),
   undoPartyRemoval: (session, who) => ipcRenderer.invoke(Invoke.undoPartyRemoval, session, who),
+  removeLeftBehind: (session, key, item) =>
+    ipcRenderer.invoke(Invoke.removeLeftBehind, session, key, item),
+  undoLeftBehind: (session, key, item) =>
+    ipcRenderer.invoke(Invoke.undoLeftBehind, session, key, item),
   answerPartyShort: (session, choice) =>
     ipcRenderer.invoke(Invoke.answerPartyShort, session, choice),
   stepBack: (session, confirmed) => ipcRenderer.invoke(Invoke.stepBack, session, confirmed),

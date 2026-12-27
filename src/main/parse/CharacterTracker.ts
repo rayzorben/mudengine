@@ -55,7 +55,8 @@ import { bareName, WORN_SLOT } from '../../shared/items';
 import { learnLoadout, type Loadout } from '../../shared/gear';
 import { freeLoadout } from '../../shared/gearLocks';
 import { placeOf, withHidden } from '../../shared/stash';
-import { carriedOver, keepRecord, pickedUp, recalledPlaces, type PileChange } from './record';
+import { carriedOver, keepRecord, pickedUp, recalledPlaces, withLeftBehind } from './record';
+import type { LeftBehindChange } from '../../shared/leftBehind';
 import { isWoundBand } from '../../shared/wounds';
 import { FightTracker, playerDies } from './combat';
 import { Expectations, MOVE_COMMANDS } from './expectations';
@@ -943,13 +944,11 @@ export class CharacterTracker {
     return this.rememberGear(prior, at);
   }
 
-  /** A death pile's pick-up is over or its list forgotten (`DeathPile`); whether anything moved. */
-  amendDeathPiles(change: PileChange): boolean {
-    const deathPiles = change(this.state.deathPiles);
-    if (deathPiles === this.state.deathPiles) return false;
-    this.state = { ...this.state, deathPiles };
-    this.belongings.rememberDeathPiles(deathPiles);
-    return true;
+  /** A death pile's upkeep, or the player's own removal (`LeftBehindRemoval`); whether anything moved. */
+  amendLeftBehind(change: LeftBehindChange): boolean {
+    const prior = this.state;
+    this.state = withLeftBehind(prior, change, this.belongings);
+    return this.state !== prior;
   }
 
   /** Whether an `st` sheet has been wanted since this was last asked (`EffectTracker`). */

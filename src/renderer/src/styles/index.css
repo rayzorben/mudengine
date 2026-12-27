@@ -7871,6 +7871,159 @@ button.gear-fold:hover:not(:disabled) {
   padding: 0 12px;
 }
 
+/* ========================================================= left behind face */
+/*
+ * The Inventory card's Left Behind face: a tonal block a room, the death pile's
+ * in the danger tone and a room the client could not place in the pending one.
+ */
+.left-head {
+  align-items: center;
+  color: var(--text-hi);
+  display: flex;
+  font-size: var(--font-micro);
+  font-weight: 600;
+  gap: 6px;
+  letter-spacing: 0.06em;
+  margin: 0 0 6px;
+  text-transform: uppercase;
+}
+
+.left-head[data-left='death'] {
+  color: var(--danger);
+}
+
+.left-head > .icon,
+.left-unplaced > .icon,
+.left-back > .icon {
+  flex: 0 0 auto;
+  height: 14px;
+  width: 14px;
+}
+
+.left-rooms {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.left-rooms + .left-head {
+  margin-top: 14px;
+}
+
+.left-rooms[data-columns='fit'] {
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+
+.left-room {
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  border-radius: var(--r-control);
+  min-width: 0;
+  padding: 8px 10px;
+}
+
+.left-room[data-left='death'] {
+  background: color-mix(in srgb, var(--danger) var(--tone), transparent);
+}
+
+.left-room[data-left='unplaced'] {
+  background: color-mix(in srgb, var(--pending) var(--tone), transparent);
+}
+
+.left-room > header {
+  align-items: baseline;
+  display: flex;
+  gap: 8px;
+}
+
+/* Past `button.lookup`, which takes the colour and weight of the words around it. */
+.left-room > header > .left-name {
+  color: var(--text-hi);
+  flex: 0 1 auto;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.left-when {
+  color: var(--text-lo);
+  flex: 0 0 auto;
+  font-size: var(--font-micro);
+  margin-left: auto;
+}
+
+/* A glyph the size of the line it is on, not a `--control-h` control. */
+button.left-remove {
+  align-self: center;
+  background: none;
+  border: 0;
+  border-radius: var(--r-chip);
+  box-shadow: none;
+  color: var(--text-lo);
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: auto;
+  padding: 3px;
+}
+
+/* Level with the first line of a name that wraps. */
+.left-room > header > .left-remove {
+  align-self: flex-start;
+  margin: -3px -4px 0 0;
+}
+
+button.left-remove:hover {
+  background: color-mix(in srgb, var(--danger) var(--tone), transparent);
+  color: var(--danger);
+}
+
+.left-remove > .icon {
+  height: 14px;
+  width: 14px;
+}
+
+.left-items .left-remove > .icon {
+  height: 11px;
+  width: 11px;
+}
+
+.left-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.left-items > li {
+  align-items: center;
+  background: color-mix(in srgb, var(--ink-void) 45%, transparent);
+  border-radius: var(--r-chip);
+  color: var(--text-hi);
+  display: inline-flex;
+  gap: 2px;
+  min-width: 0;
+  padding: 1px 4px 1px 8px;
+}
+
+.left-unplaced,
+.left-back {
+  align-items: center;
+  display: flex;
+  font-size: var(--font-micro);
+  gap: 5px;
+  margin: 4px 0 0;
+}
+
+.left-unplaced {
+  color: var(--pending);
+}
+
+.left-back {
+  color: var(--text-lo);
+}
+
 /* ================================================================ sell face */
 /*
  * The Inventory card's Sell face, in the Gear card's look: a glass panel

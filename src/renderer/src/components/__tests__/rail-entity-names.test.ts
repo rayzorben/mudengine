@@ -6,6 +6,7 @@ import { EMPTY_CHARACTER, type CharacterState, type PartyMember } from '@shared/
 import { DEFAULT_CONFIG } from '@shared/config';
 import { withHidden } from '@shared/stash';
 import { InventoryBody } from '../InventoryCard';
+import LeftBehindFace from '../LeftBehindFace';
 import PartyMemberRow from '../PartyMemberRow';
 import RealmCard from '../RealmCard';
 import { mount } from '../../hooks/__tests__/mount';
@@ -30,7 +31,7 @@ function textOf(node: ReactTestInstance): string {
 
 const anchor = { getBoundingClientRect: () => ({ left: 0, right: 0, top: 0, bottom: 0 }) };
 
-describe('the Inventory card’s keys and stash', () => {
+describe('the Inventory card’s keys and Left Behind', () => {
   const character: CharacterState = {
     ...EMPTY_CHARACTER,
     inventory: { ...EMPTY_CHARACTER.inventory, keys: ['bone key', 'bone key'] },
@@ -46,8 +47,9 @@ describe('the Inventory card’s keys and stash', () => {
   it('opens each key, each hidden item and a placed stash’s room', () => {
     const inspect = vi.fn();
     const goToRoom = vi.fn();
-    probe.render(createElement(InventoryBody, { character, session: 's', inspect, goToRoom }));
+    probe.render(createElement(InventoryBody, { character, session: 's', inspect }));
     control('2 bone key').props['onClick']({ currentTarget: anchor });
+    probe.render(createElement(LeftBehindFace, { left: character, desk: null, inspect, goToRoom }));
     control('3 torch').props['onClick']({ currentTarget: anchor });
     expect(inspect.mock.calls.map(([name]) => name)).toEqual(['bone key', 'torch']);
     control('Ganghouse, Vault').props['onClick']({ currentTarget: anchor });

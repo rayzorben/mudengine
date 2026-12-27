@@ -707,6 +707,10 @@ export const DECISION_SETTINGS = {
     exempt: 'the player took the member out of the party, or back in, and it could not be done',
     since: '2026-12-25'
   },
+  'left-behind': {
+    exempt: 'the player took it off the Left Behind list, or put it back',
+    since: '2026-12-27'
+  },
   'party-listing-clock': [
     'automation.party.parSeconds',
     'automation.party.parAfterRound',
@@ -832,6 +836,8 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   // The window that asked prints the refusal itself.
   'party-removal-refused',
+  // The card the player pressed shows it.
+  'left-behind',
   'lever-ahead',
   'walk-sneak-after-fight',
   'sneak-followed',

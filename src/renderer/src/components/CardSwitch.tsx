@@ -363,6 +363,7 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           gear={ctx.inGame ? ctx.gear : undefined}
           goToRoom={ctx.goToRoom}
           inspect={ctx.inspect}
+          leftBehind={ctx.leftBehind}
           loadWearer={ctx.loadWearer}
           sale={view.sellRun}
           sell={ctx.inGame ? ctx.sell : undefined}

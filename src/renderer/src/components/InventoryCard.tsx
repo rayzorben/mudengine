@@ -7,10 +7,8 @@ import PurseMix from './PurseMix';
 import { findAction } from './findAction';
 import CardTable, { type Column } from './CardTable';
 import CountedNames from './CountedNames';
-import DeathPileRows from './DeathPileRows';
 import type { Facet } from './ListTools';
-import { RoomName } from './EntityName';
-import Sentence from './Sentence';
+import LeftBehindFace from './LeftBehindFace';
 import SellFace from './SellFace';
 import { itemColumn, numberColumn, weightColumn } from './packColumns';
 import { keepFocus } from '../lib/focus';
@@ -18,8 +16,10 @@ import type { SellDesk } from '../lib/sellWords';
 import { equipVerdict, type GearAction, type Wearer } from '@shared/gear';
 import type { SellRunProgress } from '@shared/sellRun';
 import { useFitTier } from '../hooks/useFitTier';
+import { useLeftBehind } from '../hooks/useLeftBehind';
 import { useItemArt } from '../hooks/useItemArt';
 import { useWearer } from '../hooks/useWearer';
+import { leftAnything, leftCopyText, type LeftBehindActions } from '../lib/leftBehind';
 import { cardLoad } from '../lib/packLoad';
 import { stacked } from '../lib/packGroups';
 import { t } from '../lib/i18n';
@@ -33,7 +33,6 @@ import {
   type ItemKind
 } from '@shared/items';
 import type { SessionId } from '@shared/ipc';
-import { stashRooms } from '@shared/stash';
 import type { WorldItem } from '@shared/world';
 
 /**
@@ -125,12 +124,14 @@ export interface InventoryCardProps extends CardChrome {
    * what this client does with every control bound to nowhere.
    */
   gear?(action: GearAction, item?: string): void;
-  /** Opens the route panel at a stash's room. Null on a pinned float, which cannot. */
+  /** Opens the route panel at a room something was left in. Null on a pinned float, which cannot. */
   goToRoom?: ((room: string) => void) | null;
   /** The Sell face's asks of main, addressed at this character; absent out of the realm. */
   sell?: SellDesk;
   /** The sell run under way, or the last one as it ended. */
   sale?: SellRunProgress | null;
+  /** The Left Behind face's removals and their undo; absent, the face only reads. */
+  leftBehind?: LeftBehindActions;
 }
 
 /**
@@ -155,11 +156,13 @@ function InventoryCard({
   session,
   sell,
   sale,
+  leftBehind,
   ...chrome
 }: InventoryCardProps) {
   const { items } = character.inventory;
   void load;
   const [finding, setFinding] = useState(false);
+  const desk = useLeftBehind(leftBehind);
 
   /*
    * The two bulk gear controls, in the action column where every card puts
@@ -204,7 +207,6 @@ function InventoryCard({
           character={character}
           finding={finding}
           gear={gear}
-          goToRoom={goToRoom}
           inspect={inspect}
           loadWearer={loadWearer}
           onFindDismiss={() => setFinding(false)}
@@ -231,7 +233,26 @@ function InventoryCard({
               />
             )
           }
-        ])
+        ]),
+    // What is not in the inventory any more. Kept while its last block can still be put back.
+    ...(leftAnything(character) || (desk !== null && desk.last !== null)
+      ? [
+          {
+            id: 'left-behind',
+            label: t('cards.leftBehind.face'),
+            paned: true,
+            copyText: () => leftCopyText(character),
+            content: (
+              <LeftBehindFace
+                desk={desk}
+                goToRoom={goToRoom ?? null}
+                inspect={inspect}
+                left={character}
+              />
+            )
+          }
+        ]
+      : [])
   ];
 
   return (
@@ -293,7 +314,6 @@ export interface InventoryBodyProps {
   inspect?: InventoryCardProps['inspect'];
   gear?: InventoryCardProps['gear'];
   loadWearer?: InventoryCardProps['loadWearer'];
-  goToRoom?: InventoryCardProps['goToRoom'];
   returnFocus?: () => void;
   /**
    * Whether the find row is out. Driven from the search glyph in the action
@@ -316,13 +336,11 @@ export function InventoryBody({
   inspect,
   gear,
   loadWearer,
-  goToRoom,
   returnFocus,
   finding,
   onFindDismiss
 }: InventoryBodyProps) {
   const { items, keys, wealth, coins, encumbrance } = character.inventory;
-  const stash = stashRooms(character.stash);
   // Unknown never refuses: a pack greyed out before the stats print would hide wearable kit.
   const wearer = useWearer(character, loadWearer);
 
@@ -510,40 +528,6 @@ export function InventoryBody({
                 </dd>
               </>
             )}
-            {stash.length > 0 && (
-              <>
-                {/* What `hide` put where no `You notice` lists it: the client's
-                record, kept until a `get` in that room takes it back. */}
-                <dt>{t('cards.inventory.stashLabel')}</dt>
-                <dd className="stash">
-                  {stash.map((room) => {
-                    const at =
-                      room.map === null || room.room === null ? null : `${room.map}/${room.room}`;
-                    return (
-                      <div
-                        key={`${room.map ?? '?'}/${room.room ?? '?'}`}
-                        title={t('cards.inventory.stashTooltip', {
-                          when: new Date(room.at).toLocaleString()
-                        })}
-                      >
-                        <Sentence
-                          parts={{
-                            items: <CountedNames inspect={inspect} items={room.items} />,
-                            room: (
-                              <RoomName open={goToRoom} room={at}>
-                                {room.name ?? at ?? t('cards.inventory.stashUnplaced')}
-                              </RoomName>
-                            )
-                          }}
-                          text={t('cards.inventory.stashRoom')}
-                        />
-                      </div>
-                    );
-                  })}
-                </dd>
-              </>
-            )}
-            <DeathPileRows goToRoom={goToRoom} inspect={inspect} piles={character.deathPiles} />
           </dl>
 
           {/*

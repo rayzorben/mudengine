@@ -40,6 +40,7 @@ import { AutoKeys } from '../automation/AutoKeys';
 import { Supplies } from '../automation/Supplies';
 import { Remotes } from '../automation/Remotes';
 import { afterDeath, type AfterDeath } from './afterDeath';
+import { LeftBehindRemoval } from './LeftBehindRemoval';
 import { emptied, type Emptied } from './emptied';
 import { Afk } from '../automation/Afk';
 import { Attendance } from '../automation/Attendance';
@@ -415,6 +416,7 @@ export class SessionManager {
   private readonly owed: RecoveredLoot;
   /** The saved gear held from a death (todo 82) and the death pile's pick-up (`afterDeath.ts`). */
   private readonly deaths: AfterDeath;
+  readonly leftBehind: LeftBehindRemoval; // The Left Behind list's removals and their undo.
   /** Going to collect the level when the experience is there — todo 18. */
   private readonly trainLevel: TrainErrand;
   /** Stashing, selling or dropping gear the character has outgrown — todo 12. */
@@ -589,6 +591,8 @@ export class SessionManager {
     );
     const tally = () => this.tracker.rebasedTally();
     this.statsBaseline = new StatsBaseline(tally, (base) => this.sink.statsBase?.(base), notice);
+    const publish = () => this.publishCharacter();
+    this.leftBehind = new LeftBehindRemoval({ tracker: this.tracker, publish, notice });
     this.useRealm(players);
     // One interval for the session, armed here: `useRealm` runs on every dial, and a timer per
     // dial kept ticking into a closed tab's disposed queue (an unref'd timer still fires).
@@ -1056,11 +1060,7 @@ export class SessionManager {
       lightPlanner(() => legs()),
       reports
     );
-    /*
-     * And the trips to collect the level (todo 18) and to get rid of outgrown
-     * gear (todo 12), the one thing an unattended client has to do and the
-     * pack it fills: a leg's options, and the lap held rather than ended.
-     */
+    // The level's and the outgrown gear's trips: a leg's options, and the lap held, not ended.
     const legs = () => ({
       ...{ tracker: this.tracker, errands: this.errands, walker: this.walker, loops: this.loops },
       ...{ travel: this.travel, itemErrand: this.itemErrand, world: this.world, light },
@@ -1078,7 +1078,6 @@ export class SessionManager {
       busy: escaping
     });
     this.owed = new RecoveredLoot(this.queue, () => this.tracker.current, this.vocabulary, notice);
-    const publish = () => this.publishCharacter();
     const record = { tracker: this.tracker, vocabulary: this.vocabulary, publish };
     const pile = { ...trip, ...record, busy: () => this.recoverGear.busy };
     this.deaths = afterDeath(automation, this.queue, reports, pile);
@@ -1605,6 +1604,7 @@ export class SessionManager {
       },
       { module: this.corpse, configure: (a) => this.corpse.configure(a) },
       { module: this.deaths, configure: (a) => this.deaths.configure(a) },
+      { module: this.leftBehind },
       { module: this.trainLevel, configure: (a) => this.trainLevel.configure(a.train, a.enabled) },
       { module: this.outgrown, configure: (a) => this.outgrown.configure(a.outgrown, a.enabled) },
       { module: this.stopArrival, configure: (a) => this.stopArrival.configure(a.enabled) },
@@ -2290,9 +2290,8 @@ export class SessionManager {
    * What the realm about to be dialled knows of its players, and its speed last read (`kept`).
    *
    * The host calls this before `connect` and again when the menu's choice is
-   * read (todo 34), because what is learned belongs to the realm dialled and
-   * chosen. The previous realm is unsubscribed first and the roster re-seeded
-   * (pushed after the next line), so no session shows or absorbs two realms'.
+   * read (todo 34). The previous realm is unsubscribed first and the roster
+   * re-seeded (pushed after the next line), so no session shows two realms'.
    *
    * What another character on this realm learns about a player lands here and
    * is pushed, so the flyout on this tab says what the realm knows; no module
@@ -2308,6 +2307,7 @@ export class SessionManager {
     this.tracker.useBelongings(belongings);
     if (belongings !== this.belongings) this.carryOver.leave(this.belongings);
     this.belongings = belongings;
+    this.leftBehind.reset(); // A removal undone later would go into this record.
     for (const it of [this.statsBaseline, this.questWatch]) it.useStore(belongings);
     this.tracker.forgetBelongings();
     this.forgetPlayers = players.subscribe((batch) => {
@@ -3049,7 +3049,7 @@ export class SessionManager {
     this.tracker.forgetBelongings();
     this.routines.characterForgotten(this.tracker.current);
     this.statsBaseline.useStore(this.belongings);
-    this.questWatch.reset();
+    for (const it of [this.questWatch, this.leftBehind]) it.reset();
     this.publishCharacter();
     this.sink.notice(t('session.reset.forgotten'));
     return true;

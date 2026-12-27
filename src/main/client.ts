@@ -36,6 +36,7 @@ import { LoopCatalogue } from './config/LoopCatalogue';
 import { MegamudMonsters } from './config/MegamudMonsters';
 import { SaneDefaultsFile } from './config/SaneDefaultsFile';
 import { handleMonsterRules } from './handlers/monsterRuleHandlers';
+import { handleLeftBehind } from './handlers/leftBehindHandlers';
 import { handlePartyMoves } from './handlers/partyHandlers';
 import { ShippedList } from './config/ShippedList';
 import { NicknameShelf, type RoomNicknames } from './world/RoomNicknames';
@@ -2630,6 +2631,7 @@ function registerIpc(): void {
       : NO_ROOM_ART
   );
   handlePartyMoves(platform.transport, (session) => host?.get(session)?.manager.moves);
+  handleLeftBehind(platform.transport, (session) => host?.get(session)?.manager.leftBehind);
   /*
    * Back: one room the way the character came. `confirmed` is read exactly as
    * `move:start` reads it — the figure the window was shown, never a flag —

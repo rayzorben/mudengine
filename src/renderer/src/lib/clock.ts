@@ -36,6 +36,13 @@ export function timeOfDay(at: number): string {
   return TIME_OF_DAY.format(at);
 }
 
+/** `Dec 23`: the day something happened, where the full date is the hover's. */
+const SHORT_DAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+
+export function shortDay(at: number): string {
+  return SHORT_DAY.format(at);
+}
+
 /** A short wait counting up, `0:48` and `12:05`: the Party card's, where there is no room for `span`. */
 export function counted(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));

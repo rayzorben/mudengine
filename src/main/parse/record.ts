@@ -9,20 +9,13 @@ import type { BelongingsSink } from '../../shared/belongings';
 import type { CharacterState } from '../../shared/character';
 import { tuning } from '../app/tuning';
 import { corpsesAfterTaking, withCorpsesLeft } from '../../shared/corpses';
-import {
-  withPackListed,
-  withPileTaken,
-  type Carried,
-  type DeathPiles
-} from '../../shared/deathPile';
+import { withPackListed, withPileTaken, type Carried } from '../../shared/deathPile';
+import type { LeftBehindChange } from '../../shared/leftBehind';
 import { placeOf, withTaken } from '../../shared/stash';
 import { HOUR_MS } from '../../shared/values';
 import { roomAddress } from '../../shared/world';
 
 type Kept = Pick<CharacterState, 'stash' | 'corpses' | 'deathPiles'>;
-
-/** A change to the death piles asked of the tracker (`amendDeathPiles`): the same lists where none. */
-export type PileChange = (piles: DeathPiles) => DeathPiles;
 
 /** What a new socket's state keeps of the old one's as it is: each replaces, never mutates. */
 export function carriedOver(s: CharacterState): Kept {
@@ -36,6 +29,19 @@ export function recalledPlaces(belongings: BelongingsSink): Kept {
     corpses: belongings.recallCorpses(),
     deathPiles: belongings.recallDeathPiles()
   };
+}
+
+/** The state with its hidden items or death piles changed by `change`, written down; the same state where it is none. */
+export function withLeftBehind(
+  state: CharacterState,
+  change: LeftBehindChange,
+  belongings: BelongingsSink
+): CharacterState {
+  const { stash, deathPiles } = change(state);
+  if (stash === state.stash && deathPiles === state.deathPiles) return state;
+  if (stash !== state.stash) belongings.rememberStash(stash);
+  if (deathPiles !== state.deathPiles) belongings.rememberDeathPiles(deathPiles);
+  return { ...state, stash, deathPiles };
 }
 
 /** What the inventory holds as a death pile lists it: each name a copy, keys included, and the purse. */

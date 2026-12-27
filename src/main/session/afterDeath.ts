@@ -16,13 +16,12 @@ import type { Block } from '../../shared/blocks';
 import type { CharacterState } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
-import type { PileChange } from '../parse/record';
-import { withAcquired, withoutPile, withReach } from '../../shared/deathPile';
+import { withAcquired, withoutPile, withReach, type DeathPiles } from '../../shared/deathPile';
 import { collectPlanner, type CollectParts } from './collectPlanner';
 import type { Vocabulary } from './Vocabulary';
 
 export interface AfterDeathParts extends CollectParts {
-  tracker: Pick<CharacterTracker, 'current' | 'amendGearLocks' | 'amendDeathPiles'>;
+  tracker: Pick<CharacterTracker, 'current' | 'amendGearLocks' | 'amendLeftBehind'>;
   vocabulary: Pick<Vocabulary, 'family'>;
   /** The character pushed to the windows again, after a write here moved it. */
   publish(): void;
@@ -74,7 +73,13 @@ export function afterDeath(
     if (moved) parts.publish();
     return moved;
   };
-  const amend = (change: PileChange): void => void written(parts.tracker.amendDeathPiles(change));
+  const amend = (change: (piles: DeathPiles) => DeathPiles): void =>
+    void written(
+      parts.tracker.amendLeftBehind(({ stash, deathPiles }) => ({
+        stash,
+        deathPiles: change(deathPiles)
+      }))
+    );
   const current = (): CharacterState => parts.tracker.current;
   const planner = collectPlanner(parts);
   const gearLocks = new GearLockWatch(
