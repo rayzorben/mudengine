@@ -79,6 +79,8 @@ export class Wards implements SessionModule {
   private readonly askedAt = new Map<number, number>();
   /** Hazards already said to want a ward nothing carried casts, once each. */
   private readonly saidNothing = new Set<number>();
+  /** Hazards already said to be walked into with a carried ward unused, Use Wards being off, once each. */
+  private readonly saidUnused = new Set<number>();
   /** On for a quest run whatever the switch says: the plan bought the wards to be used. */
   private lent = false;
 
@@ -106,6 +108,7 @@ export class Wards implements SessionModule {
     this.until.clear();
     this.askedAt.clear();
     this.saidNothing.clear();
+    this.saidUnused.clear();
     this.lent = false;
   }
 
@@ -153,7 +156,7 @@ export class Wards implements SessionModule {
 
   /** Whether `beforeStep` into `to` would use something now. Asks and says nothing. */
   owed(to: RoomId, state: CharacterState): boolean {
-    return this.choose(to, state)?.carried !== undefined;
+    return this.using() && this.choose(to, state)?.carried !== undefined;
   }
 
   /** Standing in a warded room while the spell lapses: used again. */
@@ -216,7 +219,6 @@ export class Wards implements SessionModule {
     room: RoomId,
     state: CharacterState
   ): { cast: WorldSpell; spells: number[]; ward?: number; carried?: string } | null {
-    if (!this.using()) return null;
     // An unlisted pack is not an empty one: nothing is used off a listing
     // nobody has read, and nothing is refused on its account either.
     if (state.inventory.listedAt === null) return null;
@@ -255,9 +257,20 @@ export class Wards implements SessionModule {
 
   /** Uses what `choose` names, in `priority`'s band. Whether a use was queued. */
   private keep(room: RoomId, state: CharacterState, priority: Priority): boolean {
+    if (!this.enabled) return false;
     const chosen = this.choose(room, state);
     if (chosen === null) return false;
     const { cast, spells, ward: id, carried: name } = chosen;
+    if (!this.using()) {
+      // The way was planned counting the item as the player's to use (`RouteHazard.wardHeld`).
+      if (name === undefined || this.saidUnused.has(cast.id)) return false;
+      this.saidUnused.add(cast.id);
+      this.events.notice?.(
+        t('automation.wards.notUsed', { item: name, hazard: cast.name }),
+        'ward-use'
+      );
+      return false;
+    }
     if (id !== undefined && name !== undefined) {
       const now = this.now();
       this.askedAt.set(id, now);

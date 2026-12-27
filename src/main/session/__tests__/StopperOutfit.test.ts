@@ -582,6 +582,93 @@ describe('a spell this character wards off its own pack', () => {
   });
 });
 
+/*
+ * A spell the realm states no figure for, or whose items no shop sells: the member is bought for like any,
+ * and going short never refuses the walk (Rayzor and Brakkle, 2026-12-27).
+ */
+describe('a want no refusal could settle', () => {
+  const HEAT = stopperWant({
+    spell: 683,
+    name: 'desert spell',
+    items: [],
+    ownItems: [{ id: 283, name: 'waterskin' }],
+    optional: true
+  });
+  const STORE = { ...LAUNCH, shop: 'Village Store', item: { id: 283, name: 'waterskin' } };
+  const skinned = (over: Parameters<typeof leading>[0] = {}): CharacterState => {
+    const state = leading(over);
+    return { ...state, inventory: { ...state.inventory, rows: [283] } };
+  };
+  /** The walk asked for again, as `Travel` does, kept with what it was told. */
+  let again: string[];
+  const walkAgain = (): void => {
+    again.push(outfit.consider([HEAT], skinned(), true, walkAgain).kind);
+  };
+  beforeEach(() => {
+    again = [];
+  });
+
+  /* The desert with its figure: the wristband is sold nowhere, and a waterskin helps no MegaMUD member. */
+  it('walks on with a member no waterskin helps, named, and buys for the one it does', () => {
+    const DESERT = { ...HEAT, items: [{ id: 1180, name: 'sunstone wristband' }] };
+    parts.counterFor = (items) => (items.includes(283) ? STORE : null);
+    const state = skinned();
+    state.party.members = [member('Rayzor'), member('Brakkle'), member('Yang')];
+    asking = ['Brakkle', 'Yang'];
+    expect(outfit.consider([DESERT], state, true, retry).kind).toBe('held');
+    asking = [];
+    answers.set('Brakkle', { kind: 'lacks', wards: false });
+    answers.set('Yang', { kind: 'lacks', wards: true });
+    outfit.onCharacter(state);
+    expect(notices).toContain(
+      t('automation.stoppers.walkingOnUnsold', {
+        who: 'Brakkle',
+        spell: 'desert spell',
+        items: 'sunstone wristband'
+      })
+    );
+    expect(fetched).toHaveLength(1);
+    expect(decisions).toEqual([]);
+  });
+
+  it('walks on with only such members, and does not ask them again for that walk', () => {
+    expect(outfit.consider([HEAT], skinned(), true, walkAgain).kind).toBe('go');
+    asking = ['Brakkle'];
+    expect(outfit.consider([HEAT], skinned(), true, walkAgain).kind).toBe('held');
+    asking = [];
+    answers.set('Brakkle', { kind: 'lacks', wards: false });
+    outfit.onCharacter(skinned());
+    expect(again).toEqual(['go']);
+    expect(fetched).toEqual([]);
+  });
+
+  it('buys one for a member who lacks it', () => {
+    parts.counterFor = () => STORE;
+    walkWithNo(skinned(), { self: true, way: HEAT, wards: true });
+    expect(fetched).toEqual([{ name: 'waterskin', min: 1, max: 1, shop: 'Village Store' }]);
+  });
+
+  it('walks on, said, where no shop in reach sells one, and does not ask again for that walk', () => {
+    parts.counterFor = () => null;
+    asking = ['Brakkle'];
+    expect(outfit.consider([HEAT], skinned(), true, walkAgain).kind).toBe('held');
+    asking = [];
+    answers.set('Brakkle', { kind: 'lacks', wards: true });
+    outfit.onCharacter(skinned());
+    expect(again).toEqual(['go']);
+    expect(outfit.busy).toBe(false);
+    expect(decisions).toEqual([]);
+    const why = t('automation.stoppers.refusalNoCounter', {
+      items: 'waterskin',
+      spell: 'desert spell'
+    });
+    expect(notices).toContain(t('automation.stoppers.walkingWithout', { why }));
+    expect(notices).not.toContain(t('automation.stoppers.settled'));
+    // The next walk asks afresh.
+    expect(outfit.consider([HEAT], skinned(), true, walkAgain).kind).toBe('held');
+  });
+});
+
 /* The gnome alchemist hands a potion of levitation over for 100 gold; no shop sells one (Rayzor, 2026-12-27). */
 describe('an item a person hands over', () => {
   const POTION: OutfitWant = {

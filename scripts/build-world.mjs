@@ -38,10 +38,10 @@ import zlib from 'node:zlib';
 import { openRealm } from '../src/main/world/RealmSource.ts';
 import { buildRealm, identityOfArchive } from '../src/main/world/buildRealm.ts';
 import { loadBlankRoomNames } from '../src/main/world/blankRoomNames.ts';
+import { correctedRealm } from '../src/main/world/correctedRealm.ts';
 import { loadKeepMovingRooms } from '../src/main/world/keepMovingRooms.ts';
 import { loadPinnedWays } from '../src/main/world/pinnedWays.ts';
 import { loadProtectedRooms } from '../src/main/world/protectedRooms.ts';
-import { correctedSource, loadRoomCorrections } from '../src/main/world/roomCorrections.ts';
 import { asShippedWorld, SHIPPED_WORLDS, shippedWorldFile } from '../src/shared/worlds.ts';
 
 /*
@@ -74,12 +74,9 @@ for (const { world, source } of jobs) {
   }
 
   console.log(`${world}: reading ${path.relative(process.cwd(), source)}`);
-  const realm = correctedSource(
-    openRealm(source),
-    loadRoomCorrections(outDir, (message) => {
-      throw new Error(message);
-    })
-  );
+  const realm = correctedRealm(openRealm(source), outDir, (message) => {
+    throw new Error(message);
+  });
   const built = buildRealm(
     realm,
     new Date().toISOString().slice(0, 10),

@@ -7,7 +7,8 @@
  * asked their wealth and told `@do buy <item>` there, and asked again. A
  * member short refuses the walk naming who and what (the user, 2026-10-21);
  * a member silent past `remotes.stopperReplyMs` is walked on with, said (the
- * user, 2026-12-09). A `{no}` is asked again at the next walk (issue 27).
+ * user, 2026-12-09). An `optional` want, the desert's, never refuses it. A `{no}`
+ * is asked again at the next walk (issue 27).
  * One want at a time, then the walk is asked for again (`retry`). An item an
  * exit asks of everyone is bought the same way once the player chooses it
  * (`PartyKeys`). `mudengine-automation` › `parts/remotes.md`.
@@ -37,11 +38,12 @@ import type { StopperCounter } from './RoomHazards';
  * asked, named for the notices by what asks it (a room's spell, an exit),
  * and the items this character's own wards add (`WayStopper.ownItems`).
  */
-export type OutfitWant = CarryQuestion & StoppingItems;
+export type OutfitWant = CarryQuestion & StoppingItems & Pick<WayStopper, 'optional'>;
 
 /** A room spell's stopper as a want. */
 export function stopperWant(stopper: WayStopper): OutfitWant {
-  return wayQuestion(stopper);
+  const { optional } = stopper;
+  return { ...wayQuestion(stopper), ...(optional === undefined ? {} : { optional }) };
 }
 
 /** What `consider` decided: the walk may go, this has the character, or the walk is refused. */
@@ -89,6 +91,8 @@ interface Job {
   readonly silentSaid: Set<string>;
   /** The wants whose members on another client were said to be walked on with (`unasked`). */
   readonly unaskedSaid: Set<string>;
+  /** The `optional` wants somebody goes without, by key, which the walk asked for again skips. */
+  readonly wentWithout: Set<string>;
   /** Asks for the walk again once everyone carries one. */
   retry(): void;
 }
@@ -132,6 +136,8 @@ const KIND: DecisionKind = 'party-stoppers';
 
 export class StopperOutfit {
   private phase: Phase = { kind: 'idle' };
+  /** The last job's `wentWithout`, while its walk is asked for again (`done`): asking anew would never end. */
+  private skipping: ReadonlySet<string> = new Set();
 
   constructor(
     private readonly parts: StopperOutfitParts,
@@ -154,15 +160,17 @@ export class StopperOutfit {
     self: boolean,
     retry: () => void
   ): OutfitVerdict {
-    if (way.length === 0) return { kind: 'go' };
+    const wants = way.filter((want) => !this.skipping.has(want.key));
+    if (wants.length === 0) return { kind: 'go' };
     if (this.busy) return { kind: 'refused', why: t('automation.stoppers.busy') };
-    for (const want of way) this.parts.stoppers.askAgainWhoLacked(want.key);
+    for (const want of wants) this.parts.stoppers.askAgainWhoLacked(want.key);
     const job: Job = {
-      way: [...way],
+      way: wants,
       self,
       held: false,
       silentSaid: new Set(),
       unaskedSaid: new Set(),
+      wentWithout: new Set(this.skipping),
       retry
     };
     const said = this.decide(job, state);
@@ -304,16 +312,19 @@ export class StopperOutfit {
         KIND
       );
     }
-    const short = members.flatMap((who) => {
+    const lacks = members.flatMap((who) => {
       const answer = answers.get(who);
       return answer?.kind === 'lacks' ? [{ who, wards: answer.wards }] : [];
     });
+    const short = this.boughtFor(job, stopper, lacks);
     const lacking = short.map((each) => each.who);
     // One copy for everybody: a ward item only where it stops the spell for every member short.
     const wanted = short.every((each) => each.wards) ? ownStoppers(stopper) : stopper.items;
     const items = wanted.map((item) => item.name).join(', ');
     if (this.phase.kind === 'confirming' && (selfLacks || lacking.length > 0)) {
-      return this.refuse(
+      return this.fallShort(
+        job,
+        state,
         t('automation.stoppers.refusalStillLacks', {
           who: [...(selfLacks ? [t('automation.stoppers.self')] : []), ...lacking].join(', '),
           items,
@@ -327,12 +338,18 @@ export class StopperOutfit {
     }
     const counter = this.parts.counterFor(wanted.map((item) => item.id));
     if (counter === null) {
-      return this.refuse(t('automation.stoppers.refusalNoCounter', { items, spell: stopper.name }));
+      return this.fallShort(
+        job,
+        state,
+        t('automation.stoppers.refusalNoCounter', { items, spell: stopper.name })
+      );
     }
     const { asked } = counter;
     const quoted = asked?.price ?? this.parts.priceAt(counter.item.name, counter.room);
     if (quoted === null) {
-      return this.refuse(
+      return this.fallShort(
+        job,
+        state,
         t('automation.stoppers.refusalUnpriced', { item: counter.item.name, shop: counter.shop })
       );
     }
@@ -352,7 +369,9 @@ export class StopperOutfit {
     // A member is told `@do buy`, which gets nothing from a person.
     if (selfLacks || asked !== undefined) {
       const words = { item: counter.item.name, price: coinWords(owed) };
-      return this.refuse(
+      return this.fallShort(
+        job,
+        state,
         asked === undefined
           ? t('automation.stoppers.refusalPurse', words)
           : t('automation.stoppers.refusalPurseAsked', words)
@@ -369,6 +388,27 @@ export class StopperOutfit {
     });
     this.parts.notice(line, KIND);
     return line;
+  }
+
+  /**
+   * Those of `lacks` something can be bought for: all of them, but for an
+   * `optional` want only the ones a ward item helps. The rest are named once
+   * and walked on with, since no counter sells what would stop it for them.
+   */
+  private boughtFor(
+    job: Job,
+    stopper: OutfitWant,
+    lacks: ReadonlyArray<{ who: string; wards: boolean }>
+  ): ReadonlyArray<{ who: string; wards: boolean }> {
+    if (stopper.optional !== true) return lacks;
+    const helpless = lacks.filter((each) => !each.wards).map((each) => each.who);
+    if (helpless.length > 0 && !job.wentWithout.has(stopper.key)) {
+      job.wentWithout.add(stopper.key);
+      const items = stopper.items.map((item) => item.name).join(', ');
+      const words = { who: helpless.join(', '), spell: stopper.name, items };
+      this.parts.notice(t('automation.stoppers.walkingOnUnsold', words), KIND);
+    }
+    return lacks.filter((each) => each.wards);
   }
 
   /** The pack holds a spare for everyone short: nothing is bought, and each is handed one. */
@@ -400,7 +440,9 @@ export class StopperOutfit {
         ? this.parts.fetch(row, state)
         : this.parts.askFor({ ...counter, asked: counter.asked }, copies, state);
     if (refused !== null) {
-      return this.refuse(
+      return this.fallShort(
+        job,
+        state,
         t('automation.stoppers.refusalErrand', { item: counter.item.name, why: refused })
       );
     }
@@ -421,7 +463,11 @@ export class StopperOutfit {
   private bought(job: Job, buy: Buying, state: CharacterState): void {
     if (this.parts.fetching()) return;
     if (carriedCount(state, buy.counter.item.name) < buy.copies) {
-      this.refuse(t('automation.stoppers.refusalNotBought', { item: buy.counter.item.name }));
+      this.fallShort(
+        job,
+        state,
+        t('automation.stoppers.refusalNotBought', { item: buy.counter.item.name })
+      );
       return;
     }
     this.phase = { kind: 'handing', job, buy, given: null, since: this.now() };
@@ -465,7 +511,9 @@ export class StopperOutfit {
       this.phase = phase;
     }
     if (this.now() - since > tuning().remotes.replyMs) {
-      this.refuse(
+      this.fallShort(
+        job,
+        state,
         given === null
           ? t('automation.stoppers.refusalNotHere', { who, item })
           : t('automation.stoppers.refusalNotTaken', { who, item })
@@ -483,14 +531,20 @@ export class StopperOutfit {
     if (purses.some(({ purse }) => purse === undefined)) return;
     const silent = purses.filter(({ purse }) => purse === null).map(({ who }) => who);
     if (silent.length > 0) {
-      this.refuse(t('automation.stoppers.refusalWealthSilent', { who: silent.join(', '), item }));
+      this.fallShort(
+        job,
+        state,
+        t('automation.stoppers.refusalWealthSilent', { who: silent.join(', '), item })
+      );
       return;
     }
     const short = purses.filter(
       ({ purse }) => purse !== null && purse !== undefined && purse < price
     );
     if (short.length > 0) {
-      this.refuse(
+      this.fallShort(
+        job,
+        state,
         t('automation.stoppers.refusalMemberPurse', {
           who: short.map(({ who, purse }) => `${who} (${coinWords(purse!)})`).join(', '),
           item,
@@ -547,14 +601,14 @@ export class StopperOutfit {
       return;
     }
     if (this.now() - since > tuning().walk.errandAskMs) {
-      this.refuse(t('automation.stoppers.refusalNotHere', { who, item }));
+      this.fallShort(job, state, t('automation.stoppers.refusalNotHere', { who, item }));
       return;
     }
     if (!atCounter) {
       if (this.parts.walking()) return;
       const refused = this.parts.walkTo(buy.counter.room);
       if (refused !== null)
-        this.refuse(t('automation.stoppers.refusalErrand', { item, why: refused }));
+        this.fallShort(job, state, t('automation.stoppers.refusalErrand', { item, why: refused }));
       return;
     }
     if (!here) this.seek(phase, who);
@@ -564,9 +618,28 @@ export class StopperOutfit {
   private done(job: Job): null {
     this.phase = { kind: 'idle' };
     if (!job.held) return null;
-    this.parts.notice(t('automation.stoppers.settled'), KIND);
-    job.retry();
+    // Who goes without has been said, and what they lack.
+    if (job.wentWithout.size === 0) this.parts.notice(t('automation.stoppers.settled'), KIND);
+    this.skipping = job.wentWithout;
+    try {
+      job.retry();
+    } finally {
+      this.skipping = new Set();
+    }
     return null;
+  }
+
+  /**
+   * Somebody goes short of the want being worked: the walk is refused, or for
+   * an `optional` want walked on, said.
+   */
+  private fallShort(job: Job, state: CharacterState, why: string): string | null {
+    const want = job.way[0];
+    if (want?.optional !== true) return this.refuse(why);
+    job.wentWithout.add(want.key);
+    this.parts.notice(t('automation.stoppers.walkingWithout', { why }), KIND);
+    this.phase = { kind: 'idle' };
+    return this.decide({ ...job, way: job.way.slice(1) }, state);
   }
 
   private refuse(why: string): string {

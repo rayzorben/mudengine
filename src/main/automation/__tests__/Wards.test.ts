@@ -136,6 +136,20 @@ describe('keeping a room’s ward up', () => {
     expect(sent).toEqual([]);
   });
 
+  it('says once, with the switch off, that what is carried is not used', () => {
+    const wards = make(health({ useWards: false }));
+    const state = standing([carried('waterskin')]);
+    wards.beforeStep('12/300', standing([carried('torch')]));
+    expect(notices).toEqual([]);
+    wards.beforeStep('12/300', state);
+    wards.beforeStep('12/300', state);
+    expect(notices).toEqual([
+      t('automation.wards.notUsed', { item: 'waterskin', hazard: 'desert spell' })
+    ]);
+    expect(wards.owed('12/300', state)).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
   /* The player's own move asks in their band, and is told whether to wait behind the use. */
   it('says whether a use is owed and queued, in the band of the move asking', () => {
     const wards = make();

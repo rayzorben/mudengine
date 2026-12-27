@@ -51,6 +51,24 @@ export interface RealmSource {
   close(): void;
 }
 
+/** `source` with the table called `name` read through `read`; every other table passes through. */
+export function withTable(
+  source: RealmSource,
+  name: string,
+  read: (table: RealmTable) => RealmTable
+): RealmSource {
+  return {
+    path: source.path,
+    kind: source.kind,
+    tableNames: () => source.tableNames(),
+    table: (asked) => {
+      const table = source.table(asked);
+      return table !== null && asked.toLowerCase() === name.toLowerCase() ? read(table) : table;
+    },
+    close: () => source.close()
+  };
+}
+
 /**
  * How a realm file is recognised.
  *

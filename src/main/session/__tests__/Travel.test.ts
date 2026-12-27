@@ -152,6 +152,7 @@ function travel(
     },
     roomHazards: {
       stoppersAlong: vi.fn(() => []),
+      partyStoppersAlong: vi.fn(() => []),
       counterFor: vi.fn(() => null),
       roomHurts: (room) => overrides.hurts?.(room) ?? null,
       hurtsHere: (here) => {
@@ -1018,7 +1019,7 @@ describe('collecting before a walk', () => {
       party: { ...base.party, members: [partyMember('Brakkle', { health: 1 })] }
     };
     const { travel: moving, parts, notices } = travel(state, 'none', true);
-    vi.mocked(parts.roomHazards.stoppersAlong).mockReturnValue([RIVER_DAMAGE]);
+    vi.mocked(parts.roomHazards.partyStoppersAlong).mockReturnValue([RIVER_DAMAGE]);
     vi.mocked(parts.remotes.stoppers.settle).mockReturnValue({
       asking: ['Brakkle'],
       answers: new Map(),
@@ -1041,7 +1042,7 @@ describe('collecting before a walk', () => {
     };
     const items = [{ id: 690, name: 'log raft' }];
     expect(moving.collectThenWalk(items, route)).toBeNull();
-    expect(parts.roomHazards.stoppersAlong).toHaveBeenCalledWith(['1/1815'], []);
+    expect(parts.roomHazards.partyStoppersAlong).toHaveBeenCalledWith(['1/1815'], []);
     expect(notices).toContain(
       t('automation.stoppers.asking', {
         who: 'Brakkle',
@@ -1058,6 +1059,42 @@ describe('collecting before a walk', () => {
     });
     moving.beforeWalkTick(state);
     expect(parts.itemErrand.collect).toHaveBeenCalledTimes(1);
+  });
+});
+
+/*
+ * A lap plans a boss leg again once each trip ends. A member who goes short of
+ * the desert's skin was asked at every one until the leg was given up (review,
+ * 2026-12-27); a raft is still asked for each time.
+ */
+describe('the party on a leg to a stop with a clock', () => {
+  it('asks about a want nobody is refused for on the first asking alone', () => {
+    const base = beside();
+    const state: CharacterState = {
+      ...base,
+      party: { ...base.party, members: [partyMember('Brakkle', { health: 1 })] }
+    };
+    const { travel: moving, parts } = travel(state, 'none', true);
+    vi.mocked(parts.remotes.stoppers.settle).mockReturnValue({
+      asking: [],
+      answers: new Map([['Brakkle', { kind: 'has', item: 690 } as const]]),
+      unasked: []
+    });
+    const HEAT = {
+      spell: 683,
+      name: 'desert spell',
+      items: [{ id: 1180, name: 'sunstone wristband' }],
+      optional: true as const
+    };
+    vi.mocked(parts.roomHazards.partyStoppersAlong).mockReturnValue([HEAT, RIVER_DAMAGE]);
+    const asked = (afresh: boolean): string[] => {
+      vi.mocked(parts.remotes.stoppers.settle).mockClear();
+      const leg: Route = { steps: [], cost: 1, blocked: false };
+      expect(moving['outfitForLeg'](leg, '1/5', afresh)).toEqual({ kind: 'go' });
+      return vi.mocked(parts.remotes.stoppers.settle).mock.calls.map(([want]) => want.name);
+    };
+    expect(asked(true)).toEqual(['desert spell', 'river damage']);
+    expect(asked(false)).toEqual(['river damage']);
   });
 });
 
@@ -1427,7 +1464,7 @@ describe('a route held while the party is handed rafts', () => {
   const heldForCadderly = () => {
     const made = travel(atPier(0), 'none');
     const { parts } = made;
-    vi.mocked(parts.roomHazards.stoppersAlong).mockReturnValue([RIVER_DAMAGE]);
+    vi.mocked(parts.roomHazards.partyStoppersAlong).mockReturnValue([RIVER_DAMAGE]);
     vi.mocked(parts.remotes.stoppers.settle).mockReturnValue(
       cadderly({ kind: 'lacks', wards: false })
     );
@@ -1479,7 +1516,7 @@ describe('a route held while the party is handed rafts', () => {
 
   it('gives the buying up for a route asked for meanwhile, and walks that one', () => {
     const { travel: going, parts, notices } = heldForCadderly();
-    vi.mocked(parts.roomHazards.stoppersAlong).mockReturnValue([]);
+    vi.mocked(parts.roomHazards.partyStoppersAlong).mockReturnValue([]);
     // As `Walker.start`: walking once started.
     vi.mocked(parts.walker.start).mockImplementation(() => {
       (parts.walker as { walking: boolean }).walking = true;

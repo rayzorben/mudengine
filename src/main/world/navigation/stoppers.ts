@@ -26,10 +26,17 @@ export interface WayStopper {
   items: Array<{ id: number; name: string }>;
   /**
    * The items whose use casts a ward against it, for this character alone:
-   * its own `Wards` uses one before the step in, and nothing here knows
-   * whether a member's does, so a member is never asked for one. Absent is none.
+   * its own `Wards` uses one before the step in. A member on this client is
+   * asked for one and answers by their own `Wards`. Absent is none.
    */
   ownItems?: Array<{ id: number; name: string }>;
+  /**
+   * Everyone is asked and bought for, and nobody going short refuses the walk:
+   * no counter sells any of `items`, so a refusal could not be met (the
+   * desert's sunstone wristband, for a member no waterskin helps), or the
+   * realm states no figure for the spell (`unfigured`).
+   */
+  optional?: true;
 }
 
 /** What the realm says of one room's spell. */
@@ -48,6 +55,8 @@ export interface StopperRealm {
    * step into its room (`Wards.using`); none where it does not.
    */
   itemsCasting(spell: number): readonly { id: number }[];
+  /** Whether a counter anywhere in the realm sells the item. */
+  sold(item: number): boolean;
 }
 
 /**
@@ -72,9 +81,8 @@ export function roomsEntered(
 
 /**
  * Whether a room's spell hurts: the realm states a figure a tick for it. A
- * chain with no figure is priced, never refused or walled (Paradigm's desert,
- * 936 rooms the Dao Lord quest crosses), and so is one that only summons or
- * moves. The one test every reader here makes.
+ * chain with no figure is priced, never refused or walled, and so is one that
+ * only summons or moves. The one test every reader here makes.
  */
 export function hurts(hazard: Pick<SpellHazard, 'damage'>): boolean {
   return hazard.damage !== undefined && hazard.damage > 0;
@@ -82,10 +90,13 @@ export function hurts(hazard: Pick<SpellHazard, 'damage'>): boolean {
 
 /**
  * A room spell on a way that hurts (`hurts`), or a timed passage the walk
- * outlasts, that an item the pack lacks stops.
+ * outlasts, that an item the pack lacks stops. Not one a ward item in the
+ * pack stops with Use Wards off (`RouteHazard.wardHeld`): the player holds
+ * the waterskin and may drink it, and a plan that wanted another bought one
+ * at every leg and refused the Hydra Trainer.
  */
 export function hurtsWithout(hazard: RouteHazard): boolean {
-  if (hazard.needs.length === 0) return false;
+  if (hazard.needs.length === 0 || hazard.wardHeld === true) return false;
   return hazard.corridor === undefined ? hurts(hazard) : hazard.corridor.outlasts === true;
 }
 
@@ -95,36 +106,61 @@ export function killsOnTheWay(hazard: RouteHazard): boolean {
 }
 
 /**
+ * Whether a spell with no figure is still worth asking a party about: its
+ * chain ends in something the database does not hold, and an item stops all
+ * of it. Both GreaterMUD exports leave out the desert's damage, so a leader
+ * asked nobody about waterskins (Rayzor and Brakkle, 2026-12-27).
+ */
+function unfigured(hazard: SpellHazard): boolean {
+  const outright = [...(hazard.avoidedBy ?? []), ...(hazard.avoidedBySpell ?? [])];
+  return !hurts(hazard) && hazard.unread === true && outright.length > 0;
+}
+
+/**
  * The room spells along these rooms that hurt and an item stops, folded per
  * spell in the order first met, whatever the pack holds: a leader carrying a
  * raft still has a party to ask. A spell no item stops, named or by a ward
- * this character uses, is left out.
+ * this character uses, is left out. For a `party`, a spell with no figure is
+ * among them where a counter sells what stops all of it (`unfigured`): the
+ * Large Tomb's quest weapons, which stop its spells and nobody sells, are not
+ * asked for.
  */
-export function stoppersAlong(rooms: Iterable<RoomId>, realm: StopperRealm): WayStopper[] {
+export function stoppersAlong(
+  rooms: Iterable<RoomId>,
+  realm: StopperRealm,
+  party = false
+): WayStopper[] {
   const found = new Map<number, WayStopper>();
   for (const room of rooms) {
     const spell = realm.roomSpell(room);
-    if (spell === null || found.has(spell.id) || !hurts(spell.hazard)) continue;
+    if (spell === null || found.has(spell.id)) continue;
+    const unstated = party && unfigured(spell.hazard);
+    if (!unstated && !hurts(spell.hazard)) continue;
     // What takes its damage off: the rest is priced, never refused (`hurts`).
+    // With no figure, only what takes all of it off.
+    const stopping = (side: 'fails' | 'wards'): readonly number[] =>
+      unstated
+        ? ((side === 'fails' ? spell.hazard.avoidedBy : spell.hazard.avoidedBySpell) ?? [])
+        : hazardStoppers(spell.hazard, side, 'damage');
     const named = (ids: readonly number[]): Array<{ id: number; name: string }> =>
       [...new Set(ids)].flatMap((id) => {
         const name = realm.itemName(id);
         return name === undefined ? [] : [{ id, name }];
       });
-    const items = named(hazardStoppers(spell.hazard, 'fails', 'damage'));
+    const items = named(stopping('fails'));
     // And the items whose use casts a spell it names: the desert's waterskin
     // beside its sunstone wristband, which nobody sells (Soul, 2026-11-30).
     const own = named(
-      hazardStoppers(spell.hazard, 'wards', 'damage').flatMap((ward) =>
-        realm.itemsCasting(ward).map((item) => item.id)
-      )
+      stopping('wards').flatMap((ward) => realm.itemsCasting(ward).map((item) => item.id))
     ).filter((item) => !items.some((each) => each.id === item.id));
     if (items.length === 0 && own.length === 0) continue;
+    if (unstated && ![...items, ...own].some((item) => realm.sold(item.id))) continue;
     found.set(spell.id, {
       spell: spell.id,
       name: spell.name,
       items,
-      ...(own.length === 0 ? {} : { ownItems: own })
+      ...(own.length === 0 ? {} : { ownItems: own }),
+      ...(unstated || !items.some((item) => realm.sold(item.id)) ? { optional: true as const } : {})
     });
   }
   return [...found.values()];

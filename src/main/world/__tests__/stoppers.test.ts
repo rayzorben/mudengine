@@ -7,6 +7,7 @@ import { leg } from '../navigation/plan';
 import { planRealmOf } from '../navigation/realm';
 import {
   hurtsUnstopped,
+  hurtsWithout,
   roomsEntered,
   stopperHeld,
   stoppersAlong,
@@ -40,8 +41,67 @@ const realm: StopperRealm = {
           ? { id: 683, name: 'desert spell', hazard: DESERT }
           : null,
   itemName: (item) => NAMES[item],
-  itemsCasting: (spell) => (spell === 711 ? [{ id: 283 }] : [])
+  itemsCasting: (spell) => (spell === 711 ? [{ id: 283 }] : []),
+  sold: (item) => item === 283 || item === 690
 };
+
+describe('a spell with no figure', () => {
+  /* The desert as Paradigm's export has it, its damage block left out; the Large Tomb's as the realm has it. */
+  const hazards: Record<string, SpellHazard> = {
+    heat: { unread: true, avoidedBySpell: [711] },
+    tomb: { unread: true, avoidedBy: [339] }
+  };
+  const bare: StopperRealm = {
+    ...realm,
+    itemName: (item) => ({ ...NAMES, 339: 'golden battleaxe' })[item],
+    roomSpell: (room) => {
+      const hazard = hazards[room];
+      return hazard === undefined ? null : { id: room.length, name: room, hazard };
+    }
+  };
+
+  it('is asked of a party where a counter sells what stops it, and never otherwise', () => {
+    expect(stoppersAlong(['heat'], bare)).toEqual([]);
+    expect(stoppersAlong(['heat'], bare, true)).toEqual([
+      {
+        spell: 4,
+        name: 'heat',
+        items: [],
+        ownItems: [{ id: 283, name: 'waterskin' }],
+        optional: true
+      }
+    ]);
+    expect(stoppersAlong(['tomb'], bare, true)).toEqual([]);
+  });
+
+  it('leaves a spell with a figure as it was', () => {
+    expect(stoppersAlong(['river1', 'desert'], realm, true)).toEqual(
+      stoppersAlong(['river1', 'desert'], realm)
+    );
+  });
+});
+
+/*
+ * Soul with Use Wards off on the shipped realms (2026-12-27): the waterskin
+ * bought for the desert was not counted, so each leg wanted another.
+ */
+describe('a ward item carried with Use Wards off', () => {
+  const shipped = path.resolve('resources/world/paradigm.jsonl.gz');
+  it.skipIf(!fs.existsSync(shipped))(
+    'settles what the desert wants, and is not bought twice',
+    () => {
+      const world = WorldGraph.load(shipped);
+      const desert = (keys: number[]) =>
+        world
+          .route('1/834', '12/1047', { level: 20, packKnown: true, keys })
+          .hazards?.find(({ spell }) => spell === 'desert spell');
+      expect(desert([])).toMatchObject({ damage: 13 });
+      expect(hurtsWithout(desert([])!)).toBe(true);
+      expect(desert([283])).toMatchObject({ damage: 13, wardHeld: true });
+      expect(hurtsWithout(desert([283])!)).toBe(false);
+    }
+  );
+});
 
 /*
  * The Bridge's `jump west` lands in one of five Silver River rooms, and the
@@ -169,7 +229,8 @@ describe('what a way wants carried against its rooms’ spells', () => {
     expect(unwarded[0]).toEqual({
       spell: 683,
       name: 'desert spell',
-      items: [{ id: 1180, name: 'sunstone wristband' }]
+      items: [{ id: 1180, name: 'sunstone wristband' }],
+      optional: true
     });
     expect(stopperHeld(unwarded[0]!, [283])).toBe(false);
   });

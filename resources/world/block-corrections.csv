@@ -1,0 +1,5 @@
+block,caller,caller_action,action,evidence
+2654,2653,failspell 711 2654:random 2655,"failitem 1180:cast 712:random 2655
+checkitem 1180:random 2655","the Scorching Desert's heat (spell 683); stock v1.11p's export holds the block with this text, and so does GreaterMUD's Textblocks.sql; pmud.zip and gmud.zip leave it out (2026-12-27)"
+2659,2658,failspell 711 2659:random 2660,"failitem 1180:cast 712:random 2660
+checkitem 1180:random 2660","the same for desert spell 2 (684); same two sources (2026-12-27)"

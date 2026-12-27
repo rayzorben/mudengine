@@ -10,7 +10,7 @@ import { parseCsv } from '../../shared/spell-messages';
 import { roomId, type RoomId } from '../../shared/world';
 import { t } from '../app/i18n';
 import { DIRECTIONS } from './buildRealm';
-import type { RealmSource, RealmTable } from './RealmSource';
+import { withTable, type RealmSource, type RealmTable } from './RealmSource';
 import { loadRoomTable } from './roomTable';
 import { text } from './values';
 
@@ -71,18 +71,7 @@ export function correctRooms(rooms: RealmTable, corrections: RoomCorrections): R
 
 /** `source` with its `Rooms` table read through `corrections`. */
 export function correctedSource(source: RealmSource, corrections: RoomCorrections): RealmSource {
-  return {
-    path: source.path,
-    kind: source.kind,
-    tableNames: () => source.tableNames(),
-    table: (name) => {
-      const table = source.table(name);
-      return table !== null && name.toLowerCase() === 'rooms'
-        ? correctRooms(table, corrections)
-        : table;
-    },
-    close: () => source.close()
-  };
+  return withTable(source, 'Rooms', (table) => correctRooms(table, corrections));
 }
 
 /** The shipped table from `dir`, or none with the reason said. */

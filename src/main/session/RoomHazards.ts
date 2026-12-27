@@ -17,6 +17,7 @@ import {
   stopperHeld,
   stoppersAlong,
   type RoomSpell,
+  type StopperRealm,
   type WayStopper
 } from '../world/navigation/stoppers';
 import type { WorldGraph } from '../world/WorldGraph';
@@ -66,6 +67,7 @@ export interface RoomHazardsParts {
         | 'item'
         | 'spellOver'
         | 'stockingPlaces'
+        | 'itemSources'
       >
     | undefined;
   tracker: Pick<CharacterTracker, 'current'>;
@@ -88,6 +90,13 @@ export interface RoomHazardsParts {
 
 export class RoomHazards implements SessionModule {
   private readonly seen: RoomDamageSeen;
+  private readonly stopperRealm: StopperRealm = {
+    roomSpell: (room) => this.roomSpell(room),
+    itemName: (item) => this.parts.world?.item(item)?.name,
+    itemsCasting: (spell) => this.castingWards(spell),
+    sold: (item) =>
+      this.parts.world?.itemSources(item).some((source) => source.kind === 'buy') === true
+  };
 
   constructor(
     private readonly parts: RoomHazardsParts,
@@ -133,12 +142,22 @@ export class RoomHazards implements SessionModule {
    * walks under those too. `lap` is the stops of a lap (`passagesThrough`).
    */
   stoppersAlong(rooms: readonly RoomId[], lap: readonly RoomId[] = []): WayStopper[] {
-    const spells = stoppersAlong(rooms, {
-      roomSpell: (room) => this.roomSpell(room),
-      itemName: (item) => this.parts.world?.item(item)?.name,
-      itemsCasting: (spell) => this.castingWards(spell)
-    });
-    return [...spells, ...this.passagesAlong(rooms, lap)];
+    return [...stoppersAlong(rooms, this.stopperRealm), ...this.passagesAlong(rooms, lap)];
+  }
+
+  /**
+   * What a party walking these rooms is asked about: `stoppersAlong`, and
+   * with anybody led the spells the realm states no figure for that a
+   * counter sells the stopper of (`unfigured`), the ward items named
+   * whatever this character's own Use Wards: a member's client uses its own.
+   */
+  partyStoppersAlong(rooms: readonly RoomId[], lap: readonly RoomId[] = []): WayStopper[] {
+    if (ledMembers(this.parts.tracker.current).length === 0) return this.stoppersAlong(rooms, lap);
+    const realm: StopperRealm = {
+      ...this.stopperRealm,
+      itemsCasting: (spell) => this.parts.world?.itemsCasting(spell) ?? []
+    };
+    return [...stoppersAlong(rooms, realm, true), ...this.passagesAlong(rooms, lap)];
   }
 
   /**

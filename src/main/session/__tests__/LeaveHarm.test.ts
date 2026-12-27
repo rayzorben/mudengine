@@ -15,6 +15,7 @@ import type { Block } from '../../../shared/blocks';
 import type { SafetyDecision } from '../../../shared/automation';
 import {
   EMPTY_CHARACTER,
+  partyMember,
   monstersHere,
   NO_FIGHT_SIGNS,
   type ActiveBuff,
@@ -882,6 +883,17 @@ describe('a room whose spell a carried ward stops', () => {
 
   it('does not hurt with a skin carried while Wards is on', () => {
     expect(hazards(state([283]), true).roomHurts(DESERT, state([283]))).toBeNull();
+  });
+
+  /* A leader with Wards off still leads members whose own clients drink. */
+  it('asks a led party about the skin whatever the leader’s own Wards', () => {
+    const alone = state([]);
+    const party = { ...alone.party, members: [partyMember('Brakkle', { health: 1 })] };
+    const skin = [{ id: 283, name: 'waterskin' }];
+    const led = hazards({ ...alone, party }, false);
+    expect(led.partyStoppersAlong([DESERT])[0]).toMatchObject({ ownItems: skin });
+    expect(led.stoppersAlong([DESERT])[0]?.ownItems).toBeUndefined();
+    expect(hazards(alone, false).partyStoppersAlong([DESERT])[0]?.ownItems).toBeUndefined();
   });
 
   it('hurts with Wards off, or with no skin', () => {

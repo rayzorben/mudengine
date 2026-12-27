@@ -255,7 +255,7 @@ export interface TravelParts {
   /** A room's spell against the character: what a way wants carried, where it is sold, whether it hurts. */
   readonly roomHazards: Pick<
     RoomHazards,
-    'stoppersAlong' | 'counterFor' | 'roomHurts' | 'hurtsHere'
+    'stoppersAlong' | 'partyStoppersAlong' | 'counterFor' | 'roomHurts' | 'hurtsHere'
   >;
   readonly queue: Pick<CommandQueue, 'enqueue' | 'offer' | 'cancel'>;
   readonly walker: Pick<
@@ -989,7 +989,7 @@ export class Travel implements SessionModule {
     lap: readonly RoomId[] | null,
     retry: () => void
   ): OutfitVerdict {
-    const way = this.roomHazards.stoppersAlong(rooms, lap ?? []).map(stopperWant);
+    const way = this.roomHazards.partyStoppersAlong(rooms, lap ?? []).map(stopperWant);
     return this.outfit.consider(way, this.tracker.current, lap !== null, retry);
   }
 
@@ -3025,7 +3025,9 @@ export class Travel implements SessionModule {
    * ask of each of them, the way past a random landing read from one of its
    * rooms. Nobody is there to choose on the card, so the running loop is the
    * consent (`PartyKeys` asks the player before a route). `afresh` asks every
-   * member again: the last trip used up the potion they said they carry.
+   * member again: the last trip used up the potion they said they carry. An
+   * `optional` want is worked on that first asking alone: whoever still goes
+   * short would be asked again each time the leg is planned, until it is given up.
    */
   private outfitForLeg(leg: Route, to: RoomId, afresh: boolean): OutfitVerdict {
     const members = ledMembers(this.tracker.current);
@@ -3037,8 +3039,9 @@ export class Travel implements SessionModule {
         : this.errands.routeBetween(roomId(landing.map, landing.low), to, 'lap');
     const steps =
       past === null || typeof past === 'string' ? leg.steps : [...leg.steps, ...past.steps];
+    const stoppers = this.roomHazards.partyStoppersAlong(this.roomsOn(steps));
     const wants = [
-      ...this.roomHazards.stoppersAlong(this.roomsOn(steps)).map(stopperWant),
+      ...stoppers.filter((stopper) => afresh || stopper.optional !== true).map(stopperWant),
       ...this.keysAlong(steps).map(keyWant)
     ];
     if (afresh)

@@ -19,7 +19,7 @@ import { CostHeap } from './navigation/costHeap';
 import { AskMemo, MoveAnswers, RoomAnswers } from './navigation/askMemo';
 import { flatRealm, GoalMoves, type FlatRealm } from './navigation/flatRealm';
 import { passageHazards, wearableStoppers } from './navigation/passages';
-import { hurtsWithout, roomsEntered } from './navigation/stoppers';
+import { hurts, hurtsWithout, roomsEntered } from './navigation/stoppers';
 import { hitWalls } from './navigation/castChain';
 import { RealmJoins } from './RealmJoins';
 import { TravellerKept } from './travellerKept';
@@ -50,6 +50,7 @@ import {
   hazardAvoided,
   hazardCarried,
   hazardStoppers,
+  wardsCarried,
   packWith,
   itemsDemanded,
   landingShares,
@@ -2357,6 +2358,12 @@ export class Router {
     );
   }
 
+  /** Whether an item in the pack casts what stops this spell hurting (`RouteHazard.wardHeld`). */
+  private wardHeld(hazard: SpellHazard, traveller: Traveller): boolean {
+    const cast = wardsCarried(hazard, traveller.keys, (spell) => this.index.itemsCasting(spell));
+    return hurts(hazard) && !hurts(hazardCarried(hazard, traveller.keys, cast));
+  }
+
   /**
    * Every room of the realm casting a spell these hazards want a stopper for
    * (`hurtsWithout`), not only a route's, or the way round is the next stretch
@@ -4130,7 +4137,8 @@ export class Router {
         needsSpell: hazardStoppers(hazard, 'wards').flatMap((id) => {
           const named = this.index.spellById(id);
           return named === null ? [] : [named.name];
-        })
+        }),
+        ...(this.wardHeld(hazard, traveller) ? { wardHeld: true as const } : {})
       });
     }
     // Worst first: the reader is deciding whether to walk it, and the figure
