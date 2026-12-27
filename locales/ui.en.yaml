@@ -11112,6 +11112,7 @@ automation:
       it, then continuing.
     leverAhead: The way to {stepName} is opened by "{phrase}" in {roomName}, which is closer from
       here than from the way. Pulling it first.
+    leverHere: The way to {stepName} is opened by "{phrase}" in this room. Pulling it before walking on.
     leverRunAhead: The way to {stepName} needs levers in {roomCount} rooms. Pulling them first, in
       the game's own order, before going to the way.
     leverNext: Lever pulled; {roomCount} more to go.

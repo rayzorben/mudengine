@@ -55,7 +55,7 @@
  */
 import type { UnfinishedRoute, WalkHold, WalkKind, WalkerProgress } from '../../shared/walk';
 import { NUDGE_KEY, obstacleWords, paceOf, pathOf, portalLeftUnseen } from '../../shared/walk';
-import { wayAhead, type WalkStatus } from '../../shared/walk';
+import { wayAhead, type WalkBound, type WalkStatus } from '../../shared/walk';
 import type { MobWaited } from '../../shared/mobRules';
 import type { HandAnswer } from '../../shared/barrierHands';
 import {
@@ -113,6 +113,8 @@ export class Walker implements SessionModule {
    * place a *new* journey begins.
    */
   private walked = 0;
+  /** Where the walk is bound, set only by `start`: the plan in hand can end at a lever's room. */
+  private bound: WalkBound | null = null;
   private status: WalkStatus = 'idle';
   private reason: string | null = null;
   /** Consecutive quarry holds at the current step; bounded so nothing pins a walk. */
@@ -300,10 +302,8 @@ export class Walker implements SessionModule {
   }
 
   /** Where a walk under way ends, owed back after a lost socket (`resumeAfterLoss`). */
-  get journey(): { to: RoomId; name: string } | null {
-    if (this.status !== 'walking' || !this.resumeAfterLoss) return null;
-    const last = this.route?.steps.at(-1);
-    return last === undefined ? null : { to: last.to, name: last.name };
+  get journey(): WalkBound | null {
+    return this.walking && this.resumeAfterLoss ? this.bound : null;
   }
 
   /**
@@ -312,11 +312,10 @@ export class Walker implements SessionModule {
    * Null while walking, once arrived and before a step. It ignores `resumeAfterLoss`.
    */
   get unfinished(): UnfinishedRoute | null {
-    if (this.status !== 'stopped' || this.route === null) return null;
-    const last = this.route.steps.at(-1);
-    if (last === undefined) return null;
-    const from = this.route.steps[this.index]?.from ?? last.to;
-    return { to: last.to, name: last.name, left: this.route.steps.length - this.index, from };
+    if (this.status !== 'stopped' || this.route === null || this.bound === null) return null;
+    // Every step walked is a stop in the plan's last room: a lever's, on an errand.
+    const from = this.route.steps[this.index]?.from ?? this.route.steps.at(-1)?.to ?? this.bound.to;
+    return { ...this.bound, left: this.route.steps.length - this.index, from };
   }
 
   /** A stopped walk's new reason for the activity bar (an `@ok` that cannot walk it on); the caller records it. */
@@ -360,7 +359,7 @@ export class Walker implements SessionModule {
         name: entry.name,
         room: asRoomReference(entry.to)
       })),
-      ...wayAhead(this.route?.steps ?? [], this.index, this.walking, this.levers.journey),
+      ...wayAhead(this.route?.steps ?? [], this.index, this.walking, this.bound, this.levers.lever),
       step:
         this.status === 'walking' && step
           ? {
@@ -584,12 +583,13 @@ export class Walker implements SessionModule {
     if (this.status === 'walking') {
       this.clock.clear();
       this.cancelQueued();
-      const dropped = this.route?.steps.at(-1)?.name;
-      if (!this.quiet && dropped !== undefined) {
-        this.events.notice?.(t('automation.walk.superseded', { destination: dropped }));
+      if (!this.quiet && this.bound !== null) {
+        this.events.notice?.(t('automation.walk.superseded', { destination: this.bound.name }));
       }
     }
 
+    const { to, name: destination } = route.steps.at(-1)!;
+    this.bound = { to, name: destination };
     this.route = route;
     this.index = 0;
     this.walked = 0;
@@ -609,7 +609,7 @@ export class Walker implements SessionModule {
      * to the journey a fight interrupted (`Levers.begin`).
      */
     this.barriers.passed();
-    const errand = this.levers.begin(route.steps.at(-1)?.to); // taken back after a fight
+    const errand = this.levers.begin(to); // taken back after a fight
     // No step of this walk is on the wire any more, whatever was when it ended.
     this.stepSent = false;
     // After the refusals, so a declined walk does not pass its silence on to the next.
@@ -670,13 +670,11 @@ export class Walker implements SessionModule {
      */
     this.holds.begin({ holdWhenHurt, resumeAfterFight }, fightIsRunning(from));
     const stepCount = route.steps.length;
-    const arrival = route.steps.at(-1)!;
-    const destination = arrival.name;
     if (!quiet && startSaid)
       this.events.notice?.(walkStarted(stepCount, destination, this.progress.pace));
     // After the refusals above, so a walk that was declined is not written down
     // as a place this character went: every `return` above is the walk not happening.
-    this.events.destination?.(arrival.to, destination);
+    this.events.destination?.(to, destination);
 
     /*
      * A resting character is walked, and nothing is sent to stand it up.
@@ -748,6 +746,7 @@ export class Walker implements SessionModule {
     this.offRounds.reset();
     this.clock.clear();
     this.route = null;
+    this.bound = null;
     this.index = 0;
     // And the journey's own counter: `walked` survives a redrawn plan, so a reconnect
     // that kept it published `done: 20, total: 20` for a walker walking nothing.

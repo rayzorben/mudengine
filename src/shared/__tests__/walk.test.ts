@@ -220,12 +220,17 @@ describe('the next stop on the way', () => {
   });
 
   it('keeps the journey a lever errand interrupted as the destination', () => {
-    const errand = { to: '1/40', name: 'Treetops', lever: 'pull lever' };
-    expect(wayAhead(plan, 3, true, errand)).toEqual({
+    const bound = { to: '1/40', name: 'Treetops' };
+    expect(wayAhead(plan, 3, true, bound, 'pull lever')).toEqual({
       destination: 'Treetops',
       destinationRoom: { map: 1, room: 40 },
       stop: { name: 'Room 5', room: { map: 1, room: 5 }, left: 2, what: 'pull lever' }
     });
-    expect(wayAhead(plan, 3, false, null)).toMatchObject({ destination: 'Room 5', stop: null });
+    // Stopped on the way to the lever, it is still where the walk was going.
+    expect(wayAhead(plan, 3, false, bound, null)).toMatchObject({
+      destination: 'Treetops',
+      stop: null
+    });
+    expect(wayAhead([], 0, false, null, null)).toMatchObject({ destination: null, stop: null });
   });
 });

@@ -2077,29 +2077,33 @@ describe('a way something else opens', () => {
   });
 
   /*
-   * Once, not once a round. A lever pulled that did not open the gate is not a
-   * lever that opens it, and walking back for it again is a lap of the same
-   * corridor spent on the same refusal.
+   * A gate shuts again on its own clock, so one still shut after its lever is
+   * sent for again (Ray, 2026-12-27), and `leverTries` is the bound: a lever
+   * that does not open the gate would otherwise be walked to for ever.
    */
-  it('makes the errand once per walk', () => {
+  it('goes back for the lever while the gate refuses, up to the lever tries', () => {
     const { walk, asked, arrive } = withLevers([LEVER], { '1/9': TO_LEVER, '1/2': BACK });
+    const refused = (): void => {
+      walk.onBlock(block('direction-failed', { barrier: 'gate' }));
+      vi.advanceTimersByTime(200);
+      walk.onBlock(block('open-failed', { barrier: 'gate', reason: 'locked' }));
+      vi.advanceTimersByTime(200);
+    };
     walk.start(GATED, at(1, 1));
-    walk.onBlock(block('direction-failed', { barrier: 'gate' }));
-    vi.advanceTimersByTime(200);
-    walk.onBlock(block('open-failed', { barrier: 'gate', reason: 'locked' }));
-    vi.advanceTimersByTime(200);
-    arrive(9);
-    vi.advanceTimersByTime(config.pacing.ackTimeoutMs + 200);
-    // Back at the gate, still shut.
-    arrive(1);
-    vi.advanceTimersByTime(200);
-    walk.onBlock(block('direction-failed', { barrier: 'gate' }));
-    vi.advanceTimersByTime(200);
-    walk.onBlock(block('open-failed', { barrier: 'gate', reason: 'locked' }));
-    vi.advanceTimersByTime(200);
-
-    // One route to the lever asked for, not two.
-    expect(asked.filter((entry) => entry === '1/9').length).toBe(1);
+    // One refusal more than the tries: the last sends for nothing.
+    for (let tries = 0; tries < config.movement.leverTries; tries += 1) {
+      refused();
+      expect(asked.filter((entry) => entry === '1/9')).toHaveLength(tries + 1);
+      arrive(9);
+      vi.advanceTimersByTime(config.pacing.ackTimeoutMs + 200);
+      arrive(1);
+      vi.advanceTimersByTime(config.pacing.ackTimeoutMs + 200);
+    }
+    refused();
+    expect(sent.filter((command) => command === 'pull lever')).toHaveLength(
+      config.movement.leverTries
+    );
+    expect(asked.filter((entry) => entry === '1/9')).toHaveLength(config.movement.leverTries);
     walk.dispose();
   });
 

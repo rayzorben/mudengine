@@ -184,7 +184,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the supersede comment, condensed as `start` came to drop the old walk's queued step (2026-12-09).
   // Held as the ask for a lost room came (`walk/Lost.ts`), by the cast exit's, the dark room's and `start`'s comments condensed (2026-12-11).
   // Lowered as the walk's plan was handed to the lever turn, the journey count's comment condensed (2026-12-21).
-  'src/main/automation/Walker.ts': 1780,
+  // Lowered as the walk came to keep where it is bound, apart from the plan in hand (2026-12-27).
+  'src/main/automation/Walker.ts': 1779,
   // Lowered by the live sheet beside Pick Locks and Use Meditate (todo 50).
   // Lowered by `sameJson`, read from `@shared/values` with the error helper (todo 143).
   // Lowered by the thresholds' comment, condensed as Reset to Sane Defaults came (2026-11-28).

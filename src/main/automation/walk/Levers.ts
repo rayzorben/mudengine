@@ -22,7 +22,6 @@ import {
 } from '../../../shared/world';
 import type { CharacterState } from '../../../shared/character';
 import type { MovementConfig } from '../../../shared/config';
-import type { ErrandJourney } from '../../../shared/walk';
 import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import type { CommandQueue } from '../CommandQueue';
@@ -76,8 +75,8 @@ export class Levers {
    * on an errand's way pushes an errand of its own, whose `back` is the room
    * the errand beneath was walking to — so its arrival there is that errand's,
    * handed down by `finishErrand`, and never the journey's. The top is the one
-   * in hand; `tuning.walk.leverErrandDepth` bounds it and `detoured` spends
-   * each gate once. Empty for nearly every walk.
+   * in hand; `tuning.walk.leverErrandDepth` bounds it and `detoured` counts
+   * each gate's. Empty for nearly every walk.
    */
   private errands: Array<{
     /** The lever rooms still to visit, in the order they are to be visited. */
@@ -99,34 +98,24 @@ export class Levers {
     return this.errands.at(-1) ?? null;
   }
 
-  /**
-   * Where the journey the errands interrupted ends, and the lever phrase for
-   * the room being walked to (null on the way back); null with no errand. The
-   * walk is still going there, so that is its destination.
-   */
-  get journey(): ErrandJourney | null {
-    const bottom = this.errands[0];
-    if (bottom === undefined) return null;
+  /** The lever phrase for the room being walked to; null with no errand and on the way back from one. */
+  get lever(): string | null {
     const say = this.errand?.rooms[0]?.say ?? [];
-    return {
-      to: bottom.back,
-      name: bottom.backName,
-      lever: say.length > 0 ? say.join(', ') : null
-    };
+    return say.length > 0 ? say.join(', ') : null;
   }
   /**
-   * The exits this walk has already made that errand for, `from|direction`.
+   * How many times this walk has made that errand for each exit, by
+   * `edgeKey`; `Infinity` for one whose lever a refusal found out of reach.
    *
    * Bounded per walk rather than per step, because the errand *replaces the
-   * route* — the step counters are reset by the walk to the lever, so a
-   * counter could never bound this. Once is the whole budget that makes sense:
-   * a lever pulled that did not open the gate is not a lever that opens it,
-   * and walking back for it again is a lap of a corridor spent on the same
-   * refusal. Cleared by `begin` for a new journey, so the next leg of a loop may
-   * try again — the gate may have shut behind the character; kept with an
-   * errand a fight interrupted (`suspended`), whose gate is still being opened.
+   * route* — the step counters are reset by the walk to the lever, so a step's
+   * count could never bound this. The bound is `leverTries`, as it is for a
+   * lever pulled in place: a gate shuts again on its own clock, so one that
+   * refuses after its lever is sent for again (Ray, 2026-12-27). Cleared by
+   * `begin` for a new journey; kept with an errand a fight interrupted
+   * (`suspended`), whose gate is still being opened.
    */
-  private detoured = new Set<string>();
+  private detoured = new Map<string, number>();
   /** Lever commands queued, for each one's own key (`LEVER_PULL`). */
   private pulls = 0;
   /**
@@ -139,7 +128,7 @@ export class Levers {
   private suspended: {
     destination: RoomId;
     errands: Levers['errands'];
-    detoured: Set<string>;
+    detoured: Map<string, number>;
     at: number;
   } | null = null;
   /**
@@ -155,7 +144,7 @@ export class Levers {
     errand: Levers['errands'][number];
   }> = [];
   /**
-   * Whether a gate refused the step after its one errand this journey. The
+   * Whether a gate refused the step after its last errand this journey. The
    * walk stops there, and `drop` then keeps nothing, so the next walk to the
    * same place is a new journey that may go for the lever again. Kept, the
    * same refusal met every retry a loop made: five in five minutes at 6/878,
@@ -223,7 +212,7 @@ export class Levers {
         : {
             destination: journey,
             errands: this.errands,
-            detoured: new Set(this.detoured),
+            detoured: new Map(this.detoured),
             at: Date.now()
           };
     this.errands = [];
@@ -319,7 +308,6 @@ export class Levers {
      * (`HiddenExit.IsVisible`) and walked.
      */
     if (step.requirement?.kind !== 'hidden') return false;
-    if (this.detoured.has(edgeKey(step.from, step.direction))) return false;
     return this.fetchLever(step, 'unlisted');
   }
 
@@ -463,11 +451,20 @@ export class Levers {
      * lever room the journey's destination and fired `ended(true)` on reaching
      * it, a loop booking a leg it never walked, so a second gate was left to
      * the barrier ladder and a chain of five levers lapped its rooms until the
-     * rounds ran out. Bounded by depth; `detoured` spends each gate once.
+     * rounds ran out. Bounded by depth, and by `leverTries` a gate.
      */
-    if (this.errands.length >= tuning().walk.leverErrandDepth) return false;
     const key = edgeKey(step.from, step.direction);
-    if (this.detoured.has(key)) {
+    // Made ahead of a refusal once; after that the way is tried, and its refusal sends for the lever.
+    if (made !== 'refused' && this.detoured.has(key)) return false;
+    /*
+     * An exit met on the way to its own lever has no way to that lever: asked
+     * again it would fill the stack to its depth, which `drop` then keeps.
+     */
+    const onItsOwnWay = this.errands.some(
+      (errand) => errand.way !== undefined && edgeKey(errand.way.from, errand.way.direction) === key
+    );
+    if (!onItsOwnWay && this.errands.length >= tuning().walk.leverErrandDepth) return false;
+    if (onItsOwnWay || this.triesSpent(key)) {
       this.spent = true;
       return false;
     }
@@ -494,7 +491,7 @@ export class Levers {
      */
     const here = rooms.get(step.from);
     if (here !== undefined) {
-      this.detoured.add(key);
+      this.countTry(key);
       this.pull(
         here.map((lever) => lever.say),
         step.name
@@ -515,7 +512,8 @@ export class Levers {
         why ??= there;
         continue;
       }
-      if (there.blocked || there.steps.length === 0) {
+      // No steps is the lever's own room, stood in already: the nearest there is.
+      if (there.blocked) {
         why ??= there.reason ?? null;
         continue;
       }
@@ -529,13 +527,13 @@ export class Levers {
        * spent, so the barrier's remaining rounds do not each cost a route
        * search over the whole realm for the same answer.
        */
-      this.detoured.add(key);
+      this.outOfReach(key, made);
       this.sayLeverUnreachable(levers[0]!, why);
       return false;
     }
 
     const pulling = rooms.get(best.at)!;
-    this.detoured.add(key);
+    this.countTry(key);
     this.errands.push({
       rooms: [{ at: best.at, say: pulling.map((lever) => lever.say) }],
       back: destination.to,
@@ -547,6 +545,15 @@ export class Levers {
       roomName: pulling[0]!.roomName,
       stepName: step.name
     };
+    /*
+     * Standing in the lever's room already: Rayzor in the Guard Room 7/152,
+     * whose lever opens 7/150 southeast. Read as no route, the walk went to
+     * the shut gate with the lever never pulled (themajorbbs, 2026-12-27).
+     */
+    if (best.route.steps.length === 0) {
+      this.sayErrand(made, t('automation.walk.leverHere', words));
+      return this.finishErrand(state);
+    }
     this.sayErrand(
       made,
       made === 'turned'
@@ -555,6 +562,24 @@ export class Levers {
     );
     this.walk.detour(best.route, state);
     return true;
+  }
+
+  /** Whether this exit has had every errand a walk makes for it. */
+  private triesSpent(key: string): boolean {
+    return (this.detoured.get(key) ?? 0) >= this.walk.movement().leverTries;
+  }
+
+  /** An errand made for this exit. */
+  private countTry(key: string): void {
+    this.detoured.set(key, (this.detoured.get(key) ?? 0) + 1);
+  }
+
+  /**
+   * No way to this exit's lever from here. At the exit that is final. On the
+   * way to it (`turned`), the exit's refusal looks again from there.
+   */
+  private outOfReach(key: string, made: ErrandMade): void {
+    if (made !== 'turned') this.detoured.set(key, Infinity);
   }
 
   /**
@@ -742,7 +767,7 @@ export class Levers {
     // The rooms in the realm's order, each with every lever pulled in it (`leverSetChain`).
     const chain = leverSetChain(step.requirement?.actions);
     if (chain === null) {
-      this.detoured.add(key);
+      this.detoured.set(key, Infinity);
       this.sayLeversScattered(step, rooms);
       return false;
     }
@@ -780,13 +805,13 @@ export class Levers {
       }
     }
     if (!walkable) {
-      this.detoured.add(key);
+      this.outOfReach(key, made);
       this.sayLeverRunRefused(step, rooms, why);
       return false;
     }
 
     const opening = first as Route;
-    this.detoured.add(key);
+    this.countTry(key);
     this.errands.push({ rooms: chain, back: destination.to, backName: destination.name, way });
     const words = { roomCount: chain.length, stepName: step.name };
     this.sayErrand(
@@ -940,7 +965,7 @@ export class Levers {
    */
   private leverAhead(step: RouteStep): boolean {
     if (step.direction === 'portal') return false;
-    if (this.detoured.has(`${step.from}|${step.direction}`)) return false;
+    if (this.triesSpent(edgeKey(step.from, step.direction))) return false;
     return (this.events.leversFor?.(step.from, step.direction) ?? []).length > 0;
   }
 }

@@ -243,6 +243,91 @@ describe('a lever pulled before its way', () => {
   });
 });
 
+/*
+ * themajorbbs, 2026-12-27: Rayzor led Yang to the Grand Stair gate, 7/150
+ * southeast, whose lever is in the Guard Room 7/152. A stop for Yang's rest
+ * three steps short of the lever made the Guard Room the destination, and the
+ * next walk, planned standing in it, said there was no route to the lever.
+ */
+describe('the gate at the Grand Stair', () => {
+  /** 1/1 -n-> 1/2 -e(gate)-> 1/3, the lever in 1/9. */
+  const TO_COURTYARD = routeOf(
+    stepOf(1, 2, 'n'),
+    stepOf(2, 3, 'e', { requirement: GATE, name: 'Courtyard' })
+  );
+  const refuse = (walker: ReturnType<typeof walkerOn>['walker']): void => {
+    walker.onBlock(wire('direction-failed', { barrier: 'gate' }));
+    settle();
+  };
+
+  // Mutant: a way to the lever of no steps read as no way there.
+  it('pulls the lever it is standing beside before it leaves for the gate', () => {
+    const { walker, sent, notices } = walkerOn({
+      leversFor: () => [{ ...LEVER, at: '1/1' }],
+      stateNow: () => at(1, 1),
+      leverTurns: (steps) => (steps[0]?.from === '1/1' ? [{ at: 0, door: 1 }] : []),
+      replan: (to) => (to === '1/1' ? routeOf() : TO_COURTYARD)
+    });
+    walker.start(TO_COURTYARD, at(1, 1));
+    settle();
+    expect(moves(sent)).toEqual(['pull lever', 'n']);
+    expect(notices).toContain(
+      t('automation.walk.leverHere', { phrase: 'pull lever', stepName: 'Courtyard' })
+    );
+  });
+
+  // Mutant: a lever out of reach ahead of the gate spends the gate's errands.
+  it('goes for the lever from the gate though it had no way there before', () => {
+    let here = 1;
+    const { walker, sent } = walkerOn({
+      leversFor: () => [LEVER],
+      stateNow: () => at(1, here),
+      leverTurns: (steps) => (steps[0]?.from === '1/1' ? [{ at: 0, door: 1 }] : []),
+      replan: () => (here === 1 ? 'no way there' : routeOf(stepOf(2, 9, 'w')))
+    });
+    walker.start(TO_COURTYARD, at(1, 1));
+    here = 2;
+    walker.onCharacter(at(1, 2));
+    settle();
+    refuse(walker);
+    expect(moves(sent)).toEqual(['n', 'e', 'w']);
+  });
+
+  // Mutant: the plan's end, the lever's room, read as where the walk was going.
+  it('still owes the journey when it stops on the way to the lever', () => {
+    const { walker } = walkerOn({
+      leversFor: () => [LEVER],
+      stateNow: () => at(1, 1),
+      replan: () => routeOf(stepOf(1, 9, 'w', { name: 'Guardroom' }))
+    });
+    const bound = { to: '1/2', name: 'Courtyard' };
+    walker.start(routeOf(stepOf(1, 2, 'e', { requirement: GATE, name: 'Courtyard' })), at(1, 1));
+    refuse(walker);
+    // Positive control: on the way to the lever.
+    expect(walker.remaining.at(-1)?.to).toBe('1/9');
+    expect(walker.journey).toEqual(bound);
+    walker.stop('Yang is resting');
+    expect(walker.unfinished).toEqual({ ...bound, left: 1, from: '1/1' });
+    expect(walker.progress.destination).toBe('Courtyard');
+  });
+
+  // Mutant: with every step walked, the stop is put in the destination.
+  it('says it stopped in the lever’s room when there is no way on from there', () => {
+    let here = 1;
+    const { walker } = walkerOn({
+      leversFor: () => [LEVER],
+      stateNow: () => at(1, here),
+      replan: (to) => (to === '1/9' ? routeOf(stepOf(1, 9, 'w')) : 'no way on')
+    });
+    walker.start(routeOf(stepOf(1, 2, 'e', { requirement: GATE, name: 'Courtyard' })), at(1, 1));
+    refuse(walker);
+    here = 9;
+    walker.onCharacter(at(1, 9));
+    expect(walker.progress.reason).toBe('no way on');
+    expect(walker.unfinished).toEqual({ to: '1/2', name: 'Courtyard', left: 0, from: '1/9' });
+  });
+});
+
 describe('Levers, put down', () => {
   /** *Pull Levers* as the walk reads it, switched per test. */
   let moving = MOVE;
@@ -426,6 +511,21 @@ describe('Levers, put down', () => {
       expect(levers.begin(journey)).toBe(false);
     });
 
+    // Mutant: the stack filled with the one gate, and kept for the next walk.
+    it('does not send for a lever from the way to that lever', () => {
+      moving = { ...MOVE, leverTries: 10 };
+      try {
+        const { levers, replanned, gate, journey } = errandFor();
+        // The gate again with its lever still to pull: it stands on its own lever's way.
+        expect(levers.fetchLever(gate)).toBe(false);
+        expect(replanned).toEqual(['1/9']);
+        levers.drop();
+        expect(levers.begin(journey)).toBe(false);
+      } finally {
+        moving = MOVE;
+      }
+    });
+
     // Mutant: the refusal after the errand is carried into the next walk.
     it('starts the next walk afresh once the gate refuses after its errand', () => {
       // Positive control: stopped on the way to the lever, the errand is taken back.
@@ -433,7 +533,16 @@ describe('Levers, put down', () => {
       kept.levers.drop();
       expect(kept.levers.begin(kept.journey)).toBe(true);
 
-      const { levers, said, gate, journey } = errandFor();
+      const { levers, queued, said, gate, journey } = errandFor();
+      // Sent for again up to `leverTries`, each pulled before the next refusal.
+      for (let tries = 1; tries < MOVE.leverTries; tries += 1) {
+        levers.finishErrand(at(1, 9));
+        queued.at(-1)!.onSent?.();
+        expect(levers.fetchLever(gate)).toBe(true);
+      }
+      levers.finishErrand(at(1, 9));
+      queued.at(-1)!.onSent?.();
+      expect(queued).toHaveLength(MOVE.leverTries);
       expect(levers.fetchLever(gate)).toBe(false);
       levers.drop();
       expect(said).toEqual([t('automation.walk.leverAfresh')]);

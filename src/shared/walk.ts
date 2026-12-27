@@ -105,32 +105,29 @@ export function nextStop(
   };
 }
 
-/** Where the journey a lever errand interrupted ends, and the lever phrase for the room it walks to. */
-export interface ErrandJourney {
+/** The room a walk was asked to go to, whatever plan is in hand on the way. */
+export interface WalkBound {
   to: RoomId;
   name: string;
-  /** Null on the way back from the last lever room. */
-  lever: string | null;
 }
 
 /**
- * Where a walk is going and its next stop, from the plan in hand: a lever
- * errand's end is a stop, and the journey it interrupted is still the
- * destination. No plan is stated as null, not laundered through a parser's
- * refusal.
+ * Where a walk is going and its next stop: `bound` is the destination, walking
+ * or stopped, and the plan's end is only a stop where a lever errand is
+ * walking to it (`lever`, what it says there). No walk is stated as null, not
+ * laundered through a parser's refusal.
  */
 export function wayAhead(
   steps: readonly RouteStep[],
   index: number,
   walking: boolean,
-  errand: ErrandJourney | null
+  bound: WalkBound | null,
+  lever: string | null
 ): Pick<WalkProgress, 'destination' | 'destinationRoom' | 'stop'> {
-  const last = steps.at(-1);
-  const end = errand ?? (last === undefined ? null : { to: last.to, name: last.name });
   return {
-    destination: end?.name ?? null,
-    destinationRoom: end === null ? null : asRoomReference(end.to),
-    stop: walking ? nextStop(steps, index, errand?.lever ?? null) : null
+    destination: bound?.name ?? null,
+    destinationRoom: bound === null ? null : asRoomReference(bound.to),
+    stop: walking ? nextStop(steps, index, lever) : null
   };
 }
 
@@ -341,9 +338,7 @@ export function isAfflictionHold(hold: string | null): hold is AfflictionHold {
 }
 
 /** What a stopped route still had to walk (`Walker.unfinished`), for play to pick up. */
-export interface UnfinishedRoute {
-  to: RoomId;
-  name: string;
+export interface UnfinishedRoute extends WalkBound {
   left: number;
   /** The room the stopped route's next step leaves from. */
   from: RoomId;
