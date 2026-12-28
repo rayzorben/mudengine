@@ -2305,6 +2305,61 @@ describe('waiting out a condition', () => {
   });
 
   /*
+   * Soul, OCI 2026-12-27: engulfed on the step out of 7/287. Where the realm
+   * says the onset holds, the character's flag says when it ends, and the
+   * refused step goes again then rather than when the sequence's window runs out.
+   */
+  it('sends the refused step again the moment a hold the realm names ends', async () => {
+    const { walk } = walkerWith({}, { spellsHold: () => true });
+    expect(walk.start(ROUTE, afflicted({}))).toBeNull();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(moves(sent)).toEqual(['e']);
+
+    walk.onBlock(block('spell-onset', { spells: 'engulfs' }));
+    walk.onCharacter(afflicted({ held: 'yes' }));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(moves(sent)).toEqual(['e']);
+
+    walk.onCharacter(afflicted({ held: 'no' }));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(moves(sent)).toEqual(['e', 'e']);
+    expect(notices).toContain(t('automation.walk.stepAgainFreed', { command: 'e' }));
+    // Once for the one ending: the step out is a new attempt.
+    walk.onCharacter(afflicted({ held: 'no' }));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(moves(sent)).toEqual(['e', 'e']);
+    walk.dispose();
+  });
+
+  // `You feel unlucky!` is five spells and one of them holds: never held, nothing ended.
+  it('leaves the step alone where an onset was read and no hold ever was', async () => {
+    const { walk } = walkerWith({}, { spellsHold: () => true });
+    expect(walk.start(ROUTE, afflicted({ held: 'no' }))).toBeNull();
+    await vi.advanceTimersByTimeAsync(50);
+    walk.onBlock(block('spell-onset', { spells: 'wrathful curse' }));
+    walk.onCharacter(afflicted({ held: 'no' }));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(moves(sent)).toEqual(['e']);
+    walk.dispose();
+  });
+
+  it('reads a landing that ends the hold as the step answered, never sent again', async () => {
+    const { walk } = walkerWith({}, { spellsHold: () => true });
+    expect(walk.start(ROUTE, afflicted({}))).toBeNull();
+    await vi.advanceTimersByTimeAsync(50);
+    walk.onBlock(block('spell-onset', { spells: 'engulfs' }));
+    walk.onCharacter(afflicted({ held: 'yes' }));
+    const landed = at(1, 2);
+    landed.afflictions = { ...NO_AFFLICTIONS, held: 'no' };
+    walk.onCharacter(landed);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(moves(sent)).toEqual(['e', 'e']);
+    expect(walk.progress.done).toBe(1);
+    expect(notices).not.toContain(t('automation.walk.stepAgainFreed', { command: 'e' }));
+    walk.dispose();
+  });
+
+  /*
    * The third word of that sequence is *silence*, and a room is its opposite.
    * Live 2026-09-12: the client's own `c prev` landed `You feel safe from
    * evil!` seven milliseconds behind a step, the step's room arrived 1.7s

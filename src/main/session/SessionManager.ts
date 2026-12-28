@@ -2694,7 +2694,7 @@ export class SessionManager {
       this.passage.note(state);
       this.keptMoving.note(state);
       const moveOnly = passage !== null || this.loops.runsThrough(state);
-      this.switches.noteMoveOnly(moveOnly);
+      this.switches.noteMoveOnly(this.travel.pausesCombat(state, moveOnly));
       this.routines.onCharacter(state);
       this.rowOverrides.onCharacter(state);
       this.rules.observe({ hangUpClean: this.hangUp.clean(state, Date.now()) });

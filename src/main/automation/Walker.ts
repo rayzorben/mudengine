@@ -910,9 +910,8 @@ export class Walker implements SessionModule {
         this.barriers.onSearchAnswered(block);
         return;
       case 'spell-onset': {
-        // Only while this walk's own step is on the wire with nothing back —
-        // see `Holds.onsetAnsweredStep`. An onset at any other moment is an effect
-        // landing and refuses nothing.
+        // Only while this walk's own step is on the wire with nothing back (`Holds.onsetAnsweredStep`):
+        // an onset at any other moment is an effect landing and refuses nothing.
         if (!this.stepSent) return;
         this.holds.noteOnset(block);
         return;
@@ -1049,6 +1048,7 @@ export class Walker implements SessionModule {
       // follows will follow *out of* — read every time, because a monster can
       // walk in while the step is on the wire. See `FollowSettle`.
       this.followSettle.noteRoomBehind(state);
+      if (this.holds.freed(state, step.command)) this.carryOn(state); // the step a hold refused
       return;
     }
 

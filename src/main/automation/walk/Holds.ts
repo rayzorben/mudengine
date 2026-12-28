@@ -231,6 +231,8 @@ export class Holds {
    * and only `null` is the case this exists for.
    */
   private onsetAnsweredStep: number | null = null;
+  /** The server has stated the hold since that onset, so it says when it ends too (`freed`). */
+  private onsetHeld = false;
   /**
    * The character ran away and the journey has not been taken up again.
    *
@@ -505,6 +507,23 @@ export class Holds {
     // the named spells' rows is a blessing landing, not a refusal.
     if (this.events.spellsHold?.(splitSpells(block.groups['spells'])) === false) return;
     this.onsetAnsweredStep = block.at;
+    this.onsetHeld = false;
+  }
+
+  /**
+   * The hold that refused the step on the wire has ended, as the server says:
+   * the step goes again now. Left to its deadline, and then to the sequence's
+   * own window, it stood up to `heldFallbackMs` more among what held it. Asked
+   * only in the room the step started from, since a landing answers the step.
+   */
+  freed(state: CharacterState, command: string): boolean {
+    if (this.onsetAnsweredStep === null) return false;
+    if (state.afflictions.held === 'yes') this.onsetHeld = true;
+    if (!this.onsetHeld || state.afflictions.held !== 'no') return false;
+    this.onsetAnsweredStep = null;
+    this.heldSince = null;
+    this.events.notice?.(t('automation.walk.stepAgainFreed', { command }), 'walk-affliction-hold');
+    return true;
   }
 
   /** The step is on the wire: this attempt's own evidence, never the last one's. */

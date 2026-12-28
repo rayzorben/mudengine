@@ -6,9 +6,9 @@
  * past the fight, so it fights until the hold passes and the run goes on with
  * the switch off again. Every condition a walk waits out does this, not only
  * being held (Ray, 2026-12-06: Festus stood afraid among terror beasts on a
- * run). Reads the character's stated conditions, not the walk's one hold
- * slot, which a falling health bar takes first. A walk holding for the fight
- * re-asks within a beat (`Holds.reaskAfter`), so it steps on once it is off.
+ * run). A room only walked past pauses auto-combat with its switch on, and the
+ * wait lifts that as well (`pauses`). Reads the stated conditions, not the
+ * walk's one hold slot, which a falling health bar takes first.
  * See `mudengine-automation` › `parts/combat.md` › *Auto-combat off is off*.
  */
 import type { HeldSwitchPort } from '../../shared/automationSwitches';
@@ -29,12 +29,35 @@ export interface CombatWhileHeldEvents {
 export class CombatWhileHeld {
   /** Auto-combat was turned on here for the hold, and is the run's to have off again. */
   private turnedOn = false;
+  /** The pause of a room walked past was lifted here for the condition, and said. */
+  private lifted = false;
 
   constructor(private readonly events: CombatWhileHeldEvents) {}
 
   /** A run turned the switch off just now: whatever an earlier run's hold did is spent. */
   runStarted(): void {
     this.turnedOn = false;
+  }
+
+  /**
+   * Whether auto-combat is paused where the session only moves (`passing`: a
+   * room the lap walks past, its run leg, a timed passage). Not while a
+   * condition holds the walk there: Soul, engulfed by a shambling mound in a
+   * room his boss loop walked past, stood two minutes without swinging at it
+   * or the warlock beside it (2026-12-27). The leg is kept, and walks on once
+   * the condition has passed, whatever is still standing.
+   */
+  pauses(state: CharacterState, passing: boolean): boolean {
+    const waits = this.events.waitsOut(state);
+    if (waits && passing && !this.lifted && !this.turnedOn && this.events.switches.on('combat')) {
+      this.lifted = true;
+      this.events.notice(t('automation.combat.onWhilePassing'));
+    }
+    if (!waits && this.lifted) {
+      this.lifted = false;
+      if (passing) this.events.notice(t('automation.combat.offPassingAgain'));
+    }
+    return passing && !waits;
   }
 
   /** Each state: on while a running run waits a condition out, off again once it has passed. */

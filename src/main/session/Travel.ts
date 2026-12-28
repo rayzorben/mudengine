@@ -957,6 +957,11 @@ export class Travel implements SessionModule {
     this.legFetch.onCharacter();
   }
 
+  /** Whether auto-combat is paused here, where the session only moves (`CombatWhileHeld.pauses`). */
+  pausesCombat(state: CharacterState, moveOnly: boolean): boolean {
+    return this.heldCombat.pauses(state, moveOnly);
+  }
+
   /** Each second: a party question about the way's stoppers lapses on a quiet wire. */
   beforeWalkClock(state: CharacterState): void {
     this.partyKeys.onClock(state);
