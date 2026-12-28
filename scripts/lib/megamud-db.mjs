@@ -1,13 +1,10 @@
 /**
  * MegaMUD 2.1's shipped tables, read once by `npm run build:megamud` (todo
- * 817). Nothing at runtime reads MegaMUD's files; this is the one place their
- * layout is stated.
+ * 817). Nothing at runtime reads these tables. The file format they are in is
+ * `src/main/config/mdb2.ts`, which a player's own `PLAYERS.md` is read with too.
  *
  * The layouts come from `megamud.exe` 2.1.260808a, disassembled on 2026-10-16:
  *
- * - **MDB2** (`MONSTERS.md`): 1 KB pages, page 0 a header. A leaf page (level
- *   word 0) holds `count` records of `[len][type][key\0][00 00 00 00 80][body]`,
- *   `len + 1` bytes each. Index pages repeat the keys and are skipped.
  * - **A monster's body** (loader `0x46c690`): u16 id at 0, name at 2 (31
  *   bytes), u32 flags at `0x21`, relationship at `0x25` (2 friend, 3 avoid,
  *   4 enemy, 5 escape, 6 hangup), pre-attack spell at `0x26` and attack spell
@@ -24,38 +21,7 @@
  * `idh_dlg_mstrinfo.htm` and `idh_dlg_gmsginfo.htm`).
  */
 
-const PAGE = 1024;
-const PAGE_HEADER = 12;
-/** The four zero bytes and the `0x80` before a record's body. */
-const BODY_LEAD = 5;
-
-/** Every leaf record's body, in file order. A record that runs past its page ends that page. */
-export function readMdb2(bytes) {
-  if (bytes.subarray(0, 4).toString('latin1') !== 'MDB2') throw new Error('not an MDB2 file');
-  const out = [];
-  for (let page = 1; page < Math.floor(bytes.length / PAGE); page += 1) {
-    const start = page * PAGE;
-    if (bytes.readUInt16LE(start) !== 0) continue;
-    const count = bytes.readUInt16LE(start + 2);
-    let at = start + PAGE_HEADER;
-    for (let i = 0; i < count; i += 1) {
-      const length = bytes[at];
-      const next = at + length + 1;
-      if (length < 2 || next > start + PAGE) break;
-      let keyEnd = at + 2;
-      while (keyEnd < next && bytes[keyEnd] !== 0) keyEnd += 1;
-      out.push(bytes.subarray(keyEnd + 1 + BODY_LEAD, next));
-      at = next;
-    }
-  }
-  return out;
-}
-
-function cstr(body, offset, size) {
-  const slice = body.subarray(offset, offset + size);
-  const nul = slice.indexOf(0);
-  return (nul < 0 ? slice : slice.subarray(0, nul)).toString('latin1').trim();
-}
+import { mdb2Text, readMdb2 } from '../../src/main/config/mdb2.ts';
 
 /** The Monster/NPC Details options, by bit. Find first and Check if alive mean nothing here. */
 export const MONSTER_FLAGS = {
@@ -75,13 +41,15 @@ export const RELATIONSHIPS = { 2: 'friend', 3: 'avoid', 4: 'enemy', 5: 'escape',
 
 /** Every monster in a `MONSTERS.md`. */
 export function readMonsters(bytes) {
-  return readMdb2(bytes).map((body) => ({
+  const records = readMdb2(bytes);
+  if (records === null) throw new Error('not an MDB2 file');
+  return records.map((body) => ({
     id: body.readUInt16LE(0),
-    name: cstr(body, 2, 31),
+    name: mdb2Text(body, 2, 31),
     flags: body.readUInt32LE(0x21) & 0x3fffffff,
     relationship: RELATIONSHIPS[body[0x25]] ?? 'enemy',
-    preAttack: { spell: cstr(body, 0x26, 5), times: Math.max(0, body.readInt16LE(0x30)) },
-    attack: { spell: cstr(body, 0x2b, 5), times: Math.max(0, body.readInt16LE(0x32)) }
+    preAttack: { spell: mdb2Text(body, 0x26, 5), times: Math.max(0, body.readInt16LE(0x30)) },
+    attack: { spell: mdb2Text(body, 0x2b, 5), times: Math.max(0, body.readInt16LE(0x32)) }
   }));
 }
 

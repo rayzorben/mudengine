@@ -3205,7 +3205,12 @@ const TUNING_DEFAULTS = {
      * The most a MegaMUD character file (.ini) may be for Import From
      * MegaMUD. MegaMUD 2.1's `sample.ini` is about 10 KB; past this it is not one.
      */
-    maxIniBytes: 1_048_576
+    maxIniBytes: 1_048_576,
+    /**
+     * The most a MegaMUD player list (`PLAYERS.md`) may be. A player takes
+     * about 300 bytes in one, so this holds some fifty thousand.
+     */
+    maxPlayersBytes: 16_777_216
   },
   /** The client updating itself (`main/update/`, 2026-12-01). */
   update: {

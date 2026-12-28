@@ -19,8 +19,9 @@ const comparedOf = (character: string, file: string, offer: MegamudOffer): Compa
 
 /**
  * Import From MegaMUD, in the settings heading while a character is on the
- * page: picks a MegaMUD character file (`Chars/<name>.ini`) and shows what it
- * would change for this character (`shared/megamudIni.ts`).
+ * page: picks a MegaMUD character file (`Chars/<name>.ini`), or a `PLAYERS.md`
+ * by itself, and shows what it would change for this character
+ * (`shared/megamudIni.ts`, `shared/megamudRemotes.ts`).
  */
 export default function MegamudCompare({ session }: { session: string }): React.JSX.Element {
   const ask = async (): Promise<Compared | null> => {

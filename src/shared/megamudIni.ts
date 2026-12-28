@@ -19,7 +19,14 @@ import type { SaneChange } from './saneDefaults';
 
 /** What Import From MegaMUD has to show for one character, or why the file gave nothing. */
 export type MegamudOffer =
-  { ok: true; name: string | null; changes: SaneChange[] } | { ok: false; error: string };
+  | {
+      ok: true;
+      name: string | null;
+      changes: SaneChange[];
+      /** What the file could not give, such as a player list that was not found; null for nothing. */
+      note: string | null;
+    }
+  | { ok: false; error: string };
 
 /** The file's sections, each a map of its keys; both lower-cased, as MegaMUD reads them. */
 export type IniSections = ReadonlyMap<string, ReadonlyMap<string, string>>;
@@ -352,6 +359,11 @@ export function megamudWrites(file: IniSections): LayerWrite[] {
 /** The character's name in `[Player]`, as MegaMUD last read it off the stat sheet. */
 export function megamudName(ini: IniSections): string | null {
   return textOf(keyOf(ini, 'Player', 'Name')) ?? null;
+}
+
+/** The BBS the character plays on, which its player list may be filed under. */
+export function megamudBbs(ini: IniSections): string | null {
+  return textOf(keyOf(ini, 'BBS', 'BbsName')) ?? null;
 }
 
 /** Whether the text is a MegaMUD character file at all: it has the `[MegaMud]` section. */

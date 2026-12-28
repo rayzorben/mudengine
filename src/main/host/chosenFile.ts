@@ -29,8 +29,8 @@ export async function writeChosenFile(
   }
 }
 
-/** A file the player picked, read whole, or the sentence the player is told instead. */
-export type ChosenRead = { ok: true; bytes: Buffer } | { ok: false; error: string };
+/** A file the player picked, read whole, with the path it was read from, or the sentence the player is told instead. */
+export type ChosenRead = { ok: true; file: string; bytes: Buffer } | { ok: false; error: string };
 
 /**
  * Read a file a picker returned. The host first says the window could have
@@ -50,12 +50,17 @@ export async function readChosenFile(
   try {
     const file = await host.chosenPath(caller, rawFile);
     if (file === null) return { ok: false, error: t('app.files.notPicked', { file: rawFile }) };
-    const info = await fs.promises.stat(file);
-    if (!info.isFile() || info.size > maxBytes) return { ok: false, error: refused };
-    return { ok: true, bytes: await fs.promises.readFile(file) };
+    const bytes = await readWithin(file, maxBytes);
+    return bytes === null ? { ok: false, error: refused } : { ok: true, file, bytes };
   } catch (error) {
     return { ok: false, error: unreadable(rawFile, error) };
   }
+}
+
+/** A file's bytes, or null for one over the size or that is no file: asked before it is read. */
+export async function readWithin(file: string, maxBytes: number): Promise<Buffer | null> {
+  const info = await fs.promises.stat(file);
+  return info.isFile() && info.size <= maxBytes ? fs.promises.readFile(file) : null;
 }
 
 /** The sentence for a file that could not be read, with where and why. */

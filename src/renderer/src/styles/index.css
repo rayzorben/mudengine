@@ -1577,6 +1577,20 @@ button.quest-banner-dismiss {
   white-space: nowrap;
 }
 
+/* A player's permissions are a list of commands: a row to itself, wrapping. */
+.sane-compare-field[data-face='grant'] {
+  grid-column: 1 / -1;
+}
+
+.sane-compare-field[data-face='grant'] .sane-compare-value {
+  flex-wrap: wrap;
+  padding-block: 4px;
+}
+
+.sane-compare-field[data-face='grant'] .sane-compare-value .hint {
+  white-space: normal;
+}
+
 .sane-compare-kept {
   margin-right: auto;
 }

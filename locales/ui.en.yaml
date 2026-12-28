@@ -88,7 +88,7 @@ app:
     exportCharacterTitle: Export character
     importCharacterTitle: Import character
     megamudTitle: Import From MegaMUD
-    megamudFilter: MegaMUD character
+    megamudFilter: MegaMUD character or player list
     realmDatabaseFilter: World database
     savePortraitTitle: Save portrait
     pictureFilter: Picture
@@ -164,7 +164,15 @@ app:
     writeFailed: 'Import stopped: {message}. Left behind: {left}.'
   megamud:
     badPaths: The settings to keep did not arrive as a list of names.
-    notIni: This is not a MegaMUD character file. It has no [MegaMud] section.
+    changed: Nothing was written, because the MegaMUD files no longer say everything they did when
+      they were first read. Import them again.
+    notIni: This is not a MegaMUD character file, which has a [MegaMud] section, or a PLAYERS.md.
+    # What the import could not bring, said under what it did. {file} is a path.
+    noPlayers: Nobody's @ command permissions are listed, because no PLAYERS.md was found for this
+      character. MegaMUD keeps them there. Import that file the same way to bring them in.
+    badPlayers: '{file} could not be read as a MegaMUD player list, so the permissions in it are not
+      listed.'
+    playersLeft: 'Players left out: {count}. A character can hold permissions for {most}.'
   quit:
     cancelButton: Cancel
     confirmButton: Quit and disconnect
@@ -2190,7 +2198,7 @@ terminal:
   timeLeftTitle: '{spell} had about {left} left when this was printed, counted from your cast and how long it lasted last time.'
   # The same after an effect a monster cast: the longest it can still run, from the
   # landing, the level the monster casts at and the length in the world database.
-  mobTimeLeftTitle: '{spell} had at most {left} left when this was printed, counted from the monster''s cast.'
+  mobTimeLeftTitle: "{spell} had at most {left} left when this was printed, counted from the monster's cast."
   # Another player's change of gear, on one row in place of a line a piece.
   # The `pieces` words are the part that is clicked, between `before` and `after`.
   gearSwap:
@@ -7868,7 +7876,8 @@ settings:
     megamudChosen: '{file} is chosen. Its settings are written in when the character is created.'
     megamudClear: Clear
     megamudHint: The character's MegaMUD file, Chars/<name>.ini. Its health, combat, spell, party
-      and movement settings are written in when the character is created.
+      and movement settings, and who may send it @ commands, are written in when the character is
+      created.
     encodingHint: CP437 unless you know the realm has changed. Its banners use block characters that
       are not valid UTF-8.
     encodingLabel: Encoding
@@ -11616,6 +11625,8 @@ megamud:
   nothing: Every setting is already as the MegaMUD file has it.
   # Under a field left as it is: the value in the file.
   offeredIs: 'MegaMUD {value}'
+  # A player's permissions: the @ commands denied by name, after the ones allowed.
+  denied: 'denied {remotes}'
   title: 'MegaMUD settings for {name}'
   titleUnnamed: MegaMUD settings
 
@@ -11744,7 +11755,7 @@ browser:
     realm: Choose a world database
     layout: Load a card layout
     character: Import a character
-    megamud: Choose a MegaMUD character file (.ini)
+    megamud: Choose a MegaMUD character file (.ini) or PLAYERS.md
   pickScope: The client's own files under {root}, on the machine the client runs on. Upload sends a
     file from this computer there.
   upload:

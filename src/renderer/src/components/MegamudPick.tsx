@@ -38,7 +38,8 @@ export default function MegamudPick({
       if (!offer.ok) return report(offer.error, null);
       onPick({ file, name: offer.name });
       // Nothing is written yet, which the heading's button of the same name does at once.
-      report(null, t('settings.profile.megamudChosen', { file: baseName(file) }));
+      const chosen = t('settings.profile.megamudChosen', { file: baseName(file) });
+      report(null, offer.note === null ? chosen : `${chosen} ${offer.note}`);
     });
 
   return (

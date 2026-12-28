@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { compareSettings } from '../lib/comparedSettings';
 import { keepFocus } from '../lib/focus';
+import { grantWords } from '../lib/grantWords';
 import { t } from '../lib/i18n';
 import {
   changesOn,
@@ -28,7 +29,7 @@ export interface CompareWords {
 export interface SettingsCompareDialogProps {
   words: CompareWords;
   /** What would change for the character, or why there is nothing to show. */
-  offer: { changes: SaneChange[] } | { why: string };
+  offer: { changes: SaneChange[]; note?: string | null } | { why: string };
   /** Why the last write was refused, if it was. */
   error: string | null;
   /** Writes the settings at these paths into the character's file. */
@@ -38,6 +39,7 @@ export interface SettingsCompareDialogProps {
 
 /** A value as the page would show it, with the three that read as nothing named. */
 function wordsFor(change: PlacedChange, value: unknown): string {
+  if (change.field?.face === 'grant') return grantWords(value) ?? t('saneDefaults.none');
   const words = valueWords(change, value);
   if (words !== null) return words;
   if (typeof value === 'boolean') return value ? t('saneDefaults.on') : t('saneDefaults.off');
@@ -112,7 +114,11 @@ function SaneField({
   const shown = kept ? change.proposed : change.now;
   const other = wordsFor(change, kept ? change.now : change.proposed);
   return (
-    <label className="settings-field sane-compare-field" data-kept={kept ? 'true' : 'false'}>
+    <label
+      className="settings-field sane-compare-field"
+      data-face={change.field?.face}
+      data-kept={kept ? 'true' : 'false'}
+    >
       <span>
         <input
           checked={kept}
@@ -165,7 +171,8 @@ export default function SettingsCompareDialog({
   }, [changes]);
   const fields = useSeenFields();
   const pages = useMemo(
-    () => pagesOf(fields, changes, t('saneDefaults.otherPage')),
+    () =>
+      pagesOf(fields, changes, t('saneDefaults.otherPage'), t('settings.remotes.playersLegend')),
     [fields, changes]
   );
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
@@ -274,6 +281,11 @@ export default function SettingsCompareDialog({
               </div>
             </div>
           </div>
+        )}
+        {'changes' in offer && typeof offer.note === 'string' && (
+          <p className="settings-note" data-compare-note>
+            {offer.note}
+          </p>
         )}
         {error !== null && <p className="settings-warn">{error}</p>}
         <div className="reset-actions">

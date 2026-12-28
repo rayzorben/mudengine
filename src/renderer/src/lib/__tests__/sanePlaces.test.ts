@@ -61,7 +61,7 @@ describe('where the page draws each change', () => {
     change('health.autoRest', false, true),
     change('loot.coins', false, true)
   ];
-  const pages = pagesOf(FORM, changes, 'Other');
+  const pages = pagesOf(FORM, changes, 'Other', 'Player Permissions');
 
   it('groups by section then fieldset, in the page’s order and not the tree’s', () => {
     expect(pages.map((page) => [page.label, page.groups.map((group) => group.legend)])).toEqual([
@@ -95,11 +95,29 @@ describe('where the page draws each change', () => {
   });
 
   it('has no pages for no changes', () => {
-    expect(pagesOf(FORM, [], 'Other')).toEqual([]);
+    expect(pagesOf(FORM, [], 'Other', 'Player Permissions')).toEqual([]);
   });
 
   it('names a setting as its field does', () => {
     expect(settingOf('health.restBelow')).toBe('automation.health.restBelow');
+    expect(settingOf('remotes.players.soul')).toBe('automation.remotes.players');
+  });
+
+  it('puts every player’s permissions where the page edits them, each by name', () => {
+    const form = [...FORM, field('remotes.players', 'Remote Control', 'Answering', 'Add a Player')];
+    const grants = ['ardren', 'soul'].map((who) =>
+      change(`remotes.players.${who}`, undefined, { allow: ['health'] })
+    );
+    const [page, ...rest] = pagesOf(form, grants, 'Other', 'Player Permissions');
+    expect(rest).toEqual([]);
+    expect([page!.label, page!.groups.map((group) => group.legend)]).toEqual([
+      'Remote Control',
+      ['Player Permissions']
+    ]);
+    expect(changesOn(page!).map((c) => [c.field?.label, c.field?.face])).toEqual([
+      ['ardren', 'grant'],
+      ['soul', 'grant']
+    ]);
   });
 });
 

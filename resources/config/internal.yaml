@@ -2520,6 +2520,9 @@ tuning:
     # The most a MegaMUD character file (.ini) may be for Import From MegaMUD.
     # MegaMUD 2.1's sample.ini is about 10 KB; past this it is not one.
     maxIniBytes: 1048576
+    # The most a MegaMUD player list (PLAYERS.md) may be. A player takes about
+    # 300 bytes in one, so this holds some fifty thousand.
+    maxPlayersBytes: 16777216
 
   # The client updating itself (updates in the options file).
   update:

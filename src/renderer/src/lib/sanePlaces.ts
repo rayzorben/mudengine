@@ -6,11 +6,12 @@
  * (`mudengine-settings` › *Find a setting*: the words live only in the JSX).
  */
 import type { SaneChange } from '@shared/saneDefaults';
+import { grantedPlayer } from '@shared/megamudRemotes';
 import { percentOf } from './form';
 import { listedChoices } from './select';
 
 /** How the page draws a setting's control. */
-export type SaneFace = 'switch' | 'choice' | 'list' | 'figure';
+export type SaneFace = 'switch' | 'choice' | 'list' | 'figure' | 'grant';
 
 /** One field of the form, as it names its setting. */
 export interface SeenField {
@@ -47,8 +48,12 @@ export interface SanePage {
 
 const PREFIX = 'automation.';
 
+/** The setting the page's player grids edit, whichever player a change is about. */
+const PLAYERS_SETTING = `${PREFIX}remotes.players`;
+
 /** A change's path as a field names its setting. */
-export const settingOf = (path: string): string => `${PREFIX}${path}`;
+export const settingOf = (path: string): string =>
+  grantedPlayer(path) === null ? `${PREFIX}${path}` : PLAYERS_SETTING;
 
 /** A label's own words: the text its first span holds itself, so the hint beside it is left out. */
 function wordsOf(field: Element): string {
@@ -92,12 +97,14 @@ export function seenFields(form: Element): SeenField[] {
 /**
  * The changes as the page groups them: section, then fieldset, each in the
  * order the page draws it. A change no field edits goes on a last page of its
- * own, named `other`, under its path.
+ * own, named `other`, under its path. Every player's permissions go where the
+ * page edits them, under `playersLegend`, each named by the player.
  */
 export function pagesOf(
   fields: readonly SeenField[],
   changes: readonly SaneChange[],
-  other: string
+  other: string,
+  playersLegend: string
 ): SanePage[] {
   const pages: SanePage[] = [];
   const place = (id: string, label: string, legend: string, change: PlacedChange): void => {
@@ -109,6 +116,19 @@ export function pagesOf(
   };
   const placed = new Set<string>();
   for (const field of fields) {
+    if (field.setting === PLAYERS_SETTING && field.label !== '') {
+      const { id, label } = field.section;
+      for (const change of changes) {
+        const player = grantedPlayer(change.path);
+        if (player === null || placed.has(change.path)) continue;
+        placed.add(change.path);
+        place(id, label, playersLegend, {
+          ...change,
+          field: { ...field, label: player, face: 'grant' }
+        });
+      }
+      continue;
+    }
     const change = changes.find((c) => settingOf(c.path) === field.setting);
     // A setting two fields name is shown where the page draws it first.
     if (change === undefined || field.label === '' || placed.has(change.path)) continue;

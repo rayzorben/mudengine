@@ -132,7 +132,7 @@ import { fraction, int, isRecord, oneOf } from './values';
 import { asStatedPairs, type StatedPair } from './pairs';
 import { normalizeAsks, type AsksConfig } from './asks';
 import { normalizeExtensionSwitches, type ExtensionSwitches } from './extensionSwitches';
-import { isRemoteName, type RemoteGrant, type RemoteName } from './remotes';
+import { isRemoteName, MOST_PLAYER_GRANTS, type RemoteGrant, type RemoteName } from './remotes';
 
 /** See `ProfileDraft.loops`: a ceiling on a payload, not a limit on a loop. */
 export const LOOP_LIMITS = { loops: 200, stops: 500 } as const;
@@ -1764,7 +1764,7 @@ function remoteNames(value: unknown): RemoteName[] {
 function playerGrants(value: unknown): Record<string, RemoteGrant> {
   if (!isRecord(value)) return {};
   const out: Record<string, RemoteGrant> = {};
-  for (const [name, grant] of Object.entries(value).slice(0, 256)) {
+  for (const [name, grant] of Object.entries(value).slice(0, MOST_PLAYER_GRANTS)) {
     const key = text(name).toLowerCase().slice(0, 64);
     if (key.length === 0 || !isRecord(grant)) continue;
     out[key] = {

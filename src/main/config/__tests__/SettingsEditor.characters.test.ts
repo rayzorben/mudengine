@@ -752,6 +752,33 @@ describe('keeping an extension’s settings (todo 84)', () => {
   });
 });
 
+describe('players’ permissions written with the settings (Import From MegaMUD)', () => {
+  it('writes both in one edit, and leaves the other players and the comments', () => {
+    const file = home.profile('vaelor').file;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      'server: GreaterMUD (local)\nautomation:\n  remotes:\n    players:\n      # mine\n      rend:\n        allow: []\n        deny: [do]\n',
+      'utf8'
+    );
+    expect(
+      editor.setAutomationValues('vaelor', [[['remotes', 'autoJoin'], true]], 'sane-defaults', [
+        ['soul', { ...NO_GRANT, allow: ['health', 'join'] }]
+      ])
+    ).toEqual({ ok: true });
+    expect(read('vaelor')['automation']).toEqual({
+      remotes: {
+        players: {
+          rend: { allow: [], deny: ['do'] },
+          soul: { allow: ['health', 'join'], deny: [], autoInvite: false }
+        },
+        autoJoin: true
+      }
+    });
+    expect(fs.readFileSync(file, 'utf8')).toContain('# mine');
+  });
+});
+
 describe('a new character waits for its sane defaults', () => {
   it('is marked when made, and the first write takes the mark out', () => {
     expect(editor.createProfile('vaelor', draft())).toEqual({ ok: true });

@@ -1754,6 +1754,9 @@ export const NO_GRANT: RemoteGrant = {
   ...NO_PEER_GRANT
 };
 
+/** The most players a character's permissions name: a save of the settings page keeps no more. */
+export const MOST_PLAYER_GRANTS = 256;
+
 /** Whether a grant says nothing, so its name is dropped from `players` rather than kept empty. */
 export function grantIsEmpty(grant: RemoteGrant): boolean {
   return (
