@@ -31,7 +31,7 @@ import { ownTabs } from '../lib/roster';
 import { useTabDrag } from '../hooks/useTabDrag';
 import { t } from '../lib/i18n';
 import { sideCharacter } from '../lib/sideCharacter';
-import { sideMarks, tabMark, type MarkedView } from '../lib/tabMark';
+import { sideMarks, standingMark, tabMark, type MarkedView } from '../lib/tabMark';
 import { connectionDown } from '@shared/types';
 
 /**
@@ -436,7 +436,10 @@ function TabRail({
                         character={character}
                         hp={health}
                         keys={keys(null)}
-                        marks={sideMarks(mark, view)}
+                        marks={sideMarks(
+                          standingMark(view, thresholds.hp, restToFor(session.id)),
+                          view
+                        )}
                         mention={mentioned}
                         // Down, the mark says offline in the rate's place.
                         note={!connectionDown(phase) && pill(false)}

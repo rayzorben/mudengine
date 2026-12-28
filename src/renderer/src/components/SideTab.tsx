@@ -1,6 +1,6 @@
 /**
  * What a character's tab holds down a side of the window (Ray, 2026-12-27,
- * mockup A): the picture in its cell at the window's edge, and beside it the
+ * thin mockup B): the picture in its cell at the window's edge, and beside it the
  * name, level, race, class and health. The hidden rail is the same tab clipped
  * to the cell, so nothing moves as it opens (`mudengine-ui` › `parts/cards.md`
  * › *The character tabs down a side*).
@@ -47,14 +47,16 @@ export function SideTabFace({
     <span className="tab-face">
       {children}
       <span aria-hidden="true" className="column-only">
-        {waiting !== null && level !== null ? (
-          <span className="level-tag" data-waiting="true">
+        {level !== null && (
+          <span className="level-tag">
             {level}
-            <Icon name={levelChevron(level, waiting)} />
-            {waiting}
+            {waiting !== null && (
+              <span className="level-next">
+                <Icon name={levelChevron(level, waiting)} />
+                {waiting}
+              </span>
+            )}
           </span>
-        ) : (
-          level !== null && <span className="level-tag">{level}</span>
         )}
         {alerts !== undefined && alerts.critical + alerts.warning > 0 && (
           <span className="alert-count" data-level={alerts.critical > 0 ? 'critical' : 'warn'}>
@@ -68,7 +70,27 @@ export function SideTabFace({
   );
 }
 
-/** The row beside the picture: who, doing what, and how healthy. */
+/** A mark with its picture; an alert's is the bell and how many. */
+function SideMark({ mark }: { mark: TabMark }) {
+  const icon = mark.kind === undefined ? undefined : KIND_ICON[mark.kind];
+  return (
+    <span
+      aria-label={mark.label}
+      className="mark"
+      data-kind={mark.kind}
+      data-level={mark.level}
+      title={mark.detail ?? mark.label}
+    >
+      {icon !== undefined && <Icon name={icon} />}
+      <span className="mark-word">{mark.count ?? mark.label}</span>
+    </span>
+  );
+}
+
+/**
+ * The row beside the picture, two lines (Ray, 2026-12-27, thin mockup B): who,
+ * doing what, its alerts and exp rate; then level, race, class and health.
+ */
 export function SideTabText({
   character: { name, level, waiting, race, className },
   title,
@@ -83,44 +105,37 @@ export function SideTabText({
   /** The name's tooltip. */
   title?: string;
   mention?: ReactNode;
-  /** What it is doing, or what is wrong; the room is drawn where there is none. */
+  /** Its alerts, and what it is doing or what is wrong; the room is drawn where that is nothing. */
   marks: readonly TabMark[];
   room: string | null;
-  /** The second line's end: the exp rate, or whom a shared character is reached through. */
+  /** The first line's end: the exp rate, or whom a shared character is reached through. */
   note?: ReactNode;
   hp?: ReactNode;
   keys: ReactNode;
 }) {
   const kind = [race, className].filter((word) => word !== null).join(' ');
+  const alerts = marks.filter((mark) => mark.kind === 'alert');
+  const doing = marks.filter((mark) => mark.kind !== 'alert');
   return (
     <span className="side-text">
       <span className="side-line">
         <span className="who" title={title}>
           <span className="name">{name}</span>
           {mention}
-          {marks.map((mark) => {
-            const icon = mark.kind === undefined ? undefined : KIND_ICON[mark.kind];
-            return (
-              <span
-                aria-label={mark.label}
-                className="mark"
-                data-kind={mark.kind}
-                data-level={mark.level}
-                key={mark.label}
-                title={mark.detail ?? mark.label}
-              >
-                {icon !== undefined && <Icon name={icon} />}
-                <span className="mark-word">{mark.count ?? mark.label}</span>
-              </span>
-            );
-          })}
-          {marks.length === 0 && room !== null && (
+          {doing.map((mark) => (
+            <SideMark key={mark.label} mark={mark} />
+          ))}
+          {doing.length === 0 && room !== null && (
             <span className="where" title={room}>
               {room}
             </span>
           )}
         </span>
+        {alerts.map((mark) => (
+          <SideMark key={mark.label} mark={mark} />
+        ))}
         {keys}
+        {note}
       </span>
       <span className="side-line">
         <span className="side-level">
@@ -131,9 +146,8 @@ export function SideTabText({
         <span className="side-kind" title={kind}>
           {kind}
         </span>
-        {note}
+        {hp}
       </span>
-      {hp}
     </span>
   );
 }

@@ -43,9 +43,8 @@ describe('the picture cell of a side tab', () => {
     face(cretin);
     expect(textOf('level-tag')).toEqual(['41']);
     face({ ...cretin, waiting: 43 });
-    expect(textOf('level-tag')).toEqual(['4143']);
-    const tag = probe.root().find((node) => node.props['className'] === 'level-tag');
-    expect(tag.props['data-waiting']).toBe('true');
+    expect(textOf('level-tag')).toEqual(['41']);
+    expect(textOf('level-next')).toEqual(['43']);
   });
 
   it('has no level tag while the level is unknown', () => {
@@ -65,15 +64,17 @@ describe('the row of a side tab', () => {
     expect(textOf('side-kind')).toEqual(['Mage']);
   });
 
-  it('shows the room only where there is nothing to say about the character', () => {
+  it('shows the room only while the character is doing nothing, beside an alert too', () => {
     row(cretin, [], 'Jagged Cavern');
     expect(textOf('where')).toEqual(['Jagged Cavern']);
     const alerts = t('tabs.tab.alertPlural', { count: 4 });
     row(cretin, [{ level: 'critical', label: alerts, kind: 'alert', count: 4 }], 'Jagged Cavern');
-    expect(count('where')).toBe(0);
+    expect(textOf('where')).toEqual(['Jagged Cavern']);
     const mark = probe.root().find((node) => node.props['className'] === 'mark');
     expect(mark.props['aria-label']).toBe(alerts);
     expect(textOf('mark-word')).toEqual(['4']);
+    row(cretin, [{ level: 'info', label: 'fighting', kind: 'fighting' }], 'Jagged Cavern');
+    expect(count('where')).toBe(0);
   });
 });
 

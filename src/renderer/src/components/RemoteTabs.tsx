@@ -12,6 +12,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 
 import { PictureBadge } from './CharacterBadge';
 import { SideTabFace, SideTabText } from './SideTab';
+import TabSection from './TabSection';
 import HpTrack from './HpTrack';
 import Icon from './Icon';
 import { connectionMark, type ConnectionMark } from '../lib/connectionMark';
@@ -154,104 +155,116 @@ function RemoteTabs({
       .then(answered, (error: unknown) => answered(errorMessage(error)));
   };
 
+  const viaOf = (row: Row): string => t('tabs.shared.via', { name: row.viaName });
+  // Down a side the heading says whom they are all reached through; each row does where they differ.
+  const [first] = rows;
+  const allVia =
+    stacked && first !== undefined && rows.every((row) => row.viaName === first.viaName)
+      ? viaOf(first)
+      : undefined;
+  const tabs = rows.map((row) => {
+    const isActive = row.session !== null && row.session === active;
+    const title = !row.control
+      ? t('tabs.shared.noControlTooltip', { name: row.name })
+      : row.connection !== null
+        ? t('tabs.shared.offlineTooltip', { name: row.name })
+        : t('tabs.shared.openTooltip', { name: row.name, via: row.viaName });
+    const marks: TabMark[] = [
+      ...(row.connection !== null ? [row.connection] : []),
+      ...(row.fighting
+        ? [{ level: 'info', label: t('tabs.tab.markFighting'), kind: 'fighting' } as const]
+        : [])
+    ];
+    const health = <HpTrack figures={stacked} hp={row.hp} hpMax={row.hpMax} thresholds={hp} />;
+    const via = allVia === undefined && <span className="on">{viaOf(row)}</span>;
+    const close = row.session !== null && (
+      <button
+        aria-label={t('tabs.shared.closeAria', { name: row.name })}
+        className="close"
+        onClick={(event) => {
+          // Kept from the tab, so ending control leaves the pane as it is.
+          event.stopPropagation();
+          if (row.session !== null) onClose(row.session);
+        }}
+        onMouseDown={keepFocus}
+        title={t('tabs.shared.closeAria', { name: row.name })}
+        type="button"
+      >
+        <Icon name="close" />
+      </button>
+    );
+    return (
+      <div
+        aria-disabled={row.control ? undefined : true}
+        aria-selected={isActive}
+        className={`tab remote-tab${stacked ? ' side-tab' : ''}`}
+        data-accent="violet"
+        data-active={isActive ? 'true' : 'false'}
+        data-control={row.control ? 'true' : 'false'}
+        data-opened={row.session === null ? 'false' : 'true'}
+        data-remote-tab={row.name}
+        key={row.key}
+        onClick={row.control ? () => press(row) : undefined}
+        onKeyDown={(event) => {
+          if (!row.control || (event.key !== 'Enter' && event.key !== ' ')) return;
+          event.preventDefault();
+          press(row);
+        }}
+        onMouseDown={keepFocus}
+        role="tab"
+        tabIndex={row.control ? 0 : -1}
+        title={title}
+      >
+        {stacked ? (
+          <>
+            <SideTabFace character={row}>
+              <PictureBadge
+                className={row.className}
+                name={row.name}
+                portrait={NO_PORTRAIT}
+                race={row.race}
+              />
+            </SideTabFace>
+            <SideTabText
+              character={row}
+              hp={health}
+              keys={<span className="tab-controls">{close}</span>}
+              marks={marks}
+              note={via}
+              room={row.room}
+            />
+          </>
+        ) : (
+          <>
+            <span className="who">
+              <span className="name">{row.name}</span>
+              {marks.map((mark) => (
+                <span className="mark" data-level={mark.level} key={mark.label}>
+                  {mark.label}
+                </span>
+              ))}
+              {via}
+            </span>
+            <span className="tab-controls">
+              {health}
+              {close}
+            </span>
+          </>
+        )}
+      </div>
+    );
+  });
+
   return (
     <>
-      <div className="remote-tabs-head" role="presentation">
-        <Icon name="terminal" size={12} />
-        {stacked && <span>{t('cards.players.shared.heading')}</span>}
-      </div>
-      {rows.map((row) => {
-        const isActive = row.session !== null && row.session === active;
-        const title = !row.control
-          ? t('tabs.shared.noControlTooltip', { name: row.name })
-          : row.connection !== null
-            ? t('tabs.shared.offlineTooltip', { name: row.name })
-            : t('tabs.shared.openTooltip', { name: row.name, via: row.viaName });
-        const marks: TabMark[] = [
-          ...(row.connection !== null ? [row.connection] : []),
-          ...(row.fighting
-            ? [{ level: 'info', label: t('tabs.tab.markFighting'), kind: 'fighting' } as const]
-            : [])
-        ];
-        const health = <HpTrack figures={stacked} hp={row.hp} hpMax={row.hpMax} thresholds={hp} />;
-        const via = <span className="on">{t('tabs.shared.via', { name: row.viaName })}</span>;
-        const close = row.session !== null && (
-          <button
-            aria-label={t('tabs.shared.closeAria', { name: row.name })}
-            className="close"
-            onClick={(event) => {
-              // Kept from the tab, so ending control leaves the pane as it is.
-              event.stopPropagation();
-              if (row.session !== null) onClose(row.session);
-            }}
-            onMouseDown={keepFocus}
-            title={t('tabs.shared.closeAria', { name: row.name })}
-            type="button"
-          >
-            <Icon name="close" />
-          </button>
-        );
-        return (
-          <div
-            aria-disabled={row.control ? undefined : true}
-            aria-selected={isActive}
-            className={`tab remote-tab${stacked ? ' side-tab' : ''}`}
-            data-accent="violet"
-            data-active={isActive ? 'true' : 'false'}
-            data-control={row.control ? 'true' : 'false'}
-            data-opened={row.session === null ? 'false' : 'true'}
-            data-remote-tab={row.name}
-            key={row.key}
-            onClick={row.control ? () => press(row) : undefined}
-            onKeyDown={(event) => {
-              if (!row.control || (event.key !== 'Enter' && event.key !== ' ')) return;
-              event.preventDefault();
-              press(row);
-            }}
-            onMouseDown={keepFocus}
-            role="tab"
-            tabIndex={row.control ? 0 : -1}
-            title={title}
-          >
-            {stacked ? (
-              <>
-                <SideTabFace character={row}>
-                  <PictureBadge
-                    className={row.className}
-                    name={row.name}
-                    portrait={NO_PORTRAIT}
-                    race={row.race}
-                  />
-                </SideTabFace>
-                <SideTabText
-                  character={row}
-                  hp={health}
-                  keys={<span className="tab-controls">{close}</span>}
-                  marks={marks}
-                  note={via}
-                  room={row.room}
-                />
-              </>
-            ) : (
-              <>
-                <span className="who">
-                  <span className="name">{row.name}</span>
-                  {marks.map((mark) => (
-                    <span className="mark" data-level={mark.level} key={mark.label}>
-                      {mark.label}
-                    </span>
-                  ))}
-                  {via}
-                </span>
-                <span className="tab-controls">
-                  {health}
-                  {close}
-                </span>
-              </>
-            )}
-          </div>
-        );
-      })}
+      <TabSection
+        icon="terminal"
+        name={t('cards.players.shared.heading')}
+        note={allVia}
+        stacked={stacked}
+      >
+        {tabs}
+      </TabSection>
       {refused !== null && (
         <p className="remote-tabs-refused settings-warn" role="status">
           {refused}

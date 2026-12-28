@@ -469,7 +469,7 @@ html[data-style='cathedral'] {
     & .tab {
       border-radius: 50% 50% 4px 4px / 18px 18px 4px 4px;
       height: auto;
-      padding: 9px 11px 6px !important;
+      padding: 6px 11px 4px !important;
     }
     & .char-badge {
       background:

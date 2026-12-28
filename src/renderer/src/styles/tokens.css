@@ -507,16 +507,16 @@
   --card-enlarged-inset: 10%;
   /* Wide enough for a name, health in numbers and a room name, beside the
      character's circle. See §3.8. */
-  --tab-rail-w: calc(200px + var(--badge-d) + var(--badge-gap));
+  --tab-rail-w: calc(212px + var(--badge-d) + var(--badge-gap));
   /* A character's circle and the client's mark; then the space beside the mark. */
-  --badge-d: 44px;
+  --badge-d: 32px;
   --badge-gap: 8px;
-  /* The hidden rail's column: a circle, and room each side for a six-letter
-     name and a `41 ^ 42` level tag under it. */
-  --tab-column-w: calc(var(--badge-d) + 32px);
+  /* The hidden rail's column: a circle at the window's edge, and room inward of
+     it for the level and the `^ 42` it can train to. */
+  --tab-column-w: calc(var(--badge-d) + 44px);
   /* The rail flown out over the console. Seen at this width 2026-12-27: "Level
-     45 Half-Ogre Paladin" and its rate fit the row whole. */
-  --tab-flyout-w: 392px;
+     40 ^41 Nekojin Mystic" and its health fit the line whole. */
+  --tab-flyout-w: 372px;
 }
 
 :root[data-density='compact'] {
@@ -527,7 +527,7 @@
      `--control-h`, and both blocks target `:root`, so the one declaration
      already resolves against whichever control height is in force. A copy here
      would do nothing except be able to drift from the original. */
-  --tab-rail-w: calc(176px + var(--badge-d) + var(--badge-gap));
+  --tab-rail-w: calc(188px + var(--badge-d) + var(--badge-gap));
 }
 
 /*

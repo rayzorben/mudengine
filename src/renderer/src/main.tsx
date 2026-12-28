@@ -12,6 +12,7 @@ import './styles/tokens.css';
 import './styles/fonts.css';
 import './styles/index.css';
 import './styles/party.css';
+import './styles/side-tabs.css';
 import './styles/game.css';
 import './styles/phone.css';
 import './styles/looks/index.css';

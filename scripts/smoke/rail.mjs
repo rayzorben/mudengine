@@ -681,23 +681,12 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       'with the mark above them, the size of a circle',
       JSON.stringify(closed)
     );
-    // The column is the tab track's width at the rail's left edge.
-    const columnMiddle =
-      tucked.tabs.left +
-      Number.parseFloat(
-        String(
-          await evaluate(
-            `getComputedStyle(document.querySelector('.workspace')).gridTemplateColumns`
-          )
-        )
-      ) /
-        2;
     check(
       [closed.mark, ...closed.tabs.map((entry) => entry.circle)].every(
-        (b) => b !== null && Math.abs(b.x - columnMiddle) <= 1
-      ),
-      'and the mark and every circle on one line down the middle of the column',
-      JSON.stringify({ columnMiddle, closed })
+        (b) => b !== null && Math.abs(b.x - closed.tabs[0].circle.x) <= 1
+      ) && closed.tabs[0].circle.left - tucked.tabs.left <= 12,
+      "and the mark and every circle on one line at the window's edge",
+      JSON.stringify(closed)
     );
     check(
       closed.tabs.every(
@@ -717,10 +706,10 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
         (entry) =>
           entry.name !== null &&
           entry.name.text !== '' &&
-          entry.name.top >= entry.circle.top + entry.circle.height - 0.5 &&
+          entry.name.top >= entry.circle.y &&
           entry.name.top + entry.name.height <= entry.tab.top + entry.tab.height + 0.5
       ),
-      "and each character's name is under its circle, inside its tab",
+      "and each character's name is on its circle's lower half, inside its tab",
       JSON.stringify(closed.tabs)
     );
     /*
@@ -729,7 +718,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
      * It changes in step with the clip's close, which waits
      * `--delay-tabs-hide`, so this waits for it before reading the drawing.
      * A pseudo-element has no rect: the capsule's box is the group's rect
-     * plus its computed `left` (its centre, `translate: -50%`) and `width`.
+     * plus its computed `left` and `width`.
      */
     // A `color-mix` at 0% computes as `color(srgb 0 0 0 / 0)`, not `rgba(...)`.
     const unseen = (colour) => /^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(colour);
@@ -742,16 +731,14 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
         const box = group.getBoundingClientRect();
         const scroller = group.closest('.tabs').getBoundingClientRect();
         const circle = group.querySelector('.tab .char-badge').getBoundingClientRect();
-        const mid = box.left + Number.parseFloat(capsule.left);
-        const width = Number.parseFloat(capsule.width);
+        const left = box.left + Number.parseFloat(capsule.left);
         return {
           open: getComputedStyle(group.closest('.tab-rail')).getPropertyValue('--rail-open').trim(),
           background: own.backgroundColor,
           capsule: Number(capsule.opacity),
-          left: mid - width / 2,
-          right: mid + width / 2,
-          mid,
-          circle: circle.left + circle.width / 2,
+          left,
+          right: left + Number.parseFloat(capsule.width),
+          circle: { left: circle.left, right: circle.right },
           scroller: { left: scroller.left, right: scroller.right }
         };
       })())`).then((text) => JSON.parse(String(text)));
@@ -763,8 +750,8 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
         unseen(capsule.background) &&
         capsule.left >= capsule.scroller.left - 0.5 &&
         capsule.right <= tucked.console.left + 0.5 &&
-        capsule.right - capsule.left > closed.tabs[0].circle.width &&
-        Math.abs(capsule.mid - capsule.circle) <= 1,
+        capsule.left <= capsule.circle.left &&
+        capsule.right >= capsule.circle.right,
       'and a BBS group is a capsule on the circles, inside the column, with no box behind it',
       JSON.stringify(capsule)
     );

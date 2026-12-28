@@ -88,6 +88,23 @@ describe('characters shared with this install on the tab rail', () => {
     ).toHaveLength(1);
   });
 
+  it('says whom they are reached through once down a side, and on each row where that differs', () => {
+    const { api } = fakeApi();
+    const texts = (className: string): unknown[] =>
+      probe
+        .root()
+        .findAll((node) => node.props['className'] === className)
+        .map((node) => node.children.join(''));
+    const one = sharer('Brakkle');
+    const via = (viaName: string): string => t('tabs.shared.via', { name: viaName });
+    draw({ api, stacked: true, sharers: [one, sharer('Yar')] });
+    expect(texts('tab-group-note')).toEqual([via(one.viaName)]);
+    expect(texts('on')).toEqual([]);
+    draw({ api, stacked: true, sharers: [one, { ...sharer('Yar'), viaName: 'Festus' }] });
+    expect(texts('tab-group-note')).toEqual([]);
+    expect(texts('on')).toEqual([via(one.viaName), via('Festus')]);
+  });
+
   it('opens a sharer through the character it is shared with, and shows it once the roster has it', async () => {
     const { api, opened } = fakeApi();
     const selected: string[] = [];

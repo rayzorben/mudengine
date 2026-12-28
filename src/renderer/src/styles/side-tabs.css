@@ -1,0 +1,654 @@
+/*
+ * The character tabs down a side (`SideTab`, `TabGroup`; Ray, 2026-12-27, thin
+ * mockup B): two lines a character. The picture is in a cell at the window's
+ * edge, as wide as the hidden rail's column leaves it, and the hidden rail is
+ * the same tab clipped to that cell, so a picture is at one place hidden, open
+ * and chosen. Nothing here may change a height by the rail's state, the pointer
+ * or the character shown (`mudengine-ui` › `parts/cards.md` › *The character
+ * tabs down a side*).
+ */
+.tab-rail {
+  --face-w: calc(var(--tab-column-w) - var(--gap));
+  /* From the rail's content edge to a circle: the rest of the cell is the level's. */
+  --column-inset: 4px;
+  --face-top: 2px;
+  --side-tab-h: max(var(--badge-d) + 2 * var(--face-top), 2 * var(--font-ui) + 10px);
+  --side-small: calc(var(--font-ui) - 1px);
+}
+
+.tab.side-tab {
+  flex: none;
+  grid-template-columns: var(--face-w) minmax(0, 1fr);
+  align-content: stretch;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  container-type: inline-size;
+}
+
+.tab-rail[data-side='right'] .tab.side-tab {
+  grid-template-columns: minmax(0, 1fr) var(--face-w);
+}
+
+/* Near death the whole row says so, on the hidden column too. */
+:root:not([data-style]) .tab.side-tab:has(.hp[data-level='critical']) {
+  background: color-mix(in srgb, var(--danger) var(--tone-strong), transparent);
+}
+
+/* The height is the cell's, so a style's padding goes round it. */
+.tab-face {
+  position: relative;
+  align-self: stretch;
+  min-height: var(--side-tab-h);
+}
+
+.tab-rail[data-side='right'] .tab-face {
+  grid-area: 1 / 2;
+}
+
+.tab-rail[data-side='right'] .side-text {
+  grid-area: 1 / 1;
+}
+
+.tab-face > .char-badge {
+  position: absolute;
+  top: var(--face-top);
+  left: var(--column-inset);
+}
+
+.tab-rail[data-side='right'] .tab-face > .char-badge {
+  right: var(--column-inset);
+  left: auto;
+}
+
+.tab.side-tab:is([data-phase='closed'], [data-phase='idle']) .char-badge {
+  opacity: 0.55;
+}
+
+/* The update pill grows inward from the mark, which is at the window's edge. */
+.tab-rail[data-side='left'] .app-mark > .update-pill {
+  left: calc(-1 * var(--column-inset));
+  transform: none;
+}
+
+.tab-rail[data-side='right'] .app-mark > .update-pill {
+  right: calc(-1 * var(--column-inset));
+  left: auto;
+  transform: none;
+}
+
+/* Drawn in the cell, and over a BBS group, only as the rail closes to its column. */
+.tab-rail .column-only {
+  opacity: calc(1 - var(--rail-open));
+  pointer-events: none;
+}
+
+/*
+ * The rows' text and the head's buttons fade as the rail closes: the clip is
+ * half a gap wider than the picture's cell, so their ends showed in that
+ * strip. With the logo off the column shows the head's buttons, so they stay.
+ */
+.tab-rail .side-text,
+.tab-rail .rail-head > .app-mark ~ * {
+  opacity: var(--rail-open);
+}
+
+.tab-face .level-tag,
+.tab-face .alert-count,
+.tab-face .column-name {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* Over the picture's lower edge, on a ground of its own to be read there. */
+.tab-face .column-name {
+  bottom: 0;
+  left: 50%;
+  max-width: 100%;
+  padding: 0 3px;
+  overflow: hidden;
+  border-radius: var(--r-chip);
+  background: color-mix(in srgb, var(--ink-void) 82%, transparent);
+  color: var(--text);
+  font-size: calc(var(--font-micro) - 1px);
+  text-overflow: ellipsis;
+  translate: -50% 0;
+}
+
+/* Beside the picture, inward: the level, and under it the one it can train to. */
+.tab-face .level-tag {
+  top: var(--face-top);
+  right: 0;
+  display: grid;
+  justify-items: center;
+  width: calc(var(--face-w) - var(--column-inset) - var(--badge-d));
+  color: var(--group-hue, var(--text-lo-normal));
+  font-weight: 700;
+}
+
+.tab-rail[data-side='right'] .tab-face .level-tag {
+  right: auto;
+  left: 0;
+}
+
+.tab-face .level-next {
+  display: inline-flex;
+  align-items: center;
+  padding-right: 2px;
+  border-radius: var(--r-chip);
+  background: var(--pending);
+  color: var(--on-accent);
+  font-size: calc(var(--font-micro) - 1px);
+}
+
+.tab-face .level-next > .icon {
+  width: 1em;
+  height: 1em;
+  stroke-width: 3;
+}
+
+.tab-face .alert-count {
+  top: 0;
+  left: 0;
+  min-width: 1.4em;
+  padding: 0 3px;
+  border-radius: var(--r-pill);
+  background: var(--danger);
+  color: var(--on-accent);
+  font-weight: 700;
+  text-align: center;
+}
+
+.tab-rail[data-side='right'] .tab-face .alert-count {
+  right: 0;
+  left: auto;
+}
+
+.tab-face .alert-count[data-level='warn'] {
+  background: var(--pending);
+}
+
+/* Behind its usual pace, or offline: across the picture, clear of the name. */
+.tab-rail .tab-face .exp-pill {
+  position: absolute;
+  top: calc(var(--face-top) + var(--badge-d) / 2);
+  left: 0;
+  padding: 0 2px;
+  font-size: calc(var(--font-micro) - 1px);
+  line-height: 1.2;
+  translate: 0 -60%;
+}
+
+.tab-rail[data-side='right'] .tab-face .exp-pill {
+  right: 0;
+  left: auto;
+}
+
+/* The word alone fits the column. */
+.tab-face .exp-pill[data-down] > .icon {
+  display: none;
+}
+
+/*
+ * Two lines, which keep their heights with nothing on them. Open, the row runs
+ * on over the hidden column's level, up to the picture.
+ */
+.side-text {
+  --over: calc(var(--face-w) - var(--column-inset) - var(--badge-d) - 6px);
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+
+.tab-rail[data-side='left'] .side-text {
+  margin-left: calc(-1 * var(--over));
+  padding-right: 16px;
+}
+
+.tab-rail[data-side='right'] .side-text {
+  margin-right: calc(-1 * var(--over));
+  padding-left: 16px;
+}
+
+.side-line {
+  display: flex;
+  align-items: center;
+  gap: 0 7px;
+  min-width: 0;
+  min-height: calc(var(--font-ui) + 3px);
+  font-size: var(--side-small);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.side-line:first-child {
+  min-height: calc(var(--font-ui) + 4px);
+}
+
+.side-line > .who {
+  flex: 1 1 auto;
+  align-items: center;
+}
+
+/* The name is cut last: the words after it give way first. */
+.tab.side-tab .name {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-hi);
+  font-size: calc(var(--font-ui) + 1px);
+  font-weight: 700;
+}
+
+/* A disconnected character is dimmed rather than marked twice over. */
+.tab.side-tab:is([data-phase='closed'], [data-phase='idle']) .name {
+  color: var(--text-lo-quiet);
+}
+
+.side-level {
+  flex: none;
+  color: var(--text-hi);
+  font-weight: 700;
+}
+
+.side-kind {
+  flex: 1 1 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+
+.tab.side-tab .level-waiting {
+  line-height: 1.25;
+}
+
+.tab.side-tab .side-line .exp-pill {
+  flex: none;
+  font-size: var(--side-small);
+  line-height: 1.2;
+}
+
+/* A rate at its usual pace is a figure; one that is behind keeps its red pill. */
+.tab.side-tab .side-line .exp-pill:not([data-pace], [data-down]) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.tab.side-tab .side-line .exp-pill[data-known='false'] {
+  color: var(--text-lo-quiet);
+}
+
+/* Health: the figures in the bar, which is as wide as four digits of each. */
+.tab.side-tab .hp {
+  --level: var(--ok);
+  position: relative;
+  flex: 0 0 auto;
+  justify-content: center;
+  width: calc(9ch + 8px);
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+}
+
+.tab.side-tab .hp[data-level='caution'] {
+  --level: var(--pending);
+}
+
+.tab.side-tab .hp[data-level='critical'] {
+  --level: var(--danger);
+}
+
+.tab.side-tab .track {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink-void) 70%, transparent);
+}
+
+/* The colour full strength only at its end, so the figures read across it. */
+:root:not([data-style]) .tab.side-tab .hp:not([data-level='unknown']) .fill {
+  box-sizing: border-box;
+  border-right: 2px solid var(--level);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--level) 38%, var(--ink-void));
+}
+
+.tab.side-tab .figures {
+  position: relative;
+  color: var(--text-hi);
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What it is doing, or the room: quiet words, and only trouble on a ground. */
+.tab.side-tab :is(.mark, .where) {
+  display: inline-flex;
+  flex: 0 20 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: 0;
+  font-family: inherit;
+  font-size: var(--font-micro);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.tab.side-tab .where {
+  display: block;
+  color: var(--text-lo-normal);
+}
+
+.tab.side-tab .mention {
+  margin-left: 0;
+}
+
+.tab.side-tab .mark > .icon {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.tab.side-tab .mark-word {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab.side-tab .mark-word::first-letter {
+  text-transform: uppercase;
+}
+
+.tab.side-tab .mark[data-level='info'] {
+  padding-inline: 0;
+  background: none;
+  color: var(--text-lo-normal);
+}
+
+/* A fight and a way under way in their own hues, so a column of rows sorts at a glance. */
+:root:not([data-style]) .tab.side-tab .mark[data-level='info'] {
+  &:is([data-kind='fighting'], [data-kind='partyFighting']) {
+    color: color-mix(in srgb, var(--danger) 65%, var(--text-hi));
+  }
+  &:is([data-kind='walking'], [data-kind='running'], [data-kind='looping']) {
+    color: color-mix(in srgb, var(--pending) 65%, var(--text-hi));
+  }
+}
+
+.tab.side-tab .mark[data-kind='alert'] {
+  flex: none;
+  padding-block: 0;
+  border-radius: var(--r-pill);
+  font-weight: 700;
+}
+
+.tab.side-tab .mark[data-kind='alert'][data-level='critical'] {
+  background: var(--danger);
+  color: var(--on-accent);
+}
+
+/*
+ * The keys take the place of the words after the name on the tab under the
+ * pointer or the caret, so no row grows for them (Ray, 2026-12-27). Left out
+ * all the time: the way back into the realm, the stop of a reconnect, and the
+ * way back from beside or from a window of its own.
+ */
+.tab.side-tab .tab-controls {
+  flex: none;
+  gap: 2px;
+}
+
+.tab.side-tab .tab-controls:not(:has(> *)) {
+  display: none;
+}
+
+.tab.side-tab .tab-controls > button {
+  display: none;
+  width: 20px;
+  height: calc(var(--font-ui) + 4px);
+  opacity: 1;
+}
+
+.tab.side-tab .tab-controls > .place[data-place-key='none'] {
+  display: none;
+}
+
+.tab.side-tab
+  .tab-controls
+  > :is(.dial:not([data-phase='connected']), .stop-retrying, [data-place-key='back']),
+.tab.side-tab:is(:hover, :focus-within) .tab-controls > button {
+  display: grid;
+}
+
+.tab.side-tab .tab-controls > button:disabled {
+  opacity: 0.3;
+}
+
+@container (min-width: 330px) {
+  .tab.side-tab:is(:hover, :focus-within):has(.tab-controls > button) :is(.mark, .where, .mention) {
+    display: none;
+  }
+}
+
+/* No pointer to bring them out: the character shown wears them. */
+@media (hover: none) {
+  .tab.side-tab[data-active='true'] .tab-controls > button {
+    display: grid;
+  }
+
+  @container (min-width: 330px) {
+    .tab.side-tab[data-active='true']:has(.tab-controls > button) :is(.mark, .where, .mention) {
+      display: none;
+    }
+  }
+}
+
+/*
+ * A rail dragged narrow: `L24` for `Level 24`, health and the rate on a line of
+ * their own, and the keys over that line, so nothing on the others is cut for them.
+ */
+@container (max-width: 329.98px) {
+  .tab-face {
+    min-height: calc(var(--side-tab-h) + var(--font-ui) + 3px);
+  }
+
+  .tab.side-tab .level-word {
+    display: inline-block;
+    width: 1ch;
+    overflow: hidden;
+    vertical-align: bottom;
+  }
+
+  .side-line:last-child {
+    flex-wrap: wrap;
+  }
+
+  .tab.side-tab .side-line > .hp {
+    flex: 1 0 calc(100% - 9ch);
+    margin-right: 9ch;
+  }
+
+  .tab.side-tab .side-line > .exp-pill {
+    position: absolute;
+    right: 16px;
+    bottom: -1px;
+  }
+
+  .tab-rail[data-side='right'] .tab.side-tab .side-line > .exp-pill {
+    right: 0;
+  }
+
+  .tab.side-tab:is(:hover, :focus-within) .tab-controls {
+    position: absolute;
+    inset: auto 0 -1px;
+    justify-content: center;
+  }
+
+  .tab.side-tab:is(:hover, :focus-within):has(.tab-controls > button)
+    .side-line
+    > :is(.hp, .exp-pill) {
+    visibility: hidden;
+  }
+}
+
+/* The same for the character shown, where no pointer can bring them out. */
+@media (hover: none) {
+  @container (max-width: 329.98px) {
+    .tab.side-tab[data-active='true'] .tab-controls {
+      position: absolute;
+      inset: auto 0 -1px;
+      justify-content: center;
+    }
+
+    .tab.side-tab[data-active='true']:has(.tab-controls > button) .side-line > :is(.hp, .exp-pill) {
+      visibility: hidden;
+    }
+  }
+}
+
+/*
+ * The character shown: one box on its accent, around the picture in the
+ * column and around the whole row once open. Its inner edge follows
+ * `--rail-open`, so it widens in step with the clip.
+ */
+.tab-rail .tab.side-tab[data-active='true'] {
+  background: transparent;
+}
+
+:root:not([data-style]) .tab.side-tab[data-active='true']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  right: calc((100% - var(--face-w)) * (1 - var(--rail-open)));
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--tab-accent) var(--tone), transparent);
+  box-shadow: inset 0 0 0 1.5px var(--tab-accent);
+  pointer-events: none;
+}
+
+:root:not([data-style]) .tab-rail[data-side='right'] .tab.side-tab[data-active='true']::before {
+  right: 0;
+  left: calc((100% - var(--face-w)) * (1 - var(--rail-open)));
+}
+
+/* The other styles draw a tab their own way and mark the picture with a ring. */
+:root[data-style] .tab.side-tab[data-active='true'] .char-badge {
+  box-shadow:
+    0 0 0 2px var(--tab-accent),
+    0 0 12px 2px color-mix(in srgb, var(--tab-accent) 55%, transparent);
+}
+
+/*
+ * A box of tabs (`TabGroup`): a wash of its colour under one line that names
+ * it, so the rows inside drop the name. The rim is an inset shadow rather than
+ * a border, so the circles stay on the hidden column's line.
+ *
+ * Closed to the column (`--rail-open: 0`), the clip cut that box in half
+ * (user, 2026-11-28): the box and the line's words fade out, and a capsule as
+ * wide as the pictures' cell carries the wash and the rim, with the name over
+ * the circles in two short lines. Nothing moves between the two, so the
+ * circles hold still as the rail opens.
+ */
+.tab-rail .tab-group {
+  --open: var(--rail-open);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  border-radius: var(--r-control);
+  background: color-mix(
+    in srgb,
+    var(--group-hue) calc(var(--tone-weak) * var(--open)),
+    transparent
+  );
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--group-hue) calc(var(--tone) * var(--open)), transparent);
+}
+
+.tab-rail .tab-group::before,
+.tab-rail .tab-group-short {
+  position: absolute;
+  left: 0;
+  width: var(--face-w);
+  opacity: calc(1 - var(--open));
+  pointer-events: none;
+}
+
+.tab-rail .tab-group::before {
+  content: '';
+  z-index: -1;
+  inset-block: 0;
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--group-hue) var(--tone-weak), transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--group-hue) var(--tone), transparent);
+}
+
+.tab-rail .tab-group-short {
+  display: grid;
+  inset-block: 0;
+  align-content: center;
+  font-size: calc(var(--font-micro) - 2px);
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  text-align: center;
+  white-space: normal;
+}
+
+.tab-rail .tab-group-short > span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tab-rail[data-side='right'] .tab-group::before,
+.tab-rail[data-side='right'] .tab-group-short {
+  right: 0;
+  left: auto;
+}
+
+.tab-rail .tab-group-head {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: 6px;
+  min-height: calc(var(--font-ui) + 7px);
+  padding: 0 10px 0 16px;
+  color: var(--group-hue);
+  font-size: var(--side-small);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.tab-rail .tab-group-head > :not(.tab-group-short) {
+  opacity: var(--open);
+}
+
+.tab-rail .tab-group-name,
+.tab-rail .tab-group-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-rail .tab-group-note {
+  color: var(--text-lo-normal);
+  font-size: var(--font-micro);
+  font-weight: 400;
+}
+
+/* Words, not a count: at the line's far end, or on a second line of a narrow rail. */
+.tab-rail .tab-group-head:has(> .icon + .tab-group-note) {
+  flex-wrap: wrap;
+}
+
+.tab-rail .tab-group-head > .icon + .tab-group-note {
+  margin-left: auto;
+}

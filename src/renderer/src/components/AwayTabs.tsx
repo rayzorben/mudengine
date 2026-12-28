@@ -9,6 +9,7 @@ import { memo } from 'react';
 import CharacterBadge, { type PortraitApi } from './CharacterBadge';
 import Icon from './Icon';
 import { SideTabFace, SideTabText } from './SideTab';
+import TabSection from './TabSection';
 import type { TabPlaces } from '../hooks/useTabPlaces';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -27,83 +28,83 @@ interface AwayTabsProps {
 function AwayTabs({ api, places, stacked, views }: AwayTabsProps) {
   const { away, refused } = places;
   if (away.length === 0 && refused === null) return null;
+  const tabs = away.map((profile) => {
+    const characterName = profile.name;
+    const back = t('tabs.place.backToMain', { characterName });
+    const who = sideCharacter(characterName, views[profile.id]?.character);
+    const keys = (
+      <span className="tab-controls">
+        <Icon name="popout" size={12} />
+        <button
+          aria-label={back}
+          className="place"
+          data-place-key="back"
+          onClick={(event) => {
+            // Not a raise of the window it is leaving.
+            event.stopPropagation();
+            places.popIn(profile.id);
+          }}
+          onMouseDown={keepFocus}
+          title={back}
+          type="button"
+        >
+          <Icon name="popin" />
+        </button>
+      </span>
+    );
+    return (
+      <div
+        aria-selected={false}
+        className={`tab away-tab${stacked ? ' side-tab' : ''}`}
+        data-accent={profile.accent}
+        data-active="false"
+        data-away-tab={profile.id}
+        key={profile.id}
+        onClick={() => places.raise(profile.id)}
+        onKeyDown={(event) => {
+          // A key on the back key below is that key's own press.
+          if (event.target !== event.currentTarget) return;
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          places.raise(profile.id);
+        }}
+        onMouseDown={keepFocus}
+        role="tab"
+        tabIndex={0}
+        title={t('tabs.place.awayTooltip', { characterName })}
+      >
+        {stacked ? (
+          <>
+            <SideTabFace character={who}>
+              <CharacterBadge
+                api={api}
+                className={who.className}
+                name={characterName}
+                race={who.race}
+                session={profile.id}
+              />
+            </SideTabFace>
+            <SideTabText character={who} keys={keys} marks={[]} room={null} />
+          </>
+        ) : (
+          <>
+            <span className="who">
+              <span className="name">{characterName}</span>
+            </span>
+            {keys}
+          </>
+        )}
+      </div>
+    );
+  });
+
   return (
     <>
       {away.length > 0 && (
-        <div className="remote-tabs-head away-tabs-head" role="presentation">
-          <Icon name="popout" size={12} />
-          {stacked && <span>{t('tabs.place.awayHeading')}</span>}
-        </div>
+        <TabSection icon="popout" name={t('tabs.place.awayHeading')} stacked={stacked}>
+          {tabs}
+        </TabSection>
       )}
-      {away.map((profile) => {
-        const characterName = profile.name;
-        const back = t('tabs.place.backToMain', { characterName });
-        const who = sideCharacter(characterName, views[profile.id]?.character);
-        const keys = (
-          <span className="tab-controls">
-            <Icon name="popout" size={12} />
-            <button
-              aria-label={back}
-              className="place"
-              data-place-key="back"
-              onClick={(event) => {
-                // Not a raise of the window it is leaving.
-                event.stopPropagation();
-                places.popIn(profile.id);
-              }}
-              onMouseDown={keepFocus}
-              title={back}
-              type="button"
-            >
-              <Icon name="popin" />
-            </button>
-          </span>
-        );
-        return (
-          <div
-            aria-selected={false}
-            className={`tab away-tab${stacked ? ' side-tab' : ''}`}
-            data-accent={profile.accent}
-            data-active="false"
-            data-away-tab={profile.id}
-            key={profile.id}
-            onClick={() => places.raise(profile.id)}
-            onKeyDown={(event) => {
-              // A key on the back key below is that key's own press.
-              if (event.target !== event.currentTarget) return;
-              if (event.key !== 'Enter' && event.key !== ' ') return;
-              event.preventDefault();
-              places.raise(profile.id);
-            }}
-            onMouseDown={keepFocus}
-            role="tab"
-            tabIndex={0}
-            title={t('tabs.place.awayTooltip', { characterName })}
-          >
-            {stacked ? (
-              <>
-                <SideTabFace character={who}>
-                  <CharacterBadge
-                    api={api}
-                    className={who.className}
-                    name={characterName}
-                    race={who.race}
-                    session={profile.id}
-                  />
-                </SideTabFace>
-                <SideTabText character={who} keys={keys} marks={[]} room={null} />
-              </>
-            ) : (
-              <>
-                <span className="who">
-                  <span className="name">{characterName}</span>
-                </span>
-                {keys}
-              </>
-            )}
-          </div>
-        );
-      })}
       {refused !== null && (
         <p className="remote-tabs-refused settings-warn" role="status">
           {refused}

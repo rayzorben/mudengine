@@ -1,5 +1,6 @@
-import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
+import TabGroup from './TabGroup';
 import type { SessionSummary } from '@shared/ipc';
 import { railGroups } from '../lib/railGroups';
 
@@ -48,24 +49,17 @@ export default function TabGroups({
     const joins = heldServer === group.server;
     out.push(
       gapAt(group.from, !joins),
-      <div
-        className="tab-group"
+      <TabGroup
+        hue={`var(--rail-group-${group.hue})`}
         key={`group-${group.members[0]?.id}`}
-        style={{ '--group-hue': `var(--rail-group-${group.hue})` } as CSSProperties}
+        name={group.server}
+        note={group.members.length}
       >
-        <div aria-hidden="true" className="tab-group-head">
-          <span className="tab-group-name">{group.server}</span>
-          <span className="tab-group-count">{group.members.length}</span>
-          {/* Over the pictures while the rail is closed to them: two short lines. */}
-          <span className="tab-group-short column-only">
-            <span>{group.server.replace(' - ', ' ')}</span>
-          </span>
-        </div>
         {Array.from({ length: end - group.from }, (_, k) => k).flatMap((k) =>
           row(group.from + k, k > 0 || joins)
         )}
         {gapAt(end, joins)}
-      </div>
+      </TabGroup>
     );
   }
   // Past the last tab: dropping below the rail means the end.

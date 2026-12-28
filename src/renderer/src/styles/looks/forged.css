@@ -511,7 +511,7 @@ html[data-style='forged'] {
   & .tab-rail:is([data-side='left'], [data-side='right']) {
     & .tab {
       height: auto;
-      padding: 8px 10px !important;
+      padding: 4px 10px !important;
     }
     & .char-badge {
       background: radial-gradient(
@@ -531,7 +531,6 @@ html[data-style='forged'] {
     }
     & .tab .track {
       border-radius: 4px;
-      height: 10px;
     }
     & .tab-group-head {
       font-family: var(--display);

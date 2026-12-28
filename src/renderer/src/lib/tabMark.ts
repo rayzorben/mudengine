@@ -90,17 +90,32 @@ export function tabMark(
   restTo: number
 ): TabMark | null {
   if (!view) return null;
-
+  const alert = unseenMark(view.unseen);
   /*
    * Something was raised while nobody was looking. Above the connection and
    * vital checks deliberately: those describe a *standing* condition that is
    * still true and can be read off the tab at any time, and this describes
-   * something that happened once and will otherwise be missed.
+   * something that happened once and will otherwise be missed. Warnings come
+   * last: a failed command on an unattended character is worth knowing about,
+   * and worth knowing about less than a red health bar.
    */
-  if (view.unseen.critical > 0) {
-    return alertMark('critical', view.unseen.critical, view.unseen.latest);
-  }
+  if (alert?.level === 'critical') return alert;
+  return standingMark(view, hpThresholds, restTo) ?? alert;
+}
 
+/** The alerts nobody has looked at, the critical ones where there are any. */
+function unseenMark({ critical, warning, latest }: Unseen): TabMark | null {
+  if (critical > 0) return alertMark('critical', critical, latest);
+  return warning > 0 ? alertMark('warn', warning, latest) : null;
+}
+
+/** What is so of the character now, its alerts apart: `tabMark`'s order without them. */
+export function standingMark(
+  view: MarkedView | undefined,
+  hpThresholds: VitalThresholds,
+  restTo: number
+): TabMark | null {
+  if (!view) return null;
   const connection = connectionMark(view.state.phase);
   if (connection !== null) return { ...connection, kind: 'connection' };
 
@@ -116,14 +131,7 @@ export function tabMark(
   // What it is doing, below the trouble above (`doingOf` has the order).
   const doing = doingOf(view.character, view.walk, view.loop);
   const mark = doingMark(doing, restTo);
-  if (mark !== null) return { ...mark, kind: doing.kind };
-
-  // Warnings come last: a failed command on an unattended character is worth
-  // knowing about, and worth knowing about less than a red health bar.
-  if (view.unseen.warning > 0) {
-    return alertMark('warn', view.unseen.warning, view.unseen.latest);
-  }
-  return null;
+  return mark === null ? null : { ...mark, kind: doing.kind };
 }
 
 type Mark = { level: 'warn' | 'info'; label: string };
@@ -209,11 +217,24 @@ function stepsWord(view: Pick<MarkedView, 'walk'> | undefined): string | null {
 }
 
 /**
- * A side row's marks: the tab's own, a walk's with its steps, and that the
- * character is dialing or offline, said beside an alert too and for one nobody
- * has connected yet. A lap held for the connection is said by either.
+ * A side row's marks: what the character is doing (`standingMark`) and its
+ * alerts beside it, so an alert never hides the other (Ray, 2026-12-27).
  */
 export function sideMarks(
+  standing: TabMark | null,
+  view: Pick<MarkedView, 'state' | 'walk' | 'unseen'> | undefined
+): TabMark[] {
+  const alert = view === undefined ? null : unseenMark(view.unseen);
+  const marks = doingMarks(standing, view);
+  return alert === null ? marks : [...marks, alert];
+}
+
+/**
+ * The standing mark, a walk's with its steps, and that the character is
+ * dialing or offline, for one nobody has connected yet too. A lap held for the
+ * connection is said by either.
+ */
+function doingMarks(
   mark: TabMark | null,
   view: Pick<MarkedView, 'state' | 'walk'> | undefined
 ): TabMark[] {
