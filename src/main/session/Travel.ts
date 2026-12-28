@@ -2094,6 +2094,8 @@ export class Travel implements SessionModule {
     if (state.party.following !== null) return { kind: 'following', leader: state.party.following };
     // A room that hurts every tick kills a character left in it (todo 20261103-0140-01).
     if (this.roomHazards.hurtsHere(state) !== null) return null;
+    // Nor does one afraid under blows, which nothing it sends answers (the user, 2026-12-28).
+    if (state.afflictions.afraid === 'yes' && state.combat.attackers.length > 0) return null;
     /*
      * **Only a character the client is taking somewhere moves** (todo 03): a
      * route that has arrived is where the player wanted to be.
@@ -2744,7 +2746,7 @@ export class Travel implements SessionModule {
       this.escape(state, waiting.why, now, tried);
       return;
     }
-    if (block.type === 'command-refused') {
+    if (block.type === 'command-refused' || block.type === 'afraid-refused') {
       settle(false, block.text);
       return;
     }

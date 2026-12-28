@@ -1460,19 +1460,18 @@ export class CharacterTracker {
         return null;
 
       /*
-       * `You may not do that while you are mortally wounded!` — the server
-       * refusing whatever was sent, without naming it.
-       *
-       * Consumed exactly as the two above are, and for the same reason: no
-       * room is coming for the step this answered. It names no command, so
-       * counting is all that can be done — `shiftRefused`'s own limit, and the
-       * one this shares. The direction is deliberately **not** written off:
-       * the step failed because the character is at zero health, and
-       * blacklisting the edge would cost every route through it for the rest
-       * of the session. Left unread it stranded a move for 126 seconds at
-       * `[HP=-21]` (`2026-09-01_21-49-21_festus`), when a character must run.
+       * `You may not do that while you are mortally wounded!` and `You are too
+       * afraid!` — the server refusing whatever was sent, without naming it.
+       * Consumed as the two above are: no room is coming for the step this
+       * answered, and with no command named, counting is all that can be done
+       * (`shiftRefused`'s own limit). The direction is **not** written off: the
+       * step failed for the character's state, and blacklisting the edge would
+       * cost every route through it. Left unread it stranded a move for 126
+       * seconds at `[HP=-21]` (`2026-09-01_21-49-21_festus`). Fear stays the
+       * spell table's to set and clear, which a refusal cannot end.
        */
       case 'command-refused':
+      case 'afraid-refused':
         this.expect.shiftRefused();
         return null;
       // A room command's check failed (todo 65); only a move at the head is its.

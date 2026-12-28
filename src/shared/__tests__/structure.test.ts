@@ -146,7 +146,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the blow's groups, read by `FightTracker.userHits` as the area landing came (2026-12-15).
   // Lowered by the death's locks, changed by `GearLockWatch` through one door (2026-12-24).
   // Lowered by the lists of what was left behind, changed by `withLeftBehind` in `record.ts` (2026-12-27).
-  'src/main/parse/CharacterTracker.ts': 2415,
+  'src/main/parse/CharacterTracker.ts': 2414,
   // Lowered by handing the settings screen its api whole (todo 03).
   // Lowered by the strips' cards and the drag's marks, out whole (`StripCards`,
   // `DragMarks`), and the rail's grid (`RailGrid`, todo 09).

@@ -172,6 +172,8 @@ describe('conversation, movement, items', () => {
     ).toBe('black star key');
     expectType("Why don't you slow down for a few seconds?", 'slow-down');
     // The realm's message table (`messages.csv` 503, 1093, 1692, 1981), todo 65.
+    // themajorbbs, 2026-12-28_00-39-01_soul.log 02:47:22: an `aa` and a `mahe` while afraid.
+    expectType('You are too afraid!', 'afraid-refused');
     expectType('You cannot do that right now!', 'room-command-refused');
     expectType("You can't do that right now!", 'room-command-refused');
     expectType("You can't get to that right now!", 'room-command-refused');

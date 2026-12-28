@@ -862,6 +862,39 @@ describe('running from a fight in a room that hurts', () => {
   });
 });
 
+/*
+ * Soul afraid under the beholder, 2026-12-28: every attack and heal refused, and
+ * nothing taking him anywhere. Afraid under blows runs at the run health (the user).
+ */
+describe('running from a fight while afraid', () => {
+  const plain: AutomationConfig = { ...config, combat: { ...config.combat, mobRules: [] } };
+  const afraid = (fear: 'yes' | 'no'): CharacterState => {
+    const state = beside();
+    return {
+      ...state,
+      inCombat: true,
+      vitals: { ...state.vitals, hp: 25, hpMax: 100 },
+      afflictions: { ...state.afflictions, afraid: fear },
+      combat: { ...state.combat, attackers: ['beholder'] }
+    };
+  };
+
+  it('runs though nothing is taking it anywhere', () => {
+    const state = afraid('yes');
+    const { travel: stopped, sent } = travel(state, 'none', false, undefined, { settings: plain });
+    stopped.considerEscape(state);
+    expect(sent).toEqual(['n']);
+  });
+
+  // The positive control: the same fight unafraid stays where the player left it.
+  it('stays when not afraid and nothing is taking it anywhere', () => {
+    const state = afraid('no');
+    const { travel: stopped, sent } = travel(state, 'none', false, undefined, { settings: plain });
+    stopped.considerEscape(state);
+    expect(sent).toEqual([]);
+  });
+});
+
 /* A follower leaves running away to the leader, even with a lap of its own running. */
 describe('running away while following', () => {
   it('stays with the party and says so once', () => {

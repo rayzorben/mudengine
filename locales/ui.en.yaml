@@ -9624,6 +9624,7 @@ automation:
     refusedClaimed: '{player} is already fighting {target}, and Polite Attacks is on'
     refusedRetreating: Running away
     refusedStandDown: you typed break
+    refusedAfraid: you are afraid, and the game refuses an attack until the fear wears off
     refusedUncertain: the world data contradicts itself about {target}, and Attack Target Selection
       is Hostile / Aggressive Only
     standDown: Auto-combat is paused after break; it resumes when you move or attack.
@@ -9794,6 +9795,11 @@ automation:
   castRound:
     held: a heal, blessing or cure already went this round; casting it next round
     refused: the game said a spell was already cast this round; casting it next round
+    afraid:
+      the game refused a spell for fear; casting again when a spell wears off, or after {seconds}
+      seconds to see whether the fear is over
+    afraidOverWoreOff: a spell wore off, so casting again after the fear
+    afraidOverProbe: no spell wore off in time, so one cast goes to see whether the fear is over
   # A blessing cast in a fight ends the attack, so it waits for the round's
   # blows and goes right after them (2026-11-21).
   blessRound:

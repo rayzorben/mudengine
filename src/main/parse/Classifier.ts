@@ -1316,6 +1316,7 @@ export class Classifier {
       block.type === 'room-unseen' ||
       // `You may not search while attacking!`, read since 2026-12-02 (`command-refused`).
       block.type === 'command-refused' ||
+      block.type === 'afraid-refused' ||
       /*
        * And a room, which is the backstop for an answer nothing here
        * recognises — the failure this was found by. `You may not search while

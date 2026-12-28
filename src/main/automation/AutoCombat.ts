@@ -1973,6 +1973,8 @@ export class AutoCombat implements SessionModule {
     // The player typed `break`; nothing opens a fight until they move or
     // attack, or the stand-down lapses.
     if (Date.now() < this.standDownUntil) return t('automation.combat.refusedStandDown');
+    // Every realm refuses an attack while afraid (`AttackCommand`, and themajorbbs' wire).
+    if (state.afflictions.afraid === 'yes') return t('automation.combat.refusedAfraid');
     // A step is unanswered: this room is being left, and a fight opened into
     // it lands behind the character.
     if (this.movePending) return t('automation.combat.refusedMovePending');

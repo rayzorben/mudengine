@@ -2238,14 +2238,19 @@ export const RULES: Rule[] = [
    * Refusals that name the reason and no command, from the OCI captures
    * (Paradigm and themajorbbs, 2026-11): a search in a fight (`Player.TrySearch`,
    * also captures/006, 008), a pick-up over the weight limit, a party command
-   * while leading one, a command while afraid, and a command's own syntax help.
-   * None says a condition began: fear is the spell table's to set.
+   * while leading one, and a command's own syntax help.
    */
   {
     type: 'command-refused',
     pattern:
-      /^(?:You may not search while attacking!|You cannot carry that much!|You must disband your own party first!|You are too afraid!|Syntax: .+)$/
+      /^(?:You may not search while attacking!|You cannot carry that much!|You must disband your own party first!|Syntax: .+)$/
   },
+  /*
+   * Stock MajorMUD refusing an attack or a spell while afraid, before it is
+   * read (themajorbbs, `2026-12-28_00-39-01_soul.log` 02:47:22-02:49:10: 21
+   * `aa` and 22 heals, mana untouched). GreaterMUD's differs: see the type.
+   */
+  { type: 'afraid-refused', pattern: /^You are too afraid!$/ },
   { type: 'direction-failed', pattern: /^You are too heavy to move!/ },
   /*
    * `You can't seem to move anywhere!` is stock MajorMUD's answer to a move

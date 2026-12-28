@@ -793,6 +793,10 @@ tuning:
     # round (hunting.roundSeconds) and this much more.
     castSlackMs: 1000
 
+    # A cast the game refused for fear holds the next one until a spell wears
+    # off, or this long, after which one cast goes to find out.
+    fearProbeMs: 15000
+
     # The share of a round, counted from its blows, in which a blessing cast in
     # a fight still goes; later it waits for the next round. The cast ends the
     # attack and the attack is sent again behind it.

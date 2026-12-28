@@ -14,6 +14,7 @@ import { ANY, sentence } from '../../app/copyMatch';
 import { DEFAULT_CONFIG, type CombatConfig } from '../../../shared/config';
 import {
   EMPTY_CHARACTER,
+  NO_AFFLICTIONS,
   type CharacterState,
   type PartyMember,
   type RoomOccupant
@@ -58,6 +59,20 @@ describe('opening a fight', () => {
     auto.onCharacter(
       state({ room: { ...EMPTY_CHARACTER.room, occupants: [mob('giant rat', 'hostile')] } })
     );
+    drain();
+    expect(sent).toEqual(['a giant rat']);
+  });
+
+  /* Soul on themajorbbs, 2026-12-28: afraid, 21 `aa beholder` in 105 s, each refused. */
+  it('opens nothing while afraid, and says so', () => {
+    const auto = make(combat());
+    const room = { ...EMPTY_CHARACTER.room, occupants: [mob('giant rat', 'hostile')] };
+    auto.onCharacter(state({ room, afflictions: { ...NO_AFFLICTIONS, afraid: 'yes' } }));
+    drain();
+    expect(sent).toEqual([]);
+    expect(refusals()).toEqual([`giant rat — ${t('automation.combat.refusedAfraid')}`]);
+    // The positive control: the fear gone, the same room is opened on.
+    auto.onCharacter(state({ room, afflictions: { ...NO_AFFLICTIONS, afraid: 'no' } }));
     drain();
     expect(sent).toEqual(['a giant rat']);
   });

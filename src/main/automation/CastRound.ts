@@ -7,8 +7,9 @@
  * `DoMagicRound` refills before casting it. A round begins at the blow that
  * opens it (`RoundBeat`); with no blows it is taken to have passed a round and
  * a margin after the cast. A cast the server refused gives its caster's own
- * clocks back, so it is proposed again when the next round opens. See
- * `mudengine-automation` › parts/recovery.md.
+ * clocks back, so it is proposed again when the next round opens. A cast
+ * refused for fear gives the round back too, and `FearHold` keeps the next one
+ * until the fear wears off. See `mudengine-automation` › parts/recovery.md.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -16,6 +17,7 @@ import { CHUNK_READ, type ChunkGate, type SafetyDecision } from '../../shared/au
 import type { Block } from '../../shared/blocks';
 import { castSettled, type CastGate } from '../../shared/spellcraft';
 import type { SessionModule } from './Module';
+import { FearHold, type FearHoldEnd } from './FearHold';
 import { RoundBeat } from './RoundBeat';
 
 export interface CastRoundEvents {
@@ -32,7 +34,9 @@ export class CastRound implements CastGate, SessionModule {
   private last: { spell: string; refund: () => void } | null = null;
   private roundAt = 0;
   private readonly beat: RoundBeat;
+  private readonly fear: FearHold;
   private saidHeld = false;
+  private saidAfraid = false;
 
   constructor(
     private readonly events: CastRoundEvents = {},
@@ -42,6 +46,7 @@ export class CastRound implements CastGate, SessionModule {
     private readonly chunk: ChunkGate = CHUNK_READ
   ) {
     this.beat = new RoundBeat(speed);
+    this.fear = new FearHold((why) => this.fearEnded(why), now);
   }
 
   onBlock(block: Block): void {
@@ -53,6 +58,14 @@ export class CastRound implements CastGate, SessionModule {
      * comes on the cast's own echo (2026-12-11_02-14-18_rayzor, t=5172269:
      * `gdhe` and its refusal in one read, 1.8 s before the round's blows).
      */
+    this.fear.onBlock(block, this.last !== null);
+    if (block.type === 'afraid-refused' && this.last !== null) {
+      // Refused before `InitiateSpell` takes the magic energy: the round is the character's again.
+      const last = this.last;
+      this.noteFumbled();
+      last.refund();
+      return;
+    }
     if (opens || castSettled(block)) this.last = null;
     if (block.type === 'spell-refused') {
       // The server read that cast and refused it: the round is spent, and nothing gives it back.
@@ -72,6 +85,19 @@ export class CastRound implements CastGate, SessionModule {
      * reported, since the wait lasts only as long as the chunk takes to read.
      */
     if (!this.chunk.over()) return false;
+    if (this.fear.holds()) {
+      if (!this.saidAfraid) {
+        this.saidAfraid = true;
+        this.events.decided?.({
+          at: this.now(),
+          action: 'cast',
+          because: spell,
+          acted: false,
+          refused: t('automation.castRound.afraid', { seconds: tuning().spells.fearProbeMs / 1000 })
+        });
+      }
+      return false;
+    }
     if (this.open()) return true;
     if (!this.saidHeld) {
       this.saidHeld = true;
@@ -86,9 +112,13 @@ export class CastRound implements CastGate, SessionModule {
     return false;
   }
 
-  /** This round's cast is unspent, whatever the chunk: the run asks before the heal does (`HealFirst`). */
+  /**
+   * This round's cast is unspent, whatever the chunk: the run asks before the
+   * heal does (`HealFirst`). Not while fear holds casts, so the run does not
+   * wait on a heal that cannot go.
+   */
   unspent(): boolean {
-    return this.open();
+    return !this.fear.holds() && this.open();
   }
 
   /** A cast went that the server has not yet answered, landed, failed or refused. */
@@ -120,7 +150,9 @@ export class CastRound implements CastGate, SessionModule {
     this.last = null;
     this.roundAt = 0;
     this.beat.reset();
+    this.fear.reset();
     this.saidHeld = false;
+    this.saidAfraid = false;
   }
 
   /**
@@ -141,6 +173,20 @@ export class CastRound implements CastGate, SessionModule {
       because: last.spell,
       acted: false,
       refused: t('automation.castRound.refused')
+    });
+  }
+
+  /** The fear hold ended, recorded with why, before the cast it lets through. */
+  private fearEnded(why: FearHoldEnd): void {
+    this.saidAfraid = false;
+    this.events.decided?.({
+      at: this.now(),
+      action: 'cast',
+      because:
+        why === 'wore-off'
+          ? t('automation.castRound.afraidOverWoreOff')
+          : t('automation.castRound.afraidOverProbe'),
+      acted: true
     });
   }
 

@@ -49,6 +49,7 @@ const REFUSALS: ReadonlySet<BlockType> = new Set([
   'command-no-effect',
   'sys-refused',
   'command-refused',
+  'afraid-refused',
   'autocombat-refused'
 ]);
 /**

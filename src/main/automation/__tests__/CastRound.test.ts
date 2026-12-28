@@ -269,6 +269,61 @@ describe('one heal, blessing or cure a round', () => {
   });
 });
 
+/*
+ * Soul on themajorbbs, 2026-12-28 02:47:22-02:49:13: afraid under a beholder's
+ * eyestalk, every `mahe` answered `You are too afraid!` with the mana untouched,
+ * one each round for 105 s, until `The effects of fear wear off!`.
+ */
+describe('a cast refused for fear', () => {
+  it('gives the round and the clocks back, and holds casts until a spell wears off', () => {
+    const refund = vi.fn();
+    gate.onBlock(block('mob-hits'));
+    gate.noteCast('major healing', refund);
+    gate.onBlock(block('afraid-refused'));
+    expect(refund).toHaveBeenCalledOnce();
+    // The run waits on no heal that cannot go.
+    expect(gate.unspent()).toBe(false);
+
+    // Held across rounds, said once.
+    expect(gate.mayCast('major healing')).toBe(false);
+    nextRound(gate);
+    expect(gate.mayCast('major healing')).toBe(false);
+    expect(
+      decisions.filter(
+        (d) =>
+          d.refused ===
+          t('automation.castRound.afraid', { seconds: tuning().spells.fearProbeMs / 1000 })
+      )
+    ).toHaveLength(1);
+
+    gate.onBlock(block('user-buff-expired'));
+    expect(decisions.at(-1)).toMatchObject({
+      acted: true,
+      because: t('automation.castRound.afraidOverWoreOff')
+    });
+    expect(gate.mayCast('major healing')).toBe(true);
+    // And the refused cast did not spend the round.
+    expect(gate.unspent()).toBe(true);
+  });
+
+  it('lets one cast through after the probe time with no wear-off line', () => {
+    gate.onBlock(block('mob-hits'));
+    gate.noteCast('major healing', () => {});
+    gate.onBlock(block('afraid-refused'));
+    // The positive control: the hold is up.
+    expect(gate.mayCast('major healing')).toBe(false);
+    vi.advanceTimersByTime(tuning().spells.fearProbeMs + 100);
+    expect(gate.mayCast('major healing')).toBe(true);
+    expect(decisions.at(-1)?.because).toBe(t('automation.castRound.afraidOverProbe'));
+  });
+
+  it('holds nothing for a refusal with no cast waiting for its answer', () => {
+    gate.onBlock(block('mob-hits'));
+    gate.onBlock(block('afraid-refused'));
+    expect(gate.mayCast('major healing')).toBe(true);
+  });
+});
+
 /* orohost runs at 5 (`GameSpeed`): a round a second, and a heal was held five of them because the beat read the fight as one round. */
 /* What a run for health reads before it goes (`HealFirst`, 2026-12-15). */
 describe('the round as the run reads it', () => {

@@ -881,6 +881,14 @@ export type BlockType =
    */
   | 'command-refused'
   /**
+   * `You are too afraid!` — stock MajorMUD refusing whatever was sent while
+   * the character is afraid, attack or spell, before it runs: mana is not
+   * taken and no room is coming. The condition stays the spell table's, which
+   * also clears it. GreaterMUD refuses only an attack or a combat spell, and says so with the
+   * fear spell's onset line (`ActionFigure.CheckFear`, `Player.InitiateSpell`).
+   */
+  | 'afraid-refused'
+  /**
    * `Map and/or Room not found`, `Incorrect syntax`, `Command not allowed in
    * live realm.` — the realm refusing a `sys` command, `sys go`'s three among
    * them (`SysCommand.cs` `GotoCommand`; all three on orohost's wire). Not
@@ -1333,6 +1341,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'command-no-effect': 'failure',
   'command-fumbled': 'failure',
   'command-refused': 'failure',
+  'afraid-refused': 'failure',
   'sys-refused': 'failure',
   'autocombat-refused': 'failure',
   'telepath-refused': 'failure',

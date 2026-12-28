@@ -929,6 +929,11 @@ const TUNING_DEFAULTS = {
      */
     castSlackMs: 1000,
     /**
+     * How long a cast refused for fear holds the next one when no wear-off
+     * line comes (`FearHold`). Fear on themajorbbs lasted 29 to 111 s.
+     */
+    fearProbeMs: 15_000,
+    /**
      * The share of a round, counted from its blows, in which a blessing cast
      * in a fight still goes (`BlessRound`); later it waits for the next round.
      * The cast ends the attack and the attack is sent again behind it: on
