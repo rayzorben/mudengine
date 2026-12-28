@@ -247,6 +247,14 @@ export interface AutoCombatEvents extends AttackSpellEvents, RowArmsEvents {
    */
   weaponAwaited(state: CharacterState): AwaitedWeapon | null;
   /**
+   * What goes back in hand after the monster a weapon was wielded for left, until
+   * the pack shows it on (`EquipmentManager.owedBack`), else null. Nothing here
+   * opens a fight or hits back meanwhile: Soul's put-back went with the next
+   * `aa` and the server answered neither `wear` (OCI, 2026-12-28). Required,
+   * as `weaponAwaited` is.
+   */
+  owedBack(state: CharacterState): string | null;
+  /**
    * Whether a route is being walked or a loop runs. Max and Min Monsters
    * in Room count only then (issue 31, Ray, 2026-12-24 and 25): once a route
    * has arrived (at a boss, say) or the player moved by hand, neither is
@@ -378,12 +386,12 @@ function answersTo(skill: string, word: string): boolean {
 type Refusal = { blames: 'character' } | { blames: 'weapon'; weapon: string | null };
 
 /**
- * Why no opener goes out on this swing: the monster's row, the character's own
- * weapon going back in hand first (`RowArms`), or anything else
- * (none set, spent this fight, refused, the class, the shadows), each of which
- * says itself where it is decided. `firstBlow` names the first two in the trace.
+ * Why no opener goes out on this swing: the monster's row puts its weapon in
+ * hand (`RowArms`), or anything else (none set, spent this fight, refused, the
+ * class, the shadows), each of which says itself where it is decided.
+ * `firstBlow` names the first in the trace.
  */
-type OpenerHeld = 'row' | 'own' | 'other';
+type OpenerHeld = 'row' | 'other';
 
 /**
  * The word the trace uses for each hazard a monster brings.
@@ -1987,10 +1995,12 @@ export class AutoCombat implements SessionModule {
     return null;
   }
 
-  /** Why nothing swings while the weapon is off for a bless item's `use`, or null. */
+  /** Why nothing swings: the weapon off for a bless item's `use`, or a wielded weapon's put-back owed; else null. */
   private weaponOff(state: CharacterState): string | null {
     const awaited = this.events.weaponAwaited(state);
-    return awaited === null ? null : t('automation.combat.refusedWeaponAwaited', { ...awaited });
+    if (awaited !== null) return t('automation.combat.refusedWeaponAwaited', { ...awaited });
+    const owed = this.events.owedBack(state);
+    return owed === null ? null : t('automation.combat.refusedOwedBack', { items: owed });
   }
 
   /** Whether this room is the right size to fight in, `maxMobs` and `minMobs`, or why not. */
@@ -2706,15 +2716,10 @@ export class AutoCombat implements SessionModule {
     resumed = false
   ): { proposal: Proposal; reach: WeaponReach; plain: boolean } | null {
     const opener = 'verb' in open ? open.verb : null;
-    // A backstab the row or the own weapon withheld is said in the trace, as the other holds are
-    // said — and only those two holds, not a spent or refused opener (818, on 816's review).
+    // A backstab the row withheld is said in the trace, as the other holds are
+    // said — and only that hold, not a spent or refused opener (818, on 816's review).
     const held = 'held' in open ? open.held : null;
-    const because =
-      held === 'row'
-        ? t('automation.combat.whyNoBackstab', { why, target })
-        : held === 'own'
-          ? t('automation.combat.whyNoBackstabOwn', { why })
-          : why;
+    const because = held === 'row' ? t('automation.combat.whyNoBackstab', { why, target }) : why;
     /*
      * An attack spell opens the fight in place of the attack verb (todo 816):
      * the server engages on the cast and casts it every round from then on,
@@ -2960,17 +2965,17 @@ export class AutoCombat implements SessionModule {
     const refused = this.noEffect.refuses(this.rowOf(state, target), weaponInHand(state));
     const who = this.named(state, target);
     const said =
-      this.events.reach?.(state, target, refused, this.rowArms.wanted(state, who)) ?? REACH_UNKNOWN;
-    // A row's weapon, and the character's own going back, are asked for by name: `swapWeapons` holds neither.
-    if (this.rowArms.reason(state, who, said) === 'reach' && !this.config.swapWeapons)
+      this.events.reach?.(state, target, refused, this.rowArms.wanted(who)) ?? REACH_UNKNOWN;
+    // A row's weapon is asked for by name: `swapWeapons` does not hold it back.
+    if (this.rowArms.reason(who, said) === 'reach' && !this.config.swapWeapons)
       return { kind: 'cannot' };
     return refused && said.kind !== 'swap' ? { kind: 'cannot' } : said;
   }
 
-  /** Whether the opening puts a weapon asked for by name in hand, and whose: the row's or the character's own. */
-  private namedSwap(state: CharacterState, target: string): 'row' | 'own' | null {
-    const why = this.rowArms.reason(state, this.named(state, target), this.reachOf(state, target));
-    return why === 'reach' ? null : why;
+  /** Whether the opening puts the weapon the monster's row names in hand. */
+  private namedSwap(state: CharacterState, target: string): 'row' | null {
+    const why = this.rowArms.reason(this.named(state, target), this.reachOf(state, target));
+    return why === 'row' ? why : null;
   }
 
   /**

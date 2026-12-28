@@ -285,13 +285,17 @@ export function isEquipCommand(command: string): boolean {
   return command.startsWith(WEAR) || command.startsWith(REMOVE);
 }
 
+/** Whether an item of this name is on, in whatever slot. */
+export function wornNamed(items: readonly CarriedItem[], name: string): boolean {
+  return items.some((item) => item.equipped && sameItem(item.name, name));
+}
+
 /**
  * Whether the pack shows what a `wear` or `remove` asked for: the item worn,
  * or no longer worn. A command neither verb built is never answered by the pack.
  */
 export function equipAnswered(command: string, items: readonly CarriedItem[]): boolean {
-  const worn = (name: string): boolean =>
-    items.some((item) => item.equipped && sameItem(item.name, name));
+  const worn = (name: string): boolean => wornNamed(items, name);
   if (command.startsWith(WEAR)) return worn(command.slice(WEAR.length));
   if (command.startsWith(REMOVE)) return !worn(command.slice(REMOVE.length));
   return false;
@@ -1203,8 +1207,7 @@ export function wornBefore(
   items: readonly CarriedItem[],
   displaced: readonly TakenOff[]
 ): TakenOff[] {
-  const worn = (name: string): boolean =>
-    items.some((item) => item.equipped && sameItem(item.name, name));
+  const worn = (name: string): boolean => wornNamed(items, name);
   const taken = (name: string): boolean => displaced.some((each) => sameItem(each.item, name));
   const kept = before.filter(
     (each) =>

@@ -499,6 +499,14 @@ tuning:
     engageCooldownMs: 4000
     engageCooldownLeastMs: 1000
 
+    # How long a weapon and an off-hand item going back after the monster a weapon
+    # was wielded for wait for `You are now holding` or `You are now wearing` before
+    # they are sent again, and how many sends in all before the put-back is
+    # said to have failed. MajorBBS answered a line typed ahead up to 3.4 s
+    # after it went (OCI captures of 2026-12-28, 137 lines echoed twice).
+    putBackRetryMs: 4000
+    putBackTries: 3
+
     # How long a typed `break` stands auto-combat down. The stand-down ends
     # early when the player attacks or the room changes; this is the backstop
     # for standing still.

@@ -1873,22 +1873,6 @@ describe('why a backstab did not open', () => {
     ]);
   });
 
-  it("says the character's own weapon went back in hand first, where it did", () => {
-    const auto = make(
-      combat({ opener: 'bs' }),
-      true,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { ownWeapon: () => 'club', reach: () => ({ kind: 'swap', weapon: 'club' }) }
-    );
-    auto.onCharacter(rat());
-    expect(sent).toEqual(['a giant rat']);
-    expect(reasons()[0]).toContain(t('automation.combat.whyNoBackstabOwn', { why: '' }));
-  });
-
   it('does not blame the row for a backstab the realm refused', () => {
     const auto = make(combat({ opener: 'bs', mobRules: noBackstab }));
     auto.onBlock(block('attack-refused', { skill: 'backstab' }));
@@ -2351,29 +2335,41 @@ describe('a weapon that cannot hurt the monster', () => {
     expect(opens('stone golem', 'stone golem')).toEqual(['aa stone golem']);
   });
 
-  it("puts the character's own weapon back before the next monster, swap switch off", () => {
-    const wielded: string[] = [];
+  /*
+   * Soul on OCI, 2026-12-28 22:01:24 UTC: the dagger and shield went back in one
+   * burst with `aa stone elemental`, the server answered neither `wear`, and
+   * the scythe stayed in hand. The next fight waits until they are on.
+   */
+  it.each([
+    { doing: 'opens', engage: 'all' as const, attackers: [] },
+    { doing: 'hits back', engage: 'none' as const, attackers: ['stone golem'] }
+  ])('never $doing while a weapon wielded for a monster is going back, and says why', (each) => {
+    let owed: string | null = 'club, buckler';
     const auto = make(
-      combat({ swapWeapons: false }),
+      combat({ engage: each.engage }),
       true,
       undefined,
       undefined,
       undefined,
       undefined,
       undefined,
-      {
-        ownWeapon: () => 'club',
-        reach: (_state, _target, _refused, wanted) =>
-          wanted === null ? { kind: 'hurts' } : { kind: 'swap', weapon: wanted },
-        wield: (_state, weapon, _target, why) => wielded.push(`${weapon} (${why})`),
-        rowDecline: () => 'missing'
-      }
+      { owedBack: () => owed }
     );
-    auto.onCharacter(holding('golden pike'));
+    const with_ = (weapon: string): CharacterState => {
+      const base = holding(weapon);
+      return { ...base, combat: { ...base.combat, attackers: each.attackers } };
+    };
+    auto.onCharacter(with_('golden pike'));
     drain();
-    expect(wielded).toEqual(['club (own)']);
+    expect(sent).toEqual([]);
+    expect(refusals()).toEqual([
+      `stone golem — ${t('automation.combat.refusedOwedBack', { items: 'club, buckler' })}`
+    ]);
+    // The line that shows them on is the one the attack goes on.
+    owed = null;
+    auto.onCharacter(with_('club'));
+    drain();
     expect(sent).toEqual(['a stone golem']);
-    expect(notices).toEqual([]);
   });
 
   // A `wear` breaks stealth, so the backstab would land as an ordinary blow.

@@ -34,7 +34,7 @@ import type { GearReads } from './gearReads';
 export interface WieldHands {
   refusesWield(weapon: string): boolean;
   wieldFor(state: CharacterState, weapon: string, target: string, why: WieldReason): void;
-  ownWeapon(state: CharacterState): string | null;
+  owedBack(state: CharacterState): string | null;
   keepFor(state: CharacterState, target: string): void;
 }
 
@@ -45,7 +45,7 @@ function unreadAsNull(item: CarriedItem): NonNullable<CarriedItem['abilities']> 
 
 /** The session's reach, the row weapon's answer and the hands, wired into `AutoCombatEvents` as they are. */
 export type HandReach = Required<
-  Pick<AutoCombatEvents, 'reach' | 'rowDecline' | 'wield' | 'ownWeapon' | 'keepWeapon'>
+  Pick<AutoCombatEvents, 'reach' | 'rowDecline' | 'wield' | 'owedBack' | 'keepWeapon'>
 >;
 
 /** An item the realm cannot name off the wire may be a weapon: carried as unread, never refusing. */
@@ -174,7 +174,7 @@ export function handReach(
     reach,
     rowDecline,
     wield: (state, weapon, target, why) => gear().hands.wieldFor(state, weapon, target, why),
-    ownWeapon: (state) => gear().hands.ownWeapon(state),
+    owedBack: (state) => gear().hands.owedBack(state),
     keepWeapon: (state, target) => gear().hands.keepFor(state, target)
   };
 }

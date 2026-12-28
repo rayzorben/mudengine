@@ -64,7 +64,7 @@ function hands(wearer: Wearer, refused: readonly string[] = []) {
       hands: {
         refusesWield: (name: string) => refused.includes(name),
         wieldFor: () => undefined,
-        ownWeapon: () => null,
+        owedBack: () => null,
         keepFor: () => undefined
       }
     })
@@ -182,7 +182,7 @@ describe('handReach', () => {
         hands: {
           refusesWield: () => false,
           wieldFor: () => undefined,
-          ownWeapon: () => null,
+          owedBack: () => null,
           keepFor: () => undefined
         }
       })
@@ -214,7 +214,7 @@ describe('handReach', () => {
         hands: {
           refusesWield: () => false,
           wieldFor: () => undefined,
-          ownWeapon: () => null,
+          owedBack: () => null,
           keepFor: () => undefined
         }
       })

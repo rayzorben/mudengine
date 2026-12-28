@@ -7,6 +7,7 @@ import {
   countedName,
   itemHitProcs,
   itemInvocation,
+  learnedSlot,
   slotNameOf,
   WEAPON_WORN,
   WORN_SLOT,
@@ -284,5 +285,20 @@ describe('a printed slot word, back to its Worn code', () => {
     expect(slotNameOf('Two handed')).toBe('Weapon Hand');
     expect(slotNameOf('off-hand')).toBe('Off-Hand');
     expect(slotNameOf('Resting')).toBeNull();
+  });
+});
+
+/* MajorMUD's lore holds `Two handed` and `Weapon Hand` for code 1 (OCI `mob-lore.json`, 2026-12-28). */
+describe('learnedSlot', () => {
+  it('names one slot from its two spellings, the one for the weapon', () => {
+    expect(learnedSlot(['Two handed', 'Weapon Hand'], 2)).toBe('Two handed');
+    expect(learnedSlot(['Two handed', 'Weapon Hand'], 1)).toBe('Weapon Hand');
+    expect(learnedSlot(['Two handed', 'Weapon Hand'], null)).toBe('Weapon Hand');
+    expect(learnedSlot(['Feet'], null)).toBe('Feet');
+  });
+
+  it('names none where the words name different slots', () => {
+    expect(learnedSlot(['Boots', 'Feet'], null)).toBeNull();
+    expect(learnedSlot([], null)).toBeNull();
   });
 });

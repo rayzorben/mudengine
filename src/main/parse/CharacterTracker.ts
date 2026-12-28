@@ -38,7 +38,7 @@ import { coinsLetGo, coinsPickedUp, Ledger, takenByAnother, trained, wealthState
 import { resolveFromCoordinates } from '../world/resolve';
 import type { WorldGraph } from '../world/WorldGraph';
 import type { Direction, RoomId, TrailStep, WorldRoom, WorldSpell } from '../../shared/world';
-import { mobKey, roomId, withoutArticle } from '../../shared/world';
+import { mobKey, roomId, type WorldItem, withoutArticle } from '../../shared/world';
 import { deathNamed, type Block } from '../../shared/blocks';
 import { figure } from '../../shared/values';
 import { surveyed } from './survey';
@@ -51,7 +51,7 @@ import type { Discovery } from '../../shared/memory';
 import { NO_FIGHTS, type FightSink } from '../../shared/fights';
 import { NO_HARM, type HarmSink } from '../../shared/harm';
 import { NO_BELONGINGS, type BelongingsSink, type KeptRoom } from '../../shared/belongings';
-import { bareName, WORN_SLOT } from '../../shared/items';
+import { bareName, learnedSlot, WORN_SLOT } from '../../shared/items';
 import { learnLoadout, type Loadout } from '../../shared/gear';
 import { freeLoadout } from '../../shared/gearLocks';
 import { placeOf, withHidden } from '../../shared/stash';
@@ -1094,8 +1094,8 @@ export class CharacterTracker {
    * 2. **The realm-wide slot memory** (`lore.slotWordsFor`): a listing named
    *    an item of the same `Worn` code and this is the word it printed for it.
    *    Still the server's word, learned from an item that is not this one, and
-   *    only while every listing has agreed on one — two words for one code is
-   *    a code that does not decide the word on this realm, which rules out the
+   *    only while the words printed name one slot (`learnedSlot`: MajorMUD's
+   *    `Two handed` is its weapon hand) — two slots for one code rule out the
    *    third rung as well as the second.
    * 3. **The realm database itself** (`WORN_SLOT`): the item's `Worn` code
    *    read as a word by this client. **No listing has ever printed it**,
@@ -1118,27 +1118,26 @@ export class CharacterTracker {
     const listed = this.wornAt.get(bareName(item));
     if (listed !== undefined) return { slot: listed };
 
-    const worn = this.wornCodeOf(item);
+    const row = this.realmItemOf(item);
+    const worn = row?.worn ?? null;
     if (worn === null) return { slot: null };
 
     const learned = this.lore.slotWordsFor(worn);
-    if (learned.length === 1) return { slot: learned[0] ?? null };
-    if (learned.length > 1) return { slot: null };
+    if (learned.length > 0) return { slot: learnedSlot(learned, row?.weapon?.hands ?? null) };
 
     return { slot: WORN_SLOT[worn] ?? null, source: 'realm' };
   }
 
   /** A listing named both the item and where it sits, so the code is taught. */
   private teachSlot(item: string, slot: string, at: number): void {
-    const worn = this.wornCodeOf(item);
+    const worn = this.realmItemOf(item)?.worn ?? null;
     if (worn !== null) this.lore.observeSlot(worn, slot, at);
   }
 
-  /** The realm's `Worn` code for an item of this name, or null when it does not say. */
-  private wornCodeOf(item: string): number | null {
-    if (!this.world) return null;
+  /** The realm's row for an item of this name, or undefined when it has none. */
+  private realmItemOf(item: string): WorldItem | undefined {
     const key = bareName(item);
-    return this.world.itemsNamed([key])[key]?.worn ?? null;
+    return this.world?.itemsNamed([key])[key];
   }
 
   /**

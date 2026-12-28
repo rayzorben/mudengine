@@ -105,6 +105,7 @@ describe('casting in a fight', () => {
         combatOn: () => true,
         moveOnly: () => false,
         weaponAwaited: () => null,
+        owedBack: () => null,
         underway: () => false
       },
       { ...DEFAULT_CONFIG.automation.spells, autoChoose: true, minMana: 0 },
@@ -197,6 +198,7 @@ describe('casting in a fight', () => {
           combatOn: () => true,
           moveOnly: () => false,
           weaponAwaited: () => null,
+          owedBack: () => null,
           underway: () => false
         },
         { ...DEFAULT_CONFIG.automation.spells, autoChoose: true, minMana: 0 },
@@ -252,6 +254,7 @@ describe('casting in a fight', () => {
         combatOn: () => true,
         moveOnly: () => false,
         weaponAwaited: () => null,
+        owedBack: () => null,
         underway: () => false
       },
       { ...DEFAULT_CONFIG.automation.spells, autoChoose: true, minMana: 0 }
@@ -2571,6 +2574,7 @@ describe('draining when hurt', () => {
           combatOn: () => true,
           moveOnly: () => false,
           weaponAwaited: () => null,
+          owedBack: () => null,
           underway: () => false
         },
         spells({ attack: '', drain: '', autoChoose: true }),

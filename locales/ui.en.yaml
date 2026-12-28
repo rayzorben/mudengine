@@ -9617,6 +9617,7 @@ automation:
     refusedTooRich: '{target} is worth {exp} exp, over the Max Monster Exp of {cap}'
     refusedMovePending: a step is still waiting for its room
     refusedWeaponAwaited: '{back} goes back in your hand first, after using {bless}'
+    refusedOwedBack: 'waiting for {items} to go back on first'
     refusedLookOwed: the room is being looked at after deaths that could be more than one monster
     refusedPlayerCast: your {spell} is still waiting for an answer
     refusedNotHostile: the world data does not say {target} attacks first
@@ -9656,7 +9657,6 @@ automation:
       attacks first'
     # Todo 816: a monster's row withholds the backstab opener.
     whyNoBackstab: '{why}; no backstab, as the monster rule for {target} says'
-    whyNoBackstabOwn: '{why}; no backstab, as your own weapon goes back in hand first'
     whyRanked: 'first of {count} here: your monster rules rank {target} {band}'
     whyRankedAlone: your monster rules rank {target} {band}
     whyRankedOver: 'first of {count} here: your monster rules rank {other} {band}'
@@ -10297,6 +10297,9 @@ automation:
     reachBack: 'Wielding {weapon} again.'
     reachBackWith: 'Wielding {weapon} and wearing {item} again.'
     reachBackOffHand: 'Wearing {item} again.'
+    reachBackAgain: 'No answer to putting {items} back on, so asking again.'
+    reachBackNone: 'Stopped waiting for {items} to go back on, as your inventory does not have everything needed. Fights go ahead.'
+    reachBackFailed: 'No answer to putting {items} back on after {tries} tries. Wear {items} again by hand.'
     rowWield: 'Wielding {weapon} for {target}, as its monster row says.'
     rowWeaponMissing: '{weapon} is set for {target} but is not in your inventory.'
     rowWeaponNotWeapon: '{weapon} is set for {target} but is not a weapon.'

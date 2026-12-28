@@ -33,6 +33,11 @@ export class GearAsks {
     this.at.set(command, now);
   }
 
+  /** Each of `commands` may go again at once: a put-back with no answer is sent past its own floor (`HandsBack`). */
+  forget(commands: readonly string[]): void {
+    for (const command of commands) this.at.delete(command);
+  }
+
   clear(): void {
     this.at.clear();
   }

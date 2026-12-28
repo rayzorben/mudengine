@@ -168,6 +168,7 @@ export function make(
       combatOn: () => true,
       moveOnly: () => false,
       weaponAwaited: () => null,
+      owedBack: () => null,
       underway: () => false,
       ...extra
     },

@@ -1,9 +1,9 @@
 /**
  * The attack and weapon a monster's row says to fight it with (`MobRule.attack`,
  * `MobRule.wield`), at an opening: the row's weapon goes in hand, or the notice
- * says why it stays in the pack, and once that monster is gone the character's
- * own weapon goes back in hand before the next monster is attacked. The putting
- * on and off is `EquipmentManager`'s. See `mudengine-automation` › `parts/gear.md`.
+ * says why it stays in the pack. Once that monster is gone the character's own
+ * weapon goes back, and no other is attacked until it is on
+ * (`EquipmentManager.owedBack`). The putting on and off is `EquipmentManager`'s. See `mudengine-automation` › `parts/gear.md`.
  */
 import { t } from '../app/i18n';
 import type { CharacterState } from '../../shared/character';
@@ -18,8 +18,6 @@ export interface RowArmsEvents {
   wield?(state: CharacterState, weapon: string, target: string, why: WieldReason): void;
   /** Why the weapon `target`'s row names stays in the pack; null where it goes in or nothing is known (`handReach`). */
   rowDecline?(state: CharacterState, target: string, wanted: string): RowDecline | null;
-  /** The character's own weapon, owed back since a row's monster is gone; null for none (`EquipmentManager.ownWeapon`). */
-  ownWeapon?(state: CharacterState): string | null;
   /** The weapon lent for an earlier monster stays in hand for `target` (`EquipmentManager.keepFor`). */
   keepWeapon?(state: CharacterState, target: string): void;
   notice?: NoticeSink;
@@ -39,27 +37,26 @@ export class RowArms {
     return mobArmsFor(this.rules(), who).attack;
   }
 
-  /** The weapon the opening asks for by name: the row's, else the character's own where it is owed back. */
-  wanted(state: CharacterState, who: RowNamed): string | null {
-    return mobArmsFor(this.rules(), who).wield ?? this.events.ownWeapon?.(state) ?? null;
+  /** The weapon the opening asks for by name: the row's, or null. */
+  wanted(who: RowNamed): string | null {
+    return mobArmsFor(this.rules(), who).wield;
   }
 
   /** Why the reach puts a weapon in hand, or null where it puts none there. */
-  reason(state: CharacterState, who: RowNamed, reach: WeaponReach): WieldReason | null {
+  reason(who: RowNamed, reach: WeaponReach): WieldReason | null {
     if (reach.kind !== 'swap') return null;
-    const wanted = this.wanted(state, who);
-    if (wanted === null || !sameItem(reach.weapon, wanted)) return 'reach';
-    return mobArmsFor(this.rules(), who).wield === null ? 'own' : 'row';
+    const wanted = this.wanted(who);
+    return wanted !== null && sameItem(reach.weapon, wanted) ? 'row' : 'reach';
   }
 
   /** The opening's weapon goes in hand; a row's weapon left in the pack is said with why, whatever goes in instead. */
   arm(state: CharacterState, target: string, who: RowNamed, reach: WeaponReach): void {
-    const why = this.reason(state, who, reach);
-    const byRow = mobArmsFor(this.rules(), who).wield;
+    const why = this.reason(who, reach);
+    const byRow = this.wanted(who);
     if (byRow !== null && why !== 'row') this.sayDeclined(state, target, who, byRow);
     if (why !== null && reach.kind === 'swap') {
       this.events.wield?.(state, reach.weapon, target, why);
-    } else if (this.wanted(state, who) !== null) {
+    } else if (byRow !== null) {
       // Asked for by name and not put in: what is in hand is this monster's weapon now.
       this.events.keepWeapon?.(state, target);
     }

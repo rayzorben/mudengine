@@ -985,6 +985,14 @@ describe('the weapon that can hurt the monster', () => {
       ]
     }
   };
+  const orcHere: Partial<CharacterState> = {
+    room: {
+      ...structuredClone(EMPTY_CHARACTER).room,
+      occupants: [
+        classifyOccupant('orc', { players: new Set<string>(), mob: () => undefined })
+      ].map((who) => ({ ...who, kind: 'mob' as const }))
+    }
+  };
 
   it('wields it with the sets off, and wields the old weapon again after the fight', () => {
     const manager = make(off);
@@ -1182,8 +1190,13 @@ describe('the weapon that can hurt the monster', () => {
     expect(sent.slice(2)).toEqual(['wear club', 'wear golden chalice']);
   });
 
-  /* The user, 2026-12-28: the usual weapon whenever Soul is not fighting the row's monster. */
-  it("puts the weapon and the off-hand item back for the next monster once the row's is gone", () => {
+  /*
+   * The user, 2026-12-28: the usual weapon whenever Soul is not fighting the
+   * row's monster. Soul's put-back went with the next `aa` and the server
+   * answered neither `wear` (OCI, 22:01:24 UTC): it is said done only on the
+   * server's answer, and nothing is attacked until then.
+   */
+  it("puts the weapon and the off-hand item back once the row's monster is gone, and says so on the answer", () => {
     const manager = make(off, { handsOf: (name) => (name === 'nexus spear' ? 2 : 1) });
     const before = [
       worn('club', WEAPON_HAND),
@@ -1194,29 +1207,160 @@ describe('the weapon that can hurt the monster', () => {
     vi.advanceTimersByTime(500);
 
     const holding = [carried('club'), carried('golden chalice'), worn('nexus spear', WEAPON_HAND)];
-    expect(manager.ownWeapon(standing(holding, golem))).toBeNull();
-    // The golem is dead and an orc is still swinging: the fight has not ended.
-    const orc = fighting('orc', holding);
-    manager.onCharacter(orc, false);
-    vi.advanceTimersByTime(500);
-    expect(sent).toHaveLength(2);
-    expect(manager.ownWeapon(orc)).toBe('club');
-    manager.wieldFor(orc, 'club', 'orc', 'own');
+    expect(manager.owedBack(standing(holding, golem))).toBeNull();
+    // The golem is dead and an orc swings at the character, which fights nothing.
+    const swungAt = standing(holding, {
+      ...orcHere,
+      combat: { ...structuredClone(EMPTY_CHARACTER).combat, attackers: ['orc'] }
+    });
+    expect(manager.owedBack(swungAt)).toBe('club, golden chalice');
+    manager.onCharacter(swungAt, false);
     vi.advanceTimersByTime(500);
     expect(sent.slice(2)).toEqual(['wear club', 'wear golden chalice']);
-    expect(manager.ownWeapon(orc)).toBeNull();
+    const back = t('automation.gear.reachBackWith', { weapon: 'club', item: 'golden chalice' });
+    expect(notices).not.toContain(back);
+    expect(manager.owedBack(swungAt)).toBe('club, golden chalice');
+
+    // Positive control: the line that shows both on is the one said, and nothing is owed.
+    const on = [
+      worn('club', WEAPON_HAND),
+      worn('golden chalice', OFF_HAND),
+      carried('nexus spear')
+    ];
+    manager.onCharacter(standing(on, orcHere), false);
+    expect(notices).toContain(back);
+    expect(manager.owedBack(standing(on, orcHere))).toBeNull();
+  });
+
+  it('sends the put-back again with no answer, and says so when it still fails', () => {
+    const manager = make(off);
+    const before = [worn('club', WEAPON_HAND), carried('nexus spear')];
+    manager.wieldFor(standing(before, golem), 'nexus spear', 'stone golem', 'row');
+    vi.advanceTimersByTime(500);
+    const holding = [carried('club'), worn('nexus spear', WEAPON_HAND)];
+    manager.onCharacter(standing(holding), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear', 'wear club']);
+
+    const { putBackRetryMs, putBackTries } = tuning().combat;
+    // Inside the wait nothing goes again.
+    clock += putBackRetryMs - 1;
+    manager.onCharacter(standing(holding), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear', 'wear club']);
+    for (let tried = 1; tried < putBackTries; tried += 1) {
+      clock += putBackRetryMs;
+      manager.onCharacter(standing(holding), false);
+      vi.advanceTimersByTime(500);
+    }
+    expect(sent.slice(1)).toEqual(Array.from({ length: putBackTries }, () => 'wear club'));
+    expect(notices).toContain(t('automation.gear.reachBackAgain', { items: 'club' }));
+    expect(manager.owedBack(standing(holding))).toBe('club');
+
+    clock += putBackRetryMs;
+    manager.onCharacter(standing(holding), false);
+    vi.advanceTimersByTime(500);
+    expect(notices).toContain(
+      t('automation.gear.reachBackFailed', { items: 'club', tries: putBackTries })
+    );
+    expect(manager.owedBack(standing(holding))).toBeNull();
+    expect(notices).not.toContain(t('automation.gear.reachBack', { weapon: 'club' }));
+  });
+
+  it('waits for a fight against another monster to end before putting the weapon back', () => {
+    const manager = make(off);
+    const before = [worn('club', WEAPON_HAND), carried('nexus spear')];
+    manager.wieldFor(standing(before, golem), 'nexus spear', 'stone golem', 'row');
+    vi.advanceTimersByTime(500);
+    const holding = [carried('club'), worn('nexus spear', WEAPON_HAND)];
+    manager.onCharacter(fighting('orc', holding), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear']);
+    // That fight is not held up: a heal's `*Combat Off*` leaves its target, and the attack goes again.
+    expect(manager.owedBack(fighting('orc', holding))).toBeNull();
+    expect(manager.owedBack({ ...fighting('orc', holding), inCombat: false })).toBeNull();
+    // Positive control: that fight ends and the club goes back.
+    manager.onCharacter(standing(holding), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear', 'wear club']);
+  });
+
+  /* On review: resting, nothing would open the fight that stands the character up. */
+  it('stands up from a rest to put the weapon back while a monster is here', () => {
+    const manager = make(off);
+    const before = [worn('club', WEAPON_HAND), carried('nexus spear')];
+    manager.wieldFor(standing(before, golem), 'nexus spear', 'stone golem', 'row');
+    vi.advanceTimersByTime(500);
+    const holding = [carried('club'), worn('nexus spear', WEAPON_HAND)];
+    const rest = (over: Partial<CharacterState>): CharacterState => {
+      const base = standing(holding, over);
+      return { ...base, vitals: { ...base.vitals, resting: true } };
+    };
+    // Nothing here: the rest is kept, and nothing is owed to hold a fight that cannot open.
+    manager.onCharacter(rest({}), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear']);
+    manager.onCharacter(rest(orcHere), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear', 'wear club']);
+  });
+
+  /* On review: the resend keeps the rest rule and the gear switch. */
+  it('sends the put-back again neither while resting nor with the gear switched off', () => {
+    const manager = make(off);
+    manager.wieldFor(
+      standing([worn('club', WEAPON_HAND), carried('nexus spear')], golem),
+      'nexus spear',
+      'stone golem',
+      'row'
+    );
+    vi.advanceTimersByTime(500);
+    const holding = [carried('club'), worn('nexus spear', WEAPON_HAND)];
+    manager.onCharacter(standing(holding), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear', 'wear club']);
+    clock += tuning().combat.putBackRetryMs;
+    const resting = standing(holding);
+    manager.onCharacter({ ...resting, vitals: { ...resting.vitals, resting: true } }, false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear', 'wear club']);
+    manager.configure(off, false);
+    manager.onCharacter(standing(holding), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear', 'wear club']);
+    expect(manager.owedBack(standing(holding))).toBeNull();
+    // Positive control: switched back on and standing, it goes again.
+    manager.configure(off, true);
+    manager.onCharacter(standing(holding), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear', 'wear club', 'wear club']);
+  });
+
+  /* On review: waited on with nothing to send, it would hold every fight. */
+  it('stops waiting on a put-back whose weapon has left the pack, and says so', () => {
+    const manager = make(off);
+    manager.wieldFor(
+      standing([worn('club', WEAPON_HAND), carried('nexus spear')], golem),
+      'nexus spear',
+      'stone golem',
+      'row'
+    );
+    vi.advanceTimersByTime(500);
+    manager.onCharacter(standing([carried('club'), worn('nexus spear', WEAPON_HAND)]), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear', 'wear club']);
+    const gone = [worn('nexus spear', WEAPON_HAND)];
+    expect(manager.owedBack(standing(gone))).toBe('club');
+    clock += tuning().combat.putBackRetryMs;
+    manager.onCharacter(standing(gone), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear', 'wear club']);
+    expect(notices).toContain(t('automation.gear.reachBackNone', { items: 'club' }));
+    expect(manager.owedBack(standing(gone))).toBeNull();
   });
 
   /* On review: tied to the dead golem, the spear came off and went on again at every heal. */
   it("keeps the row's weapon through a heal while the next monster it is for is fought", () => {
-    const orcHere: Partial<CharacterState> = {
-      room: {
-        ...structuredClone(EMPTY_CHARACTER).room,
-        occupants: [
-          classifyOccupant('orc', { players: new Set<string>(), mob: () => undefined })
-        ].map((who) => ({ ...who, kind: 'mob' as const }))
-      }
-    };
     const lent = () => {
       sent.length = 0;
       const manager = make(off);
@@ -1236,14 +1380,6 @@ describe('the weapon that can hurt the monster', () => {
     other.onCharacter(standing(holding, orcHere), false);
     vi.advanceTimersByTime(500);
     expect(sent).toEqual(['wear nexus spear', 'wear club']);
-  });
-
-  it('keeps a weapon the reach lent in hand while another monster is fought', () => {
-    const manager = make(off);
-    const before = [worn('club', WEAPON_HAND), carried('golden pike')];
-    manager.wieldFor(standing(before, golem), 'golden pike', 'stone golem', 'reach');
-    const holding = [carried('club'), worn('golden pike', WEAPON_HAND)];
-    expect(manager.ownWeapon(fighting('orc', holding))).toBeNull();
   });
 
   it('stops asking for a refused two-hander and still owes the off-hand item back', () => {

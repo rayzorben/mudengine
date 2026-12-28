@@ -167,7 +167,8 @@ export const OFF_HAND_WORN = 12;
  * (`captures/060-mudinfo-ancient-sand-dragon-grimoire-bbs.txt`), and it sits in
  * the weapon hand.
  */
-const WORN_ALIASES: Readonly<Record<string, number>> = { 'two handed': WEAPON_WORN };
+const TWO_HANDED = 'two handed';
+const WORN_ALIASES: Readonly<Record<string, number>> = { [TWO_HANDED]: WEAPON_WORN };
 
 /**
  * Each printed slot word, lower-cased, to its `Items.Worn` code: an alias
@@ -203,6 +204,20 @@ export function slotNameOf(word: string): string | null {
 export function sameSlot(a: string, b: string): boolean {
   const code = wornOfWord(a);
   return code === null ? a.trim().toLowerCase() === b.trim().toLowerCase() : code === wornOfWord(b);
+}
+
+/**
+ * The word for the one slot `words` name (what listings printed for one
+ * `Worn` code), or null where they name more than one. MajorMUD prints the
+ * weapon hand two ways, `Two handed` for a two-hander and `Weapon Hand`
+ * otherwise (OCI `mob-lore.json`, realm `majormud`), and both are one slot:
+ * the spelling for an item of `hands` is chosen.
+ */
+export function learnedSlot(words: readonly string[], hands: 1 | 2 | null): string | null {
+  const [first] = words;
+  if (first === undefined || !words.every((word) => sameSlot(word, first))) return null;
+  const twoHanded = (word: string): boolean => word.trim().toLowerCase() === TWO_HANDED;
+  return words.find((word) => twoHanded(word) === (hands === 2)) ?? first;
 }
 
 /** Every word the listing prints for a slot, lower-cased: what the console makes a control. */

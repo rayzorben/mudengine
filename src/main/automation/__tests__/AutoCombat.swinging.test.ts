@@ -615,6 +615,7 @@ describe('a verb the realm refuses', () => {
       combatOn: () => true,
       moveOnly: () => false,
       weaponAwaited: () => null,
+      owedBack: () => null,
       underway: () => false,
       realmSpeed: () => speed
     });

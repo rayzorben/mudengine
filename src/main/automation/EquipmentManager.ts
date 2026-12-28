@@ -22,6 +22,7 @@ import type { Block } from '../../shared/blocks';
 import {
   fightSigned,
   fightIsRunning,
+  monstersListed,
   type CarriedItem,
   type CharacterState,
   type FightSigns
@@ -34,6 +35,7 @@ import { backstabWorth, derivedBackstabWeapon, withBackstabWeapon } from '../../
 import {
   defaultSet,
   displacedBy,
+  equip,
   heldWeapon,
   inOffHand,
   kitFor,
@@ -56,8 +58,9 @@ import {
   placeKey
 } from '../../shared/gear';
 import { sameItem } from '../../shared/items';
-import type { LendReason, WieldReason } from '../../shared/reach';
+import type { WieldReason } from '../../shared/reach';
 import { GearAsks } from './GearAsks';
+import { HandsBack, owedNames, type BackStep, type OwedBack } from './HandsBack';
 import type { SessionModule } from './Module';
 import {
   PlaceGear,
@@ -121,7 +124,7 @@ const SWAP: DecisionKind = 'weapon-swap';
  * list's (`decisionSettings.ts`).
  */
 const WIELDS: Record<
-  LendReason,
+  WieldReason,
   { kind: DecisionKind; says(weapon: string, target: string): string }
 > = {
   reach: {
@@ -155,8 +158,10 @@ export class EquipmentManager implements SessionModule {
     was: string | null;
     offHand: string | null;
     target: string;
-    why: LendReason;
+    why: WieldReason;
   } | null = null;
+  /** What went back in the hands after `reached`, until the pack shows it on. */
+  private readonly handsBack: HandsBack;
   /** The fight under way and its monster, kept across the `*Combat Off*` a `wear` causes. */
   private fight: Fight | null = null;
   /** Whether a route or a lap was under way at the last update, for a fight that opens between two. */
@@ -193,6 +198,7 @@ export class EquipmentManager implements SessionModule {
     private readonly now: () => number = () => Date.now()
   ) {
     this.place = new PlaceGear(sources, (item) => this.wearRefused.refuses(item));
+    this.handsBack = new HandsBack(now);
   }
 
   configure(config: GearConfig, enabled: boolean): void {
@@ -212,6 +218,7 @@ export class EquipmentManager implements SessionModule {
     this.invokedAt = 0;
     this.roundsSince = 0;
     this.reached = null;
+    this.handsBack.reset();
     this.fight = null;
     this.moving = false;
     this.planned.clear();
@@ -279,9 +286,13 @@ export class EquipmentManager implements SessionModule {
      * `rest`, ahead of it in the same band; anything else, the reach weapon's
      * return included, waits for the step or the fight that stands it up anyway.
      * A wear leaves meditation alone (orohost wire, todo 860), so nothing waits.
+     * A put-back owed with a monster here stands it up too: no fight opens
+     * until the put-back is on (`owedBack`), so nothing else would.
      */
-    const leavesRest = stepping || opening !== null || fightIsRunning(state);
+    const backHere = this.owedBack(state) !== null && monstersListed(state.room);
+    const leavesRest = stepping || opening !== null || fightIsRunning(state) || backHere;
     const holding = state.vitals.resting && !leavesRest;
+    this.checkBack(read, holding);
     if (!holding) this.reachedBack(state);
     if (!this.acting) this.sayBackstabWeapon(state);
     if (!this.acting && !this.placing) return;
@@ -468,7 +479,6 @@ export class EquipmentManager implements SessionModule {
    */
   wieldFor(state: CharacterState, weapon: string, target: string, why: WieldReason): void {
     if (!this.enabled || state.inventory.listedAt === null) return;
-    if (why === 'own') return this.putBack(state, 'combat');
     const items = state.inventory.items;
     // Read before the swap goes: the plan takes the off-hand item off for a two-hander.
     const shield = this.sources.handsOf(weapon) === 2 ? (inOffHand(items)?.name ?? null) : null;
@@ -515,34 +525,47 @@ export class EquipmentManager implements SessionModule {
 
   /**
    * The weapon that was in hand before `wieldFor`, back once the monster is no
-   * longer in the room and no fight is on. While the room lists it the weapon
-   * stays: a heal cast mid-fight prints `*Combat Off*` with the monster still
-   * attacking (Yang's `swan` every few seconds against a spectral knight, OCI,
-   * 2026-12-24 20:02 UTC), and the next attack needs it in hand.
+   * longer in the room and this character fights nothing (`due`).
    */
   private reachedBack(state: CharacterState): void {
-    const reached = this.reached;
-    if (reached === null || fightIsRunning(state)) return;
-    if (mobListed(state.room.occupants, reached.target) !== undefined) return;
-    // With a monster here the next attack is close behind, and a `wear` after it would break that fight.
-    const mobs = state.room.occupants.some((who) => who.kind === 'mob');
-    this.putBack(state, mobs ? 'combat' : 'probe');
+    const owed = this.due(state);
+    if (owed === null) return;
+    this.reached = null;
+    if (!this.enabled) return;
+    if (this.sendBack(state, owed)) this.handsBack.start(owed);
   }
 
   /**
-   * The character's own weapon where a row's monster is gone and another is
-   * about to be attacked, or null: it goes back ahead of that attack
-   * (`RowArms`). A weapon the reach lent stays until no fight runs, as todo 46 has it.
+   * What `reachedBack` sends now, or null. While the room lists the monster the
+   * weapon stays: a heal cast mid-fight prints `*Combat Off*` with the monster
+   * still attacking (Yang's `swan` every few seconds against a spectral knight,
+   * OCI, 2026-12-24 20:02 UTC), and the next attack needs it in hand. A fight
+   * this character has on with another monster holds it too. Another monster
+   * swinging at the character does not: no fight opens or is hit back while
+   * it is owed (`owedBack`).
    */
-  ownWeapon(state: CharacterState): string | null {
+  private due(state: CharacterState): OwedBack | null {
     const reached = this.reached;
-    if (reached === null || reached.why !== 'row') return null;
-    return mobListed(state.room.occupants, reached.target) === undefined ? reached.was : null;
+    if (reached === null || state.inCombat || state.combat.target !== null) return null;
+    if (mobListed(state.room.occupants, reached.target) !== undefined) return null;
+    return { weapon: reached.was, item: reached.offHand, why: reached.why };
   }
 
   /**
-   * The lent weapon still in hand is `target`'s now: tied to the monster it was
-   * put on for, dead already, it would come off at the next heal's `*Combat Off*`.
+   * What goes back on before any fight opens or is hit back, or null: what
+   * `reachedBack` would send now, or what it sent that the pack does not show
+   * on yet. Nothing while the gear is switched off, since nothing is sent.
+   */
+  owedBack(state: CharacterState): string | null {
+    if (!this.enabled) return null;
+    const owed = this.handsBack.owed ?? this.due(state);
+    return owed === null ? null : owedNames(owed).join(', ');
+  }
+
+  /**
+   * The weapon wielded for an earlier monster still in hand is `target`'s now:
+   * tied to the monster it was put on for, dead already, it would come off at
+   * the next heal's `*Combat Off*`.
    */
   keepFor(state: CharacterState, target: string): void {
     const lent = this.reached?.weapon ?? null;
@@ -551,20 +574,66 @@ export class EquipmentManager implements SessionModule {
     if (sameItem(held.name, lent)) this.reached = { ...this.reached, target: mobKey(target) };
   }
 
-  /** What `wieldFor` replaced goes back in hand, and nothing is owed any more. */
-  private putBack(state: CharacterState, band: Priority): void {
-    const reached = this.reached;
-    if (reached === null) return;
-    this.reached = null;
-    if (!this.enabled) return;
-    // The weapon first, then the off-hand item: a one-hander frees the hand a two-hander held (`swapPlan`).
+  /**
+   * The weapon first, then the off-hand item: a one-hander frees the hand a
+   * two-hander held (`swapPlan`). With a monster here the next attack waits on
+   * it, so it goes ahead of the rest of the queue. Whether anything went.
+   */
+  private sendBack(state: CharacterState, owed: OwedBack): boolean {
     const back = new Map<string, string>();
-    if (reached.was !== null) back.set(WEAPON_KEY, reached.was);
-    if (reached.offHand !== null) back.set(OFF_HAND_KEY, reached.offHand);
-    const { kind } = WIELDS[reached.why];
-    const said = backWords(reached.was, reached.offHand);
-    if (said === null || !this.wieldInHand(state, back, band, kind)) return;
-    this.events.notice?.(said, kind);
+    if (owed.weapon !== null) back.set(WEAPON_KEY, owed.weapon);
+    if (owed.item !== null) back.set(OFF_HAND_KEY, owed.item);
+    const band: Priority = monstersListed(state.room) ? 'combat' : 'probe';
+    return this.wieldInHand(state, back, band, WIELDS[owed.why].kind);
+  }
+
+  /**
+   * The put-back on its way, read off the pack: said done once the server has
+   * put everything on, sent again past `putBackRetryMs` with no answer (not
+   * while resting, `holding`, or with the gear switched off), and said to have
+   * failed after `putBackTries` sends.
+   */
+  private checkBack(state: CharacterState, holding: boolean): void {
+    const step: BackStep | null = this.handsBack.check(state.inventory.items);
+    if (step === null) return;
+    const { kind } = WIELDS[step.owed.why];
+    switch (step.kind) {
+      case 'landed': {
+        const said = backWords(step.owed.weapon, step.owed.item);
+        if (said !== null) this.events.notice?.(said, kind);
+        return;
+      }
+      case 'again': {
+        if (!this.enabled || holding) return;
+        // The retry floor would hold the same `wear` back for a bless item's while.
+        this.asks.forget(step.off.map(equip));
+        if (!this.sendBack(state, step.owed)) {
+          // Nothing to send (gone from the pack, the gear cap): waited on, it would hold every fight.
+          this.handsBack.reset();
+          this.events.notice?.(
+            t('automation.gear.reachBackNone', { items: step.off.join(', ') }),
+            kind
+          );
+          return;
+        }
+        this.handsBack.resent();
+        this.events.notice?.(
+          t('automation.gear.reachBackAgain', { items: step.off.join(', ') }),
+          kind
+        );
+        return;
+      }
+      case 'failed':
+        this.events.notice?.(
+          t('automation.gear.reachBackFailed', { items: step.off.join(', '), tries: step.tries }),
+          kind
+        );
+        return;
+      default: {
+        const unhandled: never = step;
+        return unhandled;
+      }
+    }
   }
 
   /** `swapPlan` for the hands alone; whether anything was sent. */

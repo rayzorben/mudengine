@@ -26,10 +26,7 @@ export type WeaponReach =
 export const REACH_UNKNOWN: WeaponReach = { kind: 'unknown' };
 
 /** Why a weapon is lent to the hand for one monster: the one there cannot hurt it, or its row names one. */
-export type LendReason = 'reach' | 'row';
-
-/** Why a carried weapon goes in hand: lent for a monster, or the character's own going back. */
-export type WieldReason = LendReason | 'own';
+export type WieldReason = 'reach' | 'row';
 
 /** Every value a list states for one ability. */
 function valuesOf(abilities: Pairs, id: number): number[] {

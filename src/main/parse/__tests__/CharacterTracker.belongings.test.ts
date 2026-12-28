@@ -1818,7 +1818,22 @@ describe('what the listing calls a worn slot, learned per Worn code', () => {
         { id: 1, n: 'padded boots', type: 3, worn: 5 },
         { id: 2, n: 'leather boots', type: 3, worn: 5 },
         { id: 3, n: 'iron boots', type: 3, worn: 5 },
-        { id: 4, n: 'padded helm', type: 3, worn: 2 }
+        { id: 4, n: 'padded helm', type: 3, worn: 2 },
+        // `kind` 3 is two-handed sharp, 2 one-handed sharp (`WEAPON_CLASS`).
+        {
+          id: 5,
+          n: 'wicked bone scythe',
+          type: 1,
+          worn: 1,
+          wpn: { min: 20, max: 65, spd: 1000, str: 50, kind: 3 }
+        },
+        {
+          id: 6,
+          n: 'ethereal dagger',
+          type: 1,
+          worn: 1,
+          wpn: { min: 5, max: 15, spd: 900, str: 10, kind: 2 }
+        }
       ]
     };
     fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(header) + '\n'));
@@ -1891,6 +1906,32 @@ describe('what the listing calls a worn slot, learned per Worn code', () => {
     const boots = tracker.current.inventory.items.find((i) => i.name === 'leather boots');
     expect(boots?.equipped).toBe(true);
     expect(boots?.slot).toBeNull();
+  });
+
+  /*
+   * MajorMUD prints the weapon hand two ways, so the realm's lore holds both
+   * for code 1 (OCI `mob-lore.json`, realm `majormud`). Read as a disagreement,
+   * Soul's scythe went in hand in no slot and a monster row said it was not
+   * carried at all (OCI, 2026-12-28 22:01:00 UTC).
+   */
+  it('names the weapon hand from its two spellings, the one for the weapon held', () => {
+    const lore = slotLore();
+    lore.observeSlot(1, 'Two handed', 1);
+    lore.observeSlot(1, 'Weapon Hand', 1);
+    const tracker = play(
+      [...LISTING, 'You are now holding wicked bone scythe.'],
+      bootsRealm(),
+      lore
+    );
+    const scythe = tracker.current.inventory.items.find((i) => i.name === 'wicked bone scythe');
+    expect(scythe?.equipped).toBe(true);
+    expect(scythe?.slot).toBe('Two handed');
+    const dagger = play(
+      [...LISTING, 'You are now holding ethereal dagger.'],
+      bootsRealm(),
+      lore
+    ).current.inventory.items.find((i) => i.name === 'ethereal dagger');
+    expect(dagger?.slot).toBe('Weapon Hand');
   });
 
   /*
