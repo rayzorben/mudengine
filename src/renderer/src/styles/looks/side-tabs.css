@@ -56,6 +56,16 @@ html[data-style] .tab-rail:is([data-side='left'], [data-side='right']) {
   }
 }
 
+/*
+ * Brought out over the cards, the rail is a panel with an edge. A style has no
+ * blur, so Glass's see-through ground let the cards' headings show in it.
+ */
+html[data-style] .workspace[data-tabs-hide] > .tab-rail {
+  background: var(--ink-card);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--text-hi) calc(30% * var(--rail-open)), transparent);
+}
+
 /* Put away, only the circles show, so a tab's own box is not drawn cut in half behind them. */
 html[data-style]
   .workspace[data-tabs-hide]
@@ -130,6 +140,46 @@ html[data-style='text-mode'] .tab-rail:is([data-side='left'], [data-side='right'
     & > .tab-group-short > span {
       background: var(--ink-void);
     }
+  }
+}
+
+/*
+ * Out over the cards it is a DOS window: a ground a step off the cards', a
+ * double line round it, and a hard shadow on what is beside and below it. The
+ * clip is let out by the shadow's width. Put away, the column is on the page's
+ * own ground, with no line.
+ */
+html[data-style='text-mode'] .workspace[data-tabs-hide] > .tab-rail {
+  --rail-ground: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--text-lo-normal) 26%, var(--ink-card)) calc(100% * var(--rail-open)),
+    var(--ink-void)
+  );
+  --shadow-w: 8px;
+  --shadow-x: var(--shadow-w);
+  background: var(--rail-ground);
+  box-shadow: var(--shadow-x) var(--shadow-w) 0
+    color-mix(in srgb, var(--pure-black) 50%, transparent);
+  &[data-side='right'] {
+    --shadow-x: calc(-1 * var(--shadow-w));
+  }
+  &:is(:hover, :focus-within, [data-held], :has([aria-expanded='true'])) {
+    clip-path: inset(0 calc(-1 * var(--shadow-w)) calc(-1 * var(--shadow-w)));
+  }
+  &::after {
+    border: 3px double var(--text-hi);
+    content: '';
+    inset: 0;
+    opacity: var(--rail-open);
+    pointer-events: none;
+    position: absolute;
+  }
+  & .tab-group-head > :not(.tab-group-short),
+  & .tab-group-short > span {
+    background: var(--rail-ground);
+  }
+  & :is(.tab-group-head, .tab-group-count, .remote-tabs-head) {
+    color: var(--text-hi);
   }
 }
 
