@@ -34,7 +34,8 @@ describe("a block's upkeep", () => {
       rejudge: (s: CharacterState, at: number) => {
         asked.push(at);
         return s;
-      }
+      },
+      endUnpaid: (s: CharacterState) => s
     };
     const before = inRoom([mob('orc')]);
     const after = inRoom([mob('orc'), mob('kobold')]);

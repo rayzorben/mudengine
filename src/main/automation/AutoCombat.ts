@@ -79,7 +79,7 @@ import { t } from '../app/i18n';
 import type { EngageDecision } from '../../shared/automation';
 import type { DecisionKind } from '../../shared/decisionSettings';
 import { avoided, fledForgetMs, type FledEntry } from '../../shared/fled';
-import { deathNamed, type Block } from '../../shared/blocks';
+import { deathNamed, type Block, type BlockType } from '../../shared/blocks';
 import { NO_ATTACK_SPELL_LORE, type AttackSpellLore } from '../../shared/lore';
 import {
   canBeFought,
@@ -480,6 +480,13 @@ function besideRefusal(stance: LeavingStance, target: string): string {
   }
 }
 
+/** The blocks the tracker ends a fight on because the line says so. A new one is added here, or it reads as an unpaid kill. */
+const STATES_AN_END: ReadonlySet<BlockType> = new Set([
+  'combat-status',
+  'spell-ineffective',
+  'user-dies'
+]);
+
 export class AutoCombat implements SessionModule {
   /**
    * Attacks the server has refused, keyed by the word it refused, against the
@@ -536,6 +543,8 @@ export class AutoCombat implements SessionModule {
   private lookAnswer = false;
   /** The line being read is a death sentence, so the list it shortens is not chosen again on (`crowdChanged`). */
   private deathHeard = false;
+  /** Whether this block states the end of a fight; one that ends on another ended unsaid (`endedUnsaid`). */
+  private endStated = false;
   private roundTimer: NodeJS.Timeout | null = null;
   /** What an Off a bare prompt left unnamed answers. */
   private readonly offEcho = new OffEcho();
@@ -1055,6 +1064,7 @@ export class AutoCombat implements SessionModule {
     if (owed !== null) this.reattack(owed);
     if (this.look.heard(block)) this.lookAnswer = true;
     this.deathHeard = block.type === 'mob-dies';
+    this.endStated = STATES_AN_END.has(block.type);
     const died = this.deathHeard || block.type === 'user-gain-experience';
     if (died && this.inAFight() !== null) this.look.killHeard();
     if (died) this.offEcho.killed();
@@ -1250,7 +1260,10 @@ export class AutoCombat implements SessionModule {
     this.releaseWeaponRefusals(state);
 
     // A fight that has ended takes its opener and its round cycle with it.
-    if (was?.inCombat && !state.inCombat) this.endFight();
+    if (was?.inCombat && !state.inCombat) {
+      if (!this.endStated) this.endedUnsaid(was);
+      this.endFight();
+    }
 
     if (was) {
       // Moving on ends a break's stand-down: a fresh room is back under the
@@ -2475,6 +2488,18 @@ export class AutoCombat implements SessionModule {
   private owedBack(): void {
     for (const fought of this.broken.broke()) this.opened.delete(mobKey(fought));
     if (this.focus !== null) this.opened.delete(this.focus);
+  }
+
+  /**
+   * The tracker ended the fight on a kill that paid nothing, with no `*Combat
+   * Off*` (`parse/unpaidKill.ts`): what a kill's Off does is done here, the
+   * look at the room for what it dropped among it. Rayzor's gate key lay unseen
+   * for 39 s where the obsidian statue fell (OCI, 2026-12-28).
+   */
+  private endedUnsaid(was: CharacterState): void {
+    this.events.notice?.(t('automation.combat.killUnpaid'), 'broken-fight-owed');
+    this.broken.off(was);
+    this.offAnswered(null, null);
   }
 
   /** A `*Combat Off*` answering `by`, which `OffEcho` took from before the prompt when `answering` is null. */

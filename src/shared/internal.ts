@@ -325,6 +325,14 @@ const TUNING_DEFAULTS = {
      * end, 172 wrong. The longest before the wrong ones rise.
      */
     engageBindMs: 4000,
+    /**
+     * How long this character's kill may go without its experience or its
+     * `*Combat Off*` before the fight counts as over (`UnpaidKill`). Both come
+     * within 48 ms of the death in 99.9% of 20,440 kills (OCI, 2026-12-27 and
+     * 28), so this is a round (5.0 s measured) and a margin: a fight that goes
+     * on, an area spell's or a namesake's, shows a swing first.
+     */
+    unpaidKillMs: 6000,
     /** Remembered attackers in one fight. The names matter, not the count. */
     maxAttackers: 12,
     /** Monsters tracked in one fight. The oldest ledger is dropped. */

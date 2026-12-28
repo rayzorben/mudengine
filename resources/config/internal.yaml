@@ -317,6 +317,13 @@ tuning:
     # and 20 at 4s; with no end, 172 wrong. The longest before wrong rises.
     engageBindMs: 4000
 
+    # How long your kill may go without its experience or its *Combat Off*
+    # before the fight counts as over: a kill that pays nothing prints neither
+    # on MajorMUD. They come within 48ms of the death in 99.9% of 20,440 kills;
+    # this is a round (5.0s) and a margin, so a fight that goes on shows a
+    # swing first.
+    unpaidKillMs: 6000
+
     # Remembered attackers in one fight. The names matter, not the count.
     maxAttackers: 12
 

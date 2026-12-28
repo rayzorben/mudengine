@@ -63,6 +63,7 @@ import { listedMobs, vouchedFor } from './engagements';
 import { LeftOff, type Resumed } from './leftOff';
 import { OwedAttacks } from './owed';
 import { Pursuit } from './pursuit';
+import { UnpaidKill, type FightRealm } from './unpaidKill';
 import { UnsettledDeaths } from './unsettledDeaths';
 
 /**
@@ -227,7 +228,7 @@ function resolveAgainstRoom(s: CharacterState, typed: string): string {
 }
 
 /** What a fight reads from the rest of the character, and writes to. */
-export interface FightSources {
+export interface FightSources extends FightRealm {
   lore: MobLore;
   fights: FightSink;
   /** What each monster did to the character, and the prediction at its first line (todo 26). */
@@ -238,8 +239,6 @@ export interface FightSources {
    * monster table. Returns the room unchanged when the name is already there.
    */
   withOccupant(state: CharacterState, name: string): Room;
-  /** The realm's spell row by id, to know an area spell's landing (`areaLanding`); null without a realm. */
-  spellById(id: number): WorldSpell | null;
 }
 
 export class FightTracker {
@@ -298,6 +297,9 @@ export class FightTracker {
 
   /** The death sentences the room could not name, until they number the monsters they are about. */
   private readonly unsettled = new UnsettledDeaths();
+
+  /** This character's kill, until its experience or its `*Combat Off*` comes (`unpaidKill.ts`). */
+  private readonly unpaid = new UnpaidKill();
 
   /**
    * The last blow this character landed that the *sentence* attributed, and
@@ -459,12 +461,29 @@ export class FightTracker {
     this.owed.forget();
     this.leftOff.forget();
     this.unsettled.forget();
+    this.unpaid.answered();
     this.landed = null;
     this.fell = null;
   }
 
+  /**
+   * Ends this character's attack on a target whose kill paid nothing, for
+   * which the server prints no `*Combat Off*`. The other attackers stay, since
+   * they are still swinging, and an Off that does come finds them (`leftOff.ts`).
+   */
+  endUnpaid(s: CharacterState, at: number): CharacterState {
+    if (!this.unpaid.lapsed(at) || !s.inCombat) return s;
+    this.settleEnded(s, s, at);
+    return {
+      ...s,
+      inCombat: false,
+      combat: { ...NO_COMBAT, attackers: this.unpaid.left(s.combat.attackers) }
+    };
+  }
+
   /** `*Combat Engaged*` or `*Combat Off*`. */
   status(s: CharacterState, engaged: boolean, at: number): CharacterState {
+    this.unpaid.answered();
     // Leaving combat ends the fight outright rather than leaving a target
     // and a list of attackers behind. A stale target is worse than none: a
     // rule that attacks `{target}` would swing at something that is not
@@ -600,6 +619,7 @@ export class FightTracker {
     const blow = line === undefined ? null : harmOf(line);
     if (blow !== null) this.harm.struck(s, at, attacker, blow);
     if (!attacker) return { ...s, combat: struck(s.combat, at, {}) };
+    this.unpaid.swung(mobKey(attacker));
     const room = this.sources.withOccupant(s, attacker);
     return { ...s, room, combat: struck(s.combat, at, { by: attacker }) };
   }
@@ -615,6 +635,7 @@ export class FightTracker {
    */
   missed(s: CharacterState, at: number, target: string | undefined): CharacterState | null {
     this.fell = null;
+    this.unpaid.answered();
     this.missCounted(target, s.name);
     if (!target || mobKey(target) === mobKey(s.combat.target ?? '')) return null;
     const combat = struck(s.combat, at, { at: target });
@@ -652,6 +673,7 @@ export class FightTracker {
      */
     if (!target) {
       if (attacker === undefined || !/^you$/i.test(attacker)) return null;
+      this.unpaid.answered();
       return { ...s, combat: struck(s.combat, at, {}) };
     }
 
@@ -675,8 +697,10 @@ export class FightTracker {
      * and it enumerates the kinds a swing can be, so `proc` stays outside it.
      */
     const mine = named || proc;
-    if (named) this.landed = { key: mobKey(target), at, used: 0 };
-    else if (proc && this.landed !== null) this.landed.used += 1;
+    if (named) {
+      this.unpaid.answered();
+      this.landed = { key: mobKey(target), at, used: 0 };
+    } else if (proc && this.landed !== null) this.landed.used += 1;
 
     /*
      * Somebody *else's* blow on a monster is recorded and changes nothing
@@ -741,6 +765,7 @@ export class FightTracker {
    */
   roomHit(s: CharacterState, at: number, shown: number, spell: WorldSpell): CharacterState {
     this.fell = null;
+    this.unpaid.answered();
     const done = new Set<string>();
     for (const one of s.room.occupants) {
       const key = mobKey(one.name);
@@ -797,6 +822,7 @@ export class FightTracker {
     // The sentence before this line already took this death's instance out.
     const fell = this.fell;
     this.fell = null;
+    this.unpaid.answered();
     if (fell?.target != null) return { state: s, killed: fell.target };
     const died = this.suspectDeath(s.combat.target, at, by);
     /*
@@ -847,7 +873,12 @@ export class FightTracker {
     }
     const target = s.combat.target;
     this.fell = { key, target: target !== null && mobKey(target) === key ? target : null };
-    return leavesRoom(s, key, true);
+    const after = leavesRoom(s, key, true);
+    if (this.fell.target !== null) {
+      // With a namesake still standing, which of them died is not said: the next swing says.
+      this.unpaid.fell(key, at, after.combat.target === null && this.sources.paysNothing(name));
+    }
+    return after;
   }
 
   /**

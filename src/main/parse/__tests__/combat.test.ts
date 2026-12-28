@@ -59,7 +59,8 @@ function fight(occupants: RoomOccupant[] = []) {
     fights: { record: (record) => records.push(record) },
     harm: NO_HARM,
     withOccupant,
-    spellById: () => null
+    spellById: () => null,
+    paysNothing: () => false
   });
   return { tracker, records, s: state({ room: { ...EMPTY_CHARACTER.room, occupants } }) };
 }
@@ -79,7 +80,8 @@ function healer(max: number, regen: number | null) {
     fights: { record: (record) => records.push(record) },
     harm: NO_HARM,
     withOccupant,
-    spellById: () => null
+    spellById: () => null,
+    paysNothing: () => false
   });
   return {
     tracker,
@@ -251,7 +253,8 @@ describe('a step out of a fight', () => {
       fights: { record: (record) => records.push(record) },
       harm: NO_HARM,
       withOccupant: (s) => s.room,
-      spellById: () => null
+      spellById: () => null,
+      paysNothing: () => false
     });
     const orc = { ...mob('orc'), ...(follows === undefined ? {} : { mob: { follows } as never }) };
     const room = { ...EMPTY_CHARACTER.room, name: 'Main Road', occupants: [orc] };

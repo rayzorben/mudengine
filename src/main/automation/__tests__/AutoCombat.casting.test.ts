@@ -2314,6 +2314,20 @@ describe('the attackers a kill leaves', () => {
     expect(sent).toEqual(['aa severed head', 'aa severed head']);
   });
 
+  /* A kill that pays nothing prints no Off on MajorMUD (`parse/unpaidKill.ts`). */
+  it('hits the attacker left back, and looks at the room, after a kill that ended unsaid', () => {
+    const auto = walking(combat({ attack: 'aa', minMobs: 3 }));
+    const statue = mob('obsidian statue', 'hostile');
+    auto.onCharacter(at(pen(1, [statue]), 'obsidian statue', ['severed head', 'obsidian statue']));
+    auto.onBlock(block('mob-dies', { mob: 'obsidian statue' }));
+    drain();
+    sent.length = 0;
+    const left = at(pen(1));
+    auto.onCharacter({ ...left, combat: { ...left.combat, attackers: ['severed head'] } });
+    drain();
+    expect(sent).toEqual(['aa severed head', '']);
+  });
+
   /* One attacker entry to a name: the blows may all have been the dead one's. */
   it('leaves a namesake that does not attack on sight to the opening rules', () => {
     const calm = (n: number) => ({

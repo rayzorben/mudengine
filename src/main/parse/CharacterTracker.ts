@@ -105,6 +105,7 @@ import {
 import { EffectTracker, type BuffLeft } from './effects';
 import { seen, StealthReceipt } from './stealth';
 import { Trail } from './trail';
+import { fightRealm } from './unpaidKill';
 import { DeathSentence } from './deathSentence';
 import { Kills } from './kills';
 import { keepsProcBinding, readsAsProc } from './proc';
@@ -307,10 +308,9 @@ export class CharacterTracker {
       onDiscovery,
       onTargetGone
     });
-    // Classification asks the realm's monster table and the roster, so a blow
-    // that puts its attacker in the room asks the room (`room.ts`) to do it.
+    // A blow that puts its attacker in the room asks the room (`room.ts`) to classify it.
     this.fight = new FightTracker({
-      ...{ lore, fights, harm, spellById: (id: number) => world?.spellById(id) ?? null },
+      ...{ lore, fights, harm, ...fightRealm(world) },
       withOccupant: (state, name) => this.room.withOccupant(state, name)
     });
     // A hold refuses the move at the head of the queue, and a measured
