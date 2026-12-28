@@ -12,7 +12,7 @@ import { personStop } from '../../automation/personStop';
 import { composes } from '../../app/copyMatch';
 import { PROMPT_REPAINT } from '../../net/stream-quirks';
 import { tuning } from '../../app/tuning';
-import { stoppedBefore } from '../../../shared/world';
+import { stoppedBefore } from '../../../shared/stopShort';
 import type { Errands } from '../Errands';
 import { NO_PEER_GRANT } from '../../../shared/peerGrant';
 import {

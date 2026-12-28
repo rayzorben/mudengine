@@ -26,6 +26,7 @@ import {
 } from '../../../shared/character';
 import type { AutomationConfig, MovementConfig } from '../../../shared/config';
 import type { Route, RouteStep } from '../../../shared/world';
+import { stoppedBefore } from '../../../shared/stopShort';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import {
   TUNING,
@@ -2730,6 +2731,52 @@ describe('a step that hands the character to a draw', () => {
 
     expect(planned).toBe(0);
     expect(walk.progress.status).toBe('arrived');
+    walk.dispose();
+  });
+
+  /*
+   * *Stop before entering* past a draw: the Necromancer's way is `jump west`
+   * off the Bridge, so the way planned from the landing is the one cut (Rayzor
+   * on OCI, 2026-12-28). A reconnect is owed the destination and the room too.
+   */
+  it('takes the draw, then stops in the room before the destination', async () => {
+    let inFlight = 0;
+    let here = at(1, 1);
+    const walk = new Walker(config, queue, {
+      notice: (m) => notices.push(m),
+      stateNow: () => here,
+      pendingMoves: () => inFlight,
+      replan: () => ({
+        cost: 2,
+        blocked: false,
+        steps: [stepOf(11, 98, 'n'), stepOf(98, 99, 'n')].map((step) => ({
+          ...step,
+          from: step.from.replace('1/', '9/') as RouteStep['from'],
+          to: step.to.replace('1/', '9/') as RouteStep['to']
+        }))
+      })
+    });
+    walk.start(stoppedBefore(drawn(4)), at(1, 1));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(moves(sent)).toEqual(['w']);
+    expect(walk.journey).toMatchObject({ to: '9/99', stopsBefore: '9/99' });
+
+    inFlight = 1;
+    walk.onCharacter(at(9, 10));
+    await vi.advanceTimersByTimeAsync(10);
+    inFlight = 0;
+    here = at(9, 11);
+    walk.onCharacter(here);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(moves(sent)).toEqual(['w', 'n']);
+    // Bound for the room before from here on, which Play and the arrival's alert read.
+    expect(walk.journey).toMatchObject({ to: '9/98', stopsBefore: '9/99' });
+
+    here = at(9, 98);
+    walk.onCharacter(here);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(walk.progress).toMatchObject({ status: 'arrived', stoppedShort: true });
+    expect(moves(sent)).toEqual(['w', 'n']);
     walk.dispose();
   });
 

@@ -108,13 +108,15 @@ import { AimedHold } from './AimedHold';
 import { holdsMovement } from '../../shared/spellcraft';
 import { packHolds } from '../../shared/quests';
 import type { Movement, MovementConfirm, MovementStart, WalkStart } from '../../shared/movement';
-import type { CarriedRoute, KeptHangUp } from '../../shared/underway';
+import { carriedRoute, type CarriedRoute, type KeptHangUp } from '../../shared/underway';
+import { stoppedAs } from '../../shared/stopShort';
 import {
   afflictionHolding,
   landed,
   stillFled,
   type FledRoom,
-  type UnfinishedRoute
+  type UnfinishedRoute,
+  type WalkBound
 } from '../../shared/walk';
 import {
   asDirection,
@@ -573,11 +575,7 @@ export class Travel implements SessionModule {
    * `WalkerEvents.destination` as `journey` is — the errand's own legs each
    * fire it, and clearing there would forget the route the moment it was owed.
    */
-  private errandOwes: {
-    to: RoomId;
-    name: string;
-    run: boolean;
-  } | null = null;
+  private errandOwes: CarriedRoute | null = null;
   /**
    * A back press that is being walked: the trail entry it is walking back over.
    *
@@ -1259,9 +1257,10 @@ export class Travel implements SessionModule {
    * collect-then-walk does. Never for a lap or an errand's walk, which plans
    * its own items, and never where the way from here no longer wants the
    * item (gmud's walk into Musty Grottos): the walk plans on from here
-   * instead. Whether the fetch started.
+   * instead. The way on is cut before `stopsBefore`, where the walk was.
+   * Whether the fetch started.
    */
-  fetchAgain(items: readonly number[], to: RoomId, kind: WalkKind): boolean {
+  fetchAgain(items: readonly number[], to: RoomId, kind: WalkKind, stopsBefore?: RoomId): boolean {
     if (kind !== 'walk' && kind !== 'join') return false;
     const route = this.errands.planFromHere(to, {}, kind);
     if (typeof route === 'string') return false;
@@ -1272,7 +1271,8 @@ export class Travel implements SessionModule {
       return name === undefined ? [] : [{ id, name }];
     });
     if (wanted.length !== items.length) return false;
-    return this.fetchThenWalk(wanted, walkedWay(route), false, false) === null;
+    const way = stoppedAs(walkedWay(route), stopsBefore);
+    return this.fetchThenWalk(wanted, way, false, false) === null;
   }
 
   /**
@@ -1443,10 +1443,8 @@ export class Travel implements SessionModule {
     if (owed === undefined) return null;
     const round = this.wayOnAfterCollecting(route, owed.to);
     if (typeof round === 'string') return round;
-    // Still one short of where the press stopped before (todo 157): `owed` is
-    // the room before already, so the plan only carries the fact on.
-    const plan =
-      route.stopsBefore === undefined ? round : { ...round, stopsBefore: route.stopsBefore };
+    // Still short of the room the press stopped before (todo 157).
+    const plan = stoppedAs(round, route.stopsBefore);
     if (plan.blocked) return plan.reason ?? t('automation.walk.refusalNoRoute');
     // Said rather than passed over in silence: a lap that ended on the
     // owed room itself is a journey nobody has to walk, and *nothing
@@ -1823,7 +1821,7 @@ export class Travel implements SessionModule {
     }
     if (journey !== null) {
       this.journey = null;
-      const route = this.planAsChosen(journey.to);
+      const route = this.planAsChosen(journey);
       const refused = typeof route === 'string' ? route : this.startAsked(route, journey.run);
       if (refused !== null) {
         this.session.notice(
@@ -1839,18 +1837,19 @@ export class Travel implements SessionModule {
   }
 
   /**
-   * The player's own journey to `to` planned again from here: the way they
-   * chose joined again (`ChosenRoute`), or where none to `to` is held (a
-   * journey carried over a restart, a way round a member's missing item),
-   * planned afresh and held as theirs from now on.
+   * The player's own journey planned again from here: the way they chose
+   * joined again (`ChosenRoute`), or where none to it is held (a journey
+   * carried over a restart, a way round a member's missing item), planned
+   * afresh, as short of its room as it was, and held as theirs from now on.
    */
-  private planAsChosen(to: RoomId): Route | string {
-    const on = this.joinChosen(to);
+  private planAsChosen(owed: Pick<WalkBound, 'to' | 'stopsBefore'>): Route | string {
+    const on = this.joinChosen(owed.to);
     if (on !== null) return on;
-    const fresh = this.errands.planFromHere(to, {}, 'walk', this.round.for(to));
-    if (typeof fresh !== 'string' && !fresh.blocked)
-      this.chosen.choose(fresh, this.tracker.current);
-    return fresh;
+    const fresh = this.errands.planFromHere(owed.to, {}, 'walk', this.round.for(owed.to));
+    if (typeof fresh === 'string' || fresh.blocked) return fresh;
+    const way = stoppedAs(fresh, owed.stopsBefore);
+    this.chosen.choose(way, this.tracker.current);
+    return way;
   }
 
   /** The way the player chose to `to`, joined again from here (`ChosenRoute.planOn`); null where none is held. */
@@ -3191,8 +3190,9 @@ export class Travel implements SessionModule {
    * again.
    *
    * `route.stopsBefore` is *Stop before entering* (todo 157): `route` ends in
-   * the room before it. The redraw is planned to it and walked one short, and
-   * a plan handed back is whole, for the panel's toggle to trim once.
+   * the room before it, or in a random landing on the way to it (`stopShort`).
+   * The redraw is planned to it and cut the same, and a plan handed back is
+   * whole, for the panel's toggle to trim once.
    */
   walkPlan(route: Route, run = false): WalkStart {
     // A one-click walk opens the panel on this refusal.
@@ -3446,7 +3446,7 @@ export class Travel implements SessionModule {
     // And the party being bought for the last walk: its hold would take this one (issue 27).
     this.dropLegFetch(t('session.loop.stoppedForRoute'));
     this.outfit.abandon(t('session.loop.stoppedForRoute'));
-    const last = route.steps.at(-1);
+    const owed = carriedRoute(route, run);
     const drawing = fareDrawn ? null : this.drawFareFirst(route, run);
     if (drawing !== null) return drawing.kind === 'held' ? null : drawing.why;
     /*
@@ -3460,21 +3460,17 @@ export class Travel implements SessionModule {
     );
     if (outfitted.kind === 'refused') return outfitted.why;
     if (outfitted.kind === 'held') {
-      if (last !== undefined) {
-        this.errandOwes = { to: last.to, name: last.name, run };
-      }
+      this.errandOwes = owed;
       return null;
     }
     const errand = this.supplies.considerBeforeRoute(this.tracker.current);
     if (errand === null) return this.walkOrBuy(route, run);
-    if (last !== undefined) {
-      this.errandOwes = { to: last.to, name: last.name, run };
-    }
+    this.errandOwes = owed;
     this.session.notice(
       t('session.supplies.beforeRoute', {
         item: errand.item.name,
         shop: errand.shopName,
-        destination: last?.name ?? t('session.supplies.beforeRouteNowhere')
+        destination: owed?.name ?? t('session.supplies.beforeRouteNowhere')
       })
     );
     return null;
@@ -3487,17 +3483,17 @@ export class Travel implements SessionModule {
    */
   private drawFareFirst(route: Route, run: boolean): FareCashStart | null {
     const fare = this.errands.fareOf(route);
-    const to = route.steps.at(-1);
+    const owed = carriedRoute(route, run);
     const short = fare === null ? null : fareShortfall(fare);
-    if (fare === null || short === null || to === undefined) return null;
+    if (fare === null || short === null || owed === null) return null;
     const walkOn = (): void => {
-      const plan = this.planAsChosen(to.to);
+      const plan = this.planAsChosen(owed);
       const answered = route.fare?.accepted === true ? { fare: route.fare } : {};
       const refused =
         typeof plan === 'string' ? plan : this.walkRoute({ ...plan, ...answered }, run, true);
       if (refused !== null) {
         this.session.notice(
-          t('session.walk.notResumed', { destination: to.name, reason: refused })
+          t('session.walk.notResumed', { destination: owed.name, reason: refused })
         );
       }
     };
@@ -3512,14 +3508,16 @@ export class Travel implements SessionModule {
         return this.startAsked(route, run);
       case 'listing':
         return null;
-      case 'buy':
+      case 'buy': {
+        const way = stoppedAs(choice.way, route.stopsBefore);
         // A bought way through an exit the player chose to walk round is not taken.
-        if (this.round.crosses(choice.way)) return this.startAsked(route, run);
+        if (this.round.crosses(way)) return this.startAsked(route, run);
         // The way through the door its key opens is the way chosen from here on (`ChosenRoute`).
-        this.chosen.choose(choice.way, this.tracker.current);
+        this.chosen.choose(way, this.tracker.current);
         // The party first: nothing is bought while a member is asked, or the player is.
-        if (this.heldForPartyKeys(choice.way, route, run)) return null;
-        return this.itemErrand.collect(choice.items, choice.way, this.tracker.current, run);
+        if (this.heldForPartyKeys(way, route, run)) return null;
+        return this.itemErrand.collect(choice.items, way, this.tracker.current, run);
+      }
       default: {
         const never: never = choice;
         return never;
@@ -3543,10 +3541,8 @@ export class Travel implements SessionModule {
       () => this.walkOnAfterPartyKeys()
     );
     if (verdict.kind === 'go') return false;
-    const last = route.steps.at(-1);
-    if (last !== undefined) {
-      this.errandOwes = { to: last.to, name: last.name, run };
-    }
+    const owed = carriedRoute(route, run);
+    if (owed !== null) this.errandOwes = owed;
     return true;
   }
 
@@ -3579,13 +3575,13 @@ export class Travel implements SessionModule {
   walkOnceListed(state: CharacterState): void {
     const held = this.keyBuying.released(state);
     if (held === null) return;
-    const to = held.route.steps.at(-1)?.to;
+    const owed = carriedRoute(held.route, held.run);
     let refused: string | null;
     // The pressed way, where the listing holds every item it demands or it was never read.
-    if (!held.listed || to === undefined || this.holdsEveryKey(held.route, state)) {
+    if (!held.listed || owed === null || this.holdsEveryKey(held.route, state)) {
       refused = this.startAsked(held.route, held.run);
     } else {
-      const plan = this.planAsChosen(to);
+      const plan = this.planAsChosen(owed);
       if (typeof plan === 'string') refused = plan;
       else if (plan.blocked) refused = plan.reason ?? t('automation.walk.refusalNoRoute');
       else refused = this.walkOrBuy(plan, held.run);
@@ -3973,7 +3969,7 @@ export class Travel implements SessionModule {
     if (owed === null) return { refused: t('session.move.nothingToResume') };
     // The steps the stop kept where nothing has moved since (`KeptResume`), else planned from here.
     const kept = this.keptResume.way(owed.to);
-    const plan = kept.kind === 'kept' ? kept.route : this.planAsChosen(owed.to);
+    const plan = kept.kind === 'kept' ? kept.route : this.planAsChosen(owed);
     if (typeof plan === 'string') return { refused: plan };
     const wandered = plan.steps.length - this.stepsOwedNow(owed, plan) - this.backSteps;
     if (this.tooFar(wandered, confirmed)) {
@@ -4059,7 +4055,7 @@ export class Travel implements SessionModule {
     // 27). The outfit walks it on once everyone carries one.
     if (owed === null || this.partyKeys.holding || this.outfit.busy) return;
     this.errandOwes = null;
-    const route = this.planAsChosen(owed.to);
+    const route = this.planAsChosen(owed);
     const refused = typeof route === 'string' ? route : start(route, owed.run);
     // Held again for the party's keys, which said so: the route is owed once more.
     if (refused === null && this.errandOwes !== null) return;

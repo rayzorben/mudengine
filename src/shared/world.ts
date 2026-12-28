@@ -3928,8 +3928,8 @@ export interface Route extends RouteRound {
   arrival?: RoomNickname;
   /**
    * *Stop before entering* (todo 157): the destination this way ends one room
-   * short of, set only by {@link stoppedBefore}. Main redraws a stale plan to
-   * it, and the walk publishes `WalkProgress.stoppedShort` from it.
+   * short of, set only by `stopShort` (`stopShort.ts`). Main redraws a stale
+   * plan to it, and the walk publishes `WalkProgress.stoppedShort` from it.
    */
   stopsBefore?: RoomId;
   /**
@@ -4297,17 +4297,6 @@ export function newDemands(before: Route, after: Route): string[] {
   const words: string[] = [];
   for (const [key, label] of demandsOf(after)) if (!had.has(key)) words.push(label);
   return words;
-}
-
-/**
- * *Stop before entering*: the way with its last step dropped, the rest of the
- * plan (its walls and hazards included) kept, so an item the destination's
- * door wants is still read off it.
- */
-export function stoppedBefore(route: Route): Route {
-  const last = route.steps.at(-1);
-  if (last === undefined) return route;
-  return { ...route, steps: route.steps.slice(0, -1), stopsBefore: last.to };
 }
 
 /**

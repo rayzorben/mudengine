@@ -60,6 +60,26 @@ describe('a stop that says stop before entering', () => {
     expect(routes.at(-1)?.steps.map((step) => step.to)).toEqual(['1/2', '1/10']);
   });
 
+  it('takes a command that lands at random, which is no step into the room', () => {
+    const routes: Route[] = [];
+    const landing = { spell: 923, name: 'bridge jump', map: 1, low: 2590, high: 2594 };
+    const { planner: p } = planner({
+      routeTo: (stop) => {
+        const way = twoSteps(stop.name);
+        const [first, last] = way.steps;
+        return { ...way, steps: [first!, { ...last!, scatter: { landing, rooms: 5, moves: 73 } }] };
+      },
+      walk: (r) => {
+        routes.push(r);
+        return null;
+      }
+    });
+    const runner = new LoopRunner(p, {});
+    runner.start(sandbar, state());
+    expect(routes.at(-1)).toMatchObject({ stopsBefore: '1/10' });
+    expect(routes.at(-1)?.steps.map((step) => step.to)).toEqual(['1/2', '1/10']);
+  });
+
   it('stops at once when it already stands one step away', () => {
     const { planner: p, walked } = planner();
     const runner = new LoopRunner(p, {});

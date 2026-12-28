@@ -60,7 +60,6 @@ import {
   lairsAlong,
   needsAlong,
   roomId,
-  stoppedBefore,
   trapsAlong,
   type Direction,
   type RoomId,
@@ -68,6 +67,7 @@ import {
   type RouteBlock,
   type WorldRoom
 } from '@shared/world';
+import { stoppedBefore } from '@shared/stopShort';
 import { keepFocus } from '../lib/focus';
 import type { RoomMarks } from '../lib/mapView';
 import { tuning } from '../lib/tuning';
@@ -612,7 +612,7 @@ export default function RoutePanel({
   );
   /*
    * The way the map draws, whole (`RouteMap`). With *Stop before entering* on
-   * it ends where the walk does, a room short, as `walk()` trims it. A loop's
+   * it ends where `walk()` trims it, a room short or in a random landing. A loop's
    * leg is drawn with the lap after it, since the lap is what the press starts
    * (Ray, 2026-12-24: one step of a 24-step lap was all it showed).
    */
@@ -724,7 +724,8 @@ export default function RoutePanel({
        */
       const needed = plan === shown ? fetchedItems(fetches, fetching) : needsAlong(plan);
       /*
-       * *Stop before entering* drops the last step, by the same rule: about
+       * *Stop before entering* drops the last step, unless it lands at random
+       * (`stopShort`: main cuts the way from the landing), by the same rule: about
        * the whole way on screen, never a prefix, because *Walk here* has
        * already named the room it stops at and stopping one short of that is
        * not what was asked for.
@@ -1376,7 +1377,16 @@ export default function RoutePanel({
                       {(() => {
                         const into = shown.steps.at(-1);
                         if (into === undefined || forLoop !== null) return null;
-                        const before = shown.steps.at(-2);
+                        const cut = stoppedBefore(shown);
+                        // Past a random landing the way is planned from where it lands: no name yet.
+                        const stopsAt =
+                          cut.steps.length === shown.steps.length
+                            ? t('cards.route.stopShortUnplanned', { roomName: into.name })
+                            : cut.steps.length === 0
+                              ? null
+                              : t('cards.route.stopShortTooltip', {
+                                  roomName: cut.steps.at(-1)!.name
+                                });
                         return (
                           <button
                             aria-pressed={stopping}
@@ -1385,9 +1395,7 @@ export default function RoutePanel({
                             onMouseDown={keepFocus}
                             title={
                               [
-                                before === undefined
-                                  ? null
-                                  : t('cards.route.stopShortTooltip', { roomName: before.name }),
+                                stopsAt,
                                 arrival?.stopBefore === true
                                   ? t('cards.route.stopShortMegamud', { nickname: arrival.name })
                                   : null
@@ -1528,7 +1536,8 @@ export default function RoutePanel({
                      */}
                     {(() => {
                       const stepList: Omit<RouteStepsProps, 'steps' | 'from' | 'to'> = {
-                        skipped: stopping && shown.steps.length > 0 ? shown.steps.length - 1 : -1,
+                        // The index past the last step walked: none where every step on screen is.
+                        skipped: stopping ? stoppedBefore(shown).steps.length : -1,
                         picked,
                         onPick: setPicked,
                         unfolded,

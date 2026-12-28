@@ -65,6 +65,7 @@ import {
   type RouteStep,
   asRoomReference
 } from '../../shared/world';
+import { shortPlans } from './walk/shortPlans';
 import type { Block } from '../../shared/blocks';
 import { REREAD_ROOM } from '../../shared/commands';
 import { fightIsRunning, isBlinding, type CharacterState } from '../../shared/character';
@@ -213,11 +214,15 @@ export class Walker implements SessionModule {
   private readonly lost: Lost; // the room asked for when the walk cannot tell it
   private readonly teleportBreak: TeleportBreak; // `break` ahead of a teleport step in a fight
 
+  private readonly events: WalkerEvents;
+
   constructor(
     private config: AutomationConfig,
     private readonly queue: CommandQueue,
-    private readonly events: WalkerEvents = {}
+    session: WalkerEvents = {}
   ) {
+    const events = shortPlans(session, () => this.bound);
+    this.events = events;
     const inFlight: WalkInFlight = {
       walking: () => this.walking,
       quiet: () => this.quiet,
@@ -589,7 +594,7 @@ export class Walker implements SessionModule {
     }
 
     const { to, name: destination } = route.steps.at(-1)!;
-    this.bound = { to, name: destination };
+    this.bound = { to, name: destination, stopsBefore: route.stopsBefore };
     this.route = route;
     this.index = 0;
     this.walked = 0;
@@ -1050,28 +1055,20 @@ export class Walker implements SessionModule {
     /*
      * A draw landed. **This is the step working, not the walk going wrong.**
      *
-     * A scatter step is the last one a plan can hold (`RouteStep.scatter`), so
-     * where the character is now is a fact nobody had until this moment — and
-     * `here !== step.to` below, which is the guard against a route quietly
-     * desynchronising, would read the realm doing exactly what the plan said
-     * it would as the plan being wrong and stop the journey one step from the
-     * old man's cell.
-     *
-     * So the journey is planned again from here, the same replan `onward`
-     * makes after a fight moved the character, and for the same reason: the
-     * steps ahead were directions from a room the character is not in. Landing
-     * on the destination is an arrival, and is handled by the ordinary path
-     * below because `step.to` *is* the destination on a scatter step.
+     * A scatter step is the last one a plan can hold (`RouteStep.scatter`), and
+     * `here !== step.to` below would read its landing as the route gone wrong
+     * and stop the journey one step from the old man's cell. So the journey is
+     * planned again from here, as `onward` does after a fight. Landing on the
+     * destination is an arrival, handled below: `step.to` is the destination
+     * on a scatter step.
      *
      * **And a gate the router said it could not read is the same fact in the
      * realm's other spelling** (2026-09-15). A room script states its landing
      * per branch — `9/1291`'s `go portal` goes to `9/1424` on `checkability
      * 133 5` and names no room at all on the two branches below it — and
      * `linkPortals` takes the landing it has, with the guard it cannot
-     * evaluate on `Requirement.unread`. So a step whose condition failed puts
-     * the character somewhere the plan never named, which is not the route
-     * desynchronising: it is the one outcome the plan already admitted it
-     * could not predict. Live, that was the Caves of Chaos, two maps from
+     * evaluate on `Requirement.unread`. So a step whose condition failed lands
+     * where the plan never named. Live, that was the Caves of Chaos, two maps from
      * `9/1424`, reported as *That is not where the route says you should be*.
      *
      * **And a chance lands where the server says, not where the world
@@ -1311,12 +1308,9 @@ export class Walker implements SessionModule {
   /**
    * A draw, a condition or a chance landed somewhere else, and the journey carries on from there.
    *
-   * `Holds.resumeFromFight`'s replan without the waiting: there is nothing to
-   * wait for, because the room that resolved the character *is* the answer to
-   * the step and no move is outstanding behind it. What differs is only that
-   * this is expected — a scatter step is the last one the plan could hold, so
-   * a fresh plan is not a recovery here but the next instalment of the same
-   * walk, and it is said out loud once rather than reported as a stop.
+   * `Holds.resumeFromFight`'s replan without the waiting: the room that placed
+   * the character is the answer to the step. It is expected, a scatter step
+   * being the last a plan can hold, so it is said once and is no stop.
    */
   private scattered(state: CharacterState, step: RouteStep, here: RoomId): void {
     if (!this.quiet) this.events.notice?.(this.landings.elsewhere(step, state.room.name ?? here));
@@ -1347,18 +1341,17 @@ export class Walker implements SessionModule {
     }
     if (replanned.steps.length === 0) {
       /*
-       * Already in the room the route was heading for — chased into it, the
-       * last step's answer arriving among the combat lines, or the draw
-       * putting the character there (one time in nine in the padded cells).
-       * The journey is over the way it was asked for, so the hold goes with
-       * it: an arrived walk publishing a stale hold chip is the card saying
-       * the journey is waiting for something after it has finished. Standing
-       * in the lever's room, the errand is done here too, and it is still not
-       * an arrival (`arrive`).
+       * Already in the room the walk ends in: chased into it, the last step's
+       * answer arriving among the combat lines, or the draw landing there (one
+       * time in nine in the padded cells). The hold goes with the walk, or the
+       * card says an arrived walk is waiting. Standing in the lever's room, the
+       * errand is done here too, and it is still not an arrival (`arrive`).
        */
       this.clock.clear();
       this.holds.letGo();
-      this.arrive(state, destination.name);
+      const name = state.room.name ?? destination.name;
+      this.boundShort(replanned, { to: here, name });
+      this.arrive(state, name);
       return;
     }
     // Through `carryOn`: the rest below `restBelow` and a monster standing in
@@ -1375,7 +1368,14 @@ export class Walker implements SessionModule {
     this.walked += this.index;
     this.route = { ...route, stopsBefore: this.route?.stopsBefore }; // the journey's (todo 157)
     this.index = 0;
+    this.boundShort(route, route.steps.at(-1));
     this.carryOn(state);
+  }
+
+  /** A way cut short names the room it stops in once it is planned: Play and the arrival go by it. */
+  private boundShort({ stopsBefore }: Route, end: WalkBound | undefined): void {
+    if (stopsBefore !== undefined && end !== undefined)
+      this.bound = { to: end.to, name: end.name, stopsBefore };
   }
 
   /**

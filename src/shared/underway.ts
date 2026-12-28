@@ -9,7 +9,8 @@
  */
 import { asLoops, type Loop } from './loops';
 import { isRecord } from './values';
-import { asRoomIds, type RoomId } from './world';
+import type { WalkBound } from './walk';
+import { asRoomIds, type Route } from './world';
 
 /** A lap and its place round it, as `LoopRunner` holds them. */
 export interface CarriedLap {
@@ -30,10 +31,15 @@ export interface CarriedLap {
 }
 
 /** The route the player asked for, by where it ends. `run` is *Run it*. */
-export interface CarriedRoute {
-  to: RoomId;
-  name: string;
+export interface CarriedRoute extends WalkBound {
   run: boolean;
+}
+
+/** `route` as a journey owed, to be planned again from wherever it is taken up; null for no steps. */
+export function carriedRoute(route: Route, run: boolean): CarriedRoute | null {
+  const last = route.steps.at(-1);
+  if (last === undefined) return null;
+  return { to: last.to, name: last.name, run, stopsBefore: route.stopsBefore };
 }
 
 /**
@@ -162,7 +168,7 @@ function sameLapPlace(a: CarriedLap, b: CarriedLap): boolean {
 
 function sameRoute(a: CarriedRoute | null, b: CarriedRoute | null): boolean {
   if (a === null || b === null) return a === b;
-  return a.to === b.to && a.name === b.name && a.run === b.run;
+  return a.to === b.to && a.name === b.name && a.run === b.run && a.stopsBefore === b.stopsBefore;
 }
 
 function sameParty(a: CarriedParty | null, b: CarriedParty | null): boolean {
@@ -230,7 +236,10 @@ function asCarriedRoute(value: unknown): CarriedRoute | null {
   const to = asRoomIds([value['to']], 1)?.[0];
   const { name, run } = value;
   if (to === undefined || typeof name !== 'string' || typeof run !== 'boolean') return null;
-  return { to, name, run };
+  if (value['stopsBefore'] === undefined) return { to, name, run };
+  // An unreadable one carries nothing: walked without it, the way goes into the room.
+  const stopsBefore = asRoomIds([value['stopsBefore']], 1)?.[0];
+  return stopsBefore === undefined ? null : { to, name, run, stopsBefore };
 }
 
 function asCarriedParty(value: unknown): CarriedParty | null {

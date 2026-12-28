@@ -845,7 +845,7 @@ export class SessionManager {
       floorInFlight: () => this.loot.floorInFlight || this.search.inFlight || this.sell.selling(),
       // A replan (a fight moved the character) and a refetch need the realm, the purse, the refusals.
       replan: (to, kind, without) => this.travel.replan(to, kind, without),
-      fetchAgain: (items, to, kind) => this.travel.fetchAgain(items, to, kind),
+      fetchAgain: (...asked) => this.travel.fetchAgain(...asked),
       ...{ moveOnly, teleportDue: (state: CharacterState) => this.fleeGoto.due(state) },
       locate: () => this.placing.locateForWalk(), // An unplaced landing (`WalkerEvents.locate`).
       /*

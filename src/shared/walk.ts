@@ -109,6 +109,11 @@ export function nextStop(
 export interface WalkBound {
   to: RoomId;
   name: string;
+  /**
+   * The room the walk stops before (`Route.stopsBefore`), for a way planned to
+   * `to` again. `to` is that room until the way from a random landing is planned.
+   */
+  stopsBefore?: RoomId;
 }
 
 /**

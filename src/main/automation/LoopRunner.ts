@@ -55,6 +55,7 @@ import {
 import type { CarriedLap } from '../../shared/underway';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { asRoomReference, roomAddress, type RoomId, type Route } from '../../shared/world';
+import { stoppedBefore } from '../../shared/stopShort';
 import { refusedLegOf, type RefusedLeg } from '../../shared/refusedLeg';
 import { describeBlock } from '../../shared/routeBlocks';
 import { SheetWait } from './SheetWait';
@@ -1562,18 +1563,17 @@ export class LoopRunner implements SessionModule {
     // Long to plan, so off this thread: the lap waits a beat and asks again.
     if (stillPlanning(planned)) return this.waitThenAdvance(tuning().walk.holdMs);
     /*
-     * Stop Before Entering Room: the leg ends a step short and the lap stops
-     * there until Resume, which walks the last step in (`passedBefore`).
+     * Stop Before Entering Room: the leg ends in the room before (`stopShort`,
+     * past a random landing too) and the lap stops there until Resume, which
+     * walks the last step in (`passedBefore`).
      */
     const short = stop.stopBefore === true && this.passedBefore !== this.index;
-    if (short && typeof planned !== 'string' && !planned.blocked && planned.steps.length === 1) {
+    const route =
+      short && typeof planned !== 'string' && !planned.blocked ? stoppedBefore(planned) : planned;
+    if (route !== planned && typeof route !== 'string' && route.steps.length === 0) {
       this.stopShortOf(this.index);
       return null;
     }
-    const route =
-      short && typeof planned !== 'string' && !planned.blocked
-        ? { ...planned, steps: planned.steps.slice(0, -1) }
-        : planned;
     this.stoppingBefore = short;
     if (typeof route !== 'string' && route.avoidedThrough !== undefined) {
       const rooms = route.avoidedThrough.map((room) => room.name).join(', ');

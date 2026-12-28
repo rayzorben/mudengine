@@ -21,6 +21,7 @@ import {
   type Route,
   type RouteStep
 } from '../../shared/world';
+import { stoppedAs } from '../../shared/stopShort';
 import { roomsAhead } from '../world/navigation/rejoin';
 import type { WayLeftOut } from '../automation/walk/ports';
 
@@ -190,8 +191,9 @@ export class ChosenRoute {
     const counted = this.parts.uses(chosen.route.steps);
     const added = now.filter((item) => !before.includes(item) && !counted.has(item));
     if (added.length === 0) return null;
-    const way = fresh();
-    if (typeof way === 'string' || !walkable(way)) return null;
+    const planned = fresh();
+    if (typeof planned === 'string' || !walkable(planned)) return null;
+    const way = stoppedAs(planned, chosen.route.stopsBefore);
     if (way.steps.length >= on.steps.length) return null;
     const uses = this.parts.uses(way.steps);
     const opens = added.filter((item) => uses.has(item));
@@ -253,13 +255,11 @@ export function progressed(
 function withSteps(route: Route, tail: readonly RouteStep[], leg: Route | null): Route {
   const share = route.steps.length === 0 ? 0 : (route.cost * tail.length) / route.steps.length;
   const { keysAhead: _pressed, ...chosen } = route;
-  const steps = [...(leg?.steps ?? []), ...tail];
-  const into =
-    route.stopsBefore === undefined ? -1 : steps.findIndex((one) => one.to === route.stopsBefore);
-  return {
+  const joined = {
     ...chosen,
-    steps: into === -1 ? steps : steps.slice(0, into),
+    steps: [...(leg?.steps ?? []), ...tail],
     cost: (leg?.cost ?? 0) + share,
     fights: [...(leg?.fights ?? []), ...(chosen.fights ?? [])]
   };
+  return stoppedAs(joined, route.stopsBefore);
 }

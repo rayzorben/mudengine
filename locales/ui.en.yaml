@@ -5946,6 +5946,8 @@ cards:
       refusedWithout: 'Refused without fetching first:'
     stopShort: Stop before entering
     stopShortTooltip: Walk as far as {roomName} and stop there
+    # The way ends in a command that lands at random (`jump west` off the Bridge).
+    stopShortUnplanned: Walk on from wherever the last step lands and stop in the room before {roomName}
     stopShortMegamud: The room names say to stop before entering {nickname}, so this is on until you
       turn it off.
     stepSkipped: not walked

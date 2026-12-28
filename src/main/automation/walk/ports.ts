@@ -351,10 +351,11 @@ export interface WalkerEvents {
   /**
    * The items a way's try took (the shovel broke), fetched again and the
    * journey to `to` walked after (`Travel.collectThenWalk`), for a walk of
-   * this `kind`. Whether the fetch started; absent or false, the walk plans
-   * on from where it stands.
+   * this `kind`, cut before `stopsBefore` where the walk is (`shortPlans`
+   * states it). Whether the fetch started; absent or false, the walk plans on
+   * from where it stands.
    */
-  fetchAgain?(items: readonly number[], to: RoomId, kind: WalkKind): boolean;
+  fetchAgain?(items: readonly number[], to: RoomId, kind: WalkKind, stopsBefore?: RoomId): boolean;
   /**
    * Every lever the realm says opens this exit, and where each is pulled.
    *
