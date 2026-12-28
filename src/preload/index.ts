@@ -41,6 +41,8 @@ const api: WireApi = {
     ipcRenderer.send(Send.lostEnter, session, report),
   cardSettings: (session: SessionId, card: string, change: string) =>
     ipcRenderer.send(Send.cardSettings, session, card, change),
+  followerAnswer: (session: SessionId, leader: string, goes: boolean) =>
+    ipcRenderer.send(Send.followerAnswer, session, leader, goes),
   diagnostics: (on: boolean) => ipcRenderer.send(Send.diagnostics, on),
   debugFeed: (on: boolean) => ipcRenderer.send(Send.debugFeed, on),
   everyBlock: (session: SessionId, on: boolean) => ipcRenderer.send(Send.everyBlock, session, on),

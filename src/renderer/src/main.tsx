@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import UpdateCenter from './components/UpdateCenter';
+import { askingFollowers, followerQuestions } from './lib/followerAsk';
 import { t } from './lib/i18n';
 import { createWebBridge } from './lib/webBridge';
 import { fromWire } from './lib/wire';
@@ -53,12 +54,12 @@ const mount = (): void => {
 };
 
 const wire = window.mudengineWire;
-if (wire !== undefined) window.mudengine = fromWire(wire);
+if (wire !== undefined) window.mudengine = askingFollowers(fromWire(wire), followerQuestions);
 else if (/^https?:$/.test(location.protocol)) {
   const bridge = new AbortController();
   // A hot update builds a second bridge; the first one's socket and timers go.
   import.meta.hot?.dispose(() => bridge.abort());
-  window.mudengine = createWebBridge(mount, bridge.signal);
+  window.mudengine = askingFollowers(createWebBridge(mount, bridge.signal), followerQuestions);
 } else throw new Error('The preload did not run, so this window has no bridge to main.');
 
 // index.html carries the literal title as the pre-boot fallback; the dictionary owns it from here.

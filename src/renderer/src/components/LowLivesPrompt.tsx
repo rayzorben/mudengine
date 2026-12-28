@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-
+import AskPrompt from './AskPrompt';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import type { LowLivesAsk } from '@shared/ipc';
@@ -28,52 +27,13 @@ export default function LowLivesPrompt({
   characterName,
   onAnswer
 }: LowLivesPromptProps): React.JSX.Element | null {
-  const stay = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (ask === null) return;
-    // After paint, so the surface exists to take it.
-    const id = window.requestAnimationFrame(() => stay.current?.focus());
-    return () => window.cancelAnimationFrame(id);
-  }, [ask]);
-
   if (ask === null) return null;
   const params = { name: characterName, count: ask.lives };
 
   return (
-    <div className="palette-scrim" role="presentation">
-      <div
-        aria-labelledby="low-lives-title"
-        aria-modal="true"
-        className="surface reset-prompt low-lives-prompt"
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape') return;
-          event.preventDefault();
-          onAnswer('stay');
-        }}
-        role="dialog"
-      >
-        <h2 id="low-lives-title">
-          {ask.lives === 1 ? t('lowLives.title.one', params) : t('lowLives.title.many', params)}
-        </h2>
-        <p className="settings-warn">{t('lowLives.warning')}</p>
-        <p className="settings-note">
-          {t('lowLives.counted', {
-            at: new Date(ask.at).toLocaleString(),
-            floor: ask.floor
-          })}
-        </p>
-
-        <div className="reset-actions">
-          <button
-            className="quiet"
-            onClick={() => onAnswer('stay')}
-            onMouseDown={keepFocus}
-            ref={stay}
-            type="button"
-          >
-            {t('lowLives.stay')}
-          </button>
+    <AskPrompt
+      actions={
+        <>
           <button onClick={() => onAnswer('log-in')} onMouseDown={keepFocus} type="button">
             {t('lowLives.logIn')}
           </button>
@@ -85,8 +45,22 @@ export default function LowLivesPrompt({
           >
             {t('lowLives.switchOff')}
           </button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+      className="low-lives-prompt"
+      id="low-lives"
+      onStay={() => onAnswer('stay')}
+      question={ask}
+      stay={t('lowLives.stay')}
+      title={ask.lives === 1 ? t('lowLives.title.one', params) : t('lowLives.title.many', params)}
+    >
+      <p className="settings-warn">{t('lowLives.warning')}</p>
+      <p className="settings-note">
+        {t('lowLives.counted', {
+          at: new Date(ask.at).toLocaleString(),
+          floor: ask.floor
+        })}
+      </p>
+    </AskPrompt>
   );
 }

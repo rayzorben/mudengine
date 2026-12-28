@@ -767,6 +767,11 @@ export const Send = {
    */
   cardSettings: 'cards:settings',
   /**
+   * Whether the player sent a character that follows a party leader off on its
+   * own, or kept it with the party. The window asks; main only records it.
+   */
+  followerAnswer: 'party:follower-answer',
+  /**
    * Whether this window is showing the diagnostics line feed.
    *
    * `Push.line` is per framed line — the one push that arrives at stream rate
@@ -1618,6 +1623,8 @@ export interface IpcApi {
   lostEnter(session: SessionId, report: LostEnter): void;
   /** A card's own settings changed, as `field=value` words, for the activity log. */
   cardSettings(session: SessionId, card: string, change: string): void;
+  /** The answer to a loop or a route started on a follower, for the activity log. */
+  followerAnswer(session: SessionId, leader: string, goes: boolean): void;
   /** This window started or stopped showing the diagnostics line feed. */
   diagnostics(on: boolean): void;
   /** This window started or stopped showing the debug view. */

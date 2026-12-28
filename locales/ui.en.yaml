@@ -11334,6 +11334,14 @@ movement:
   backNotAStep: The room you came from is {stepCount} steps away; there is no single step back to
     {destination}.
   backTitle: 'Going back is a journey for {name}'
+  # A loop or a route started on a character that follows a party leader.
+  followerGo: Go without the party
+  followerStay: Stay with the party
+  followerStayed: 'Still following {leader}.'
+  followerTitle: '{name} is following {leader}'
+  followerWarning:
+    '{name} is in a party and is not leading it. Starting this takes {name} away from {leader} and
+    the rest of the party.'
   stay: Stay here
   title: '{name} has moved a long way'
   walkIt: Walk it back

@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 
+import { dialogCaret, handCaretBack } from '../lib/focus';
 import { registerHomePicker, type PickKind } from '../lib/pickers';
 import type { Revealed } from '@shared/ipc';
 
@@ -46,17 +47,13 @@ export function useHomeBrowser(returnFocus: () => void): HomeBrowserState {
    * its own Escape (2026-09-07). `mudengine-ui` § Focus lives in the terminal.
    */
   const openBrowser = useCallback((start: string | null, pick: HomeBrowsing['pick']) => {
-    const active = document.activeElement;
-    const opener =
-      active instanceof HTMLElement && active.closest('[role="dialog"]') !== null ? active : null;
-    setBrowsing({ start, pick, opener });
+    setBrowsing({ start, pick, opener: dialogCaret() });
   }, []);
 
   const close = useCallback(() => {
     const opener = browsing?.opener ?? null;
     setBrowsing(null);
-    if (opener !== null && opener.isConnected) window.requestAnimationFrame(() => opener.focus());
-    else returnFocus();
+    handCaretBack(opener, returnFocus);
   }, [browsing, returnFocus]);
 
   const reveal = useCallback(

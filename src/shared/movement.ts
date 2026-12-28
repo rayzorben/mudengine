@@ -178,7 +178,11 @@ export type ConfirmKind = MovementKind | 'back';
  * back cannot produce it: both plan from where the character is standing at
  * the moment of the press, so a plan they hand to the walker is never stale.
  */
-export type WalkStart = { started: true } | { refused: string } | { replanned: Replanned };
+export type WalkStart =
+  | { started: true }
+  /** `stayed`: the player kept a follower with its party, asked in the window (`followerAsk.ts`). */
+  | { refused: string; stayed?: true }
+  | { replanned: Replanned };
 
 /**
  * A plan drawn again from here, handed back because it asks for something the

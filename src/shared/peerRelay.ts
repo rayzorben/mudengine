@@ -258,6 +258,8 @@ export const RELAY_SEND: { readonly [K in keyof typeof Send]: RelayRule } = {
   lostEnter: forward,
   // A card's settings are the controlling window's own, and so is its record.
   cardSettings: local,
+  // Asked and answered in the controlling window; the call it lets go is forwarded.
+  followerAnswer: local,
   diagnostics: local,
   debugFeed: local,
   // The controller's own client sends its windows the blocks each reads; the sharer relays them all.

@@ -167,6 +167,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     resize: (session, size) => send(Send.resize, session, size),
     lostEnter: (session, report) => send(Send.lostEnter, session, report),
     cardSettings: (session, card, change) => send(Send.cardSettings, session, card, change),
+    followerAnswer: (session, leader, goes) => send(Send.followerAnswer, session, leader, goes),
     diagnostics: (on) => send(Send.diagnostics, on),
     debugFeed: (on) => send(Send.debugFeed, on),
     everyBlock: (session, on) => send(Send.everyBlock, session, on),

@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-
+import AskPrompt from './AskPrompt';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import type { MovementConfirm } from '@shared/movement';
@@ -45,38 +44,26 @@ export default function MovementPrompt({
   onWalk,
   onStay
 }: MovementPromptProps): React.JSX.Element | null {
-  const stay = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (asked === null) return;
-    // After paint, so the surface exists to take it. The safe button.
-    const id = window.requestAnimationFrame(() => stay.current?.focus());
-    return () => window.cancelAnimationFrame(id);
-  }, [asked]);
-
   if (asked === null) return null;
 
   return (
-    <div className="palette-scrim" role="presentation">
-      <div
-        aria-labelledby="movement-prompt-title"
-        aria-modal="true"
-        className="surface reset-prompt"
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape') return;
-          event.preventDefault();
-          // Escape is *stay*: the safe answer, which is what a key pressed to
-          // make a dialog go away has to mean.
-          onStay();
-        }}
-        role="dialog"
-      >
-        <h2 id="movement-prompt-title">
-          {asked.kind === 'back'
-            ? t('movement.backTitle', { name: characterName })
-            : t('movement.title', { name: characterName })}
-        </h2>
-        {/*
+    <AskPrompt
+      actions={
+        <button onClick={onWalk} onMouseDown={keepFocus} type="button">
+          {t('movement.walkIt')}
+        </button>
+      }
+      id="movement-prompt"
+      onStay={onStay}
+      question={asked}
+      stay={t('movement.stay')}
+      title={
+        asked.kind === 'back'
+          ? t('movement.backTitle', { name: characterName })
+          : t('movement.title', { name: characterName })
+      }
+    >
+      {/*
           The figure and what it is a figure *of*, in two literal calls rather
           than one key built from `kind`: the coverage test reads the literal
           after `t(` and a dynamic key is one it cannot see. Both figures are
@@ -84,33 +71,17 @@ export default function MovementPrompt({
           than when the movement stopped — and the keys differ only in naming
           a lap or a destination.
         */}
-        <p className="settings-warn">
-          {asked.kind === 'back'
-            ? t('movement.backNotAStep', { destination: asked.name, stepCount: asked.steps })
-            : asked.kind === 'loop'
-              ? t('movement.wanderedFromLoop', { loopName: asked.name, stepCount: asked.steps })
-              : t('movement.wanderedFromRoute', {
-                  destination: asked.name,
-                  stepCount: asked.steps
-                })}
-        </p>
-        <p className="settings-note">{t('movement.whatHappens')}</p>
-
-        <div className="reset-actions">
-          <button
-            className="quiet"
-            onClick={onStay}
-            onMouseDown={keepFocus}
-            ref={stay}
-            type="button"
-          >
-            {t('movement.stay')}
-          </button>
-          <button onClick={onWalk} onMouseDown={keepFocus} type="button">
-            {t('movement.walkIt')}
-          </button>
-        </div>
-      </div>
-    </div>
+      <p className="settings-warn">
+        {asked.kind === 'back'
+          ? t('movement.backNotAStep', { destination: asked.name, stepCount: asked.steps })
+          : asked.kind === 'loop'
+            ? t('movement.wanderedFromLoop', { loopName: asked.name, stepCount: asked.steps })
+            : t('movement.wanderedFromRoute', {
+                destination: asked.name,
+                stepCount: asked.steps
+              })}
+      </p>
+      <p className="settings-note">{t('movement.whatHappens')}</p>
+    </AskPrompt>
   );
 }

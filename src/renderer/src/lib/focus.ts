@@ -32,6 +32,20 @@ export function keepFocus(event: MouseEvent): void {
   event.preventDefault();
 }
 
+/** The dialog control holding the caret, for a dialog about to be drawn over it; null outside one. */
+export function dialogCaret(): HTMLElement | null {
+  const active = document.activeElement;
+  return active instanceof HTMLElement && active.closest('[role="dialog"]') !== null
+    ? active
+    : null;
+}
+
+/** Hands the caret back to the dialog that asked (`dialogCaret`) while it is still up, else on. */
+export function handCaretBack(opener: HTMLElement | null, returnFocus: () => void): void {
+  if (opener?.isConnected === true) window.requestAnimationFrame(() => opener.focus());
+  else returnFocus();
+}
+
 /**
  * Whether nothing in the chrome holds the caret: the page itself, or the game
  * view's command layer, which `returnFocus` gives it to when nothing else

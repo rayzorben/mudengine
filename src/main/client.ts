@@ -2118,6 +2118,8 @@ function registerIpc(): void {
   // The window keeps a card's settings; `recordingTransport` has already
   // written this call to the character's activity log, which is all main does.
   on(Send.cardSettings, () => undefined);
+  // The same: the window asked a follower's player, and this is the answer's record.
+  on(Send.followerAnswer, () => undefined);
 
   on(Send.lostEnter, (_caller, session: SessionId, report: unknown) => {
     const lost = asLostEnter(report);

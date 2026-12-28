@@ -1431,6 +1431,28 @@ button.quest-banner-dismiss {
   font-size: 1.5em;
 }
 
+/* Over whatever put the question: a trip's dialog, or the settings layer (110). */
+.palette-scrim.ask-scrim {
+  z-index: 120;
+}
+
+/* What leaving the party costs, as a tinted block with the party's own glyph. */
+.follower-warning {
+  align-items: center;
+  background: color-mix(in srgb, var(--pending) var(--tone), transparent);
+  border-radius: var(--r-control);
+  color: var(--text-hi);
+  display: flex;
+  gap: var(--gap);
+  margin: 0;
+  padding: var(--gap);
+}
+
+.follower-warning svg {
+  color: var(--pending);
+  flex: 0 0 auto;
+}
+
 /*
  * Old on the left, new on the right, as asked for: three columns rather than
  * the readout's two, the same shape `.readout.paired` takes for its own second

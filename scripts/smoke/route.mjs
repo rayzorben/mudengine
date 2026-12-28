@@ -740,6 +740,42 @@ import {
   `);
   await press('Enter', 'Enter', 13);
   /*
+   * The scripted party has this character following Soul, so the walk is asked
+   * about first (`FollowerPrompt`), over the route panel and with the caret on
+   * the answer that starts nothing.
+   */
+  const followerAsk = `document.querySelector('[aria-labelledby="follower-prompt-title"]')`;
+  await waitFor(async () => evaluate(`!!${followerAsk}?.contains(document.activeElement)`));
+  const asked = JSON.parse(
+    await evaluate(`
+      (() => {
+        const ask = ${followerAsk};
+        if (!ask) return JSON.stringify({ found: false });
+        const box = ask.getBoundingClientRect();
+        const over = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return JSON.stringify({
+          found: true,
+          onTop: ask.contains(over),
+          caret: document.activeElement?.innerText ?? '',
+          panel: !!document.querySelector('.route-panel')
+        });
+      })()
+    `)
+  );
+  check(
+    asked.found && asked.onTop && asked.panel && isCopy(asked.caret, 'movement.followerStay'),
+    'a walk started on a party follower asks first, over the route panel',
+    JSON.stringify(asked)
+  );
+  // Going is agreed to here, and for every loop and route the rest of the run starts.
+  await evaluate(`
+    (() => {
+      const go = () => ${followerAsk}?.querySelector('.reset-actions button:last-child')?.click();
+      new MutationObserver(go).observe(document.body, { childList: true, subtree: true });
+      go();
+    })()
+  `);
+  /*
    * Either outcome, waited for: the panel closing and a refusal appearing are
    * the two things a second Enter can do, and doing neither is the regression
    * this section exists for. The wait times out into exactly that reading

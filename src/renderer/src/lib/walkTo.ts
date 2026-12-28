@@ -37,7 +37,8 @@ export function walkTo(
       const answer = await (run === true
         ? api.walkRoute(session, route, true)
         : api.walkRoute(session, route));
-      return 'started' in answer ? null : route;
+      // A follower that stays with its party asked for no route to read.
+      return 'started' in answer || 'stayed' in answer ? null : route;
     })
     .then((unwalked) => {
       if (unwalked === null) return;

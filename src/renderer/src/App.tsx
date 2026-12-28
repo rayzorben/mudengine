@@ -99,7 +99,9 @@ import { figuresOf, type StatlineFigures } from '@shared/statline';
 import { DEFAULT_INTERNAL, type InternalConfig } from '@shared/internal';
 import { movementOf } from '@shared/movement';
 import { IDLE_QUEST_RUN } from '@shared/quests';
+import FollowerPrompt from './components/FollowerPrompt';
 import MovementPrompt from './components/MovementPrompt';
+import { followerQuestions } from './lib/followerAsk';
 import ResetGate from './components/ResetGate';
 import LowLivesPrompt from './components/LowLivesPrompt';
 import { useLowLivesAsk } from './hooks/useLowLivesAsk';
@@ -1362,15 +1364,12 @@ export default function App() {
         is left stopped exactly where it was.
       */}
       <MovementPrompt
-        asked={
-          wandered === null
-            ? null
-            : { kind: wandered.kind, name: wandered.name, steps: wandered.steps }
-        }
+        asked={wandered}
         characterName={wandered === null ? '' : profileNameFor(wandered.session)}
         onStay={stay}
         onWalk={walkOn}
       />
+      <FollowerPrompt profiles={profiles} questions={followerQuestions} returnFocus={returnFocus} />
       <ResetGate api={api} profiles={profiles} returnFocus={returnFocus} />
       <LowLivesPrompt
         ask={lowLives.asked?.payload ?? null}
