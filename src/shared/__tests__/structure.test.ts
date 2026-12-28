@@ -104,7 +104,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by `reconsider`'s comment, condensed as the heal before a run came (2026-12-15).
   // Lowered by the other realm's lap comment, condensed as the gear swap rows came (2026-12-26).
   // Held by the trips' options comment, one line, as the Left Behind removals came (2026-12-27).
-  'src/main/session/SessionManager.ts': 3057,
+  // Lowered by the quest run's construction, out with the weekly quests' (`questRuns.ts`, 2026-12-27).
+  'src/main/session/SessionManager.ts': 3040,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
   // Lowered by shortening the portals' comment, as `sparedItems` came (todo 31).

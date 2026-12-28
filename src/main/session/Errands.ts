@@ -173,6 +173,7 @@ import {
   placedStops,
   type BuyingPlace,
   type CashPlace,
+  type DropSources,
   type FightOdds,
   type NextDoor,
   type RoomId,
@@ -225,6 +226,21 @@ export type RouteReads = Pick<
 export type PlanOptions = RouteOptions & { onFoot?: boolean; portalsShut?: PortalsShut };
 
 /**
+ * The ring of rooms a hunt walks. One lair in reach waits for a spawn,
+ * whatever wanderers' rooms fill the loop: look wider first, and keep it when
+ * nothing wider turns up.
+ */
+function nearestRing(
+  places: (ring: { rooms: number; radius: number }) => DropSources
+): DropSources {
+  const { maxLoopRooms: rooms, clusterRadius, lonelyLairRadius } = tuning().hunting;
+  const near = places({ rooms, radius: clusterRadius });
+  if (placedStops(near) !== 1) return near;
+  const wide = places({ rooms, radius: lonelyLairRadius });
+  return placedStops(wide) > 1 ? wide : near;
+}
+
+/**
  * The realm's answers these read, and no more: the router's, the catalogue's
  * and the quest planner's, which todos 710–712 give homes of their own.
  */
@@ -238,6 +254,7 @@ export type ErrandsWorld = Pick<
   | 'cashPlaces'
   | 'classNamed'
   | 'droppingPlaces'
+  | 'killingPlaces'
   | 'everyRoom'
   | 'namedExitItems'
   | 'portalsFrom'
@@ -2204,20 +2221,23 @@ export class Errands implements SessionModule {
       { itemName: (id) => world.item(id)?.name }
     );
     const shut = why === null ? {} : { shut: why };
-    const { maxLoopRooms, clusterRadius, lonelyLairRadius } = tuning().hunting;
     const lap = this.lapTraveller(state);
-    const near = world.droppingPlaces(item, here, lap, {
-      rooms: maxLoopRooms,
-      radius: clusterRadius
-    });
-    // One lair in reach waits for a spawn, whatever wanderers' rooms fill the
-    // loop: look wider first, and keep it when nothing wider turns up.
-    const wide =
-      placedStops(near) === 1
-        ? world.droppingPlaces(item, here, lap, { rooms: maxLoopRooms, radius: lonelyLairRadius })
-        : near;
-    const drops = placedStops(wide) > 1 ? wide : near;
+    const drops = nearestRing((ring) => world.droppingPlaces(item, here, lap, ring));
     return { shops, asks, droppers: drops.droppers, lairs: drops.lairs, ...shut };
+  }
+
+  /**
+   * Where to go and kill any of these monsters, the rooms of one ring in
+   * walking order, priced as a dropper's are. Null while the character is
+   * placed nowhere or no world database is loaded.
+   */
+  monsterPlaces(monsters: readonly string[]): DropSources | null {
+    const world = this.world;
+    const state = this.tracker.current;
+    const here = roomAddress(state.room);
+    if (world === undefined || here === null) return null;
+    const lap = this.lapTraveller(state);
+    return nearestRing((ring) => world.killingPlaces(monsters, here, lap, ring));
   }
 
   /** The grounds behind a level gate from `from` (`GatedGrounds.around`), as the survey lists them. */

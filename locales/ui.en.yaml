@@ -3697,6 +3697,29 @@ cards:
     trip:
       nothingPicked: nothing is picked to buy
       noWay: no shop selling any of them can be reached from here
+  # The Adventurer's Board's weekly quests, over the quest book (`WeeklyShelf`).
+  # `Weekly quest` and the tasks' words are the server's own.
+  weekly:
+    head: Weekly quests
+    headTitle: Quests from the Adventurer's Board. Each one lasts until its end date.
+    unread: This realm has weekly quests. Type read board in a room with an Adventurer's Board to
+      list them here.
+    ends: 'Ends {day}'
+    endsToday: 'Ends {day}, today'
+    ended: 'Ended {day}'
+    endsIn:
+      many: 'Ends {day}, {count} days left'
+      one: 'Ends {day}, {count} day left'
+    starts: 'Starts {day}'
+    level: 'Level {level} and above'
+    ready: 'All done. Return to {giver} for the reward.'
+    countTitle: The game's last count plus the kills seen since. The game says when it is done.
+    planTitle: Show who to ask, what to kill and where, in order
+    runTitle: Walk, ask and hunt through the whole quest, then take the reward
+    planning: Working out the way...
+    at: '{place}, {moves} moves'
+    greet: greet {who}
+    claim: 'ask {who} {word} for the reward'
   quests:
     # The book in figures over a large card (`QuestBookHead`).
     summary:
@@ -9275,6 +9298,40 @@ automation:
     returnedAfterRun: The quest run is over; wards are off again, as your settings say.
     lendEnded: '"Follow the game''s own item rules" was turned off, so the quest run continues
       without wards.'
+  # Carrying out a weekly quest from the Adventurer's Board (`WeeklyRunner`).
+  weekly:
+    because: 'running the weekly quest {quest}'
+    started: 'Running the weekly quest {quest}.'
+    finished: 'Weekly quest {quest} is done and the reward is taken.'
+    along: 'Taking {who} along: each ask goes to them too. Their own counts are not read, so the
+      reward is asked for when yours is done.'
+    lapNotCarried: a weekly quest's hunt is not taken up again after a restart
+    whyIdle: 'nothing counted for {minutes} minutes'
+    lapStopped: 'the weekly quest {quest} hunts on loops of its own'
+    loopName: 'Weekly quest: {quest}'
+    acting: 'Weekly quest: {command}.'
+    stepDone: 'Weekly quest: {step}, done.'
+    huntDone: '{step}, done'
+    hunting: 'Weekly quest: hunting {what} around {room}.'
+    groundDry: 'nothing new to kill around {room}'
+    combatOn: 'Auto-combat on to kill {what} for the weekly quest.'
+    reasonAct: 'the weekly quest {quest}'
+    whyUnplaced: 'the world data does not say where {who} is'
+    whyNoWay: 'no way to {who} from here'
+    whyUnread: 'the game does not say where, so this one is yours to find'
+    whyFlagged: '{mob} was killed too recently to count, {left} remaining'
+    whyPending: the hunting grounds are still being worked out
+    whyNoGround: no hunting ground in reach suits this character
+    refusalNoWorld: This realm has no world data loaded, so nothing can be planned.
+    refusalClaimed: This weekly quest is done and its reward is taken.
+    refusalNotYet: 'This weekly quest starts {day}.'
+    refusalNoGiver: 'Nothing has said who gives {quest}. The board names the giver once this
+      character is near its level.'
+    refusalNoAnswer: '{who} was asked and the game did not say it counted. Greet them and ask by hand'
+    refusalNotHere: '{who} did not turn up'
+    refusalHuntStopped: the hunt's loop stopped before the count was done
+    refusalCombatOff: you turned auto-combat off, so nothing is fought. Press Run it again to go on
+    refusalLeft: 'nothing more can be done from here: {tasks}'
   # Running a quest's plan -- `QuestRunner` (todos 102-103). Every sentence
   # names the step it is about, and every refusal says what stopped it.
   quests:

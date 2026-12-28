@@ -7,6 +7,7 @@ import { NO_LOOP } from '../../../shared/loops';
 import { NO_PARTY_HOLD } from '../../../shared/partyHold';
 import { NO_PLAYERS } from '../../../shared/players';
 import { IDLE_QUEST_RUN } from '../../../shared/quests';
+import { NO_WEEKLIES } from '../../../shared/weeklies';
 import { NO_TALK_PAGE } from '../../../shared/talkLog';
 import { EMPTY_ROOM_VERDICT } from '../../../shared/verdict';
 import { IDLE_WALK } from '../../../shared/walk';
@@ -41,7 +42,7 @@ function loaded() {
     learned: [],
     foundHere: [],
     questProgress: {},
-    questDesk: { progress: IDLE_QUEST_RUN },
+    questDesk: { progress: IDLE_QUEST_RUN, weeklies: NO_WEEKLIES },
     gearDesk: { progress: null },
     moves: { partyHold: { current: NO_PARTY_HOLD } },
     hostTrips: { sale: { progress: null } }

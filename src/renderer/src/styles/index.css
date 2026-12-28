@@ -6679,6 +6679,151 @@ button.quest-tile-name:hover:not(:disabled) {
   color: var(--text-lo-quiet);
 }
 
+/*
+ * The Adventurer's Board's weekly quests over the book (`WeeklyShelf`): the
+ * book's own tiles, a finished one filled in the shelf's tone so the reward
+ * waiting is what the eye finds first.
+ */
+.weekly-tile[data-state='later'] {
+  --slot-tone: var(--pending);
+}
+
+.weekly-tile[data-state='done'] {
+  --slot-tone: var(--text-lo);
+}
+
+.weekly-tile[data-state='ready'] {
+  background: color-mix(in srgb, var(--slot-tone) var(--tone), transparent);
+}
+
+.weekly-name {
+  color: var(--text-hi);
+  flex: 1 1 auto;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Who gives it and the day it ends, on two lines where the tile is narrow. */
+.weekly-meta {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.weekly-giver,
+.weekly-ready {
+  align-items: center;
+  display: flex;
+  font-size: var(--font-micro);
+  gap: 6px;
+  margin: 0;
+}
+
+.weekly-giver {
+  color: var(--text-lo);
+}
+
+.weekly-ready {
+  color: var(--text-hi);
+  font-weight: 600;
+}
+
+.weekly-giver .icon,
+.weekly-task > .icon,
+.weekly-plan-at .icon {
+  flex: 0 0 auto;
+  height: 12px;
+  width: 12px;
+}
+
+.weekly-tasks,
+.weekly-plan {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--font-micro);
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.weekly-task {
+  align-items: center;
+  color: var(--text);
+  display: grid;
+  gap: 2px 6px;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+}
+
+.weekly-task > .icon {
+  color: var(--slot-tone);
+}
+
+.weekly-task > .step-bar {
+  grid-column: 2 / -1;
+}
+
+.weekly-task[data-done='true'] {
+  color: var(--text-lo);
+}
+
+.weekly-task-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The steps numbered in the order they are walked, on a tint of their own. */
+.weekly-plan {
+  background: color-mix(in srgb, var(--accent) var(--tone-weak), transparent);
+  border-radius: var(--r-control);
+  counter-reset: weekly;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.weekly-plan > li {
+  display: grid;
+  gap: 0 8px;
+  grid-template-columns: 1.4em minmax(0, 1fr);
+}
+
+.weekly-plan > li::before {
+  color: var(--text-lo);
+  content: counter(weekly);
+  counter-increment: weekly;
+  font-family: var(--font-mono);
+}
+
+.weekly-plan-act {
+  color: var(--text-hi);
+  overflow-wrap: anywhere;
+}
+
+.weekly-plan-at {
+  align-items: center;
+  color: var(--text-lo);
+  display: flex;
+  gap: 6px;
+  grid-column: 2;
+}
+
+.weekly-plan > .weekly-plan-left::before {
+  content: '';
+  counter-increment: none;
+}
+
+.weekly-plan-left .weekly-plan-at {
+  color: var(--pending);
+}
+
+.weekly-reward {
+  white-space: normal;
+}
+
 /* ======================================================== hunting grounds card */
 /*
  * The card is a paned body: who is rated, the find field and the filters stay

@@ -8,6 +8,7 @@
  * window redraws what changed*.
  */
 import type { GearTripProgress } from '@shared/gearTrip';
+import { NO_WEEKLIES, type WeeklyBook } from '@shared/weeklies';
 import type { SellRunProgress } from '@shared/sellRun';
 import type { BossWarning } from '@shared/bossDue';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -142,6 +143,8 @@ export interface SessionView extends TalkBacklog {
   questSaid: QuestWatched;
   /** How a run of a quest's plan is going, or how the last one ended. */
   questRun: QuestRunProgress;
+  /** The Adventurer's Board and this character's weekly quests. */
+  weeklies: WeeklyBook;
   /** The gear trip under way, or the last one as it ended; null before any. */
   gearTrip: GearTripProgress | null;
   /** The sell run under way, or the last one as it ended; null before any. */
@@ -178,6 +181,7 @@ export const EMPTY_VIEW: SessionView = {
   shops: [],
   questSaid: {},
   questRun: IDLE_QUEST_RUN,
+  weeklies: NO_WEEKLIES,
   gearTrip: null,
   sellRun: null,
   partyHold: NO_PARTY_HOLD,
@@ -225,6 +229,7 @@ export type ViewFeeds = Pick<
   | 'onShops'
   | 'onQuestSaid'
   | 'onQuestRun'
+  | 'onWeeklies'
   | 'onGearTrip'
   | 'onSellRun'
   | 'onPartyHold'
@@ -363,6 +368,7 @@ export function useSessionViews(
         shops: snapshot.shops,
         questSaid: snapshot.questSaid,
         questRun: snapshot.questRun,
+        weeklies: snapshot.weeklies,
         gearTrip: snapshot.gearTrip,
         sellRun: snapshot.sellRun,
         partyHold: snapshot.partyHold,
@@ -473,6 +479,9 @@ export function useSessionViews(
       ),
       feeds.onQuestSaid(({ session: id, payload }) =>
         patchView(id, (v) => ({ ...v, questSaid: payload }))
+      ),
+      feeds.onWeeklies(({ session: id, payload }) =>
+        patchView(id, (v) => ({ ...v, weeklies: payload }))
       ),
       feeds.onQuestRun(({ session: id, payload }) =>
         patchView(id, (v) => {

@@ -711,11 +711,16 @@ export type BlockType =
   /** `You sort through your belongings.`: `sortbags`, and the inventory follows. */
   | 'user-sorts-pack'
   /**
-   * A weekly quest's own lines: started, a requirement met, completed, ended,
-   * its rewards (`You receive 2 platinum 50 gold.`) and its buff. Said, and
-   * read by nothing: the pack and the coins are right again at the next `i`.
+   * A weekly quest's own lines: `started`, `completed`, `ended`, all `met`
+   * with who to return to, one `task` done, `none` running, a `giver` with the
+   * words to ask, a `reward` and the day it `ends`; and, with no group, its
+   * rewards and its buff. Read by `WeeklyWatch`.
    */
   | 'weekly-quest'
+  /** One task of a weekly quest and how far along it is: `  Kill monsters: 12/40`. */
+  | 'weekly-task'
+  /** `look board`: a row per quest and per reward, in the board's order. */
+  | 'weekly-board'
   | 'player-drops'
   | 'user-equipped'
   | 'user-equipped-failed'
@@ -1281,6 +1286,8 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'user-discards-coins': 'items',
   'user-sorts-pack': 'items',
   'weekly-quest': 'session',
+  'weekly-task': 'session',
+  'weekly-board': 'session',
   'player-drops': 'items',
   'user-equipped': 'items',
   'user-equipped-failed': 'items',

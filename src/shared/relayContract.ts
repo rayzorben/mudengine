@@ -10,6 +10,7 @@
  * (`RelayDesk.placed`), which a window already reads as a refused call.
  * Neither raises the contract.
  */
+import { NO_WEEKLIES } from './weeklies';
 import { EMPTY_AUTOMATION } from './automation';
 import { EMPTY_CHARACTER } from './character';
 import { Invoke, Push } from './ipc';
@@ -76,7 +77,7 @@ const loop = filledAs(NO_LOOP);
 const automation = filledAs(EMPTY_AUTOMATION);
 
 /** The snapshot's own fields a fresh session starts with, where a sharer's build may predate them. */
-const SNAPSHOT_EMPTY = { bossDue: null, partyHold: NO_PARTY_HOLD };
+const SNAPSHOT_EMPTY = { bossDue: null, partyHold: NO_PARTY_HOLD, weeklies: NO_WEEKLIES };
 
 const snapshot: Fill = (sent, filled) =>
   isRecord(sent)
@@ -246,6 +247,8 @@ const ANSWER_FILLS: { readonly [K in keyof typeof Invoke]: Fill } = {
   questReach: asSent,
   questRun: asSent,
   questStop: asSent,
+  weeklyPlan: asSent,
+  weeklyRun: asSent,
   gearChoices: asSent,
   gearBlessItems: asSent,
   gearScrolls: asSent,
@@ -310,6 +313,7 @@ const PUSH_FILLS: { readonly [K in keyof typeof Push]: Fill } = {
   lowLives: asSent,
   questSaid: asSent,
   questRun: asSent,
+  weeklies: asSent,
   gearTrip: asSent,
   sellRun: asSent,
   partyHold: filledAs(NO_PARTY_HOLD),

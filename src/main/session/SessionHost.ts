@@ -759,6 +759,7 @@ export class SessionHost {
           this.options.toAll(Push.questSaid, { session: id, payload: progress }),
         questRun: (progress) =>
           this.options.toAll(Push.questRun, { session: id, payload: progress }),
+        weeklies: (book) => this.options.toAll(Push.weeklies, { session: id, payload: book }),
         gearTrip: (progress) =>
           this.options.toAll(Push.gearTrip, { session: id, payload: progress }),
         sellRun: (progress) => this.options.toAll(Push.sellRun, { session: id, payload: progress }),

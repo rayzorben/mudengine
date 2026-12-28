@@ -41,6 +41,7 @@ import { type SellRow, type SupplyItem } from '@shared/packConfig';
 import { canRestore, type GearAction } from '@shared/gear';
 import { stockCeiling, supplyFor, withSupply } from '@shared/supplies';
 import type { Find } from '@shared/finds';
+import type { WeeklyPort } from '../components/WeeklyShelf';
 import type { GearPick } from '@shared/gearTrip';
 import type { SellDesk } from '../lib/sellWords';
 import type { RoomArtApi } from './useRoomArt';
@@ -162,6 +163,8 @@ export interface CardContext {
     party: readonly string[]
   ): ReturnType<IpcApi['questRun']>;
   stopRun(): void;
+  /** The weekly quests' plan and run, addressed like the plan. */
+  weekly: WeeklyPort;
   /** The hunting planner's asks, as the bridge itself: the card's store addresses them. */
   huntApi: HuntApi;
   /** Which of the Hunting card's panels is open, and the opener. */
@@ -291,6 +294,8 @@ export interface AddressedActions {
     party: readonly string[]
   ): ReturnType<IpcApi['questRun']>;
   stopRun(): void;
+  /** The weekly quests' plan and run, addressed like the plan. */
+  weekly: WeeklyPort;
   loadGear(): ReturnType<IpcApi['gearChoices']>;
   loadBlessItems(): ReturnType<IpcApi['gearBlessItems']>;
   loadScrolls(): ReturnType<IpcApi['gearScrolls']>;
@@ -353,6 +358,8 @@ export type CardApi = Pick<
   | 'questReach'
   | 'questRun'
   | 'questStop'
+  | 'weeklyPlan'
+  | 'weeklyRun'
   | keyof HuntApi
   | 'gearChoices'
   | 'gearBlessItems'
@@ -578,6 +585,10 @@ export function useCardContext({
         loadReach: (marks) => api.questReach(sid, marks),
         runPlan: (step, marked, party) => api.questRun(sid, step, marked, party),
         stopRun: () => void api.questStop(sid),
+        weekly: {
+          plan: (name) => api.weeklyPlan(sid, name),
+          run: (name, party) => api.weeklyRun(sid, name, party)
+        },
         loadGear: () => api.gearChoices(sid),
         loadBlessItems: () => api.gearBlessItems(sid),
         loadScrolls: () => api.gearScrolls(sid),
@@ -859,6 +870,7 @@ export function useCardContext({
         loadReach: bound.loadReach,
         runPlan: bound.runPlan,
         stopRun: bound.stopRun,
+        weekly: bound.weekly,
         huntApi: api,
         huntPanel,
         loadGear: bound.loadGear,

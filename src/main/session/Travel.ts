@@ -3724,6 +3724,23 @@ export class Travel implements SessionModule {
     this.stopFor(followStop(leader), false);
   }
 
+  /**
+   * A lap stopped for good by the run that has it, with everything that would
+   * start it again by itself: a start waiting on an item the party lacks
+   * (`startLoop`), a member's `@wait`, a walk back for one, a retry. In
+   * `stopFor`'s order, for its reasons. Members waited for on a lap that is
+   * moving are left as they are.
+   */
+  endLap(reason: string): void {
+    this.partyKeys.letGo();
+    this.outfit.abandon(reason);
+    if (this.partyHolds()) this.partyWait.stopByPerson(reason);
+    this.retry.cancel(reason);
+    this.loops.stop(reason);
+    this.comeBack.cancel(reason);
+    this.walker.stop(reason);
+  }
+
   /** The stop itself. `pressed` is a person's Stop or `@stop`, which a cash run words its own way. */
   private stopFor(reason: string, pressed: boolean): void {
     // A walk home the player stops is not carried past the fight it stops in.

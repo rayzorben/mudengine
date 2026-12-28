@@ -10051,6 +10051,10 @@ function theTuningBlockGainedKeys(
     addKey('world', 'errandItems', DEFAULT_INTERNAL.tuning.world.errandItems);
     addKey('world', 'errandPlaces', DEFAULT_INTERNAL.tuning.world.errandPlaces);
     addKey('world', 'errandSweepRooms', DEFAULT_INTERNAL.tuning.world.errandSweepRooms);
+    // The weekly quests' hunts and the kills counted for them (2026-12-27).
+    addKey('quests', 'dryLaps', DEFAULT_INTERNAL.tuning.quests.dryLaps);
+    addKey('quests', 'huntIdleMs', DEFAULT_INTERNAL.tuning.quests.huntIdleMs);
+    addKey('quests', 'sentenceMs', DEFAULT_INTERNAL.tuning.quests.sentenceMs);
     /*
      * The follow window (2026-09-23): how long a walk stands in the room it
      * has arrived in before stepping out again, where the room behind held a

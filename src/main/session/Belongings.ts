@@ -60,6 +60,7 @@ import {
 } from '../../shared/underway';
 import { asQuestWatched, NOTHING_WATCHED, type QuestWatchedSink } from '../../shared/questWatched';
 import type { QuestWatched } from '../../shared/quests';
+import { asWeeklies, NO_WEEKLIES, type WeekliesSink, type WeeklyBook } from '../../shared/weeklies';
 import { combatTallyFault, settleClocks, type CombatTally } from '../../shared/tally';
 import { NO_VITAL_RANGES } from '../../shared/vitalRange';
 import type { GearLock, Loadout, WornSlot } from '../../shared/gear';
@@ -122,6 +123,8 @@ interface BelongingsFile {
   abilities?: AbilitySums;
   /** The quest ranks watched, by counter id. Parsed by `asQuestWatched`; absent is none. */
   questWatched?: unknown;
+  /** The Adventurer's Board and this character's weekly quests. Parsed by `asWeeklies`; absent is none. */
+  weeklies?: unknown;
   /**
    * Who this character was, so a reset can be noticed. Absent means never read.
    * See `src/shared/reset.ts`.
@@ -157,7 +160,13 @@ export interface BelongingsOptions {
 }
 
 export class Belongings
-  implements BelongingsSink, UnderwaySink, QuestWatchedSink, SortLoadSink, HouseReportSink
+  implements
+    BelongingsSink,
+    UnderwaySink,
+    QuestWatchedSink,
+    WeekliesSink,
+    SortLoadSink,
+    HouseReportSink
 {
   private banks: BankBalance[] = [];
   private loadout: WornSlot[] = [];
@@ -173,6 +182,7 @@ export class Belongings
   /** Null is *never read*, never "the realm counts none". See the sink. */
   private abilities: AbilitySums | null = null;
   private questWatched: QuestWatched = NOTHING_WATCHED;
+  private weeklies: WeeklyBook = NO_WEEKLIES;
   /** Null is *never read*. See `recallIdentity`. */
   private identity: CharacterIdentity | null = null;
   /** Null is *never kept*. See `recallStats`. */
@@ -362,6 +372,16 @@ export class Belongings
     this.schedule();
   }
 
+  recallWeeklies(): WeeklyBook {
+    return this.weeklies;
+  }
+
+  rememberWeeklies(book: WeeklyBook): void {
+    if (this.suspended || book === this.weeklies) return;
+    this.weeklies = book;
+    this.schedule();
+  }
+
   recallIdentity(): CharacterIdentity | null {
     return this.identity;
   }
@@ -445,6 +465,7 @@ export class Belongings
     this.houseReport = null;
     this.abilities = null;
     this.questWatched = NOTHING_WATCHED;
+    this.weeklies = NO_WEEKLIES;
     this.identity = null;
     this.stats = null;
     this.statsBase = null;
@@ -665,6 +686,7 @@ export class Belongings
     // Absent is *never read*, and stays null — the spellbook's rule.
     this.abilities = file.abilities ?? null;
     this.questWatched = asQuestWatched(file.questWatched);
+    this.weeklies = asWeeklies(file.weeklies);
     this.identity = file.identity ?? null;
     this.stats = file.stats ?? null;
     this.statsBase = file.statsBase ?? null;
@@ -747,6 +769,7 @@ export class Belongings
       // Omitted while never read, so the absence survives the round trip.
       ...(this.abilities !== null ? { abilities: this.abilities } : {}),
       ...(Object.keys(this.questWatched).length > 0 ? { questWatched: this.questWatched } : {}),
+      ...(this.weeklies.seen ? { weeklies: this.weeklies } : {}),
       ...(this.identity !== null ? { identity: this.identity } : {}),
       ...(this.stats !== null ? { stats: this.stats } : {}),
       ...(this.statsBase !== null ? { statsBase: this.statsBase } : {}),

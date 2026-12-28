@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import net from 'node:net';
+import type { Travel } from '../Travel';
 import { SessionManager } from '../SessionManager';
 import type { SessionSink } from '../SessionSink';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
@@ -698,6 +699,28 @@ describe('a follower pacing the loop', () => {
     socket.write('Soul telepaths: @ok\r\n');
     await until(() => notices.length > said);
     await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(manager.loops.progress.status).toBe('stopped');
+  });
+
+  /*
+   * A weekly quest's hunt is a lap of the run's own: with the run stopped while
+   * a member's `@wait` holds it, the member's `@ok` must not walk it on. The
+   * control is the first case above, where the same `@ok` does.
+   */
+  it('leaves a lap its run ended during a wait where it is', async () => {
+    const { sink, notices } = collect();
+    manager = pacedManager(sink);
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    const socket = await client();
+    await looping(socket);
+    socket.write('Soul telepaths: @wait\r\n');
+    await until(() => manager!.loops.progress.status === 'stopped');
+
+    (manager.moves as Travel).endLap('the quest run ended');
+    const said = notices.length;
+    socket.write('Soul telepaths: @ok\r\n');
+    await until(() => notices.length > said);
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(manager.loops.progress.status).toBe('stopped');
   });
 

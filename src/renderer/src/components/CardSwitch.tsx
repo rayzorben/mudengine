@@ -479,6 +479,8 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           run={view.questRun}
           runPlan={ctx.runPlan}
           stopRun={ctx.stopRun}
+          weeklies={view.weeklies}
+          weekly={ctx.weekly}
           loadQuests={ctx.loadQuests}
           onName={ctx.inspect ?? null}
           realmAt={ctx.realmAt}

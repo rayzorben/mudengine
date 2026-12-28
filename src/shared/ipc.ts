@@ -37,6 +37,7 @@ import type { UnreadLine } from './unread';
 import type { GearAction, Wearer } from './gear';
 import type { SlotGear } from './slotGear';
 import type { ChosenWords } from './attackChoice';
+import type { WeeklyBook, WeeklyPlan } from './weeklies';
 import type { GearPick, GearTripPlan, GearTripProgress } from './gearTrip';
 import type { SellChoice, SellPick, SellRunPlan, SellRunProgress } from './sellRun';
 import type { BossWarning } from './bossDue';
@@ -374,6 +375,8 @@ export interface AttachSnapshot {
   questSaid: QuestWatched;
   /** How a run of a quest's plan is going, or how the last one ended. See `QuestRunner`. */
   questRun: QuestRunProgress;
+  /** The Adventurer's Board and this character's weekly quests. See `WeeklyWatch`. */
+  weeklies: WeeklyBook;
   /** The gear trip under way, or the last one as it ended; null before any. See `GearTrip`. */
   gearTrip: GearTripProgress | null;
   /** The sell run under way, or the last one as it ended; null before any. See `SellRun`. */
@@ -1306,6 +1309,10 @@ export const Invoke = {
   questRun: 'world:quest-run',
   /** Stop the run, and everything it started. */
   questStop: 'world:quest-stop',
+  /** The steps a weekly quest still needs, from where the character stands. */
+  weeklyPlan: 'world:weekly-plan',
+  /** Carry those steps out. `questStop` stops it. */
+  weeklyRun: 'world:weekly-run',
   /** The Gear card's slots: what is worn, and the better items with where each comes from. */
   gearChoices: 'world:gear',
   /** The Gear card's Bless Items: the realm's items that would bless, and where each comes from. */
@@ -1537,6 +1544,8 @@ export const Push = {
    * on, what it is doing, and why it stopped. See `QuestRunProgress`.
    */
   questRun: 'world:quest-run-progress',
+  /** The weekly quests, whole, whenever a line changes them. */
+  weeklies: 'world:weeklies',
   /** How the gear trip is going, on every change. See `GearTripProgress`. */
   gearTrip: 'world:gear-trip-progress',
   /** How the sell run is going, on every change. See `SellRunProgress`. */
@@ -2080,6 +2089,10 @@ export interface IpcApi {
   ): Promise<string | null>;
   /** Stop the run, and everything it started. */
   questStop(session: SessionId): Promise<void>;
+  /** The steps the weekly quest of this name still needs. Null where the session is not loaded. */
+  weeklyPlan(session: SessionId, name: string): Promise<WeeklyPlan | null>;
+  /** Run it, taking `party` along. The refusal, or null once it is under way. */
+  weeklyRun(session: SessionId, name: string, party: readonly string[]): Promise<string | null>;
   /**
    * The Gear card's reading: per slot what is worn and the better items this
    * character can wear at its level, best first, each with the counter least
@@ -2335,6 +2348,7 @@ export interface IpcApi {
   onLowLives(handler: (message: Addressed<LowLivesAsk>) => void): () => void;
   onQuestSaid(handler: (message: Addressed<QuestWatched>) => void): () => void;
   onQuestRun(handler: (message: Addressed<QuestRunProgress>) => void): () => void;
+  onWeeklies(handler: (message: Addressed<WeeklyBook>) => void): () => void;
   onGearTrip(handler: (message: Addressed<GearTripProgress | null>) => void): () => void;
   onSellRun(handler: (message: Addressed<SellRunProgress | null>) => void): () => void;
   onPartyHold(handler: (message: Addressed<PartyHold>) => void): () => void;
@@ -2384,6 +2398,7 @@ export const PUSH_METHODS = [
   'onLowLives',
   'onQuestSaid',
   'onQuestRun',
+  'onWeeklies',
   'onGearTrip',
   'onSellRun',
   'onPartyHold',

@@ -1300,6 +1300,23 @@ const TUNING_DEFAULTS = {
      * run that is stuck rather than a run having a hard night.
      */
     setbacks: 20,
+    /**
+     * Times a weekly quest's hunt for different monsters laps one ground with
+     * no new kind killed before it tries another.
+     */
+    dryLaps: 2,
+    /**
+     * How long a weekly quest's hunt laps with its count not moving before the
+     * task is given up and the rest of the quest goes on. An hour: longer than
+     * a boss of its own takes to come back to its room, short of a night.
+     */
+    huntIdleMs: 3_600_000,
+    /**
+     * How long after a death sentence an experience line is still that death's.
+     * Over 167 kills on The Experiment (yang3, 2026-12-28) the two are 3ms
+     * apart at the median and 32ms at most.
+     */
+    sentenceMs: 500,
     /** A queued ask, phrase or `abil` still waiting after this is for a moment that has passed. */
     expiresMs: 8000
   },

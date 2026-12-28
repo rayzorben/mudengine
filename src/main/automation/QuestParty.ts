@@ -18,7 +18,7 @@ import { partyMembers, type CharacterState } from '../../shared/character';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { playerKey } from '../../shared/players';
 import type { Quest } from '../../shared/quests';
-import { partyLine, saidRemote } from '../../shared/remotes';
+import { saidRemote } from '../../shared/remotes';
 import type { CommandQueue } from './CommandQueue';
 import type { CarryQuestion, StopperAnswer } from './PartyStoppers';
 import { QuestHandover, type Lacking } from './QuestHandover';
@@ -29,15 +29,13 @@ import {
   type CheckedStep,
   type MemberStop
 } from './QuestMemberCheck';
+import { QuestRelay, RELAY_KEY } from './QuestRelay';
 import type { Remotes } from './Remotes';
 
 /** What the run needs of the remotes: the carry question, a member's `@do` and their counter. */
 export type QuestPartyRemotes = Pick<Remotes, 'ask' | 'counters'> & {
   readonly stoppers: Pick<Remotes['stoppers'], 'settle' | 'used' | 'gave'>;
 };
-
-/** What every relayed line's key starts with, so a run that stops can take them back. */
-const RELAY_KEY = 'quests:party:';
 
 /** One item as the question each member is asked about it. */
 const carryQuestion = (item: { id: number; name: string }): CarryQuestion => ({
@@ -67,6 +65,7 @@ export class QuestParty {
   private readonly takes = new Set<number>();
   /** What has been said this step, so a notice repeated per status line goes once. */
   private readonly told = new Set<string>();
+  private readonly line: QuestRelay;
   private readonly handover: QuestHandover;
   private readonly check: QuestMemberCheck;
   /** The members who had this step's rank before it, by `playerKey`: nothing is got or said for them. */
@@ -85,6 +84,7 @@ export class QuestParty {
     private readonly now: () => number,
     printsCounters: () => boolean
   ) {
+    this.line = new QuestRelay(queue, () => this.remotes(), notice);
     this.check = new QuestMemberCheck({
       counters: () => this.remotes().counters,
       printsCounters,
@@ -121,7 +121,7 @@ export class QuestParty {
    */
   standing(step: number, checked: CheckedStep, state: CharacterState): 'ready' | MemberStop | null {
     this.onStep(step);
-    if (this.relaying()) return null;
+    if (this.line.relaying) return null;
     const present = this.present(state);
     const left = this.check.before(checked, present, state);
     if (left === null || stops(left)) return left;
@@ -172,7 +172,7 @@ export class QuestParty {
   tellToGet(command: string, item: number, who: readonly string[], state: CharacterState): void {
     addTo(this.toldFor, item, who);
     this.telling = { who, since: this.now(), listed: false };
-    this.relay(command, who, state);
+    this.line.relay(command, who, state);
   }
 
   /**
@@ -190,7 +190,7 @@ export class QuestParty {
       return false;
     }
     this.telling = { ...telling, since: this.now(), listed: true };
-    this.relay('i', telling.who, state);
+    this.line.relay('i', telling.who, state);
     return true;
   }
 
@@ -246,7 +246,7 @@ export class QuestParty {
     const act = { command, times: (this.act?.times ?? 0) + 1, at: this.now() };
     this.act = act;
     this.check.fresh();
-    this.relay(command, along, state, () => void (act.at = this.now()));
+    this.line.relay(command, along, state, () => void (act.at = this.now()));
   }
 
   /**
@@ -264,7 +264,7 @@ export class QuestParty {
     state: CharacterState
   ): 'done' | MemberStop | null {
     this.onStep(step);
-    if (this.relaying()) return null;
+    if (this.line.relaying) return null;
     const left = this.present(state);
     const along = this.doing?.filter((who) => left.includes(who)) ?? left;
     this.leaderDone ??= this.now();
@@ -289,55 +289,6 @@ export class QuestParty {
     return { stop: t('automation.quests.party.unmoved', words) };
   }
 
-  /** The leader's line, sent on to `along`: one `.@party` where they are the whole party, else an `@do` each. */
-  private relay(
-    command: string,
-    along: readonly string[],
-    state: CharacterState,
-    onSent?: () => void
-  ): void {
-    if (along.length === 0) return;
-    if (this.everyone(along, state)) {
-      const taken = this.queue.enqueue({
-        command: partyLine(command),
-        priority: 'probe',
-        // By the line, so an item's ask still queued is not lost to the step's own.
-        coalesceKey: `${RELAY_KEY}${command}`,
-        reason: t('automation.quests.party.reasonRelay', { command }),
-        decision: 'quest-run',
-        onSent
-      });
-      this.notice?.(
-        taken
-          ? t('automation.quests.party.relayedParty', { command, who: along.join(', ') })
-          : t('automation.quests.party.relayRefused', { command, who: along.join(', ') }),
-        'quest-run'
-      );
-      return;
-    }
-    const told = along.filter((who) => this.remotes().ask(who, 'do', state, command, 'quest-run'));
-    const refused = along.filter((who) => !told.includes(who));
-    if (told.length > 0) {
-      this.notice?.(
-        t('automation.quests.party.relayedDo', { command, who: told.join(', ') }),
-        'quest-run'
-      );
-    }
-    if (refused.length > 0) {
-      this.notice?.(
-        t('automation.quests.party.relayRefused', { command, who: refused.join(', ') }),
-        'quest-run'
-      );
-    }
-  }
-
-  /** Whether `who` are the whole joined party, so one line said aloud reaches them all. */
-  private everyone(who: readonly string[], state: CharacterState): boolean {
-    return partyMembers(state).every((member) =>
-      who.some((each) => playerKey(each) === playerKey(member))
-    );
-  }
-
   /** `.@abil <id>` where these members are the whole party, else, or asked again, a telepath each. */
   private askCounter(
     id: number,
@@ -345,7 +296,7 @@ export class QuestParty {
     again: boolean,
     state: CharacterState
   ): readonly string[] {
-    if (again || !this.everyone(who, state)) {
+    if (again || !this.line.everyone(who, state)) {
       return who.filter((each) => this.remotes().ask(each, 'abil', state, String(id), 'quest-run'));
     }
     const names = who.join(', ');
@@ -360,15 +311,10 @@ export class QuestParty {
     return taken ? who : [];
   }
 
-  /** Whether a line for the members is still in the queue: nobody can have answered it. */
-  private relaying(): boolean {
-    return this.queue.queued((intent) => intent.coalesceKey?.startsWith(RELAY_KEY) === true);
-  }
-
   /** A run that stops takes back the `.@party` line and the give it had not sent yet. */
   takeBack(): void {
     this.handover.takeBack();
-    this.queue.cancel((intent) => intent.coalesceKey?.startsWith(RELAY_KEY) === true);
+    this.line.takeBack();
   }
 
   /** What was asked and said is one step's: the last one may have taken the item. */

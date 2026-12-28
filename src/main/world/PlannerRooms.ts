@@ -25,6 +25,8 @@ export interface PlannerRooms extends Pick<RoomIndex, 'roomsById' | 'spellOver'>
   mobPlaces(mob: WorldMob): MobPlaces | undefined;
   /** Every placement of a monster, uncapped: one entry per room and slot. */
   spawnRoomsOf(mob: WorldMob): ReadonlyArray<{ readonly room: WorldRoom }>;
+  /** Every room its group may put it in as a player walks in, with no placement there. */
+  wanderRoomsOf(mob: WorldMob): readonly WorldRoom[];
   /** Every way the realm gives an item (`navigation/sources.ts`). */
   itemSources(item: number): readonly ItemSource[];
   /** Where a shop of this name is: one room, or several reported as several. */

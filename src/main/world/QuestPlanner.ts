@@ -1160,10 +1160,10 @@ export class QuestPlanner {
         placed: (placedAt.get(own)?.size ?? 0) + (wanderedAt.get(own)?.size ?? 0)
       };
     });
-    const spawns = new Map<RoomId, { room: WorldRoom; mob: string; via?: string }>();
+    const spawns = new Map<RoomId, HuntPlace>();
     const summoned = new Map<RoomId, { room: WorldRoom; mob: string; via: string }>();
     // The rooms a dropper's group only wanders into (`ItemSource.wander`).
-    const wandered = new Map<RoomId, { room: WorldRoom; mob: string }>();
+    const wandered = new Map<RoomId, HuntPlace>();
     for (const kill of kills) {
       const room = this.index.roomsById.get(kill.room);
       if (room === undefined) continue;
@@ -1177,8 +1177,58 @@ export class QuestPlanner {
       }
     }
     for (const [id, place] of summoned) if (!spawns.has(id)) spawns.set(id, place);
-    const places: typeof spawns = new Map([...wandered, ...spawns]);
-    if (places.size === 0) return { droppers, lairs: [] };
+    return { droppers, lairs: this.ringOver(spawns, wandered, from, traveller, ring) };
+  }
+
+  /**
+   * Where to go and kill any of these monsters, from one room: the ring that
+   * brings one of them up soonest, as for a dropper. A weekly quest's `Kill
+   * skeleton or zombie or shade` names no item, so the monsters are asked for
+   * themselves. `droppers` counts each one's rooms, none for a monster the
+   * realm places nowhere or does not have.
+   */
+  killingPlaces(
+    monsters: readonly string[],
+    from: RoomId,
+    traveller: Traveller,
+    ring: { rooms: number; radius: number }
+  ): DropSources {
+    const spawns = new Map<RoomId, HuntPlace>();
+    const wandered = new Map<RoomId, HuntPlace>();
+    const droppers = monsters.map((name): Dropper => {
+      const mob = this.catalogue.mob(name);
+      if (mob === undefined) return { mob: name, placed: 0 };
+      const rooms = new Set<RoomId>();
+      const place = (into: Map<RoomId, HuntPlace>, room: WorldRoom): void => {
+        const id = roomId(room.map, room.room);
+        rooms.add(id);
+        const already = into.get(id);
+        into.set(id, {
+          room,
+          mob: already?.mob ?? mob.name,
+          also: [...(already?.also ?? []), mob.name]
+        });
+      };
+      for (const { room } of this.index.spawnRoomsOf(mob)) place(spawns, room);
+      for (const room of this.index.wanderRoomsOf(mob)) place(wandered, room);
+      return { mob: mob.name, placed: rooms.size };
+    });
+    return { droppers, lairs: this.ringOver(spawns, wandered, from, traveller, ring) };
+  }
+
+  /**
+   * The rooms of one ring to walk, from the realm's placements of what is
+   * hunted (`spawns`) and the rooms its group only wanders into.
+   */
+  private ringOver(
+    spawns: ReadonlyMap<RoomId, HuntPlace>,
+    wandered: ReadonlyMap<RoomId, HuntPlace>,
+    from: RoomId,
+    traveller: Traveller,
+    ring: { rooms: number; radius: number }
+  ): DropSources['lairs'] {
+    const places = new Map<RoomId, HuntPlace>([...wandered, ...spawns]);
+    if (places.size === 0) return [];
     const priced = [...this.router.sweepTo(from, new Set(places.keys()), traveller)].sort(
       (a, b) => a[1].cost - b[1].cost || a[1].moves - b[1].moves || a[0].localeCompare(b[0])
     );
@@ -1190,13 +1240,14 @@ export class QuestPlanner {
     const { lairSeconds } = tuning().rarity;
     const clocks = { lairSeconds, roomRegenSeconds, greatermudRespawnOffsetSeconds };
     const supply = this.catalogue.supply();
-    const rowsOf = (mob: string): ReadonlySet<number> => new Set(this.catalogue.mob(mob)?.ids);
-    const lairs = pickRing(
+    const rowsOf = (mobs: readonly string[]): ReadonlySet<number> =>
+      new Set(mobs.flatMap((mob) => this.catalogue.mob(mob)?.ids ?? []));
+    return pickRing(
       priced.map(([id, { cost, moves }]) => {
         const place = places.get(id)!;
         const rate = droppersPerHour(
           place.room,
-          rowsOf(place.via ?? place.mob),
+          rowsOf(place.also ?? [place.via ?? place.mob]),
           roomClockSeconds(place.room, null, clocks),
           (monster) => residentClockSeconds(monster, supply, clocks)
         );
@@ -1215,12 +1266,21 @@ export class QuestPlanner {
         name: place.room.name,
         mob: place.mob,
         steps: moves,
-        ...('via' in place ? { via: place.via } : {}),
+        ...(place.via === undefined ? {} : { via: place.via }),
         ...(placed ? {} : { wander: true as const })
       };
     });
-    return { droppers, lairs };
   }
+}
+
+/** One room something hunted turns up in, and which monster it is there. */
+interface HuntPlace {
+  room: WorldRoom;
+  mob: string;
+  /** What summons it, where the realm places it nowhere itself. */
+  via?: string;
+  /** Every monster of those hunted that turns up here, where more than one was asked for. */
+  also?: readonly string[];
 }
 
 /** A snag for each row the realm places nowhere. */

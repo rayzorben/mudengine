@@ -28,6 +28,7 @@ import type { HeldSwitchPort } from '../../shared/automationSwitches';
 import { listedSum, fightIsRunning, packRows, type CharacterState } from '../../shared/character';
 import { t } from '../app/i18n';
 import { actWords } from './questActWords';
+import { legRoute, spelledHere } from './questLeg';
 import { tuning } from '../app/tuning';
 import type { SafetyDecision } from '../../shared/automation';
 import type { NoticeSink } from '../../shared/decisionSettings';
@@ -803,7 +804,7 @@ export class QuestRunner implements SessionModule {
           source.how === 'ask'
             ? source.say === undefined
               ? null
-              : `ask ${this.spelledHere(state, source.who) ?? source.who} ${source.say}`
+              : `ask ${spelledHere(state, source.who) ?? source.who} ${source.say}`
             : source.say;
         if (command === null) {
           this.refuse(t('automation.quests.refusalNoWords', { item: name }));
@@ -950,18 +951,9 @@ export class QuestRunner implements SessionModule {
       this.setback(t('automation.quests.refusalEscaping'));
       return;
     }
-    const route = this.planner.routeTo(to);
+    const route = legRoute(this.planner, to);
     if (typeof route === 'string') {
       this.setback(t('automation.quests.refusalNoRoute', { room: this.placeName(to), why: route }));
-      return;
-    }
-    if (route.blocked) {
-      this.setback(
-        t('automation.quests.refusalNoRoute', {
-          room: this.placeName(to),
-          why: route.reason ?? t('automation.walk.refusalNoRoute')
-        })
-      );
       return;
     }
     if (route.steps.length === 0) {
@@ -1073,7 +1065,7 @@ export class QuestRunner implements SessionModule {
     }
     let command: string;
     if (act.verb === 'ask') {
-      const spelled = this.spelledHere(state, act.who);
+      const spelled = spelledHere(state, act.who);
       if (spelled === null) {
         if (this.now() - phase.since > tuning().quests.waitForMs) {
           this.setback(t('automation.quests.refusalAskerNotHere', { who: act.who, nth }));
@@ -1125,20 +1117,6 @@ export class QuestRunner implements SessionModule {
       'quest-run'
     );
     this.publish();
-  }
-
-  /**
-   * How the room lists somebody, or null while they are not in it. Answered
-   * the way the server answers a typed name (`nameAnswersTo`): the plan says
-   * `Tolgard` and the room lists `Master Trader Tolgard`, and what goes on
-   * the wire is the room's own spelling.
-   */
-  private spelledHere(state: CharacterState, who: string): string | null {
-    const wanted = mobKey(who);
-    const found = state.room.occupants.find(
-      (each) => each.kind !== 'player' && nameAnswersTo(mobKey(each.name), wanted)
-    );
-    return found?.name ?? null;
   }
 
   private send(command: string, reason: string, sent: () => void): boolean {

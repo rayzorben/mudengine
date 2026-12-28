@@ -126,6 +126,7 @@ export function useCardRenderers({
       view.gearTrip,
       view.sellRun,
       view.questSaid,
+      view.weeklies,
       view.shops,
       view.statsBase,
       view.talk,

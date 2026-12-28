@@ -332,6 +332,12 @@ const ENCUMBRANCE =
  */
 export const ABILITY_ROW = /^\s*(?<name>\S(?:.*\S)?)\s*\(\s*(?<id>\d+)\)\s+(?<value>-?\d+)\s*$/;
 
+/** One task done, all of them done, and one with its count: read whole, or joined from a fold. */
+const WEEKLY_DONE = /^Weekly quest "(?<quest>.+?)": (?<task>.+) - done\.$/;
+const WEEKLY_MET =
+  /^Weekly quest "(?<quest>.+?)": all requirements (?<met>met)\. Return to (?<giver>.+)\.$/;
+const WEEKLY_TASK = /^ {2}(?<task>\S.*): (?<count>not done|done|\d+\/\d+)$/;
+
 export const RULES: Rule[] = [
   /* ---------------------------------------------------------- session */
   { type: 'prompt-username', pattern: /^Please enter your username or "new":/ },
@@ -2609,15 +2615,32 @@ export const RULES: Rule[] = [
   { type: 'user-discards-coins', pattern: /^You discard \d+ .+\.$/ },
   { type: 'user-sorts-pack', pattern: /^You sort through your belongings\.$/ },
   /*
-   * A weekly quest's lines (the same handoff, section 5; no capture). Most are
-   * word-wrapped by the server, so each is read by how it begins. `You
-   * receive the following:` is a trainer's and has its own rule above.
+   * A weekly quest's lines (OCI `logs/2026-12-28_00-39-02_yang3` and
+   * `_00-40-48_yin`). Completed, ended and the rewards are the handoff's own
+   * text (section 5) until a capture has them. `You receive the following:`
+   * is a trainer's and has its own rule above. A task or a `Weekly quest "`
+   * line past 79 columns is folded, and read by the `record` batches below.
    */
+  { type: 'weekly-quest', pattern: /^You have started the weekly quest "(?<started>.+)"\.$/ },
+  { type: 'weekly-quest', pattern: /^You have completed the weekly quest "(?<completed>.+)"\.$/ },
+  { type: 'weekly-quest', pattern: /^The weekly quest "(?<ended>.+)" has ended\./ },
+  { type: 'weekly-quest', pattern: WEEKLY_MET },
+  { type: 'weekly-quest', pattern: WEEKLY_DONE },
+  { type: 'weekly-quest', pattern: /^You have (?<none>no) weekly quests in progress\.$/ },
+  {
+    type: 'weekly-quest',
+    pattern: /^(?<giver>\S.*) may have a task for you \((?<abouts>[^()]+)\)$/
+  },
+  {
+    type: 'weekly-quest',
+    pattern: /^Reward: (?<reward>.+)\. Ends (?<ends>[A-Z][a-z]{2} \d{2})\.$/
+  },
   {
     type: 'weekly-quest',
     pattern:
-      /^(?:You have (?:started|completed) the weekly quest "|Weekly quest "|The weekly quest "|Your weekly buff has worn off: "|You receive (?!the following:)|You gain ".+" for \d+ days\.|It replaces ".+"\.|.+ may have a task for you \()/
+      /^(?:Weekly quest "|The weekly quest "|Your weekly buff has worn off: "|You receive (?!the following:)|You gain ".+" for \d+ days\.|It replaces ".+"\.|Weekly [Bb]uffs:?$| (?:Offensive|Defensive|Utility): )/
   },
+  { type: 'weekly-task', pattern: WEEKLY_TASK },
   /*
    * The end of a `recover`, from the server's source (`RecoverCommand.cs`; no
    * capture yet): every item already came as `You took`, and the pack is
@@ -3195,7 +3218,41 @@ const PARTY_ROWS: RegExp[] = [
 const GANG_ROW =
   /^(?<name>[A-Z][\w'-]*)(?: (?<last>[A-Z][\w'-]*))?\s{2,}(?<level>\d+) (?<who>.+?)\s+(?:- (?<online>Online))?\s*(?:\[(?<rank>\w+)\])?\s*$/;
 
+/** The board's rows, 79 columns between two bars (`l board`, the same logs). */
+const BOARD_HEADER = /^\+-+ Adventurer's Board -+\+$/;
+const BOARD_QUEST =
+  /^\| {3}(?<quest>\S.*?)(?: \((?<giver>[^()]+)\))?(?: - Level (?<level>\d+) and above)? +(?<when>Starts|Ends) (?<day>[A-Z][a-z]{2} \d{2}) \|$/;
+const BOARD_REWARD =
+  /^\| {5}Reward \((?<buff>\w+)\): (?<reward>.+?)(?: +Level (?<level>\d+) and above)? +\|$/;
+
 export const BATCH_RULES: BatchRule[] = [
+  {
+    type: 'weekly-board',
+    header: BOARD_HEADER,
+    shape: 'array',
+    last: /^\+-+\+$/,
+    maxLines: 80,
+    qualifiers: [BOARD_QUEST, BOARD_REWARD]
+  },
+  {
+    // `...: all requirements met. Return to Mayor` / `Godfrey.` (yin, 02:09:05).
+    type: 'weekly-quest',
+    header: /^Weekly quest "/,
+    shape: 'object',
+    wraps: 'record',
+    maxLines: 8,
+    qualifiers: [WEEKLY_MET, WEEKLY_DONE]
+  },
+  {
+    // Up to twenty monsters share one count, which is several lines of names.
+    // A joined record has lost its indent, so the row is read with it or without.
+    type: 'weekly-task',
+    header: /^ {2}(?:Ask|Kill) \S/,
+    shape: 'object',
+    wraps: 'record',
+    maxLines: 12,
+    qualifiers: [/^(?: {2})?(?<task>(?:Ask|Kill) \S.*): (?<count>not done|done|\d+\/\d+)$/]
+  },
   {
     /*
      * A floor listing the server wrapped. Live (`out/drive-L30-loop.jsonl`,

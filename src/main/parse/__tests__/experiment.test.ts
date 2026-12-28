@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { Classifier } from '../Classifier';
+import { Classifier, type BatchBlock } from '../Classifier';
 import type { Block } from '../../../shared/blocks';
 
 /*
@@ -12,6 +12,16 @@ import type { Block } from '../../../shared/blocks';
 function read(text: string): Block | null {
   return new Classifier().classify({ seq: 1, at: 1, text, plain: text, terminator: 'newline' })
     .block;
+}
+
+/** The listings a run of lines makes, read by one classifier in order. */
+function batches(lines: readonly string[]): BatchBlock[] {
+  const classifier = new Classifier();
+  return lines.flatMap((text, index) => {
+    const line = { seq: index + 1, at: 1, text, plain: text, terminator: 'newline' as const };
+    const { batch } = classifier.classify(line);
+    return batch === undefined ? [] : [batch];
+  });
 }
 
 const typed = (text: string): string | undefined => read(text)?.type;
@@ -126,20 +136,54 @@ describe('a lootbox', () => {
 });
 
 describe('a weekly quest', () => {
-  it('reads its own lines by how each begins', () => {
+  /* Each line as the wire printed it on 2026-12-28 (OCI, yang3 and yin). */
+  it('reads what the server says about one', () => {
+    const groups = (line: string): unknown => {
+      const block = read(line);
+      expect(block?.type, line).toBe('weekly-quest');
+      return block?.groups;
+    };
+    expect(groups('You have started the weekly quest "Silvermere Rounds".')).toMatchObject({
+      started: 'Silvermere Rounds'
+    });
+    expect(
+      groups('Weekly quest "Silvermere Rounds": Ask Skali about "godfrey" - done.')
+    ).toMatchObject({ quest: 'Silvermere Rounds', task: 'Ask Skali about "godfrey"' });
+    expect(groups('Reward: A boon from bishop (Utility). Ends Jan 03.')).toMatchObject({
+      reward: 'A boon from bishop (Utility)',
+      ends: 'Jan 03'
+    });
+    expect(groups('bishop may have a task for you (graves)')).toMatchObject({
+      giver: 'bishop',
+      abouts: 'graves'
+    });
+    expect(groups('You have no weekly quests in progress.')).toMatchObject({ none: 'no' });
+  });
+
+  it('reads a task with its count', () => {
+    for (const [line, task, count] of [
+      ['  Ask Skali about "godfrey": not done', 'Ask Skali about "godfrey"', 'not done'],
+      ['  Kill different monsters: 0/5', 'Kill different monsters', '0/5'],
+      ['  Kill gravedigger: 0/1', 'Kill gravedigger', '0/1']
+    ] as const) {
+      const block = read(line);
+      expect(block?.type, line).toBe('weekly-task');
+      expect(block?.groups).toMatchObject({ task, count });
+    }
+  });
+
+  /* The handoff's own text (2026-12-06), not seen on the wire yet. */
+  it('reads the lines only the handoff states', () => {
     for (const line of [
-      'You have started the weekly quest "Wolves at the Door".',
-      'Weekly quest "Wolves at the Door": 10 wolf pelt - done.',
-      'Weekly quest "Wolves at the Door": all requirements met. Return to Old Tobias.',
       'You have completed the weekly quest "Wolves at the Door".',
+      'Weekly quest "Wolves at the Door": 10 wolf pelt - done.',
       'The weekly quest "Wolves at the Door" has ended. Your progress is lost.',
       'Your weekly buff has worn off: "Hunter\'s Luck".',
       'You receive 2 platinum 50 gold.',
       'You receive dragonscale hauberk.',
       'You receive 3 x orange potion.',
       'You gain "Hunter\'s Luck" for 7 days.',
-      'It replaces "Old Luck".',
-      'Old Tobias may have a task for you (wolves, pelts)'
+      'It replaces "Old Luck".'
     ]) {
       expect(typed(line), line).toBe('weekly-quest');
     }
@@ -147,6 +191,60 @@ describe('a weekly quest', () => {
 
   it("leaves a trainer's `You receive the following:` to its own rule", () => {
     expect(typed('You receive the following:')).not.toBe('weekly-quest');
+  });
+
+  /* The server folds at 79 columns: yin, 02:09:05. */
+  it('joins a line the server folded', () => {
+    const met = batches([
+      'Weekly quest "Silvermere Rounds": all requirements met. Return to Mayor',
+      'Godfrey.'
+    ]);
+    expect(met).toMatchObject([
+      { type: 'weekly-quest', groups: { quest: 'Silvermere Rounds', giver: 'Mayor Godfrey' } }
+    ]);
+    const list = batches([
+      '  Kill skeleton or zombie or shade or ghoul or wight or lesser mummy or ghast',
+      'or spectre: 12/40'
+    ]);
+    expect(list).toMatchObject([{ type: 'weekly-task', groups: { count: '12/40' } }]);
+    expect(list[0]?.groups['task']).toContain('ghast or spectre');
+    expect(
+      batches(['  Ask Loremaster Thulgraf about "the ancestors of the mountain hall":', 'not done'])
+    ).toMatchObject([{ type: 'weekly-task', groups: { count: 'not done' } }]);
+  });
+
+  it("reads the Adventurer's Board", () => {
+    const [board] = batches([
+      "+---------------------------- Adventurer's Board -----------------------------+",
+      '|     Quests generally last 7 days and turn over at midnight server time.     |',
+      '| Buffs last 7 days from acquisition. You may only have 1 buff of each type.  |',
+      '| CURRENT                                                                     |',
+      '|   The Gravedigger (bishop)                                      Ends Jan 03 |',
+      '|     Reward (Utility): +10 Quickness, +5 Encum%                              |',
+      '|   Silvermere Rounds (Mayor Godfrey)                             Ends Jan 03 |',
+      '|     Reward (Instant): 5 platinum, 2 x minor healing potion                  |',
+      '| UPCOMING                                                                    |',
+      '|   Bull by the Horns (Helfgrim)                                Starts Jan 01 |',
+      '|     Reward (Offensive): +3 Accuracy, +5 SpellCasting, +5 BSAccu             |',
+      "|   The Traveller's Luggage - Level 10 and above                Starts Jan 01 |",
+      '|   Barkskin (Aldreth)                                          Starts Jan 04 |',
+      '|     Reward (Defensive): +2 AC, +20 MaxHP                                    |',
+      '|   Tales of Khazarad - Level 10 and above                      Starts Jan 04 |',
+      '+-----------------------------------------------------------------------------+'
+    ]);
+    expect(board?.type).toBe('weekly-board');
+    expect(board?.rows).toMatchObject([
+      { quest: 'The Gravedigger', giver: 'bishop', when: 'Ends', day: 'Jan 03' },
+      { buff: 'Utility', reward: '+10 Quickness, +5 Encum%' },
+      { quest: 'Silvermere Rounds', giver: 'Mayor Godfrey', when: 'Ends', day: 'Jan 03' },
+      { buff: 'Instant', reward: '5 platinum, 2 x minor healing potion' },
+      { quest: 'Bull by the Horns', giver: 'Helfgrim', when: 'Starts', day: 'Jan 01' },
+      { buff: 'Offensive', reward: '+3 Accuracy, +5 SpellCasting, +5 BSAccu' },
+      { quest: "The Traveller's Luggage", level: '10', when: 'Starts', day: 'Jan 01' },
+      { quest: 'Barkskin', giver: 'Aldreth', when: 'Starts', day: 'Jan 04' },
+      { buff: 'Defensive', reward: '+2 AC, +20 MaxHP' },
+      { quest: 'Tales of Khazarad', level: '10', when: 'Starts', day: 'Jan 04' }
+    ]);
   });
 });
 

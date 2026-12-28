@@ -31,6 +31,7 @@ import type { CombatTally } from '../../shared/tally';
 import type { ConnectionState, StreamLine, TelnetEvent } from '../../shared/types';
 import type { RoomVerdict } from '../../shared/verdict';
 import type { WalkProgress } from '../../shared/walk';
+import type { WeeklyBook } from '../../shared/weeklies';
 import type { RoomId, RoomReference } from '../../shared/world';
 
 export interface SessionSink {
@@ -134,6 +135,8 @@ export interface SessionSink {
   questSaid?(progress: QuestWatched): void;
   /** How a run of a quest's plan is going, on every change. See `QuestRunner`. */
   questRun?(progress: QuestRunProgress): void;
+  /** The board and this character's weekly quests, whole, on every change. See `WeeklyWatch`. */
+  weeklies?(book: WeeklyBook): void;
   /** How the gear trip is going, on every change. See `GearTrip`. */
   gearTrip?(progress: GearTripProgress | null): void;
   /** How the sell run is going, on every change. See `SellRun`. */

@@ -167,7 +167,7 @@ describe('the session puts its modules down from one list', () => {
   });
 
   it('puts the walker down before the quest run, whose reset stops a live walk', () => {
-    expect(listed().indexOf('walker')).toBeLessThan(listed().indexOf('questRunner'));
+    expect(listed().indexOf('walker')).toBeLessThan(listed().indexOf('questRuns'));
   });
 
   /*

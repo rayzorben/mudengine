@@ -22,6 +22,7 @@ import { NO_PARTY_HOLD } from '../../shared/partyHold';
 import { EMPTY_AUTOMATION } from '../../shared/automation';
 import { EMPTY_ROOM_VERDICT } from '../../shared/verdict';
 import { IDLE_QUEST_RUN } from '../../shared/quests';
+import { NO_WEEKLIES } from '../../shared/weeklies';
 import { IDLE_CONNECTION } from '../../shared/types';
 
 /** The parts of a session the snapshot reads. `SessionManager` is one. */
@@ -42,7 +43,10 @@ export interface AttachView {
   readonly learned: AttachSnapshot['learned'];
   readonly foundHere: AttachSnapshot['finds'];
   readonly questProgress: AttachSnapshot['questSaid'];
-  readonly questDesk: { readonly progress: AttachSnapshot['questRun'] };
+  readonly questDesk: {
+    readonly progress: AttachSnapshot['questRun'];
+    readonly weeklies: AttachSnapshot['weeklies'];
+  };
   readonly gearDesk: { readonly progress: AttachSnapshot['gearTrip'] };
   readonly moves: { readonly partyHold: { readonly current: AttachSnapshot['partyHold'] } };
   readonly hostTrips: { readonly sale: { readonly progress: AttachSnapshot['sellRun'] } };
@@ -118,6 +122,7 @@ export async function attachSnapshot(
     lowLives: slot?.lowLives.open ?? null,
     questSaid: { ...(manager?.questProgress ?? {}) },
     questRun: manager?.questDesk.progress ?? IDLE_QUEST_RUN,
+    weeklies: manager?.questDesk.weeklies ?? NO_WEEKLIES,
     gearTrip: manager?.gearDesk.progress ?? null,
     sellRun: manager?.hostTrips.sale.progress ?? null,
     partyHold: manager?.moves.partyHold.current ?? NO_PARTY_HOLD,

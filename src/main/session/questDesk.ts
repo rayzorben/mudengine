@@ -5,7 +5,6 @@
  * questions reach their units without passing through the session's own face.
  */
 import { t } from '../app/i18n';
-import type { QuestRunner } from '../automation/QuestRunner';
 import type { SafetyDecision } from '../../shared/automation';
 import type { CharacterState } from '../../shared/character';
 import type {
@@ -19,14 +18,16 @@ import type {
 } from '../../shared/quests';
 import { stepAt } from '../../shared/quests';
 import type { PlanReach } from '../world/reachLegs';
+import type { WeeklyBook, WeeklyPlan } from '../../shared/weeklies';
 import type { Errands } from './Errands';
 import type { WorldGraph } from '../world/WorldGraph';
 import { QuestReach } from './questReach';
+import type { QuestRuns } from './questRuns';
 
 export interface QuestDeskParts {
   world(): Pick<WorldGraph, 'quests'> | undefined;
   errands: Pick<Errands, 'questErrand' | 'questPlan' | 'travellerNow' | 'healthNow' | 'reachKey'>;
-  runner: Pick<QuestRunner, 'start' | 'stop' | 'progress'>;
+  runs: Pick<QuestRuns, 'start' | 'startWeekly' | 'stop' | 'progress' | 'watch' | 'weeklyPlan'>;
   state(): CharacterState;
   watched(): QuestWatched;
   decided(decision: SafetyDecision): void;
@@ -56,10 +57,16 @@ export interface QuestDesk {
     marked: number | null,
     party: readonly string[] | null
   ): Promise<string | null>;
+  /** The steps the weekly quest of this name still needs from here. See `weeklyPlan`. */
+  weeklyPlan(name: string): WeeklyPlan;
+  /** Run them (`WeeklyRunner`). The refusal, or null once under way. */
+  runWeekly(name: string, party: readonly string[] | null): string | null;
   /** The card's *Stop*: the run and whatever it started, put down out loud. */
   stop(): void;
   /** How the run is going, for a window that has just attached. */
   readonly progress: QuestRunProgress;
+  /** The Adventurer's Board and this character's weekly quests. */
+  readonly weeklies: WeeklyBook;
 }
 
 export function questDesk(parts: QuestDeskParts): QuestDesk {
@@ -86,11 +93,21 @@ export function questDesk(parts: QuestDeskParts): QuestDesk {
       }
       const plan = await parts.errands.questPlan(step, marked, party?.length ?? 0);
       if (plan === null) return t('automation.quests.refusalNoPlan');
-      return parts.runner.start(plan, quest, parts.state(), party);
+      return parts.runs.start(plan, quest, parts.state(), party);
     },
-    stop: () => parts.runner.stop(t('automation.quests.whyStopped')),
+    weeklyPlan: (name) => {
+      const plan = parts.runs.weeklyPlan(name);
+      // A hunt's loop stays in main: the card draws where it is and what for.
+      const steps = plan.steps.map(({ hunt: _hunt, ...step }) => step);
+      return { steps, left: plan.left, refusal: plan.refusal };
+    },
+    runWeekly: (name, party) => parts.runs.startWeekly(name, party),
+    stop: () => parts.runs.stop(t('automation.quests.whyStopped')),
     get progress() {
-      return parts.runner.progress;
+      return parts.runs.progress;
+    },
+    get weeklies() {
+      return parts.runs.watch.book;
     }
   };
 }

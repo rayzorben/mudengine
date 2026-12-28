@@ -1033,6 +1033,13 @@ tuning:
     # achieved between them.
     retryMs: 20000
     setbacks: 20
+    # Laps of one ground with no new kind of monster killed before a weekly
+    # quest's hunt for different monsters tries another.
+    dryLaps: 2
+    # How long such a hunt goes on with its count not moving, and how long after
+    # a death line an experience line is still that death's (measured: 32ms at most).
+    huntIdleMs: 3600000
+    sentenceMs: 500
     expiresMs: 8000
 
   # Shedding named junk — `AutoDrop`.

@@ -27,7 +27,7 @@ import type {
   QuestStep,
   StepRef
 } from '@shared/quests';
-import { stepRefOf } from '@shared/quests';
+import { runIsFor, stepRefOf } from '@shared/quests';
 
 /**
  * One quest of the book, as a tile in the gear card's look (todo 38): tinted
@@ -107,9 +107,9 @@ function QuestTile({
 }: QuestTileProps): React.JSX.Element {
   const target = next === null ? null : stepRefOf(next);
   const press = useRunPress(
-    onRun === null ? null : (step: StepRef, along: readonly string[]) => onRun(id, step, along),
-    target,
+    onRun === null || target === null ? null : (along) => onRun(id, target, along),
     run,
+    run !== null && runIsFor(run, target) && run.status !== 'idle',
     party
   );
   const doing = group === 'open' || group === 'later';

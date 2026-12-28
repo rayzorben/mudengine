@@ -214,6 +214,9 @@ const api: WireApi = {
   sellRun: (session, picks) => ipcRenderer.invoke(Invoke.sellRun, session, picks),
   sellStop: (session) => ipcRenderer.invoke(Invoke.sellStop, session),
   questStop: (session) => ipcRenderer.invoke(Invoke.questStop, session),
+  weeklyPlan: (session, name) => ipcRenderer.invoke(Invoke.weeklyPlan, session, name),
+  weeklyRun: (session, name, party) =>
+    ipcRenderer.invoke(Invoke.weeklyRun, session, name, [...party]),
   localMap: (session, map, room, ask) =>
     ipcRenderer.invoke(Invoke.localMap, session, map, room, ask),
   gameMap: (session, ask) => ipcRenderer.invoke(Invoke.gameMap, session, ask),
@@ -282,6 +285,7 @@ const api: WireApi = {
   onLowLives: (handler) => subscribe(Push.lowLives, handler),
   onQuestSaid: (handler) => subscribe(Push.questSaid, handler),
   onQuestRun: (handler) => subscribe(Push.questRun, handler),
+  onWeeklies: (handler) => subscribe(Push.weeklies, handler),
   onGearTrip: (handler) => subscribe(Push.gearTrip, handler),
   onSellRun: (handler) => subscribe(Push.sellRun, handler),
   onPartyHold: (handler) => subscribe(Push.partyHold, handler),

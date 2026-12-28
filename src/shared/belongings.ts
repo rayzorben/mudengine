@@ -40,6 +40,7 @@ import type { RoomReference } from './world';
 import type { CharacterIdentity } from './reset';
 import type { CombatTally } from './tally';
 import { NO_QUEST_WATCHED, type QuestWatchedSink } from './questWatched';
+import { NO_WEEKLIES_KEPT, type WeekliesSink } from './weeklies';
 import { NO_UNDERWAY, type UnderwaySink } from './underway';
 
 /**
@@ -290,6 +291,7 @@ export const NO_HOUSE_REPORT: HouseReportSink = {
 export type CharacterRecord = BelongingsSink &
   UnderwaySink &
   QuestWatchedSink &
+  WeekliesSink &
   SortLoadSink &
   HouseReportSink;
 
@@ -298,6 +300,7 @@ export const NO_RECORD: CharacterRecord = {
   ...NO_BELONGINGS,
   ...NO_UNDERWAY,
   ...NO_QUEST_WATCHED,
+  ...NO_WEEKLIES_KEPT,
   ...NO_SORT_LOAD,
   ...NO_HOUSE_REPORT
 };

@@ -344,6 +344,7 @@ export class WorldGraph {
       spellOver: (room) => this.spellOver(room),
       mobPlaces: (mob) => this.mobPlaces(mob),
       spawnRoomsOf: (mob) => this.spawnRooms.of(mob),
+      wanderRoomsOf: (mob) => this.spawnRooms.wanderedInto(mob),
       itemSources: (item) => this.sources.of(item),
       shopPlace: (name) => this.shopPlace(name),
       placingHandovers: (item) => this.placingHandovers(item),
@@ -962,13 +963,9 @@ export class WorldGraph {
    * Where the realm spawns a monster, grouped by the name of the room: the
    * reverse of `Rooms.NPC` and `Rooms.Lair`, which the Room card only ever
    * read forwards. It is grouped by room name, the addresses kept underneath:
-   * `snow cat` is in 236 rooms bearing 25 names, a list of addresses is not
-   * somewhere a person can decide to go, and a button walking to one of the
-   * 236 would be the guess `shopPlace` refuses. A group of one is a place, a
+   * `snow cat` is in 236 rooms bearing 25 names. A group of one is a place, a
    * group of several a choice, and the count is stated either way. Undefined
-   * for a monster the realm places in no room (153 of the shipped realm's
-   * 1,514 names) rather than an empty list, which reads as a claim it is
-   * nowhere when the data says it is summoned or scripted in.
+   * for a monster the realm places in no room: it is summoned or scripted in.
    */
   mobPlaces(mob: WorldMob, groups = 12, perGroup = 12): MobPlaces | undefined {
     const found = this.spawnRooms.of(mob);
@@ -992,10 +989,8 @@ export class WorldGraph {
     /*
      * In the realm's own room order, not in the order the index happened to
      * reach them. A name resolving to several of the realm's rows — `snow cat`
-     * is ids 70 and 71 — is walked one row at a time, so the addresses under a
-     * group came out interleaved by whichever row placed each: `2/1, 2/3, 2/2`.
-     * The list is read and clicked, and the cap decides which of them survive
-     * it, so the order has to be the map's rather than the table's.
+     * is ids 70 and 71 — is walked one row at a time, which interleaved the
+     * addresses under a group: `2/1, 2/3, 2/2`. The cap cuts what is read.
      */
     const ordered = [...byRoom.values()].sort(
       (a, b) => a.room.map - b.room.map || a.room.room - b.room.room
@@ -1711,6 +1706,11 @@ export class WorldGraph {
     ring: { rooms: number; radius: number }
   ): DropSources {
     return this.planner.droppingPlaces(item, from, traveller, ring);
+  }
+
+  /** Where to go and kill any of several monsters, the nearest ring. */
+  killingPlaces(...ask: Parameters<QuestPlanner['killingPlaces']>): DropSources {
+    return this.planner.killingPlaces(...ask);
   }
 
   /**

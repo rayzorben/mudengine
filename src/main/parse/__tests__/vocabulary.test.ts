@@ -205,6 +205,8 @@ describe('every fact the parser produces reaches something', () => {
       'src/main/automation/invokeAnswer.ts',
       // The rows `@death` answers from (2026-10-29).
       'src/main/automation/DeathsRemote.ts',
+      // The Adventurer's Board and its weekly quests (2026-12-27).
+      'src/main/session/WeeklyWatch.ts',
       // Enter for the BBS's pause (2026-11-28).
       'src/main/automation/PauseAnswer.ts',
       // What came out of another player's corpse, carried for `return`.
@@ -284,8 +286,7 @@ describe('every fact the parser produces reaches something', () => {
     'lootbox-crumbles': "a box's time running out; nothing was owed from it",
     'player-unpacks-lootbox': "another player's collect, off no floor",
     'user-discards-coins': 'coins destroyed in a collect, so never added to the purse',
-    'user-sorts-pack': 'sortbags; the inventory that follows is read',
-    'weekly-quest': "a quest's progress and rewards; the next inventory states the pack and purse"
+    'user-sorts-pack': 'sortbags; the inventory that follows is read'
     /*
      * `user-trains` was here — *"the price of a level; wealth is re-read from
      * the next listing"* — and the exemption dissolved on 2026-09-03. An

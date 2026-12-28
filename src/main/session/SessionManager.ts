@@ -73,7 +73,6 @@ import { handReach } from './weaponReach';
 import { placeDesk, type PlaceDesk } from './placeDesk';
 import { questDesk, type QuestDesk } from './questDesk';
 import type { AreaSearch } from '../automation/AreaSearch';
-import { QuestRunner } from '../automation/QuestRunner';
 import { EquipmentManager } from '../automation/EquipmentManager';
 import { placeReads } from './placeReads';
 import type { Wards } from '../automation/Wards';
@@ -114,7 +113,9 @@ import { Marks } from './Marks';
 import { RealmWordWatch } from './RealmWordWatch';
 import { MarkBook, type LineMarks } from './MarkBook';
 import { PromptDesign } from './PromptDesign';
+import { questRuns, type QuestRuns } from './questRuns';
 import { QuestWatch } from './QuestWatch';
+import { WeeklyWatch } from './WeeklyWatch';
 import { Records } from './Records';
 import { StatlineReport } from './StatlineReport';
 import { ERRAND_LEG, Travel, partyRemotes, type WindowMoves } from './Travel';
@@ -123,7 +124,7 @@ import { remoteHangUps } from './remoteHangUps';
 import { remoteRegistry } from './remoteRegistry';
 import { trainTrip } from './trainPlanner';
 import { huntPlanner } from './huntPlanner';
-import { legPlanner, stopErrandLeg } from './legPlanner';
+import { legPlanner } from './legPlanner';
 import { loopPlanner } from './loopPlanner';
 import { lightEvents, lightRemoteEvents } from './lightEvents';
 import { lightPlanner } from './lightPlanner';
@@ -330,7 +331,7 @@ export class SessionManager {
   private readonly steering = new PlayerSteering(() => {
     for (const each of [this.travel.retry, this.walker, this.loops, this.supplies])
       each.notePlayerMoved();
-    this.questRunner.notePlayerMoved(); // The errands are walks automation chose.
+    this.questRuns.notePlayerMoved(); // The errands are walks automation chose.
   });
   /**
    * The phase last seen, so *leaving the realm* is read as the transition it
@@ -434,7 +435,7 @@ export class SessionManager {
   /** Going to get the item a route's door wants — todo 07. */
   private readonly itemErrand: ItemErrand;
   /** Carrying a quest's plan, step by step (todos 102–103). */
-  private readonly questRunner: QuestRunner;
+  private readonly questRuns: QuestRuns;
   /** Keeping a room's ward up off a carried item (todo 105). */
   private readonly wards: Wards;
   private readonly ahead: RoomAhead;
@@ -508,6 +509,8 @@ export class SessionManager {
   private readonly placing: PlacingStep;
   /** What this character has been seen to do about each quest. See `QuestWatch`. */
   private readonly questWatch: QuestWatch;
+  /** The Adventurer's Board and this character's weekly quests. See `WeeklyWatch`. */
+  private readonly weeklyWatch: WeeklyWatch;
   /** Walking, looping and running away, and what a lost connection carries. See `Travel`. */
   private readonly travel: Travel;
   /** The window's presses that are Travel's alone: Collect then walk, Walk On Without the Party. */
@@ -560,6 +563,7 @@ export class SessionManager {
     this.acting = () => withPeerSheets(this.tracker.current, peerSheets());
     this.records = new Records({ tracker: this.tracker, world, memory, finds, shops }, sink);
     this.questWatch = new QuestWatch({ tracker: this.tracker, world }, sink);
+    this.weeklyWatch = new WeeklyWatch(() => this.tracker.current, sink);
     const combatOn = (): boolean => this.switches.on('combat');
     // Before `useRealm`, which tells it the family is unread again.
     this.errands = new Errands(
@@ -823,7 +827,7 @@ export class SessionManager {
       ended: (arrived, reason) => {
         this.travel.walkEnded(arrived);
         const trips = [this.loops, this.supplies, this.recoverGear, this.trainLevel, this.outgrown];
-        const later = [this.hostTrips, this.areaSearch, this.hunt, this.questRunner, this.macros];
+        const later = [this.hostTrips, this.areaSearch, this.hunt, this.questRuns, this.macros];
         for (const each of [...trips, ...later])
           each.onWalkEnded(arrived, reason, this.tracker.current);
       },
@@ -1127,43 +1131,14 @@ export class SessionManager {
       }),
       reports
     );
-    /*
-     * And carrying a quest's plan (todos 102–103): the errands, walker and combat,
-     * a step at a time. Its legs are an errand's (quiet, held for health, not owed
-     * across a lost connection) and it holds the lap as the errands do. */
-    this.questRunner = new QuestRunner(
-      automation.quests,
-      automation.enabled,
-      this.queue,
-      {
-        ...legPlanner(() => legs()),
-        // A listing once printed says the realm prints counters, unless the
-        // realm has refused `abil` since (MajorBBS).
-        printsCounters: () =>
-          !this.vocabulary.lacks('abil') &&
-          (this.vocabulary.family === 'greatermud' || this.tracker.current.abilities !== null),
-        stopWalking: (reason) => stopErrandLeg(legs(), reason),
-        busy: () => this.travel.escaping,
-        release: () => this.loops.noteErrandOver(),
-        buy: (row) => this.supplies.fetch(row, this.tracker.current),
-        buying: () => this.supplies.current !== null,
-        restock: (to, later) => this.errands.questRestock(to, later),
-        hunt: (item) => this.itemErrand.collect([item], null, this.tracker.current),
-        hunting: () => this.itemErrand.running,
-        abandonErrands: (reason) => {
-          this.supplies.abandon(reason);
-          this.itemErrand.abandon(reason);
-        },
-        fightFor: (mob) => this.combat.alsoFight(mob),
-        stopFighting: (mob) => this.combat.stopFighting(mob),
-        switches: this.switches,
-        warding: (on) => this.wards.lend(on),
-        said: (command) => this.questWatch.noteSaid(command),
-        watched: () => this.questWatch.watched,
-        partyRemotes: () => this.remotes
-      },
-      { ...reports, progress: (progress) => this.sink.questRun?.(progress) }
-    );
+    // And carrying a quest's plan (todos 102–103) or a weekly quest's: `questRuns.ts`.
+    this.questRuns = questRuns({
+      ...{ automation, queue: this.queue, reports, sink, watch: this.weeklyWatch },
+      modules: () => ({
+        ...{ ...legs(), supplies: this.supplies, switches: this.switches, wards: this.wards },
+        remotes: this.remotes
+      })
+    });
     // And a rest next door to a lair on a short clock (`Rooms.Delay`), looked into first.
     this.restAway = new RestAway(
       automation,
@@ -1402,7 +1377,7 @@ export class SessionManager {
         ...{ hostTrips: this.hostTrips, areaSearch: this.areaSearch },
         hunt: this.hunt,
         itemErrand: this.itemErrand,
-        questRunner: this.questRunner,
+        questRunner: this.questRuns,
         ...{ light, signs, heal: this.heal, castRound: this.castRound }
       },
       {
@@ -1422,7 +1397,10 @@ export class SessionManager {
       }
     );
     this.moves = this.travel;
-    this.carryOver = new CarryOver(this.loops, this.travel, this.remotes, () => this.belongings);
+    this.carryOver = new CarryOver(
+      this.questRuns.carrying(this.loops),
+      ...([this.travel, this.remotes, () => this.belongings] as const)
+    );
     const asks = { tracker: this.tracker, queue: this.queue, vocabulary: this.vocabulary };
     this.claims = new Claims({ ...asks, combat: this.combat, search: this.search }, { notice });
     this.locating = new Locating({ tracker: this.tracker, claims: this.claims }, sink);
@@ -1512,7 +1490,7 @@ export class SessionManager {
     });
     this.questDesk = questDesk({
       ...{ world: () => this.world, errands: this.errands, state: () => this.tracker.current },
-      ...{ runner: this.questRunner, watched: () => this.questWatch.watched, ...reports }
+      ...{ runs: this.questRuns, watched: () => this.questWatch.watched, ...reports }
     });
     this.extensions = sessionExtensions({
       ...{ tracker: this.tracker, errands: this.errands, hunt: this.hunt, walker: this.walker },
@@ -1569,7 +1547,7 @@ export class SessionManager {
     /*
      * The modules, in the order `connect` puts them down; `connect`,
      * `leftTheRealm`, `configure` and `dispose` walk this list and nothing
-     * else. `walker` precedes `questRunner`: `QuestRunner.reset` settles a run,
+     * else. `walker` precedes `questRuns`: `QuestRuns.reset` settles a run,
      * which stops a live walk. Handled by name beside the loop, with why: the
      * line pipeline, `loops`, `login`, `realmMenu`, the lease's reload (combat
      * reads it). `travel` and `errands` come last: a module's reset may settle
@@ -1616,10 +1594,11 @@ export class SessionManager {
       },
       { module: this.itemErrand },
       { module: this.questWatch },
+      { module: this.weeklyWatch },
       { module: this.odds, configure: () => this.odds.configure() },
       {
-        module: this.questRunner,
-        configure: (a) => this.questRunner.configure(a.quests, a.enabled)
+        module: this.questRuns,
+        configure: (a) => this.questRuns.configure(a.quests, a.enabled)
       },
       { module: this.restAway, configure: (a) => this.restAway.configure(a) },
       { module: this.statScreen, configure: (a) => this.statScreen.configure(a.train, a.enabled) },
@@ -2203,6 +2182,7 @@ export class SessionManager {
     if (this.tracker.current.phase !== 'in-game') return;
     this.feed.sent(command, from);
     this.chest.sent(command, this.tracker.current);
+    this.questRuns.noteSent(command);
   }
 
   /**
@@ -2308,7 +2288,8 @@ export class SessionManager {
     if (belongings !== this.belongings) this.carryOver.leave(this.belongings);
     this.belongings = belongings;
     this.leftBehind.reset(); // A removal undone later would go into this record.
-    for (const it of [this.statsBaseline, this.questWatch]) it.useStore(belongings);
+    for (const it of [this.statsBaseline, this.questWatch, this.weeklyWatch])
+      it.useStore(belongings);
     this.tracker.forgetBelongings();
     this.forgetPlayers = players.subscribe((batch) => {
       if (this.tracker.absorbPlayers(batch)) this.publisher.players();
@@ -2622,7 +2603,7 @@ export class SessionManager {
       this.charges.onListing(this.tracker.current);
       this.light.onListing();
       // And the quest run and the item errand: each reads only the listing its ask answered.
-      this.questRunner.noteListing(this.answering);
+      this.questRuns.noteListing(this.answering);
       this.itemErrand.noteListing(this.answering);
     }
 
@@ -2638,7 +2619,9 @@ export class SessionManager {
      * before it has run. The room is unchanged by a kill, so `current` is the
      * room the corpse is in either way.
      */
-    for (const dead of this.tracker.takeDeaths()) this.questWatch.noteKilled(dead);
+    const deaths = this.tracker.takeDeaths();
+    for (const dead of deaths) this.questWatch.noteKilled(dead);
+    this.questRuns.observe(block, batch, deaths);
 
     /*
      * A prompt is an acknowledgement: the server has finished with the last
@@ -2759,7 +2742,7 @@ export class SessionManager {
       }
       // And the quest run, which drives the errands above one step at a time
       // — and whose leg is what walks the passage, so it is never stood down.
-      this.questRunner.onCharacter(state);
+      this.questRuns.onCharacter(state);
       // And the character points, at a trainer, under the switch.
       if (!moveOnly) this.statScreen.onCharacter(state);
       this.safety.considerHangingUp(state);
@@ -2910,7 +2893,7 @@ export class SessionManager {
     if (out && this.passage.over(state) === null) this.heal.onCharacter(state);
     if (out) return;
     // Clocks that lapse on a quiet wire; the quest run's first, as its leg walks a passage alone.
-    this.questRunner.onCharacter(state);
+    this.questRuns.onCharacter(state);
     this.travel.beforeWalkClock(state);
     if (this.passage.over(state) !== null) return;
     this.itemErrand.tick(state);

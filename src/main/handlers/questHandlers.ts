@@ -13,7 +13,9 @@ import { t } from '../app/i18n';
 export interface QuestHandlerDeps {
   transport: Pick<Transport, 'handle'>;
   /** The character's quest desk, or undefined where the session is not loaded. */
-  desk(session: SessionId): Pick<QuestDesk, 'errand' | 'plan' | 'run' | 'stop'> | undefined;
+  desk(
+    session: SessionId
+  ): Pick<QuestDesk, 'errand' | 'plan' | 'run' | 'weeklyPlan' | 'runWeekly' | 'stop'> | undefined;
 }
 
 /** The rank the player said they are at, or null. */
@@ -56,6 +58,18 @@ export function handleQuestSteps({ transport, desk }: QuestHandlerDeps): void {
       return (
         desk(session)?.run(step, asMark(marked), along) ?? t('automation.quests.refusalNotInRealm')
       );
+    }
+  );
+  handle(Invoke.weeklyPlan, (_caller, session: SessionId, name: unknown) =>
+    typeof name === 'string' ? (desk(session)?.weeklyPlan(name) ?? null) : null
+  );
+  handle(
+    Invoke.weeklyRun,
+    (_caller, session: SessionId, name: unknown, party: unknown): string | null => {
+      const quests = desk(session);
+      if (quests === undefined) return t('automation.quests.refusalNotInRealm');
+      // A name no quest has is refused by the plan, on the record.
+      return quests.runWeekly(typeof name === 'string' ? name : '', asMembersAlong(party));
     }
   );
   handle(Invoke.questStop, (_caller, session: SessionId) => {

@@ -9,6 +9,7 @@ import QuestBookHead from './QuestBookHead';
 import { Name, Reward } from './QuestName';
 import QuestTile from './QuestTile';
 import RunAlong from './RunAlong';
+import WeeklyShelf, { weeklyCopyText, type WeeklyPort } from './WeeklyShelf';
 import { useRemembered, useRememberedRanks } from '../hooks/useRemembered';
 import { useQuestReach } from '../hooks/useQuestReach';
 import { useRunPress } from '../hooks/useRunPress';
@@ -65,6 +66,7 @@ import type { AbilitySums } from '@shared/character';
 import { errorMessage } from '@shared/values';
 import type { ItemHandover, RoomId } from '@shared/world';
 import type { SessionId } from '@shared/ipc';
+import { NO_WEEKLIES, type WeeklyBook } from '@shared/weeklies';
 
 /** One gate in the window's own words. */
 function gateWords(gate: Gate): string {
@@ -180,6 +182,9 @@ export interface QuestCardProps extends CardChrome {
   stopRun?: (() => void) | null;
   /** How the run is going, as main pushes it, or null where nothing carries one. */
   run?: QuestRunProgress | null;
+  /** The Adventurer's Board's weekly quests, and what plans and runs one. */
+  weeklies?: WeeklyBook;
+  weekly?: WeeklyPort | null;
   /** When the configuration last reloaded — a character can be re-pointed. */
   realmAt: number;
   /** Opens the route panel on a room, so a quest's NPC can be walked to. */
@@ -766,6 +771,8 @@ function QuestCard({
   counters,
   said,
   party,
+  weeklies = NO_WEEKLIES,
+  weekly = null,
   ...chrome
 }: QuestCardProps): React.JSX.Element {
   // Keyed by value: the list is rebuilt per status line, and every tile takes it.
@@ -1034,9 +1041,11 @@ function QuestCard({
       }
       className="quest-card"
       copyText={() => {
-        const book = questCopyText(
+        const week = weeklyCopyText(weeklies);
+        const realm = questCopyText(
           shelves.map((shelf) => ({ label: shelf.group?.label ?? '', rows: shelf.rows }))
         );
+        const book = week === '' ? realm : `${week}\n\n${realm}`;
         // What is on screen: the book, and the track when one is open — or
         // the plan standing in the track's place.
         if (opened === null) return book;
@@ -1050,6 +1059,16 @@ function QuestCard({
       <div className="quest-panes">
         <div className="quest-split">
           <div aria-label={t('cards.quests.caption')} className="scroller quest-book">
+            {weekly !== null && (
+              <WeeklyShelf
+                book={weeklies}
+                ground={ground}
+                onStop={stopRun ?? null}
+                party={members}
+                port={weekly}
+                run={run ?? null}
+              />
+            )}
             {rows.length === 0 ? (
               <div className="empty">{t('cards.quests.none')}</div>
             ) : filter.kept.length === 0 ? (
@@ -1461,10 +1480,11 @@ function Plan({
   onGoTo?: ((room: string) => void) | null;
 }): React.JSX.Element {
   const to = stepAt(quest, target)?.to;
-  const { refused, starting, mine, running, choosing, press, go, cancel } = useRunPress(
-    onRun,
-    target,
+  const mine = run !== null && runIsFor(run, target) && run.status !== 'idle';
+  const { refused, starting, running, choosing, press, go, cancel } = useRunPress(
+    onRun === null ? null : (along) => onRun(target, along),
     run,
+    mine,
     party
   );
   return (
