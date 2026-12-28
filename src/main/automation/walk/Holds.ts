@@ -92,6 +92,7 @@ export type HoldsEvents = Pick<
   | 'teleportDue'
   | 'lightComing'
   | 'regrouping'
+  | 'regroupingUnderSpell'
   | 'sneakersHere'
   | 'stateNow'
   | 'pendingMoves'
@@ -1235,6 +1236,18 @@ export class Holds {
       this.holdWhile('partyFight', this.partyFighting(state), state) ||
       this.sneakBeat(state)
     );
+  }
+
+  /**
+   * The only holds under a timed spell: a condition the server stated, and the
+   * party landing behind the leader, for as long as the spell leaves time.
+   * Never in a fight, which is walked out of in there, nor on an escape.
+   */
+  holdUnderSpell(state: CharacterState): boolean {
+    if (this.holdForAffliction(state)) return true;
+    const moving = fightIsRunning(state) || this.events.escaping?.() === true;
+    const waits = !moving && this.events.regroupingUnderSpell?.(state) === true;
+    return this.holdWhile('party', waits, state);
   }
 
   /** Outside `maxHolds`, as the follow settle is: shorter than a round. Never while running. */

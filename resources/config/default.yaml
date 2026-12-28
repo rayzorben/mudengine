@@ -2773,7 +2773,8 @@ automation:
     # the party in one room and out of it: send par, invite again a member
     # standing in the room who is out of the party, and hold the walk up to
     # this many minutes for everyone to be here and in it. 0 holds it until
-    # they are, or you walk on without them.
+    # they are, or you walk on without them. Under a spell that runs out, such
+    # as holding breath, the wait is shorter.
     regroupMinutes: 0
 
     # Leading, when a member says @comeback (held, and dropped from the party),

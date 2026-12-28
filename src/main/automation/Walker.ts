@@ -1235,12 +1235,12 @@ export class Walker implements SessionModule {
   private holdBeforeSending(state: CharacterState): boolean {
     /*
      * Under a timed spell, nothing holds but a condition the server has
-     * stated: a rest, the health, a trap, a fight and a quarry all wait at
-     * the mouth of the passage, and inside it the one thing that helps is
-     * the next step (todo 104). Being held is the exception because a step
-     * while held is a command spent to be refused.
+     * stated and the party landing behind the leader: a rest, the health, a
+     * trap, a fight and a quarry all wait at the mouth of the passage, and
+     * inside it the next step is what helps (todo 104). A step while held is
+     * a command spent to be refused.
      */
-    if (this.events.moveOnly?.(state) === true) return this.holds.holdForAffliction(state);
+    if (this.events.moveOnly?.(state) === true) return this.holds.holdUnderSpell(state);
     if (this.holds.holdForOtherMove(state, this.movesInFlight() ?? 0)) return true; // one mover
     /*
      * A rest this client has just asked for, first of all and outside the

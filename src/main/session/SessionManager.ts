@@ -636,7 +636,7 @@ export class SessionManager {
       (text) => world?.findByName(text).some((room) => room.name.trim() === text.trim()) ?? false
     );
     this.world = world;
-    this.passage = new TimedPassage(world, notice);
+    this.passage = new TimedPassage(world, notice, () => this.errands.realmSpeed);
     this.keptMoving = new KeptMoving(notice);
     this.realmWord = new RealmWordWatch(world, sink);
     this.promptDesign = new PromptDesign(
@@ -873,7 +873,7 @@ export class SessionManager {
       // realm's to say, and the realm is here. See `spellsHold`.
       spellsHold: (spells) => this.errands.spellsHold(spells),
       // The beat is re-asked on a timer, when the state it began with is 1.5 s old.
-      stateNow: () => this.tracker.current,
+      ...{ notice, stateNow: () => this.tracker.current },
       // A light, and a member's class (`sneakersHere`), are realm data, answered where the world is.
       lightSource: (state) => this.errands.lightSource(state),
       beforeStep: (ahead, state) => {
@@ -891,11 +891,11 @@ export class SessionManager {
       // A light coming for this room, which a walk waits on; asked, as this runs after the walker.
       lightComing: (state) => this.light.couldReady(state),
       regrouping: (state) => this.travel.waitsForParty(state),
+      regroupingUnderSpell: (state) => this.remotes.regroupingUnderSpell(state),
       sneakersHere: (state) => this.errands.sneakers(state),
       monstersFollowing: (state) => this.stealth.monstersFollowing(state),
       ...this.errands.keyHands,
       askHand: (name, job, direction) => this.remotes.askHand(name, job, direction),
-      notice,
       progress: (progress) => {
         // The Combat Stats' `Moving` clock: only the walker knows a route is in progress.
         this.tracker.noteMoving(progress.status === 'walking');
@@ -1244,7 +1244,7 @@ export class SessionManager {
         shelf: () => sink.loopShelf?.() ?? []
       }).events,
       ...remoteHangUps(() => ({ safety: this.safety, teleport: this.fleeGoto }), sink),
-      partyUpdate: () => sink.partyUpdate?.() ?? null,
+      ...{ partyUpdate: () => sink.partyUpdate?.() ?? null, standMs: this.passage.standMs },
       ...{ peer: (who) => recordOf(this.tracker.players, who), realmSpell },
       ...{ stats: this.statsBaseline, ...partyRemotes(() => this.travel) },
       memberWord: (who, word, argument) => this.cures.memberSaid(who, word, argument),

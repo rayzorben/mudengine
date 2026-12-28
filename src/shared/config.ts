@@ -2236,6 +2236,7 @@ export interface PartyConfig {
    * and out of the party (todo 67), send `par`, invite again a member standing here who is out of
    * it, and hold the walk up to this many minutes for everyone to be here and in it. 0 holds it
    * until they are, or the player walks on (the user, 2026-10-31: no time limit by default).
+   * Under a timed spell the wait is shorter (`TimedPassage.standMs`).
    */
   regroupMinutes: number;
   /**

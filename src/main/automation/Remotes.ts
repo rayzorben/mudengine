@@ -143,7 +143,12 @@ import { AutoRank } from './AutoRank';
 import { restoreKit } from './restoreKit';
 import { takeFloor } from './takeFloor';
 import { FOLLOW_UP, InviteFollowUp } from './InviteFollowUp';
-import { PartyRegroup, inviteIntent, uninviteIntent } from './PartyRegroup';
+import {
+  PartyRegroup,
+  inviteIntent,
+  uninviteIntent,
+  type PartyRegroupEvents
+} from './PartyRegroup';
 import { PartyRejoin, REJOIN } from './PartyRejoin';
 import { RemovedMembers } from './RemovedMembers';
 import { partyListingIntent } from './PartyListing';
@@ -325,7 +330,8 @@ function waitSaid(name: PacingWord, argument: string | null): SaidWaitReason | n
 }
 
 /** `hangUp`, `relog` and `panic` are `@hangup`, `@relog` and `@panic!` let through (`StandingRemotes`). */
-export interface RemoteEvents extends StandingRemoteEvents, BlindAskEvents {
+export interface RemoteEvents
+  extends StandingRemoteEvents, BlindAskEvents, Pick<PartyRegroupEvents, 'standMs'> {
   notice?: NoticeSink;
   /**
    * Somebody asked this character to stop and wait, or said they are ready;
@@ -614,7 +620,10 @@ export class Remotes implements SessionModule {
     this.autoRank = new AutoRank(config, queue, { notice });
     this.rank = this.autoRank;
     this.autoInvite = new AutoInvite(config, queue, this.rejoin, { notice, removed });
-    this.regroup = new PartyRegroup(config, queue, { notice });
+    this.regroup = new PartyRegroup(config, queue, {
+      notice,
+      standMs: (state) => events.standMs?.(state) ?? null
+    });
     this.invites = new InviteFollowUp(config, queue, {
       notice,
       askJoin: (member, state) => this.ask(member, 'join', state, undefined, FOLLOW_UP)
@@ -805,6 +814,11 @@ export class Remotes implements SessionModule {
   /** Whether the walk stands still for the party to rejoin (`Holds.holdForParty`). */
   regrouping(state: CharacterState): boolean {
     return this.regroup.regrouping(state);
+  }
+
+  /** The same under a timed spell, where nothing else holds (`Holds.holdUnderSpell`). */
+  regroupingUnderSpell(state: CharacterState): boolean {
+    return this.regroup.regroupingUnderSpell(state);
   }
 
   /** The player walks on without the party. See `PartyRegroup.release`. */

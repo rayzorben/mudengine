@@ -156,6 +156,8 @@ export interface WalkerEvents {
    * bound), or on a trip while the party waits for a member (`PartyWait`).
    */
   regrouping?(state: CharacterState): boolean;
+  /** `PartyRegroup`'s wait alone, where the timed spell here leaves time for it: the one party hold `moveOnly` keeps. */
+  regroupingUnderSpell?(state: CharacterState): boolean;
   /** Leading, the members here whose class can sneak (`sneakersHere`), whom a step after a fight waits for. */
   sneakersHere?(state: CharacterState): string[];
   /** Whether sneaking is given up while the pack holds a heavy Stealth loss (`SneakGiveUp`). */
@@ -214,9 +216,9 @@ export interface WalkerEvents {
   /**
    * Whether the room the character stands in is under a timed spell the way
    * in put on it — the underwater passage (todo 104). Inside one the walk
-   * moves and does nothing else: no hold for health, a trap, a rest or a
-   * quarry, and a fight that finds the character there is walked out of
-   * rather than waited out. The health hold and the trap hold apply at the
+   * moves and does nothing else but regroup (`regroupingUnderSpell`): no hold
+   * for health, a trap, a rest or a quarry, and a fight that finds the
+   * character there is walked out of rather than waited out. The health hold and the trap hold apply at the
    * mouth, which is the step *into* it, and never inside. Absent, nothing
    * is claimed and every hold applies.
    */

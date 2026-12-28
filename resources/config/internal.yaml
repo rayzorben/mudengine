@@ -1298,6 +1298,11 @@ tuning:
     # How many holds run back to back before it walks on regardless.
     maxHolds: 3
 
+    # How much of the time a timed spell (holding breath) leaves past the way out
+    # a leader waits for the party in the room the way in landed in. 0.5 is 21 s
+    # below the oasis pool.
+    regroupSpellShare: 0.5
+
     # A room command whose check can pass later (a room to empty, a roll),
     # refused twice, is kept out of routes for this long: a monster dies or
     # moves on, and the room refills on about this clock.

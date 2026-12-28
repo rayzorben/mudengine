@@ -3,12 +3,12 @@
  * together on the far side (todos 839, 67). A `'portal'` step (`go vortex`)
  * moves only whoever typed it, so the leader says `@party <command>` first;
  * a compass exit whose cast lands in one room moves the followers too, then
- * the spell takes each out of the party (`partyCrossing`). A text exit in a
- * compass slot is neither (`Exits.SuccessMoveThroughExit`). On landing it sends
+ * the spell takes each out of the party (`partyCrossing`). On landing it sends
  * `par`, invites back a member standing here who is out of the party, and
  * holds the walk (`Holds.holdForParty`) until everyone is here and in it, or
  * `party.regroupMinutes` runs out (0: no limit), the player walks on (todo
- * 849), or every member waited for sent `@forget` or was uninvited. See
+ * 849), or every member waited for sent `@forget` or was uninvited. A landing
+ * under a timed spell is waited in only as long as `standMs` allows. See
  * `mudengine-automation` › parts/remotes.md.
  */
 import { t } from '../app/i18n';
@@ -35,6 +35,11 @@ const LOOK_KEY = 'party:regroup:look';
 
 export interface PartyRegroupEvents {
   notice?: NoticeSink;
+  /**
+   * How long the walk may stand in this room under the timed spell the way in
+   * cast (`holding breath`), in milliseconds; null where no such spell runs.
+   */
+  standMs?(state: CharacterState): number | null;
 }
 
 /** `invite <name>`, one per name however it was asked for: an `@invite` and a regroup are one invitation. */
@@ -143,6 +148,18 @@ export class PartyRegroup {
   regrouping(state: CharacterState): boolean {
     if (!this.held) return false;
     return this.crossing === null || roomAddress(state.room) !== this.crossing.from;
+  }
+
+  /**
+   * `regrouping` where the walk takes no other hold for the party: under a
+   * timed spell with time to stand (Brakkle, OCI, 2026-12-28 01:39 UTC: Rayzor
+   * swam on 3 s after `dive pool` and Brakkle drowned where he landed).
+   */
+  regroupingUnderSpell(state: CharacterState): boolean {
+    // Only where the way in lands, since that is where the wait's time is counted from.
+    const landing = this.crossing?.to ?? this.gathering?.at;
+    if (roomAddress(state.room) !== landing || !this.regrouping(state)) return false;
+    return (this.events.standMs?.(state) ?? 0) > 0;
   }
 
   /**
@@ -307,7 +324,7 @@ export class PartyRegroup {
     if (here === null) return;
     if (this.apartAt !== null && here !== this.apartAt.from) this.apartAt = null;
     if (this.crossing !== null) {
-      if (here === this.crossing.to) this.land(here, this.crossing.members);
+      if (here === this.crossing.to) this.land(here, this.crossing.members, state);
       else if (here === this.crossing.from || here === this.crossing.through) return;
       else if (this.crossing.passing) {
         this.crossing.passing = false;
@@ -339,8 +356,9 @@ export class PartyRegroup {
     this.events.notice?.(t('automation.party.apart', { members: members.join(', ') }), REGROUP);
   }
 
-  private land(at: RoomId, members: string[]): void {
+  private land(at: RoomId, members: string[], state: CharacterState): void {
     this.crossing = null;
+    if (this.held && !this.timeToWait(members, this.events.standMs?.(state) ?? null)) return;
     const gathering: Gathering = {
       at,
       members,
@@ -355,6 +373,32 @@ export class PartyRegroup {
     // The landing's block was printed before anyone followed the character up,
     // so the room is asked for again behind the listing (the user, 2026-11-06).
     this.look(gathering, t('automation.party.reasonLookLanding'));
+  }
+
+  /**
+   * Whether the timed spell here leaves time to wait (`ms`, null for none
+   * here). The wait then ends with time still to walk out, unless
+   * `regroupMinutes` ends it sooner.
+   */
+  private timeToWait(waited: string[], ms: number | null): boolean {
+    if (ms === null) return true;
+    const members = waited.join(', ');
+    if (ms <= 0) {
+      this.end();
+      this.events.notice?.(t('automation.party.regroupNoTime', { members }), REGROUP);
+      return false;
+    }
+    const { regroupMinutes } = this.config.party;
+    if (regroupMinutes > 0 && regroupMinutes * 60_000 <= ms) return true;
+    const seconds = Math.round(ms / 1000);
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.end();
+      this.events.notice?.(t('automation.party.regroupSpellOut', { members, seconds }), REGROUP);
+    }, ms);
+    this.events.notice?.(t('automation.party.regroupUnderSpell', { members, seconds }), REGROUP);
+    return true;
   }
 
   /** `par`, without which the wait cannot see anyone rejoin; with no time limit, a refused one would hold for good. */

@@ -1607,6 +1607,13 @@ const TUNING_DEFAULTS = {
     /** How many holds run back to back before it walks on regardless. */
     maxHolds: 3,
     /**
+     * How much of a timed spell's spare time a leader waits for the party in
+     * the room the way in landed in: *holding breath* is 25 ticks and the
+     * oasis pool's far way out 11 moves, so half of the 14 left is 21 s. Half
+     * is chosen, so a member who comes last still has the way out in hand.
+     */
+    regroupSpellShare: 0.5,
+    /**
      * A room command whose check can pass later (a room to empty, a roll),
      * refused twice, is kept out of routes for this long (todo 65): a monster
      * dies or moves on, and the room refills on about this clock.

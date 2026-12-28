@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CommandQueue } from '../CommandQueue';
-import { PartyRegroup } from '../PartyRegroup';
+import { PartyRegroup, type PartyRegroupEvents } from '../PartyRegroup';
 import { partyListingIntent } from '../PartyListing';
 import { Walker } from '../Walker';
 import { CONFIG, routeOf, stepOf } from '../walk/__tests__/walking';
@@ -75,8 +75,10 @@ describe('leading the party through a portal', () => {
     party: { ...DEFAULT_CONFIG.automation.party, ...party }
   });
   const drain = (): void => void vi.advanceTimersByTime(500);
-  const regroup = (party: Partial<AutomationConfig['party']> = {}): PartyRegroup =>
-    new PartyRegroup(config(party), queue);
+  const regroup = (
+    party: Partial<AutomationConfig['party']> = {},
+    events: PartyRegroupEvents = {}
+  ): PartyRegroup => new PartyRegroup(config(party), queue, events);
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -413,6 +415,92 @@ describe('leading the party through a portal', () => {
     expect(walk.progress.hold).toBeNull();
     walk.dispose();
     it.dispose();
+  });
+
+  /*
+   * Brakkle, OCI, 2026-12-28 01:39:38 UTC: `dive pool` lands each diver alone
+   * under *holding breath*, Rayzor swam on in the same second, and Brakkle
+   * drowned in the first room with no invite sent.
+   */
+  describe('landing under a timed spell', () => {
+    const dive = (standMs: number | null) => {
+      const said: string[] = [];
+      const it = regroup({}, { notice: (line) => said.push(line), standMs: () => standMs });
+      let now = state('1/73', ['Brakkle']);
+      const walk = new Walker(config(), queue, {
+        stateNow: () => now,
+        moveOnly: (at) => at.room.number !== 73,
+        stepping: (command, direction, to) => it.stepping(command, direction, to, now),
+        regrouping: (at) => it.regrouping(at),
+        regroupingUnderSpell: (at) => it.regroupingUnderSpell(at)
+      });
+      const see = (next: CharacterState): void => {
+        now = next;
+        walk.onCharacter(now);
+        it.onCharacter(now);
+      };
+      const pool = { direction: 'portal', command: 'dive pool' } as const;
+      walk.start(routeOf(stepOf(73, 121, 'd', pool), stepOf(121, 122, 'd')), now);
+      drain();
+      expect(sent).toEqual(['.@party dive pool', 'dive pool']);
+      see(state('1/121', [], []));
+      const done = (): void => {
+        walk.dispose();
+        it.dispose();
+      };
+      return { said, walk, see, it, done };
+    };
+
+    it('holds the landing until the member is invited back and joined, then goes on', () => {
+      const { said, walk, see, it, done } = dive(21_000);
+      vi.advanceTimersByTime(TUNING.walk.holdMs * 2);
+      expect(walk.progress.hold).toBe('party');
+      expect(said).toContain(
+        t('automation.party.regroupUnderSpell', { members: 'Brakkle', seconds: 21 })
+      );
+      it.onBlock(listing);
+      see(state('1/121', [], ['Brakkle']));
+      drain();
+      expect(sent).toEqual(['.@party dive pool', 'dive pool', PAR, '', 'invite Brakkle']);
+      see(state('1/121', ['Brakkle']));
+      vi.advanceTimersByTime(TUNING.walk.holdMs + 50);
+      expect(sent.at(-1)).toBe('d');
+      expect(walk.progress.hold).toBeNull();
+      done();
+    });
+
+    it('goes on, said, when the time the spell leaves runs out', () => {
+      const { said, walk, done } = dive(21_000);
+      vi.advanceTimersByTime(20_000);
+      expect(walk.progress.hold).toBe('party');
+      expect(sent).not.toContain('d');
+      vi.advanceTimersByTime(1_000 + TUNING.walk.holdMs);
+      expect(sent.at(-1)).toBe('d');
+      expect(said.at(-1)).toBe(
+        t('automation.party.regroupSpellOut', { members: 'Brakkle', seconds: 21 })
+      );
+      done();
+    });
+
+    it('walks out of a fight rather than stand in it', () => {
+      const { walk, see, done } = dive(21_000);
+      vi.advanceTimersByTime(TUNING.walk.holdMs * 2);
+      expect(walk.progress.hold).toBe('party');
+      expect(sent).not.toContain('d');
+      see({ ...state('1/121', [], []), inCombat: true });
+      // On the hold's next beat, well inside a round.
+      vi.advanceTimersByTime(TUNING.walk.holdMs);
+      expect(sent.at(-1)).toBe('d');
+      done();
+    });
+
+    it('does not stand where the spell leaves no time, and asks for nothing', () => {
+      const { said, done } = dive(0);
+      vi.advanceTimersByTime(TUNING.walk.holdMs * 2);
+      expect(sent).toEqual(['.@party dive pool', 'dive pool', 'd']);
+      expect(said.at(-1)).toBe(t('automation.party.regroupNoTime', { members: 'Brakkle' }));
+      done();
+    });
   });
 
   /* Todo 849: a member who is not coming; the player walks on without waiting out the clock. */
