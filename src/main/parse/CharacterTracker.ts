@@ -226,7 +226,7 @@ export class CharacterTracker {
    * unrecognised effect sentence on the sheet ends the one buff whose stop
    * nobody knows, in the middle of the sentence that says it is still there.
    */
-  private sheetOpen = false;
+  sheetOpen = false;
   /**
    * Whether the block being applied is a line of a listing the classifier is
    * collecting — any batch, not only the sheet. Handed in per block by

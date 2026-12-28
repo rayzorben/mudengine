@@ -17,6 +17,7 @@ import { enteredBy, LostLines, type Entered } from './LostLines';
 import type { LineMarks } from './MarkBook';
 import { pressless } from './markFile';
 import { withRoom } from './markRoom';
+import { MobCastClocks, type MobCastSources } from './MobCastClocks';
 import { SheetTimers } from './SheetTimers';
 import type { Block } from '../../shared/blocks';
 import type { NoticeSink } from '../../shared/decisionSettings';
@@ -28,7 +29,7 @@ import type { RoomReference, WorldRoom } from '../../shared/world';
 export interface MarksParts {
   readonly tracker: Pick<
     CharacterTracker,
-    'current' | 'nextRoom' | 'roomsNameCanBe' | 'sheetTimeLeft'
+    'current' | 'nextRoom' | 'roomsNameCanBe' | 'sheetOpen' | 'sheetTimeLeft'
   >;
   readonly world:
     Pick<WorldGraph, 'placeAmong' | 'roomCommandsAmong' | 'get' | 'findByName'> | undefined;
@@ -36,6 +37,8 @@ export interface MarksParts {
   readonly book: LineMarks;
   /** Other players' gear swaps in one row each; every line as printed where absent. */
   readonly gearSwaps?: GearSwapSources | undefined;
+  /** What a monster's cast is timed by; its effects go untimed on the sheet where absent. */
+  readonly casts?: Omit<MobCastSources, 'tracker'> | undefined;
 }
 
 /** What the session that built this answers for it. */
@@ -86,8 +89,9 @@ export class Marks {
     this.world = parts.world;
     this.book = parts.book;
     this.lost = new LostLines({ world: parts.world, book: parts.book });
-    this.timers = new SheetTimers(parts);
-    const { gearSwaps, book } = parts;
+    const { gearSwaps, book, tracker, casts } = parts;
+    const clocks = casts ? new MobCastClocks({ ...casts, tracker }) : null;
+    this.timers = new SheetTimers({ tracker, book, clocks });
     const notice: NoticeSink = (message, decision) => session.notice?.(message, decision);
     this.gear = gearSwaps ? new GearSwaps({ ...gearSwaps, book, notice }) : null;
   }
@@ -116,6 +120,7 @@ export class Marks {
    */
   markFor(block: Block, closed?: Block): LineId | undefined {
     if (!this.session.enrich()) return undefined;
+    this.timers.heard(block);
     if (block.type === 'room-exits' || closed?.type === 'room-exits') {
       if (this.live !== null && !this.peeked) this.live.exitsRead = true;
       return undefined;

@@ -48,6 +48,7 @@ function harness() {
       return claim;
     },
     roomsNameCanBe: (name: string) => ROOMS.filter((r) => r.name === name),
+    sheetOpen: false,
     sheetTimeLeft: () => null
   };
   const world = {

@@ -640,7 +640,8 @@ export class SessionManager {
       (text) => world?.findByName(text).some((room) => room.name.trim() === text.trim()) ?? false
     );
     this.world = world;
-    this.passage = new TimedPassage(world, notice, () => this.errands.realmSpeed);
+    const casts = { world, spellLore, speed: () => this.errands.realmSpeed };
+    this.passage = new TimedPassage(world, notice, casts.speed);
     this.keptMoving = new KeptMoving(notice);
     this.realmWord = new RealmWordWatch(world, sink);
     this.promptDesign = new PromptDesign(
@@ -649,7 +650,7 @@ export class SessionManager {
     );
     this.statlineReport = new StatlineReport({ notice });
     this.marks = new Marks(
-      { tracker: this.tracker, world, book: marks, gearSwaps: deps.gearSwaps },
+      { tracker: this.tracker, world, book: marks, gearSwaps: deps.gearSwaps, casts },
       { enrich: () => this.internal.terminal.enrich, notice }
     );
     this.feed = new TerminalFeed(
@@ -2335,10 +2336,9 @@ export class SessionManager {
    * Stamps a framed line no filter took (`LineFilters`) with identity,
    * publishes it, feeds the terminal, and only then acts on what it was.
    *
-   * **The feed sees the line before anything acts on it**, and that order is
-   * load-bearing: acting on a status line sends the next queued command (the
-   * entry probe's `rm`), and a command sent before the feed has seen that
-   * prompt is popped by it as though answered. Classify, feed, then act. A
+   * **The feed sees the line before anything acts on it**: acting on a status
+   * line sends the next queued command (the entry probe's `rm`), and one sent
+   * before the feed has seen that prompt is popped by it as though answered. A
    * classifier fault costs the line its type, never its paint, said once.
    */
   private publishLine(framed: Pick<StreamLine, 'text' | 'terminator'>, at: number): void {

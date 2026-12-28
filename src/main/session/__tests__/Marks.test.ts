@@ -33,6 +33,7 @@ function harness() {
       return peek ? { kind: 'peek' as const, command: 'l n' } : null;
     },
     roomsNameCanBe: (name: string) => ROOMS.filter((r) => r.name === name).map(room),
+    sheetOpen: false,
     // The one buff the sheet restates with a count: cast at 100s, measured at 150s.
     sheetTimeLeft: (line: string, at: number) =>
       line === 'You feel safe from evil!'
