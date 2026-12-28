@@ -943,6 +943,8 @@ describe('naming what a monster is worth in health', () => {
     expect(by.get('village priest')?.ep).toBe('a');
     expect(by.get('giant rat')?.ep).toBe('s');
     expect(by.get('orc rogue')?.ep).toBeUndefined();
+    // Format 101: and which row it is, for a room that names the others.
+    expect(by.get('giant rat')?.rw?.map((row) => row.ep)).toEqual([undefined, 1]);
   });
 
   /*

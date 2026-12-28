@@ -210,8 +210,9 @@ import { NO_PROTECTED_ROOMS, type ProtectedRooms } from './protectedRooms';
  * | 97 | **A gang house's inner rooms by the names the stock server prints.** Format 82 gave the 106 rooms of the ten houses that are neither an entrance nor a shop Paradigm's names (`Violet House Room`, `Violet House Vault`, `White House Room, Upstairs`), and the 1.11p server prints `Normal Violet House Room` and `Vault Violet House Room` (Yang on Omniverse, 2026-12-20, 22 and 2 blocks; Soul's `Normal Blue House Room`, 31), so no room block inside a house matched and the Map card never placed the character there. `blank-room-names.csv` names them `Normal <Colour> House Room` and `Vault <Colour> House Room` with Paradigm's in the `paradigm` column. Only Violet's vault and the Violet and Blue rooms are captured; the six upstairs rooms of White and Gold carry nothing in the database that tells them from a normal room and take the normal name. The vault finder reads Paradigm's name (`ganghouseVaults.ts`) |
  * | 99 | **An item's accuracy, below zero and on armour.** `Items.Accy` was written for weapons alone and only above zero, so a halberd's -5, a tower shield's -6 and a golden belt's +2 were shown nowhere and weighed nothing. The server loads the column as the item's Accuracy row (`ItemType.cs:83`), and `BuiltItem.ab` carries it as that row for every item (`itemAbilityPairs`); `wpn.acc` is gone. 261 items in stock MajorMUD state one, 72 of them below zero; 479 and 123 in Paradigm. 98 is taken by unmerged routing work |
  * | 100 | **A text block the export left out.** Both GreaterMUD exports drop a block named only by a `failspell`, so Paradigm's desert spells 683 and 684 had no damage figure: a leader never asked the party about waterskins, and Brakkle was led into the desert without one (2026-12-27). `resources/world/block-corrections.csv` (`blockCorrections.ts`) adds blocks 2654 and 2659 with the text stock v1.11p holds, where the block is absent and the one naming it reads the same: 13 a tick, stopped by a waterskin or the sunstone wristband |
+ * | 101 | **What attacking one row costs.** `BuiltMob.ep` was folded over a name's rows and never narrowed by the room, so every `giant rat` in the Newhaven dungeon was refused at Hostile / Aggressive Only for row 1116, a Good one that lives in one cavern (1/2216), while rows 1 and 109 cost nothing (Yang, 2026-12-27). `BuiltMobRow.ep` marks the rows that cost, read as `WorldMobRow.costsAlignment` |
  */
-export const REALM_FORMAT = 100;
+export const REALM_FORMAT = 101;
 
 /**
  * The slowest room-spell way the file keeps (format 77), in ticks expected:
@@ -976,6 +977,8 @@ export interface BuiltMobRow {
   p?: number;
   /** This row's `Monsters.Align`/`Type` reading, absent where it states none. */
   d?: string;
+  /** Attacking this row costs evil points (format 101, `costsAlignment`). */
+  ep?: 1;
   /** `Monsters.HP` — this row's own maximum, never a span. */
   hp: number;
   ac?: number;
@@ -2541,6 +2544,7 @@ export function indexMobs(
       const own: BuiltMobRow = { hp };
       if (which >= 0) own.p = which;
       if (rowHow !== null) own.d = DISPOSITION_CODE[rowHow];
+      if (align !== null && costsAlignment(align)) own.ep = 1;
       const stated = (column: string): number | undefined => {
         const value = number(row[column]);
         return value === null || value <= 0 || value === BLANK_AS_NUMBER ? undefined : value;

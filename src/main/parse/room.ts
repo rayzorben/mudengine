@@ -712,7 +712,7 @@ export class RoomTracker {
        */
       const target = expectation.command?.split(/\s+/)[1];
       const direction = target === undefined ? null : (MOVE_COMMANDS[target] ?? null);
-      const here = withArrivals(s, this.lookArrivals.answered(expectation, room.occupants));
+      const here = this.walkedIn(s, this.lookArrivals.answered(expectation, room.occupants));
       return { ...here, peeked: { direction, room, at } };
     }
 
@@ -1105,7 +1105,12 @@ export class RoomTracker {
       this.lookArrivals.hold(arrival, look);
       return null;
     }
-    return withArrivals(s, [arrival]);
+    return this.walkedIn(s, [arrival]);
+  }
+
+  /** Monsters that walked into this room, each answering as the row the room names (`asRowHere`). */
+  private walkedIn(s: CharacterState, arrivals: readonly RoomOccupant[]): CharacterState {
+    return withArrivals(s, this.hydrate(arrivals, s));
   }
 
   /**
@@ -1116,7 +1121,7 @@ export class RoomTracker {
    */
   unlooked(reduced: CharacterState | null, before: CharacterState): CharacterState | null {
     const here = this.lookArrivals.unanswered((look) => this.expect.owes(look));
-    return here.length === 0 ? reduced : withArrivals(reduced ?? before, here);
+    return here.length === 0 ? reduced : this.walkedIn(reduced ?? before, here);
   }
 
   /**
@@ -1287,7 +1292,7 @@ export class RoomTracker {
     if (state.room.occupants.some((who) => mobKey(who.name) === key)) return state.room;
     const [entry] = this.classify([name], state.online);
     if (entry === undefined) return state.room;
-    return { ...state.room, occupants: [...state.room.occupants, entry] };
+    return { ...state.room, occupants: [...state.room.occupants, ...this.hydrate([entry], state)] };
   }
 
   /**
@@ -1359,7 +1364,7 @@ export class RoomTracker {
   }
 
   /** Each classified occupant with the realm's row or the player's record hung off it. */
-  private hydrate(occupants: RoomOccupant[], s: CharacterState): RoomOccupant[] {
+  private hydrate(occupants: readonly RoomOccupant[], s: CharacterState): RoomOccupant[] {
     return occupants.map((occupant) => {
       if (occupant.kind === 'mob') return this.asRowHere(occupant, roomAddress(s.room));
       if (occupant.kind === 'player') {
@@ -1515,16 +1520,22 @@ export class RoomTracker {
      * disagreeing: a row the realm states is good reads as *uncertain* and is
      * swung at, which is exactly the refusal that is not a setting.
      *
-     * `costly` is not brought over: `BuiltMobRow` carries no alignment cost,
-     * so there is no row answer to prefer to the fold's — and *sometimes* on a
-     * resolved row is the same artefact, a format bump away.
+     * `costly` comes over with them (format 101): a `giant rat` in the Newhaven
+     * dungeon is one of two rows that cost nothing, and read off the fold it
+     * was refused for the good row in one cavern (Yang, 2026-12-27).
      *
      * A room naming several rows that agree is in step the same way
      * (`amongRowsHere`), so the test is whether the realm knows the monster.
      */
     return mob.source === 'wire'
       ? { ...who, mob }
-      : { ...who, mob, disposition: mob.disposition, uncertain: mob.uncertain };
+      : {
+          ...who,
+          mob,
+          disposition: mob.disposition,
+          uncertain: mob.uncertain,
+          costly: mob.costly
+        };
   }
 
   /**

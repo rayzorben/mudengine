@@ -413,8 +413,8 @@ export interface RoomOccupant {
    * three-state `kind` is why the client does not swing at a capitalised
    * stranger, and partitioning the room into `mobs` / `npcs` / `players` alone
    * would have nowhere to put `unknown`. So the entity hangs off the occupant
-   * rather than replacing it — hydrated once in main, at the moment the room
-   * completed, which is what lets a card show a monster's health and drops and
+   * rather than replacing it — hydrated in main when the room completes or a
+   * newcomer joins it, which is what lets a card show a monster's health and drops and
    * lets an automation choose a target by them without asking anybody.
    *
    * Absent for a player, for `unknown`, and for a monster the realm cannot

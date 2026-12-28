@@ -722,14 +722,14 @@ describe('lairs', () => {
             { hp: 10, d: 'p', xp: 5 }
           ]
         };
-        const arena = (rows: Record<string, unknown>) =>
+        const arena = (rows: Record<string, unknown>, mob: object = rats, format = 61) =>
           makeWorld(
             [
               { m: 1, r: 1, n: 'Arena', x: {}, ...rows },
               { m: 1, r: 2, n: 'Small Cavern', x: {}, lair: '(Max 1): 1116,' }
             ],
-            { mobs: [rats] },
-            61
+            { mobs: [mob] },
+            format
           );
 
         it('is certain where the rows its wanderers name agree', () => {
@@ -756,6 +756,29 @@ describe('lairs', () => {
           });
           const all = arena({ wd: [1, 109, 1116] });
           expect(all.mobAt('giant rat', '1/1')).toBe(all.mob('giant rat'));
+        });
+
+        /*
+         * Yang, 2026-12-27: row 1116 is Good and costs evil points, and every
+         * rat in the Newhaven dungeon was refused for it.
+         */
+        it('narrows what attacking one costs to the rows named (format 101)', () => {
+          const [first, second, good] = rats.rw;
+          const priced = { ...rats, ep: 's', rw: [first, second, { ...good, ep: 1 }] };
+          const graph = arena({ wd: [1, 2, 109] }, priced, 101);
+          expect(graph.mob('giant rat')).toMatchObject({ costly: 'sometimes' });
+          expect(graph.mobAt('giant rat', '1/1')).toMatchObject({ costly: 'never' });
+          expect(graph.buildMobEntity('small giant rat', { at: '1/1' }).costly).toBe('never');
+          // The cavern's own rat is the Good one.
+          expect(graph.mobAt('giant rat', '1/2')).toMatchObject({ costly: 'always' });
+          // The rows named all cost, and the free one is not among them.
+          const dear = { ...priced, rw: [first, { ...second, ep: 1 }, { ...good, ep: 1 }] };
+          const mixed = arena({ lair: '(Max 2): 109,1116,' }, dear, 101);
+          expect(mixed.mobAt('giant rat', '1/1')).toMatchObject({ costly: 'always' });
+          // A file from before the format says nothing per row, and the name's answer stands.
+          const older = arena({ wd: [1, 2, 109] }, { ...rats, ep: 's' }, 100);
+          expect(older.mobAt('giant rat', '1/1')).toMatchObject({ costly: 'sometimes' });
+          expect(older.mobAt('giant rat', '1/2')).toMatchObject({ costly: 'sometimes' });
         });
 
         it('takes the one row its wanderers name', () => {

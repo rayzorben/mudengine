@@ -33,7 +33,7 @@ describe('an occupant is the row its own room resolves it to', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mudengine-rows-'));
     const file = path.join(dir, 'rooms.jsonl.gz');
     const header = JSON.stringify({
-      v: 32,
+      v: 101,
       source: 'test',
       rooms: 2,
       generatedAt: 'x',
@@ -43,13 +43,15 @@ describe('an occupant is the row its own room resolves it to', () => {
           hp: 100,
           hi: 830,
           i: [224, 2204],
+          // One of the two costs evil points to attack.
+          ep: 's',
           // The fold: the worst disposition of the two, marked uncertain
           // because they disagree, and the high end of the health.
           d: 'h',
           x: 1,
           rw: [
             { hp: 100, d: 'p' },
-            { hp: 830, d: 'h' }
+            { hp: 830, d: 'h', ep: 1 }
           ]
         }
       ]
@@ -95,6 +97,25 @@ describe('an occupant is the row its own room resolves it to', () => {
     // about itself. `AutoCombat` reads these two, not `mob`.
     expect(scout?.disposition).toBe('passive');
     expect(scout?.uncertain).toBe(false);
+    // Nor is it refused for what attacking the other row costs (Yang, 2026-12-27).
+    expect(scout?.costly).toBe('never');
+  });
+
+  /*
+   * A monster that comes after the room was read is one of the rows the room
+   * names too (Yang, 2026-12-27: `A small giant rat creeps into the room`).
+   */
+  it.each([
+    ['walks in', 'A gnoll scout creeps into the room from the west!'],
+    ['swings first', 'The gnoll scout slashes you for 5 damage!']
+  ])('answers the room for one that %s', (_how, line) => {
+    const tracker = play(
+      ['[HP=98]:', 'Gnoll Tent', 'Obvious exits: west', `[HP=98]:${line}`, '[HP=98]:'],
+      twoLairs()
+    );
+    const [scout] = tracker.current.room.occupants;
+    expect(scout).toMatchObject({ disposition: 'passive', uncertain: false, costly: 'never' });
+    expect(scout?.mob).toMatchObject({ hp: 100, row: { id: 224, how: 'here' } });
   });
 
   it('keeps the realm’s answer when a listing re-reads the room', () => {

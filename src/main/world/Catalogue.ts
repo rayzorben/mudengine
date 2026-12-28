@@ -72,7 +72,13 @@ import {
   type ReferredNames,
   type ReferredTable
 } from '../../shared/abilities';
-import { avoidOf, dispositionFromCode, mobNameCandidates } from '../../shared/mobs';
+import {
+  avoidOf,
+  dispositionFromCode,
+  mobNameCandidates,
+  shareOfRows,
+  type AlignmentCost
+} from '../../shared/mobs';
 import {
   counterPriceInCopper,
   currencyOfCode,
@@ -730,6 +736,10 @@ export class Catalogue {
         kept.charmLevel = stated('chl');
         if (row['und'] === 1) kept.undead = true;
         if (version >= ROW_ABILITIES_SINCE) kept.abilities = readAbilities(row);
+        // A row stating no alignment says nothing of what attacking it costs.
+        if (version >= ROW_COST_SINCE && kept.disposition !== null) {
+          kept.costsAlignment = row['ep'] === 1;
+        }
         const rowAsks = readAsks(row['ak']);
         if (rowAsks.length > 0) kept.asks = rowAsks;
         kept.nature = natureOf([{ abilities: kept.abilities, undead: kept.undead }]);
@@ -1289,7 +1299,7 @@ export class Catalogue {
       source: 'mdb',
       id: room.npcId,
       disposition: row === undefined ? known.disposition : row.disposition,
-      costly: known.costly
+      costly: row === undefined ? known.costly : costOfRow(row, known.costly)
     };
     if (room.shop !== undefined) {
       entity.shopId = room.shop;
@@ -2213,6 +2223,9 @@ const ABILITIES_SINCE = 14;
 /** Format 57: each of a name's rows carries its own `Abil-n` (`BuiltMobRow.ab`). */
 const ROW_ABILITIES_SINCE = 57;
 
+/** Format 101: each of a name's rows says whether attacking it costs alignment (`BuiltMobRow.ep`). */
+const ROW_COST_SINCE = 101;
+
 /**
  * `BuiltMob.cs` / `BuiltMobRow.cs` back into coin maxima. Absent from a file
  * that has them is a monster carrying none; absent before format 49 is unknown.
@@ -2279,8 +2292,14 @@ function overlayRow(entity: MobEntity, row: WorldMobRow | undefined): void {
   entity.averageDamage = row.averageDamage;
   entity.charmLevel = row.charmLevel;
   entity.undead = row.undead;
+  entity.costly = costOfRow(row, entity.costly);
   overlayAbilities(entity, row);
   if (entity.profiles !== undefined) entity.profiles = row.profile === null ? [] : [row.profile];
+}
+
+/** What attacking this one row costs, or the name's answer where the file has none per row. */
+function costOfRow(row: WorldMobRow, folded: AlignmentCost): AlignmentCost {
+  return row.costsAlignment === undefined ? folded : shareOfRows([row.costsAlignment]);
 }
 
 /**
@@ -2340,6 +2359,7 @@ export function mobAsRow(mob: WorldMob, row: WorldMobRow, choice: MobRowChoice):
   resolved.averageDamage = row.averageDamage;
   resolved.charmLevel = row.charmLevel;
   resolved.undead = row.undead;
+  resolved.costly = costOfRow(row, mob.costly);
   overlayAbilities(resolved, row);
   if (row.asks === undefined) delete resolved.asks;
   else resolved.asks = row.asks;

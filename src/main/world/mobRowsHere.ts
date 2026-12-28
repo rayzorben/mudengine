@@ -5,7 +5,7 @@
  * `mudengine-world` › `parts/realm.md` › *And the room a name was printed in
  * resolves it to a row*.
  */
-import { foldDisposition } from '../../shared/mobs';
+import { foldDisposition, shareOfRows } from '../../shared/mobs';
 import { parseLair, type WorldMob, type WorldMobRow, type WorldRoom } from '../../shared/world';
 
 /** Which of `wanted` the room names, each once. */
@@ -26,9 +26,10 @@ export function rowsNamedHere(room: WorldRoom, wanted: ReadonlySet<number>): num
  * not all: `giant rat` is rows 1 and 109, which attack on sight, and row 1116,
  * which does not, and the Newhaven Arena's group holds only the first two.
  *
- * Only `ids`, `disposition` and `uncertain` are narrowed. `hp`, `span` and
- * every other figure stay the worst of the whole name, rows not named included.
- * A row stating no alignment leaves the fold as it was.
+ * Only `ids`, `disposition`, `uncertain` and `costly` are narrowed. `hp`,
+ * `span` and every other figure stay the worst of the whole name, rows not
+ * named included. A row stating no alignment leaves the fold as it was, and a
+ * file from before format 101 leaves `costly` so.
  */
 export function amongRowsHere(
   mob: WorldMob,
@@ -41,5 +42,11 @@ export function amongRowsHere(
   if (rows.length < 2 || rows.length === wanted.size) return mob;
   const tempers = rows.flatMap((row) => row.disposition ?? []);
   if (tempers.length < rows.length) return mob;
-  return { ...mob, ids: rows.map((row) => row.id), ...foldDisposition(tempers) };
+  const costs = rows.flatMap((row) => row.costsAlignment ?? []);
+  return {
+    ...mob,
+    ids: rows.map((row) => row.id),
+    ...foldDisposition(tempers),
+    costly: costs.length < rows.length ? mob.costly : shareOfRows(costs)
+  };
 }

@@ -2290,6 +2290,11 @@ export interface WorldMobRow {
   hp: number;
   /** Null where this row states no alignment: one row, certain about itself. */
   disposition: MobDisposition | null;
+  /**
+   * Whether attacking this row costs evil points (`costsAlignment`, format
+   * 101). Absent on an older realm file, or where the row states no alignment.
+   */
+  costsAlignment?: boolean;
   /** How this row fights. Null where it states no attack at all. */
   profile: MobProfile | null;
   armour?: number;
