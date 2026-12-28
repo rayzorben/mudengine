@@ -118,7 +118,10 @@ html[data-style='text-mode'] .tab-rail:is([data-side='left'], [data-side='right'
     mask: repeating-linear-gradient(90deg, var(--pure-black) 0 7px, transparent 7px 8px);
   }
   & .tab-group-head {
-    background: linear-gradient(var(--rule-line) 0 0) center / 100% 1px no-repeat;
+    background: linear-gradient(
+        color-mix(in srgb, var(--rule-line) calc(100% * var(--rail-open)), transparent) 0 0
+      )
+      center / 100% 1px no-repeat;
     padding: 0 8px;
     & > :not(.tab-group-short) {
       background: var(--ink-void);

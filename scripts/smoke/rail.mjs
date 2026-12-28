@@ -768,6 +768,17 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       'and a BBS group is a capsule on the circles, inside the column, with no box behind it',
       JSON.stringify(capsule)
     );
+    // The clip is wider than a picture's cell, so what is beside the cell must not be drawn.
+    const besideColumn = () =>
+      evaluate(
+        `[...new Set([...document.querySelectorAll('.tab-rail :is(.side-text, .rail-head > .app-mark ~ *)')].map((el) => getComputedStyle(el).opacity))].join()`
+      );
+    const besideClosed = await besideColumn();
+    check(
+      besideClosed === '0',
+      'and nothing beside the circles is drawn at the edge of the column',
+      String(besideClosed)
+    );
     await capture('smoke-tabs-hidden.png', 'the tab rail hidden down to its column of circles');
     const middle = Math.round(
       Number(
@@ -825,6 +836,8 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       'and opened, the BBS group is its box again, with no capsule',
       JSON.stringify(boxed)
     );
+    const besideOpen = await besideColumn();
+    check(besideOpen === '1', 'and the rows beside the circles are drawn', String(besideOpen));
     check(
       over.console.left === tucked.console.left && over.console.width === tucked.console.width,
       'and the console keeps its place and width',

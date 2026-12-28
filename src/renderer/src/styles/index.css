@@ -10802,6 +10802,16 @@ button.left-remove:hover {
   pointer-events: none;
 }
 
+/*
+ * The rows' text and the head's buttons fade as the rail closes: the clip is
+ * half a gap wider than the picture's cell, so their ends showed in that
+ * strip. With the logo off the column shows the head's buttons, so they stay.
+ */
+.tab-rail .side-text,
+.tab-rail .rail-head > .app-mark ~ * {
+  opacity: var(--rail-open);
+}
+
 .tab-face .level-tag,
 .tab-face .alert-count,
 .tab-face .column-name {
