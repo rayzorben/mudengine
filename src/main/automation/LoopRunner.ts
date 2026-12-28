@@ -53,7 +53,7 @@ import {
   type WalkKind
 } from '../../shared/walk';
 import type { CarriedLap } from '../../shared/underway';
-import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
+import type { DecisionKind } from '../../shared/decisionSettings';
 import { asRoomReference, roomAddress, type RoomId, type Route } from '../../shared/world';
 import { stoppedBefore } from '../../shared/stopShort';
 import { refusedLegOf, type RefusedLeg } from '../../shared/refusedLeg';
@@ -66,6 +66,7 @@ import { LegSteps } from './LegSteps';
 import { StopOptions } from './StopOptions';
 import type { MobWait, MobWaited } from '../../shared/mobRules';
 import { LoopArrival, type ArrivalPlanner } from './LoopArrival';
+import { LoopFight, type LoopFightEvents } from './LoopFight';
 import { LapPassing, type Passing, type PassingFigures } from './LapPassing';
 import { LoopStay } from './LoopStay';
 import { RefillLaps } from './RefillLaps';
@@ -85,8 +86,7 @@ const NO_SUPPLIES: readonly SupplyItem[] = [];
  */
 const LOST = ['automation.walk.reasonAmbiguous', 'automation.walk.reasonTimeout'] as const;
 
-export interface LoopEvents {
-  notice?: NoticeSink;
+export interface LoopEvents extends LoopFightEvents {
   /** Progress changed, so the renderer can redraw. */
   progress?(progress: LoopProgress): void;
   /**
@@ -115,11 +115,6 @@ export interface LoopEvents {
    * way out or partway round, it is off only until then (the user, 2026-10-08).
    */
   wantsCombat?(): void;
-  /**
-   * Whether auto-combat will fight what is swinging here (`AutoCombat.wouldFight`).
-   * Unanswered counts as yes, so the lap waits as it always has.
-   */
-  willFight?(): boolean;
   /** What takes health in the room the character stands in, named, or null (`RoomHazards.hurtsHere`). */
   roomHurts?(state: CharacterState): string | null;
   /** A leg the plan refused, for the capture to keep (`RefusedLeg`). */
@@ -348,8 +343,8 @@ export class LoopRunner implements SessionModule {
   /** The stop the lap last arrived at, which a leg leaves from (`runToBosses`); null before the first. */
   private leftFrom: number | null = null;
   private fighting = false;
-  /** The lap has said it walks out of the fight running now (`noteWalkingOut`). */
-  private walkingOut = false;
+  /** Whether the fight around the lap holds it. */
+  private readonly fight: LoopFight;
   /** Consecutive locate requests without a plan; bounded by MAX_LOCATES. */
   private locates = 0;
   /** The wait for an unread fact a leg is blocked on (`SheetWait`). */
@@ -505,6 +500,7 @@ export class LoopRunner implements SessionModule {
     private readonly now: () => number = () => Date.now()
   ) {
     this.passing = new LapPassing(planner.passing);
+    this.fight = new LoopFight(events, now, (state) => this.onSignsLapsed(state));
   }
 
   /** Applies a config load or reload. Takes effect on the next status line. */
@@ -671,6 +667,7 @@ export class LoopRunner implements SessionModule {
     this.lingerUntil = 0;
     this.lingering = false;
     this.stay.forget();
+    this.fight.forget();
     /*
      * Read from the state handed in, never carried over: this used to be
      * whatever the last run left behind, and — worse — a loop *started* in
@@ -736,6 +733,7 @@ export class LoopRunner implements SessionModule {
       return;
     }
     this.clearTimer();
+    this.fight.forget();
     this.leg = null;
     // Before anything else moves: where the character is standing *now* is the
     // baseline the resume measures its wander against. See `stoppedIn`.
@@ -898,10 +896,12 @@ export class LoopRunner implements SessionModule {
   /** The session is gone: a dwell or a wait still on the clock plans nothing after it. */
   dispose(): void {
     this.clearTimer();
+    this.fight.forget();
   }
 
   reset(): void {
     this.clearTimer();
+    this.fight.forget();
     this.loop = null;
     this.stopRooms = [];
     this.loadOptions(null);
@@ -981,6 +981,7 @@ export class LoopRunner implements SessionModule {
     if (this.status !== 'running' && this.status !== 'stopped') return;
     this.offline = true;
     this.clearTimer();
+    this.fight.forget();
     this.errand = false;
     /*
      * The beat after an escape ends with the socket too. Its clock is a
@@ -1326,30 +1327,19 @@ export class LoopRunner implements SessionModule {
       : this.clocks.onLine(this.loop, at, monstersHere(state), this.clearedAt, this.now());
     if (leg)
       this.events.notice?.(t('automation.loops.refillLeg', { stop: leg.room }), 'loop-refill-leg');
-    // A hold is a fact the card draws, so its edges are published; the value
-    // itself changes once per fight, not once per status line.
     /*
-     * "Fighting" is the walker's own definition — the server's flag, or
-     * anything recorded as swinging — and not the flag alone (2026-09-04).
-     * Read off the flag, the loop cleared this the moment `*Combat Off*`
-     * arrived for a kill in a room that still held the other monster,
-     * planned a leg, was refused by the walker for exactly that reason, set
-     * this again, and did the whole round again on the next status line: a
-     * route planned and two pushes per line, the card's chip alternating,
-     * for as long as the survivor went on biting. Two halves of one gate in
-     * two files agree until one is edited, so both read the one predicate.
+     * The walker's own definition (`fightIsRunning`), and after it the signs
+     * `LoopFight` holds on. Read off the server's flag alone, a kill beside a
+     * second monster planned a leg the walker refused, on every status line
+     * the survivor went on biting (2026-09-04).
      */
-    if (this.fighting !== this.fightHeld(state)) {
-      this.fighting = this.fightHeld(state);
-      this.publish();
-    }
     if (this.fightHeld(state) && !this.leavesFight()) {
       // Fighting is the point; nothing to decide until it is over.
       this.waiting = true;
       return;
     }
     // A stay left for a clock is said by `step`; this is for a fight nothing will fight.
-    if (!this.leavesFight()) this.noteWalkingOut(state);
+    if (!this.leavesFight()) this.fight.noteWalkingOut(state, () => this.runsThrough(state));
     /*
      * A lap that has stopped working looks exactly like one that is working
      * for as long as nobody is watching. Judged after the fight, so a kill in
@@ -1857,21 +1847,28 @@ export class LoopRunner implements SessionModule {
   }
 
   /**
-   * Whether the lap waits for the fight around it. Only a fight auto-combat
-   * will fight ends by itself; with combat switched off, or stood down, a
-   * lap that waits stands in the blows for good (2026-11-26, Cretin on
-   * Darkwood Forest, Main Road: five orcs swinging, combat off, the lap
-   * idle). Walking out of the room is what ends it there, as for `Walker`.
+   * Whether the fight around the lap holds it, kept in `fighting`. A hold is a
+   * fact the card draws, so its edges are published; the value itself changes
+   * once per fight, not once per status line.
    */
   private fightHeld(state: CharacterState): boolean {
-    return fightIsRunning(state) && this.events.willFight?.() !== false;
+    const held = this.fight.holds(state);
+    if (this.fighting !== held) {
+      this.fighting = held;
+      this.publish();
+    }
+    return held;
   }
 
-  /** Says once per fight that the lap walks out of it, and why: nothing fights it. */
-  private noteWalkingOut(state: CharacterState): void {
-    const fighting = fightIsRunning(state);
-    if (fighting && !this.walkingOut) this.events.notice?.(t('automation.loops.walkingOutOfFight'));
-    this.walkingOut = fighting;
+  /**
+   * The fight's signs ran out with no line to say so (`LoopFight`). On the
+   * ground the session hands the lap no lines, so this state is an old one, and
+   * in an errand the lap plans nothing: it only lets go of the fight, and the
+   * next line decides.
+   */
+  private onSignsLapsed(state: CharacterState): void {
+    if (this.standingAside()) this.fightHeld(state);
+    else this.onCharacter(state);
   }
 
   /**

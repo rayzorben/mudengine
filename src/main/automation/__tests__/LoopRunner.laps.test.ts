@@ -273,6 +273,101 @@ describe('starting a loop', () => {
     expect(runner.progress.hold).toBe('fight');
   });
 
+  /* 2026-12-28, Soul on OCI: a heal's `*Combat Off*` with the boss stop's wait
+     run out, and the lap left the huge obsidian golem before `aa` was answered. */
+  describe('a heal in the middle of the fight', () => {
+    interface Healed {
+      willFight: () => boolean;
+      now: () => number;
+      onTheGround: () => boolean;
+    }
+    /** At the first stop with its dwell run out, held only by the fight. */
+    const healed = (
+      signs: { swung: boolean },
+      { willFight = () => true, now, onTheGround = () => false }: Partial<Healed> = {}
+    ) => {
+      const { planner: p, walked } = planner({ onTheGround });
+      const said: string[] = [];
+      const runner = new LoopRunner(
+        p,
+        {
+          notice: (text) => said.push(text),
+          willFight,
+          signs: { monsterSwung: () => signs.swung, quarry: () => false }
+        },
+        now
+      );
+      runner.start(loop, state());
+      runner.onWalkEnded(true, null, state());
+      runner.onCharacter(state({ inCombat: true }));
+      vi.advanceTimersByTime(60_000);
+      walked.length = 0;
+      runner.onCharacter(state());
+      return { runner, walked, said };
+    };
+    const notResumed = t('automation.loops.fightNotResumed');
+
+    it('stays while the monster that swung is still here, and leaves once it is dead', () => {
+      const signs = { swung: true };
+      const { runner, walked, said } = healed(signs);
+      expect(walked).toEqual([]);
+      expect(runner.progress.hold).toBe('fight');
+      runner.onCharacter(state({ inCombat: true }));
+      signs.swung = false;
+      runner.onCharacter(state());
+      expect(walked).toEqual(['Road']);
+      expect(said).not.toContain(notResumed);
+    });
+
+    it('leaves by itself when nothing takes the fight up again, and says so', () => {
+      const { runner, walked, said } = healed({ swung: true });
+      vi.advanceTimersByTime(11_000);
+      expect(walked).toEqual([]);
+      vi.advanceTimersByTime(2_000);
+      expect(walked).toEqual(['Road']);
+      expect(runner.progress.hold).toBeNull();
+      expect(said).toContain(notResumed);
+    });
+
+    /* A Node timer may fire before the clock has moved on by its whole delay. */
+    it('leaves when the timer fires ahead of the clock', () => {
+      const { walked } = healed({ swung: true }, { now: () => Date.now() - (Date.now() % 60_000) });
+      vi.advanceTimersByTime(13_000);
+      expect(walked).toEqual(['Road']);
+    });
+
+    it('keeps the stop while the character is on the ground', () => {
+      let down = false;
+      const { runner, walked, said } = healed({ swung: true }, { onTheGround: () => down });
+      down = true;
+      vi.advanceTimersByTime(13_000);
+      expect(said).toContain(notResumed);
+      down = false;
+      // Up again, and the monster goes on: the lap is still at its stop.
+      runner.onCharacter(state({ inCombat: true }));
+      expect(runner.progress.hold).toBe('fight');
+      expect(walked).toEqual([]);
+      expect(runner.place?.index).toBe(0);
+    });
+
+    it('plans nothing when the lap was stopped meanwhile', () => {
+      const { runner, walked } = healed({ swung: true });
+      expect(runner.progress.hold).toBe('fight');
+      runner.stop('asked');
+      vi.advanceTimersByTime(20_000);
+      expect(walked).toEqual([]);
+    });
+
+    it('does not wait where auto-combat has stood down', () => {
+      let fights = true;
+      const { runner, walked } = healed({ swung: true }, { willFight: () => fights });
+      expect(walked).toEqual([]);
+      fights = false;
+      runner.onCharacter(state());
+      expect(walked).toEqual(['Road']);
+    });
+  });
+
   /* The fighting guard reads the loop's own flag, and the walker reads the
      tracker; if they ever disagree, the walker's combat refusal is a fight to
      wait out — the distinction `onWalkEnded` already draws — never a stop to

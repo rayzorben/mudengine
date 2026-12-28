@@ -4,6 +4,7 @@
  * arrival hand-off. Helpers and hooks: `LoopRunner.harness.ts`.
  */
 import { describe, expect, it, vi } from 'vitest';
+import { t } from '../../app/i18n';
 import { LoopRunner } from '../LoopRunner';
 import type { CharacterState } from '../../../shared/character';
 import { DEFAULT_CONFIG } from '../../../shared/config';
@@ -264,6 +265,28 @@ describe("a stop's rooms the lap treats apart", () => {
   };
   const bossRooms = (stop: { name: string }): RoomId | null =>
     ({ Arena: '1/10', Road: '1/11', Lair: '1/12' })[stop.name as 'Arena'] ?? null;
+
+  /* Soul, 2026-12-28: said at each monster met on a run, after *nothing is fought*. */
+  it('blames auto-combat for a fight walked out of only where the lap is not running', () => {
+    const said: string[] = [];
+    const { planner: p, walked } = planner({ roomOf: bossRooms });
+    const runner = new LoopRunner(p, { notice: (text) => said.push(text), willFight: () => false });
+    const swinging = state({
+      inCombat: true,
+      room: { ...state().room, map: 1, number: 2, name: 'Hall' }
+    });
+    const words = t('automation.loops.walkingOutOfFight');
+    runner.start(bossRing, state());
+    reachNext(runner);
+    reachNext(runner);
+    expect(walked.at(-1)).toBe('Lair');
+    runner.onCharacter(swinging);
+    expect(said.some((text) => text.startsWith('Running to Lair'))).toBe(true);
+    expect(said).not.toContain(words);
+    // The control: the same fight at the boss, where the run is over.
+    runner.onCharacter({ ...swinging, room: { ...swinging.room, number: 12 } });
+    expect(said).toContain(words);
+  });
 
   it('runs the leg out of a boss when play is pressed standing at it', () => {
     let atLair = true;

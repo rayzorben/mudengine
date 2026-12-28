@@ -10340,6 +10340,7 @@ automation:
     carriedOver: 'Looping {loopName} from last time; it continues once you are back in the realm.'
     walkingOnAfterReconnect: Back in the realm; the loop continues from here.
     walkingOutOfFight: Auto-combat will not fight this, so the loop walks on out of the room.
+    fightNotResumed: The fight here stopped and did not start again, so the loop no longer waits for it.
     leavingStay: 'The regen of {stop} is up, so the loop leaves {room} for it.'
     leavingForClock: 'The regen of {stop} is up, so the loop walks there next.'
     suppliesLaid: 'This loop needs {items} in the pack, so the supplies list keeps them while it runs.'
