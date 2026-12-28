@@ -1,6 +1,6 @@
 /**
- * The exit compass: every map's rooms drawn as tiles, the default since the
- * user chose it (2026-12-06, the C3 mockup). Each tile has a ray for every
+ * The exit compass: every map's rooms drawn as tiles (user, 2026-12-06, the
+ * C3 mockup). Each tile has a ray for every
  * way out on the plane and a dim point where there is none, so n, ne and the
  * rest read off the room itself; a door, gate or trap is a chip on the
  * corridor and colours that way's ray at both ends. What a room is (a shop,
@@ -8,8 +8,7 @@
  * exit, touching the tile, so nothing drawn covers a way out. The room stood in is
  * larger, ringed, sonar-ringed, its corridors lit and each named.
  *
- * Takes `PictureProps`, as `Picture` (the classic shapes) does; `ui.mapStyle`
- * picks between them. The class contract the smoke reads is the classic one:
+ * The class contract the smoke reads:
  * `.map-room[data-kind]` > `.map-shape`, `.map-you`, `.map-onroute`,
  * `.map-stop`, `.map-links line`, `.map-away[data-kind][data-room]`. See
  * `mudengine-ui` › `parts/map.md`, *The exit compass*.
@@ -79,7 +78,7 @@ export const CompassPicture = memo(function CompassPicture({
   you,
   walker
 }: PictureProps) {
-  // The one dwell timer, as on the classic picture (`roomHandlers`).
+  // The one dwell timer (`roomHandlers`): a second room entered cancels the first room's countdown.
   const dwell = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(dwell.current), []);
   const plain = detail === 'plain';
@@ -573,7 +572,12 @@ function CornerAway({
   );
 }
 
-/** The compass's own keys, in the classic legend's three groups. */
+/**
+ * The keys to the picture, in three groups, whether or not one of them is in
+ * view: a legend that grew when a door came on screen would change height as
+ * the character walked. The builder's own keys replace the character's ring,
+ * the route and the lap's stops, which its picture never draws.
+ */
 export function CompassKeys({ builder }: { builder: boolean }) {
   const lairKeys: Array<{ odds: SurvivalLevel | undefined; label: string }> = [
     { odds: 'safe', label: t('cards.map.legendLairSafe') },

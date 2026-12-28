@@ -33,7 +33,6 @@ import {
   type CardsSide,
   type Density,
   type DensityPreference,
-  type MapStyle,
   type Server
 } from '@shared/config';
 import {
@@ -122,10 +121,6 @@ export interface PaletteDeps {
   /** Whether a side tab rail hides until the pointer reaches it (`ui.tabsAutoHide`). */
   tabsAutoHide: Switch;
   setTabsAutoHide(value: Switch): void;
-  /** How every map draws its rooms (`ui.mapStyle`), saved to the options file. */
-  mapStyle: MapStyle;
-  /** Resolves to why main refused the save, or null. */
-  setMapStyle(style: MapStyle): Promise<string | null>;
   /** Which side of the console the card rail sits on (`ui.cards`). */
   railSide: CardsSide;
   setRailSide(side: CardsSide): void;
@@ -706,25 +701,6 @@ function lookCommands(deps: PaletteDeps): Command[] {
       searchOnly: true,
       keywords: ['focus', 'terminal', 'console', 'caret', 'cursor'],
       run: () => deps.terminal()?.focus()
-    },
-    {
-      id: 'mapstyle',
-      icon: 'footsteps',
-      label:
-        deps.mapStyle === 'compass'
-          ? t('palette.view.mapStyleOldLabel')
-          : t('palette.view.mapStyleNewLabel'),
-      detail: t('palette.view.mapStyleDetail'),
-      keywords: ['map', 'old', 'new', 'classic', 'compass', 'style', 'rooms', 'exits'],
-      section: 'look',
-      // Every map follows the options file; a save main refused is said in the console.
-      run: () => {
-        void deps
-          .setMapStyle(deps.mapStyle === 'compass' ? 'classic' : 'compass')
-          .then((refused) => {
-            if (refused !== null) deps.terminal()?.notice(refused);
-          });
-      }
     },
     {
       id: 'game-view',

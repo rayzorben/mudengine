@@ -242,7 +242,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheTabsAutoHide(home, note, options.template);
   statedTheCardsSide(home, note, options.template);
   statedTheRouteView(home, note, options.template);
-  statedTheMapStyle(home, note, options.template);
+  droppedTheMapStyle(home, note);
   statedTheActivityBar(home, note, options.template);
   statedTheUiStyle(home, note, options.template);
   statedTheDarkConsole(home, note, options.template);
@@ -4945,23 +4945,37 @@ function statedTheRouteView(
     note(t('notices.migration.routeViewStated', { file: home.options }));
 }
 
-/** States `ui.mapStyle`, compass, after `routeView`, as `statedTheRouteView` does. */
-function statedTheMapStyle(
-  home: Home,
-  note: (message: string) => void,
-  template: string | undefined
-): void {
-  if (statedUiKey(home, template, 'mapStyle', DEFAULT_CONFIG.ui.mapStyle, 'routeView'))
-    note(t('notices.migration.mapStyleStated', { file: home.options }));
+/**
+ * Takes `ui.mapStyle` and its paragraph out of every settings file (Ray,
+ * 2026-12-27): the old map is gone and every map draws the exit compass, so
+ * the key names a choice nothing reads.
+ */
+function droppedTheMapStyle(home: Home, note: (message: string) => void): void {
+  const cleaned = everySettingsFile(home).filter((file) => {
+    let dropped = false;
+    edit(file, (document) => {
+      const ui = document.getIn(['ui'], true);
+      if (!isMap(ui) || !ui.has('mapStyle')) return false;
+      // The first key's paragraph hangs off the block, which `leadFor` answers too.
+      leadFor(document, ['ui', 'mapStyle'], undefined);
+      ui.delete('mapStyle');
+      if (ui.items.length === 0) document.delete('ui');
+      dropped = true;
+      return true;
+    });
+    return dropped;
+  });
+  if (cleaned.length > 0)
+    note(t('notices.migration.mapStyleDropped', { fileList: cleaned.join(', ') }));
 }
 
-/** States `ui.activityBar`, on, after `mapStyle`, as `statedTheRouteView` does. */
+/** States `ui.activityBar`, on, after `routeView`, as `statedTheRouteView` does. */
 function statedTheActivityBar(
   home: Home,
   note: (message: string) => void,
   template: string | undefined
 ): void {
-  if (statedUiKey(home, template, 'activityBar', DEFAULT_CONFIG.ui.activityBar, 'mapStyle'))
+  if (statedUiKey(home, template, 'activityBar', DEFAULT_CONFIG.ui.activityBar, 'routeView'))
     note(t('notices.migration.activityBarStated', { file: home.options }));
 }
 

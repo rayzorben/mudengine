@@ -1,11 +1,7 @@
 /**
- * What a map picture is handed, whichever way it draws (`mudengine-ui` ›
- * `parts/map.md`): the classic shapes (`Picture` in `MapPlan`) and the exit
- * compass (`CompassPicture`) take the same props, so every surface draws
- * either one and `ui.mapStyle` picks which.
- *
- * Also the one answer to what pressing a way off the plane does, which both
- * pictures draw as a control.
+ * What the map picture (`CompassPicture`) is handed by every surface that
+ * draws it (`mudengine-ui` › `parts/map.md`), and the one answer to what
+ * pressing a way off the plane does.
  */
 import type {
   KeyboardEvent,
@@ -36,10 +32,8 @@ import type { MapDetail } from './mapView';
  * card's heading. The window pads nothing and clips at its own edge, which is
  * what a window is, but the numbers stay in one place.
  *
- * The room shapes themselves are not in here because they cannot be the
- * constraining ones: the widest is the lair's diamond at `radius + 0.6` with
- * an 0.5 stroke — `radius + 0.85`, a third of the rings' reach. Anything added
- * that reaches further than a ring belongs in this table.
+ * The room tiles are `TILE`'s (`lib/compass.ts`). Anything added that reaches
+ * further than a ring belongs in this table.
  */
 export const MARKS = {
   /** The route's halo. Filled, no stroke, so it reaches exactly its radius. */
@@ -64,7 +58,7 @@ export interface TeleportPress {
  * The loop builder's own marks: a numbered pin on each stop, a ring on the
  * one selected in its list, and the way as thin strokes per leg
  * (`builderWay`), the hovered leg lit. Drawn by `BuilderWayLines` and
- * `BuilderPins` on both pictures.
+ * `BuilderPins`.
  */
 export interface BuilderMarks {
   /** The stops in order; a pin says its place from 1, the start's in the start colour. */
@@ -90,7 +84,7 @@ export interface PictureProps {
   /**
    * While `plain`, how far in the exit compass's room tiles have come
    * (`revealAt`): 0 draws none but the rooms a mark is on, 1 (the default)
-   * every room. The classic shapes draw every room at any zoom.
+   * every room.
    */
   reveal?: number;
   /** While `plain`, the hue of each room's area (`MapArea.hue`), which its tile's edge wears. */
@@ -251,7 +245,7 @@ export interface RoomHandlers {
 }
 
 /**
- * A room's click and rest, the same on every picture. A surface that gave the
+ * A room's click and rest, the same on every map. A surface that gave the
  * click a meaning keeps it (the builder's pick); everywhere else the click
  * settles the quick view. A room with neither is a picture, not a control.
  * The rest opens the quick view after `roomPeekDelayMs` on the one `dwell`

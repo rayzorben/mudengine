@@ -84,7 +84,6 @@ import { useHotkeys } from './hooks/useHotkeys';
 import { useBoundKeys } from './hooks/useBoundKeys';
 import { CLIENT_KEYS } from '@shared/keys';
 import { useOverridableSwitch } from './hooks/usePreference';
-import { useMapStylePick } from './hooks/useMapStyle';
 import { useTabPlacement } from './hooks/useTabPlacement';
 import { useTheme } from './hooks/useTheme';
 import { useUiStyle } from './hooks/useUiStyle';
@@ -294,7 +293,6 @@ export default function App() {
   const [debugOpen, setDebugOpen] = useState(false);
 
   const placement = useTabPlacement(config.ui, hasTabs, session);
-  const mapStyle = useMapStylePick(config.ui.mapStyle);
   const { tabSide, railSide, tabsHide } = placement;
 
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -809,7 +807,6 @@ export default function App() {
     toggleThemes: themePicker.toggle,
     ...look,
     ...placement,
-    ...mapStyle,
     panes,
     paneFlow,
     addPane,

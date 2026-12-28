@@ -667,9 +667,8 @@ notices:
       character tabs to the other side of the console; set it to left to put them there.'
     routeViewStated: '"ui.routeView" was added to {file}, set to legs. The route panel lists the
       way by area, one line each; set it to line or forecast, or use the toggle on the panel.'
-    mapStyleStated: '"ui.mapStyle" was added to {file}, set to compass. Every map draws a tile per
-      room with a ray for each way out; set it to classic, or press Ctrl+K and Use old map, for the
-      shapes the map drew before.'
+    mapStyleDropped: '"ui.mapStyle" was removed. The old map is gone, and every map draws a tile per
+      room with a ray for each way out. {fileList}'
     activityBarStated: '"ui.activityBar" was added to {file}, turned on. A row above the console
       says what the character is doing; set it to false, or turn off Activity Bar under MudEngine,
       to put it away.'
@@ -2142,9 +2141,6 @@ palette:
     tabsAutoHideDetail: They come back when the pointer reaches the edge
     tabsAutoHideOnLabel: Auto-hide the character tabs
     tabsAutoHideOffLabel: Keep the character tabs shown
-    mapStyleDetail: How every map draws its rooms
-    mapStyleOldLabel: Use old map
-    mapStyleNewLabel: Use new map
     cardsOnLeftLabel: Cards on the left
     cardsOnRightLabel: Cards on the right
     cardsSideDetail: The side of the console the cards are on
@@ -4440,10 +4436,6 @@ cards:
     # so the character's steps do not move it.
     held: Not following
     heldTooltip: The map stays where you put it as the character moves. Press Center on my room, or leave the map alone for {seconds} seconds.
-    # The two ways every map can draw its rooms (`ui.mapStyle`).
-    style:
-      compass: New, a tile with a ray for each way out
-      classic: Old, the shapes
     # What kind of place a room is, on the exit compass's corner badge and in its key.
     place:
       shop: shop
@@ -4517,7 +4509,6 @@ cards:
     buildAction: Build a loop or route
     buildName: Build
     centreFallback: the center
-    legendBank: bank
     legendGated: gated
     # The chip over the picture's corner that opens the key, and the panel it opens.
     legendKey: key
@@ -4549,7 +4540,6 @@ cards:
     legendRoute: route
     legendFind: found by searching
     legendSafe: safe room
-    legendShop: shop
     legendShut: shut
     legendStart: start
     legendStop: stop
@@ -6815,8 +6805,6 @@ settings:
       cardsRight: Right of the console
       routeViewLabel: Route View
       routeViewHint: How the route panel shows a way when it opens; its toggle switches for that route.
-      mapStyleLabel: Map
-      mapStyleHint: How every map draws its rooms. Ctrl+K switches it too.
       activityBar: Activity Bar
       activityBarHint: A row above the console that says what the character is doing, with the steps left.
       uiFontHint: Everything except the console, which is always fixed-width. Blank uses the console

@@ -449,7 +449,7 @@
      the same pulled-back saturation everything else does. */
   --map-room: color-mix(in srgb, var(--text-lo) 26%, transparent);
   --map-room-edge: color-mix(in srgb, var(--text-lo) 55%, transparent);
-  --map-link: color-mix(in srgb, var(--text-lo) 45%, transparent);
+  --map-link: color-mix(in srgb, var(--text-lo) 30%, transparent);
 
   /* Glass: the card fill, and the stronger one for a surface over a surface. */
   --glass-fill: color-mix(in srgb, var(--ink-card) 74%, transparent);

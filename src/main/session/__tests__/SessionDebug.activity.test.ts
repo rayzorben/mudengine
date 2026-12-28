@@ -75,10 +75,10 @@ describe('what the activity record holds', () => {
     expect(records.map((r) => r.text)).toEqual(['ui.routeView: "legs" → "forecast"']);
   });
 
-  it('records the map switched to the old drawing', () => {
-    debug.settings({}, uiWords({ ...DEFAULT_CONFIG.ui, mapStyle: 'compass' }));
-    debug.settings({}, uiWords({ ...DEFAULT_CONFIG.ui, mapStyle: 'classic' }));
-    expect(records.map((r) => r.text)).toEqual(['ui.mapStyle: "compass" → "classic"']);
+  it('records the style picked, out of the ui block', () => {
+    debug.settings({}, uiWords({ ...DEFAULT_CONFIG.ui, style: 'glass' }));
+    debug.settings({}, uiWords({ ...DEFAULT_CONFIG.ui, style: 'codex' }));
+    expect(records.map((r) => r.text)).toEqual(['ui.style: "glass" → "codex"']);
   });
 
   it('records the room numbers on name lines turned off, under terminal', () => {

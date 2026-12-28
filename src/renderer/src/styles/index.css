@@ -5084,7 +5084,7 @@ button.select.loop-card-picker {
  * above the SVG clipped — and a card's body does, because `overflow-y: auto`
  * computes `overflow-x: auto` with it. The ring on the top row came out
  * sheared flat by the heading. The pad covers the marks now (`MARKS` in
- * `MapPlan.tsx`), so nothing needs to paint outside; leaving the escape hatch
+ * `mapPicture.ts`), so nothing needs to paint outside; leaving the escape hatch
  * open would only hide the next drawing that does.
  */
 .map-plan {
@@ -5102,20 +5102,11 @@ button.select.loop-card-picker {
 .map-links line {
   stroke: var(--map-link);
   stroke-linecap: round;
-  stroke-width: 0.7;
+  stroke-width: 1.6;
 }
 
-/*
- * A corridor with something in the way is drawn as one, and the bar across it
- * is what says so — a route that will not work should look wrong at the step
- * that will not work, not merely fail when walked.
- *
- * Hue reinforces and never carries it alone (§6): the bar is the statement, and
- * every one of them has a `<title>` naming what it is and what would get you
- * through.
- */
-.map-links line[data-kind] {
-  stroke-dasharray: 1.6 1.4;
+.map-links line[data-kind='hidden'] {
+  stroke-dasharray: 1.2 1.2;
 }
 
 /*
@@ -5123,12 +5114,7 @@ button.select.loop-card-picker {
  * dots, so the line is not read as a corridor running the way it is drawn.
  */
 .map-links line[data-bent] {
-  stroke-dasharray: 0.1 1.5;
-}
-
-.map-legend .key .map-links line[data-bent] {
   stroke-dasharray: 0.1 2.6;
-  stroke-width: 1.4;
 }
 
 /*
@@ -5208,7 +5194,7 @@ button.select.loop-card-picker {
   stroke: none;
   /* No `stroke-width` on this or the two rings below: how far each reaches is
      what the viewBox is padded by, so both halves are stated once in
-     `MapPlan`'s own `MARKS` table and arrive as presentation attributes. A
+     the `MARKS` table (`lib/mapPicture.ts`) and arrive as presentation attributes. A
      rule here would outrank the attribute and the pad would be wrong again —
      which is exactly how the `you` ring came to be drawn outside the box. */
 }
@@ -5217,10 +5203,8 @@ button.select.loop-card-picker {
  * A place the lap still owes, as a dashed ring — solid is the `you` ring, and
  * shape has to carry the difference rather than hue alone (§6).
  *
- * `--ok` because on this map it is otherwise only a survivable lair's, a
- * filled diamond, which the dashed ring cannot be read as: amber is a shop or
- * a risky lair, red a lair not survivable, gold a bank, purple a way out of
- * the plane and the accent is this character and its route.
+ * `--ok` because on this map it is otherwise only a survivable lair's tint and
+ * a safe room's dot, which the dashed ring cannot be read as.
  */
 .map-stop {
   fill: none;
@@ -5255,33 +5239,11 @@ button.select.loop-card-picker {
 }
 
 /*
- * The hover target for a blocked corridor: the whole passage, invisible.
- *
- * The bar drawn across a corridor is two pixels at map scale, which is legible
- * and impossible to point at. This sits under it, spans the gap between the two
- * rooms, and carries the same title.
- */
-.map-reach line {
-  stroke: transparent;
-  stroke-linecap: round;
-  stroke-width: 5;
-  cursor: help;
-}
-
-.map-blocks line {
-  pointer-events: none;
-  stroke: var(--pending);
-  stroke-linecap: round;
-  stroke-width: 1.1;
-}
-
-/*
- * A trap is not an obstacle you open; it is one you regret. A bar says *shut*
+ * A trap is not an obstacle you open; it is one you regret. A chip says *shut*
  * and a trap is not shut — the route walks straight through it and takes the
  * hit — so it is its own shape, the hazard triangle, upright whichever way the
- * corridor runs (`MapPlan`). The red of a lair not survivable, because both
- * are where the damage is, and the shape says which (§6): it was a bar in a
- * second hue for as long as the map existed, with no entry in the legend.
+ * corridor runs (`MapCompass`). The red of a lair not survivable, because both
+ * are where the damage is, and the shape says which (§6).
  */
 .map-trap {
   fill: color-mix(in srgb, var(--danger) 55%, transparent);
@@ -5291,15 +5253,10 @@ button.select.loop-card-picker {
   stroke-width: 0.5;
 }
 
-.map-blocks line[data-kind='hidden'],
-.map-blocks line[data-kind='text'] {
-  stroke: var(--marker);
-}
-
 /*
  * A room is a control, but it must not look like one: the map is a picture, and
- * a button per room would turn it into a toolbar. It gets a hit target, a hover
- * tint and a focus ring, and nothing else.
+ * a button per room would turn it into a toolbar. It gets a hit target and a
+ * focus ring, and nothing else.
  */
 .map-room {
   cursor: pointer;
@@ -5318,63 +5275,92 @@ button.select.loop-card-picker {
  * about *what an element is*, and only the second is what these rules mean.
  */
 .map-room > .map-shape {
-  fill: var(--map-room);
+  fill: color-mix(in srgb, var(--text-lo) 16%, var(--ink-card));
   stroke: var(--map-room-edge);
-  stroke-width: 0.5;
+  stroke-width: 0.35;
   transition:
     fill var(--dur-tint) var(--ease-out),
     stroke var(--dur-tint) var(--ease-out);
 }
 
 .map-room[data-kind='shop'] > .map-shape {
-  fill: color-mix(in srgb, var(--pending) 55%, transparent);
-  stroke: var(--pending);
+  fill: color-mix(in srgb, var(--game-shop) 20%, var(--ink-card));
+  stroke: var(--game-shop);
 }
 
-.map-room[data-kind='lair'] > .map-shape,
-.map-keys [data-kind='lair'] .key .map-shape {
-  fill: color-mix(in srgb, var(--text-lo) 40%, transparent);
-  stroke: var(--text-lo);
-}
-
-/* A lair by how its fight goes for this character (todo 03): the meter's hues. */
-.map-room[data-kind='lair'][data-odds='safe'] > .map-shape,
-.map-keys [data-kind='lair'][data-odds='safe'] .key .map-shape {
-  fill: color-mix(in srgb, var(--ok) 55%, transparent);
-  stroke: var(--ok);
-}
-
-.map-room[data-kind='lair'][data-odds='risky'] > .map-shape,
-.map-keys [data-kind='lair'][data-odds='risky'] .key .map-shape {
-  fill: color-mix(in srgb, var(--pending) 55%, transparent);
-  stroke: var(--pending);
-}
-
-.map-room[data-kind='lair'][data-odds='deadly'] > .map-shape,
-.map-keys [data-kind='lair'][data-odds='deadly'] .key .map-shape {
-  fill: color-mix(in srgb, var(--danger) 55%, transparent);
-  stroke: var(--danger);
-}
-
-/* A bank: a shop's circle, gold, with the dollar the console's glyph carries. */
 .map-room[data-kind='bank'] > .map-shape {
-  fill: color-mix(in srgb, var(--mark-bank) 30%, transparent);
+  fill: color-mix(in srgb, var(--mark-bank) 20%, var(--ink-card));
   stroke: var(--mark-bank);
 }
 
-.map-bank {
-  fill: var(--mark-bank);
-  font-family: var(--font-mono);
-  font-size: 3.2px;
-  font-weight: 700;
-  paint-order: stroke;
-  pointer-events: none;
-  stroke: none;
+.map-room[data-kind='lair'] > .map-shape {
+  fill: color-mix(in srgb, var(--text-lo) 22%, var(--ink-card));
+}
+
+/* A lair by how its fight goes for this character (todo 03): the meter's hues. */
+.map-room[data-kind='lair'][data-odds='safe'] > .map-shape {
+  fill: color-mix(in srgb, var(--ok) 22%, var(--ink-card));
+}
+
+.map-room[data-kind='lair'][data-odds='risky'] > .map-shape {
+  fill: color-mix(in srgb, var(--pending) 22%, var(--ink-card));
+}
+
+.map-room[data-kind='lair'][data-odds='deadly'] > .map-shape {
+  fill: color-mix(in srgb, var(--danger) 22%, var(--ink-card));
 }
 
 .map-room[data-kind='here'] > .map-shape {
-  fill: var(--accent);
-  stroke: var(--accent);
+  fill: color-mix(in srgb, var(--accent) 55%, var(--ink-card));
+  stroke: var(--text-hi);
+  stroke-width: 0.5;
+}
+
+/*
+ * Zoomed out (`data-hue`, the room's area): a tile is a few pixels across, so
+ * its edge is thick enough to see and wears its area's hue, and a shop, a
+ * bank and a lair are filled where a badge would say which.
+ */
+.map-room[data-hue] > .map-shape {
+  stroke-width: 1;
+}
+
+.map-room[data-hue][data-kind='room'] > .map-shape,
+.map-room[data-hue][data-kind='stairs'] > .map-shape {
+  fill: color-mix(in srgb, var(--area-hue) 30%, var(--ink-card));
+  stroke: var(--area-hue);
+}
+
+.map-room[data-hue][data-kind='stairs'] > .map-shape {
+  fill: color-mix(in srgb, var(--text-hi) 70%, var(--ink-card));
+}
+
+.map-room[data-hue][data-kind='shop'] > .map-shape {
+  fill: color-mix(in srgb, var(--game-shop) 70%, var(--ink-card));
+}
+
+.map-room[data-hue][data-kind='bank'] > .map-shape {
+  fill: color-mix(in srgb, var(--mark-bank) 70%, var(--ink-card));
+}
+
+.map-room[data-hue][data-kind='lair'] > .map-shape {
+  fill: color-mix(in srgb, var(--text-lo) 60%, var(--ink-card));
+  stroke: var(--text-lo);
+}
+
+.map-room[data-hue][data-kind='lair'][data-odds='safe'] > .map-shape {
+  fill: color-mix(in srgb, var(--ok) 60%, var(--ink-card));
+  stroke: var(--ok);
+}
+
+.map-room[data-hue][data-kind='lair'][data-odds='risky'] > .map-shape {
+  fill: color-mix(in srgb, var(--pending) 60%, var(--ink-card));
+  stroke: var(--pending);
+}
+
+.map-room[data-hue][data-kind='lair'][data-odds='deadly'] > .map-shape {
+  fill: color-mix(in srgb, var(--danger) 60%, var(--ink-card));
+  stroke: var(--danger);
 }
 
 /* The one deliberately loud element: which room is mine. */
@@ -5452,11 +5438,6 @@ button.select.loop-card-picker {
 
 .map-corpse-cut {
   fill: var(--ink-card);
-}
-
-.map-room:hover > .map-shape {
-  fill: var(--accent);
-  stroke: var(--accent);
 }
 
 .map-room:focus {
@@ -5580,20 +5561,6 @@ button.select.loop-card-picker {
 .map-keys [data-kind='here'] .key .map-shape {
   fill: var(--accent);
   stroke: var(--accent);
-}
-
-.map-keys [data-kind='shop'] .key .map-shape {
-  fill: color-mix(in srgb, var(--pending) 55%, transparent);
-  stroke: var(--pending);
-}
-
-.map-keys [data-kind='bank'] .key .map-shape {
-  fill: color-mix(in srgb, var(--mark-bank) 30%, transparent);
-  stroke: var(--mark-bank);
-}
-
-.map-keys [data-kind='bank'] .key .map-bank {
-  font-size: 4.2px;
 }
 
 /*
@@ -9073,11 +9040,9 @@ button.left-remove:hover {
 }
 
 /*
- * A way out that leaves the plane, as a control: the chevron the room wears
- * on every other map, or the teleport's vortex, on a hit target big enough to
- * point at. The marker's hue at rest — it is a way, like the corridor's
- * marker bar — and the accent under the pointer, which is what every other
- * map control does.
+ * A way out that leaves the plane, as a control: an arrow button for up and
+ * down, the teleport's vortex, big enough to point at. The accent under the
+ * pointer.
  */
 .map-away {
   cursor: pointer;
@@ -9085,10 +9050,6 @@ button.left-remove:hover {
 
 .map-away:focus {
   outline: none;
-}
-
-.map-away-hit {
-  fill: transparent;
 }
 
 .map-away-glyph {
@@ -9108,20 +9069,14 @@ button.left-remove:hover {
 }
 
 /* A way out with something in it — a door on the stairs, a level a portal
-   wants — wears a bar across its glyph, the corridor's own mark for a shut
-   passage, in the obstacle bar's hue; the title says what with. The hue
-   alone was the first cut, and the legend then had nothing to key. */
+   wants — wears a lock dot on its corner (`.map-away-lock`), and a teleport's
+   glyph the obstacle's hue; the title says what with. */
 .map-away[data-gated] .map-away-glyph {
   stroke: var(--pending);
 }
 
 .map-away[data-gated] .map-away-dot {
   fill: var(--pending);
-}
-
-.map-away-bar {
-  stroke: var(--pending);
-  stroke-linecap: round;
 }
 
 .map-away:hover .map-away-dot,
@@ -9134,125 +9089,16 @@ button.left-remove:hover {
 }
 
 /*
- * The exit compass (`ui.mapStyle: compass`, user 2026-12-06; `MapCompass`).
+ * The exit compass (user, 2026-12-06; `MapCompass`).
  * A tile per room with a ray for each way out; what stands in a corridor is a
  * chip on it and colours that ray; a room's place and its ways up, down and
- * through a teleport sit in a corner with no exit. The classic map's rules
- * are scoped out by `data-style` where the compass draws the same class.
+ * through a teleport sit in a corner with no exit.
  */
-.map-plan[data-style='compass'] .map-links line {
-  stroke: color-mix(in srgb, var(--text-lo) 30%, transparent);
-  stroke-width: 1.6;
-}
-
-.map-plan[data-style='compass'] .map-links line[data-kind] {
-  stroke-dasharray: none;
-}
-
-.map-plan[data-style='compass'] .map-links line[data-kind='hidden'] {
-  stroke-dasharray: 1.2 1.2;
-}
-
-.map-plan[data-style='compass'] .map-links line[data-bent] {
-  stroke-dasharray: 0.1 2.6;
-}
-
 .map-lit line {
   pointer-events: none;
   stroke: color-mix(in srgb, var(--accent) 70%, transparent);
   stroke-linecap: round;
   stroke-width: 1.1;
-}
-
-.map-plan[data-style='compass'] .map-room > .map-shape {
-  fill: color-mix(in srgb, var(--text-lo) 16%, var(--ink-card));
-  stroke: var(--map-room-edge);
-  stroke-width: 0.35;
-}
-
-.map-plan[data-style='compass'] .map-room[data-kind='shop'] > .map-shape {
-  fill: color-mix(in srgb, var(--game-shop) 20%, var(--ink-card));
-  stroke: var(--game-shop);
-}
-
-.map-plan[data-style='compass'] .map-room[data-kind='bank'] > .map-shape {
-  fill: color-mix(in srgb, var(--mark-bank) 20%, var(--ink-card));
-  stroke: var(--mark-bank);
-}
-
-.map-plan[data-style='compass'] .map-room[data-kind='lair'] > .map-shape {
-  fill: color-mix(in srgb, var(--text-lo) 22%, var(--ink-card));
-}
-
-.map-plan[data-style='compass'] .map-room[data-kind='lair'][data-odds='safe'] > .map-shape {
-  fill: color-mix(in srgb, var(--ok) 22%, var(--ink-card));
-}
-
-.map-plan[data-style='compass'] .map-room[data-kind='lair'][data-odds='risky'] > .map-shape {
-  fill: color-mix(in srgb, var(--pending) 22%, var(--ink-card));
-}
-
-.map-plan[data-style='compass'] .map-room[data-kind='lair'][data-odds='deadly'] > .map-shape {
-  fill: color-mix(in srgb, var(--danger) 22%, var(--ink-card));
-}
-
-.map-plan[data-style='compass'] .map-room[data-kind='here'] > .map-shape {
-  fill: color-mix(in srgb, var(--accent) 55%, var(--ink-card));
-  stroke: var(--text-hi);
-  stroke-width: 0.5;
-}
-
-/*
- * Zoomed out (`data-hue`, the room's area): a tile is a few pixels across, so
- * its edge is thick enough to see and wears its area's hue, and a shop, a
- * bank and a lair are filled where a badge would say which.
- */
-.map-plan[data-style='compass'] .map-room[data-hue] > .map-shape {
-  stroke-width: 1;
-}
-
-.map-plan[data-style='compass'] .map-room[data-hue][data-kind='room'] > .map-shape,
-.map-plan[data-style='compass'] .map-room[data-hue][data-kind='stairs'] > .map-shape {
-  fill: color-mix(in srgb, var(--area-hue) 30%, var(--ink-card));
-  stroke: var(--area-hue);
-}
-
-.map-plan[data-style='compass'] .map-room[data-hue][data-kind='stairs'] > .map-shape {
-  fill: color-mix(in srgb, var(--text-hi) 70%, var(--ink-card));
-}
-
-.map-plan[data-style='compass'] .map-room[data-hue][data-kind='shop'] > .map-shape {
-  fill: color-mix(in srgb, var(--game-shop) 70%, var(--ink-card));
-}
-
-.map-plan[data-style='compass'] .map-room[data-hue][data-kind='bank'] > .map-shape {
-  fill: color-mix(in srgb, var(--mark-bank) 70%, var(--ink-card));
-}
-
-.map-plan[data-style='compass'] .map-room[data-hue][data-kind='lair'] > .map-shape {
-  fill: color-mix(in srgb, var(--text-lo) 60%, var(--ink-card));
-  stroke: var(--text-lo);
-}
-
-.map-plan[data-style='compass']
-  .map-room[data-hue][data-kind='lair'][data-odds='safe']
-  > .map-shape {
-  fill: color-mix(in srgb, var(--ok) 60%, var(--ink-card));
-  stroke: var(--ok);
-}
-
-.map-plan[data-style='compass']
-  .map-room[data-hue][data-kind='lair'][data-odds='risky']
-  > .map-shape {
-  fill: color-mix(in srgb, var(--pending) 60%, var(--ink-card));
-  stroke: var(--pending);
-}
-
-.map-plan[data-style='compass']
-  .map-room[data-hue][data-kind='lair'][data-odds='deadly']
-  > .map-shape {
-  fill: color-mix(in srgb, var(--danger) 60%, var(--ink-card));
-  stroke: var(--danger);
 }
 
 .map-ray {
@@ -9403,7 +9249,7 @@ button.left-remove:hover {
   stroke-width: 0.25;
 }
 
-.map-plan[data-style='compass'] .map-away[data-kind='teleport'] .map-away-glyph {
+.map-away[data-kind='teleport'] .map-away-glyph {
   animation: map-turn calc(var(--dur-beacon) * 2.5) linear infinite;
   transform-box: fill-box;
   transform-origin: center;
@@ -9702,7 +9548,7 @@ button.left-remove:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .map-sonar,
-  .map-plan[data-style='compass'] .map-away[data-kind='teleport'] .map-away-glyph,
+  .map-away[data-kind='teleport'] .map-away-glyph,
   .map-card .card-action[data-action='locate'][aria-pressed='true'] .card-key::after {
     animation: none;
   }

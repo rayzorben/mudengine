@@ -678,31 +678,37 @@ describe('the cards’ side', () => {
   });
 });
 
-describe('how every map draws its rooms', () => {
+describe('the old map going', () => {
   beforeEach(() => {
     fs.mkdirSync(at.home.globalDir, { recursive: true });
   });
 
-  it('is stated as the compass after the route view, with the template’s paragraph', () => {
-    fs.writeFileSync(at.home.options, 'ui:\n  routeView: legs\n  showHud: true\n', 'utf8');
-    migrate(true);
-    const text = fs.readFileSync(at.home.options, 'utf8');
-    expect((parse(text).ui as Record<string, unknown>)['mapStyle']).toBe('compass');
-    expect(text.indexOf('mapStyle')).toBeGreaterThan(text.indexOf('routeView'));
-    expect(text.indexOf('mapStyle')).toBeLessThan(text.indexOf('showHud'));
-    const ui = parseDocument(text).get('ui', true);
-    const key = isMap(ui)
-      ? ui.items.find((item) => isScalar(item.key) && item.key.value === 'mapStyle')?.key
-      : undefined;
-    expect(isScalar(key) ? (key.commentBefore ?? '') : '').not.toBe('');
-  });
-
-  it('leaves a file that already chose the old map alone', () => {
-    fs.writeFileSync(at.home.options, 'ui:\n  routeView: legs\n  mapStyle: classic\n', 'utf8');
+  it('takes the map style and its paragraph out, and keeps the keys around it', () => {
+    fs.writeFileSync(
+      at.home.options,
+      'ui:\n  # the route\n  routeView: line\n\n  # which map\n  mapStyle: classic\n\n' +
+        '  # the bar\n  activityBar: false\n',
+      'utf8'
+    );
     migrate();
     const text = fs.readFileSync(at.home.options, 'utf8');
-    expect((parse(text).ui as Record<string, unknown>)['mapStyle']).toBe('classic');
-    expect(text.match(/mapStyle/g)).toHaveLength(1);
+    const ui = parse(text).ui as Record<string, unknown>;
+    expect(ui).toMatchObject({ routeView: 'line', activityBar: false });
+    expect(text).not.toMatch(/mapStyle|which map/);
+    expect(text).toContain('# the route');
+    expect(text).toContain('# the bar');
+  });
+
+  it('takes a paragraph that leads the block with the key it was about', () => {
+    fs.writeFileSync(
+      at.home.options,
+      'ui:\n  # which map\n  mapStyle: compass\n  # the bar\n  activityBar: false\n',
+      'utf8'
+    );
+    migrate();
+    const text = fs.readFileSync(at.home.options, 'utf8');
+    expect(text).not.toMatch(/mapStyle|which map/);
+    expect(text).toContain('# the bar');
   });
 });
 
@@ -711,12 +717,12 @@ describe('the activity bar above the console', () => {
     fs.mkdirSync(at.home.globalDir, { recursive: true });
   });
 
-  it('is stated as on after the map style, with the template’s paragraph', () => {
-    fs.writeFileSync(at.home.options, 'ui:\n  mapStyle: compass\n  showHud: true\n', 'utf8');
+  it('is stated as on after the route view, with the template’s paragraph', () => {
+    fs.writeFileSync(at.home.options, 'ui:\n  routeView: legs\n  showHud: true\n', 'utf8');
     migrate(true);
     const text = fs.readFileSync(at.home.options, 'utf8');
     expect((parse(text).ui as Record<string, unknown>)['activityBar']).toBe(true);
-    expect(text.indexOf('activityBar')).toBeGreaterThan(text.indexOf('mapStyle'));
+    expect(text.indexOf('activityBar')).toBeGreaterThan(text.indexOf('routeView'));
     expect(text.indexOf('activityBar')).toBeLessThan(text.indexOf('showHud'));
     const ui = parseDocument(text).get('ui', true);
     const key = isMap(ui)
@@ -726,7 +732,7 @@ describe('the activity bar above the console', () => {
   });
 
   it('leaves a file that already put it away alone', () => {
-    fs.writeFileSync(at.home.options, 'ui:\n  mapStyle: compass\n  activityBar: false\n', 'utf8');
+    fs.writeFileSync(at.home.options, 'ui:\n  routeView: legs\n  activityBar: false\n', 'utf8');
     migrate();
     const text = fs.readFileSync(at.home.options, 'utf8');
     expect((parse(text).ui as Record<string, unknown>)['activityBar']).toBe(false);

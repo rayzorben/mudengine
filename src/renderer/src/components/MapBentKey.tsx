@@ -1,7 +1,6 @@
 /**
- * The legend's key for a bent corridor (`MapLink.bent`), which both map
- * styles draw the same way: two joined rooms the placement could not set
- * side by side, joined by a dotted line.
+ * The legend's key for a bent corridor (`MapLink.bent`): two joined
+ * rooms the placement could not set side by side, joined by a dotted line.
  */
 import { t } from '../lib/i18n';
 

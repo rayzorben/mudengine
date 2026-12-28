@@ -5,7 +5,6 @@ import { NO_EXTENT, type LocalMap, type MapCell } from '@shared/map';
 import MapPlan from '../MapPlan';
 import { mount } from '../../hooks/__tests__/mount';
 import type { MapDetail } from '../../lib/mapView';
-import type { MapStyle } from '@shared/config';
 import { flatCells } from '@shared/__tests__/flatCells';
 
 /*
@@ -55,14 +54,13 @@ const map: LocalMap = {
   ])
 };
 
-const draw = (style: MapStyle, detail: MapDetail = 'full'): void =>
+const draw = (detail: MapDetail = 'full'): void =>
   probe.render(
     createElement(MapPlan, {
       map,
       rooms: { finds: [], corpses: [] },
       detail,
       onLook: () => undefined,
-      style,
       walker: null,
       viewport: { view: { perRoom: 30, pan: { x: 0, y: 0 } }, box: { width: 300, height: 200 } }
     })
@@ -78,14 +76,14 @@ const inRoom = (id: string, className: string) =>
 
 describe('the exit compass', () => {
   it('draws a ray for every way out on the plane, the one west into an unplaced room too', () => {
-    draw('compass');
+    draw();
     expect(inRoom('1/1', 'map-ray')).toHaveLength(3);
     // Five directions with no exit are dim points; up is not on the plane.
     expect(inRoom('1/1', 'map-ray-none')).toHaveLength(5);
   });
 
   it('colours the ray through a door at both ends, and puts a chip on the corridor', () => {
-    draw('compass');
+    draw();
     const kinds = (id: string) =>
       inRoom(id, 'map-ray').map((ray) => ray.props['data-kind'] as string | undefined);
     expect(kinds('1/1').filter((kind) => kind === 'door')).toHaveLength(1);
@@ -94,7 +92,7 @@ describe('the exit compass', () => {
   });
 
   it('sets the place and the way up in corners with no exit', () => {
-    draw('compass');
+    draw();
     const up = probe.root().find((node) => node.props.className === 'map-away');
     expect(up.props['data-kind']).toBe('up');
     expect(up.props['data-room']).toBe('1/1');
@@ -105,7 +103,7 @@ describe('the exit compass', () => {
   });
 
   it('rings the room stood in and names each corridor out of it', () => {
-    draw('compass');
+    draw();
     expect(inRoom('1/1', 'map-you')).toHaveLength(1);
     expect(inRoom('1/1', 'map-sonar')).toHaveLength(2);
     const names = all('map-exit-names')[0]!.findAll((node) => node.type === 'text');
@@ -113,20 +111,11 @@ describe('the exit compass', () => {
   });
 
   it('leaves out the rays, chips and corners zoomed out, keeping the ring', () => {
-    draw('compass', 'plain');
+    draw('plain');
     expect(all('map-ray')).toHaveLength(0);
     expect(all('map-chip')).toHaveLength(0);
     expect(all('map-badge')).toHaveLength(0);
     expect(inRoom('1/1', 'map-you')).toHaveLength(1);
-  });
-
-  it('is not drawn by the classic map, which keeps its shapes', () => {
-    draw('classic');
-    expect(all('map-ray')).toHaveLength(0);
-    expect(all('map-badge')).toHaveLength(0);
-    expect(
-      probe.root().find((node) => node.props.className === 'map-plan').props['data-style']
-    ).toBe('classic');
   });
 });
 
@@ -168,7 +157,6 @@ describe('the compass marking bosses and the character', () => {
         rooms: { finds: [], corpses: [] },
         detail,
         onLook: () => undefined,
-        style: 'compass',
         walker,
         viewport: { view: { perRoom, pan }, box: { width: 300, height: 200 } }
       })
@@ -240,7 +228,6 @@ describe('the compass marking bosses and the character', () => {
         onLook: () => undefined,
         path: ['1/1', '1/0'],
         stops: ['1/5'],
-        style: 'compass',
         walker,
         viewport: { view: { perRoom: 4, pan: { x: 0, y: 0 } }, box: { width: 300, height: 200 } }
       })
@@ -256,7 +243,6 @@ describe('the compass marking bosses and the character', () => {
         detail: 'plain',
         onChoose: () => undefined,
         onLook: () => undefined,
-        style: 'compass',
         walker: null,
         viewport: { view: { perRoom: 4, pan: { x: 0, y: 0 } }, box: { width: 300, height: 200 } }
       })

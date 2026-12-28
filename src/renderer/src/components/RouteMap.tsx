@@ -13,7 +13,6 @@ import RouteBoxLines from './RouteBoxLines';
 import RouteBoxView from './RouteBoxView';
 import { useBoxSize } from '../hooks/useBoxSize';
 import { useMapHand } from '../hooks/useMapHand';
-import { useMapStyle } from '../hooks/useMapStyle';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import type { MapView, Point, RoomMarks } from '../lib/mapView';
@@ -71,7 +70,6 @@ function RouteMap({
   full,
   onFull
 }: RouteMapProps) {
-  const style = useMapStyle();
   const box = useRef<HTMLDivElement>(null);
   const size = useBoxSize(box);
   const {
@@ -303,7 +301,6 @@ function RouteMap({
                   place={index + 1}
                   placed={placed}
                   rooms={rooms}
-                  style={style}
                   you={steps[0]?.from ?? null}
                 />
               ))}
@@ -315,7 +312,7 @@ function RouteMap({
             </div>
           )}
         </div>
-        <MapLegend layout={DEFAULT_MAP_LEGEND} style={style} />
+        <MapLegend layout={DEFAULT_MAP_LEGEND} />
       </div>
     </>
   );

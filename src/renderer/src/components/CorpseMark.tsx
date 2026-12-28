@@ -10,7 +10,7 @@
 import { useId } from 'react';
 import { tuning } from '../lib/tuning';
 
-/** The other parts, in map units from the room's centre; the ring is `MapPlan`'s `MARKS.corpse`. */
+/** The other parts, in map units from the room's centre; the ring is `MARKS.corpse` (`lib/mapPicture.ts`). */
 const PARTS = {
   glow: 14,
   pulse: 2.4,

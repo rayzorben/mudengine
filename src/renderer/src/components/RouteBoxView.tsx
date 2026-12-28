@@ -1,23 +1,21 @@
 /**
  * One box of the route panel's map: its number, name and steps, and each of
- * its floors drawn with the live map's own picture (`pictureFor`), a named
+ * its floors drawn with the live map's own picture (`CompassPicture`), a named
  * bar over each where there is more than one. Where everything goes is
  * `lib/routeBoxes.ts`'s. See `mudengine-ui` › `parts/map.md` › *The route
  * panel's map*.
  */
 import { memo, useMemo } from 'react';
 
-import { pictureFor } from './MapPlan';
+import { CompassPicture } from './MapCompass';
 import { t } from '../lib/i18n';
 import type { RoomMarks } from '../lib/mapView';
 import { BOX, type PlacedBox, type PlacedFloor } from '../lib/routeBoxes';
 import { tuning } from '../lib/tuning';
-import type { MapStyle } from '@shared/config';
 import { inWindow, layoutMap, MAP_CELL, trailOf, type MapAway, type MapTrail } from '@shared/map';
 import type { RoomId } from '@shared/world';
 
 interface PictureHands {
-  style: MapStyle;
   /** The room the way starts in, ringed on the first box. */
   you: RoomId | null;
   /** What every map draws on its rooms (`useRoomMarks`). */
@@ -36,7 +34,6 @@ export interface RouteBoxViewProps extends PictureHands {
 /* Held apart from the strip, so a drag or a page redraws no room. */
 const FloorPicture = memo(function FloorPicture({
   placed,
-  style,
   you,
   rooms,
   onLook,
@@ -60,7 +57,6 @@ const FloorPicture = memo(function FloorPicture({
     };
   }, [drawing, floor]);
   const found = useMemo(() => new Set(rooms.finds), [rooms.finds]);
-  const Drawn = pictureFor(style);
   // The drawing starts at its own outermost room, which may be inside the window's corner.
   const left = Math.min(...cells.map((cell) => cell.gx)) - minX;
   const top = Math.min(...cells.map((cell) => cell.gy)) - minY;
@@ -73,7 +69,7 @@ const FloorPicture = memo(function FloorPicture({
       style={{ width: placed.width, height: placed.height }}
       viewBox={`${x} ${y} ${(maxX - minX + 1) * MAP_CELL} ${(maxY - minY + 1) * MAP_CELL}`}
     >
-      <Drawn
+      <CompassPicture
         corpses={rooms.corpses}
         drawing={drawing}
         focus="centre"

@@ -1,6 +1,6 @@
 /*
- * The loop builder's marks, drawn the same on both pictures (`CompassPicture`,
- * the classic `Picture`): the way as thin strokes with an arrow each, two
+ * The loop builder's marks, drawn on the map picture (`CompassPicture`):
+ * the way as thin strokes with an arrow each, two
  * lanes where a corridor is walked both ways, a numbered pin on every stop
  * and a small dot for the character. See `mudengine-ui` › `parts/map.md`.
  */
@@ -41,7 +41,7 @@ export const BuilderWayLines = memo(function BuilderWayLines({
   );
 });
 
-/** The builder's keys, the same in both pictures' legends, in place of their `you` and route keys. */
+/** The builder's keys, in the legend in place of the `you` and route keys. */
 export function BuilderKeys() {
   const pin = (place: number) => (
     <g className="builder-pin" data-first={place === 1 ? 'true' : undefined}>

@@ -64,7 +64,6 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import MapPlan, { MapLegend, type MapPlanProps } from './MapPlan';
 import { useBoxSize } from '../hooks/useBoxSize';
 import { useMapHand } from '../hooks/useMapHand';
-import { useMapStyle } from '../hooks/useMapStyle';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import {
@@ -90,10 +89,7 @@ import {
 import { errorMessage } from '@shared/values';
 import { asRoomReference, type RoomId } from '@shared/world';
 
-export interface MapViewProps extends Omit<
-  MapPlanProps,
-  'map' | 'viewport' | 'onLook' | 'detail' | 'style'
-> {
+export interface MapViewProps extends Omit<MapPlanProps, 'map' | 'viewport' | 'onLook' | 'detail'> {
   /** The room the neighbourhood is fetched around. Null draws `empty`. */
   centre: RoomId | null;
   load: MapLoader;
@@ -172,7 +168,6 @@ function MapView({
   onUse,
   ...picture
 }: MapViewProps) {
-  const style = useMapStyle();
   const box = useRef<HTMLDivElement>(null);
   // A railed map settles once; a float is dragged, and every drag is a new answer.
   const size = useBoxSize(box);
@@ -378,7 +373,6 @@ function MapView({
             focus={looking ? 'centre' : picture.focus}
             map={map}
             onLook={onLook ?? lookAndUse}
-            style={style}
             viewport={viewport}
             you={looking && picture.focus !== 'centre' ? handed : picture.you}
           />
@@ -405,7 +399,6 @@ function MapView({
         builder={picture.marks !== undefined}
         layout={legend}
         plain={drawn && detail === 'plain'}
-        style={style}
       />
     </div>
   );

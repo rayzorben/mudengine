@@ -25,8 +25,8 @@ export type Vertical = 'up' | 'down' | 'both' | null;
  * a scripted teleport.
  *
  * The map places rooms by compass direction and joins the ones it placed, so
- * a way that leaves the plane has always been a *mark* on the room — the
- * chevrons — and never something a reader could act on: the room above was
+ * a way that leaves the plane had been a *mark* on the room and never
+ * something a reader could act on: the room above was
  * not on the picture and nothing said which room it was. The loop builder
  * needs exactly that answer, because *route me up from here* is a click on
  * the way up, and a click has to name where it goes. So each of these

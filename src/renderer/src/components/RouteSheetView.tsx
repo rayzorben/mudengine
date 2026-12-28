@@ -1,6 +1,6 @@
 /**
  * A page of the route preview that holds several short stretches: each floor
- * drawn with the live map's own picture (`Picture`), tilted and stacked when
+ * drawn with the live map's own picture (`CompassPicture`), tilted and stacked when
  * the route climbs or descends between them, side by side when it jumps any
  * other way, with the join drawn between the end of one stretch and the start
  * of the next. Fitted to its box; the pager moves between pages. Where the
@@ -9,8 +9,8 @@
  */
 import { memo, useMemo } from 'react';
 
-import { MapLegend, pictureFor } from './MapPlan';
-import { useMapStyle } from '../hooks/useMapStyle';
+import { CompassPicture } from './MapCompass';
+import { MapLegend } from './MapPlan';
 import { arrowAt } from '../lib/mapPicture';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -92,8 +92,6 @@ function RouteSheetView({
   const found = useMemo(() => new Set(rooms.finds), [rooms.finds]);
   const { x, y, width, height } = layout.box;
   const room = tuning().mapRoomRadius;
-  const style = useMapStyle();
-  const Drawn = pictureFor(style);
   return (
     <div className="map-box" data-legend={legend}>
       <div className="map-view map-sheet" onMouseDown={keepFocus}>
@@ -119,7 +117,7 @@ function RouteSheetView({
                 x={-FLOOR_PAD}
                 y={-FLOOR_PAD}
               />
-              <Drawn
+              <CompassPicture
                 corpses={rooms.corpses}
                 drawing={floor.drawing}
                 focus="centre"
@@ -143,7 +141,7 @@ function RouteSheetView({
           </g>
         </svg>
       </div>
-      <MapLegend layout={legend} style={style} />
+      <MapLegend layout={legend} />
     </div>
   );
 }

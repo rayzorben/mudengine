@@ -1272,7 +1272,6 @@ export class SettingsEditor {
         tabsAutoHide: config.ui.tabsAutoHide,
         cards: config.ui.cards,
         routeView: config.ui.routeView,
-        mapStyle: config.ui.mapStyle,
         style: config.ui.style,
         activityBar: config.ui.activityBar,
         showHud: config.ui.showHud,
@@ -1424,7 +1423,6 @@ export class SettingsEditor {
         set(['ui', 'tabsAutoHide'], draft.ui.tabsAutoHide);
         set(['ui', 'cards'], draft.ui.cards);
         set(['ui', 'routeView'], draft.ui.routeView);
-        set(['ui', 'mapStyle'], draft.ui.mapStyle);
         set(['ui', 'style'], draft.ui.style);
         set(['ui', 'activityBar'], draft.ui.activityBar);
         set(['ui', 'showHud'], draft.ui.showHud);

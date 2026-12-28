@@ -155,14 +155,6 @@ export const ROUTE_VIEWS = ['legs', 'line', 'forecast'] as const;
 export type RouteView = (typeof ROUTE_VIEWS)[number];
 
 /**
- * How every map draws its rooms (user, 2026-12-06): `compass`, a tile per room
- * with a ray for each way out and its places in a free corner, or `classic`,
- * the shapes the map had before. One setting for every map surface.
- */
-export const MAP_STYLES = ['compass', 'classic'] as const;
-export type MapStyle = (typeof MAP_STYLES)[number];
-
-/**
  * The closed words of `ui` a person picks, which the activity log prints when
  * they change (`SessionDebug.settings`): words from a fixed list, never text
  * anybody typed.
@@ -170,13 +162,11 @@ export type MapStyle = (typeof MAP_STYLES)[number];
 export function uiWords(ui: {
   cards: CardsSide;
   routeView: RouteView;
-  mapStyle: MapStyle;
   style: UiStyle;
 }): Record<string, string> {
   return {
     cards: ui.cards,
     routeView: ui.routeView,
-    mapStyle: ui.mapStyle,
     style: ui.style
   };
 }
@@ -490,8 +480,6 @@ export interface UiConfig {
   cards: CardsSide;
   /** The view the route panel opens a way in (`RouteView`). */
   routeView: RouteView;
-  /** How every map draws its rooms (`MapStyle`). */
-  mapStyle: MapStyle;
   /** The shape and drawing of the cards, tabs and bars; the colours are `theme`'s (`UiStyle`). */
   style: UiStyle;
   /** Draw the row above the console that says what the character is doing (`ActivityBar`). */
@@ -2610,7 +2598,6 @@ export const DEFAULT_CONFIG: AppConfig = {
     tabsAutoHide: false,
     cards: 'right',
     routeView: 'legs',
-    mapStyle: 'compass',
     style: DEFAULT_UI_STYLE,
     activityBar: true,
     showHud: true,
@@ -3112,7 +3099,6 @@ export function normalizeConfig(input: unknown): AppConfig {
       tabsAutoHide: bool(ui['tabsAutoHide'], DEFAULT_CONFIG.ui.tabsAutoHide),
       cards: oneOf(ui['cards'], CARDS_SIDES, DEFAULT_CONFIG.ui.cards),
       routeView: oneOf(ui['routeView'], ROUTE_VIEWS, DEFAULT_CONFIG.ui.routeView),
-      mapStyle: oneOf(ui['mapStyle'], MAP_STYLES, DEFAULT_CONFIG.ui.mapStyle),
       style: oneOf(ui['style'], UI_STYLES, DEFAULT_CONFIG.ui.style),
       activityBar: bool(ui['activityBar'], DEFAULT_CONFIG.ui.activityBar),
       density: oneOf(ui['density'], DENSITY_PREFERENCES, DEFAULT_CONFIG.ui.density),

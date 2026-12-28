@@ -27,7 +27,7 @@
  *   it are two acts, and a search that picked would send the loop somewhere
  *   on the strength of a name shared by thirteen rooms.
  * - **Up and down are a way of looking, not a pick.** The plane cannot show
- *   the level above, so the chevrons beside a room take the eye there — the
+ *   the level above, so the arrows on a room's corners take the eye there — the
  *   picture recentres on the room the stairs land in and nothing is picked —
  *   and clicking a room on that level is what routes to it, by whatever way
  *   the planner finds. Taking the way up as a pick was tried first and read
