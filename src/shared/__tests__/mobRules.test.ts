@@ -7,6 +7,7 @@ import {
   inheritedRows,
   mergeMobRules,
   mobRuleFor,
+  mobArmsFor,
   sourcesBeneath,
   isBanded,
   MOB_STANCES,
@@ -88,6 +89,25 @@ describe('a row may say what a monster is', () => {
     expect(waitOf(rows[0])).toEqual({ health: 0.25, mana: 0.5 });
     expect(waitOf(rows[1])).toBeNull();
     expect(waitOf(rows[2])).toBeNull();
+  });
+
+  it('reads an attack word and a weapon off a banded row only, blank as none', () => {
+    const rows = normalizeMobRules([
+      { mob: 'gemstone juggernaut', treat: 'high', attack: ' smash ', wield: 'wicked bone scythe' },
+      { mob: 'ivory golem', treat: 'never', attack: 'smash' },
+      { mob: 'rat', treat: 'low', attack: '  ', wield: '' }
+    ]);
+    expect(rows).toEqual([
+      { mob: 'gemstone juggernaut', treat: 'high', attack: 'smash', wield: 'wicked bone scythe' },
+      { mob: 'ivory golem', treat: 'never' },
+      { mob: 'rat', treat: 'low' }
+    ]);
+    expect(mobArmsFor(rows, 'gemstone juggernaut')).toEqual({
+      attack: 'smash',
+      wield: 'wicked bone scythe'
+    });
+    expect(mobArmsFor(rows, 'ivory golem')).toEqual({ attack: null, wield: null });
+    expect(mobArmsFor(rows, 'orc')).toEqual({ attack: null, wield: null });
   });
 
   /* Issue 34: a stated 0 casts to empty, so anything unreadable is absent and never 0. */

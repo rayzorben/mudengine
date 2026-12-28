@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CarriedItem } from '../character';
 import { wireItem } from '../entities';
-import { gearSetChoices, gearSetChoicesFor } from '../gearSetChoices';
+import { gearSetChoices, gearSetChoicesFor, weaponsIn } from '../gearSetChoices';
 
 const item = (over: Partial<CarriedItem> & { name: string }): CarriedItem => ({
   ...wireItem(over.name),
@@ -32,6 +32,20 @@ describe('what an equipment set can name', () => {
   it('reads a two-handed weapon as the weapon hand', () => {
     const [pike] = gearSetChoices([item({ name: 'pike', slot: 'Two handed', equipped: true })]);
     expect(pike?.slot).toBe('Weapon Hand');
+  });
+
+  it('offers a monster row the weapons alone, worn or carried', () => {
+    const listed = [
+      item({ name: 'ethereal dagger', slot: 'Weapon Hand', equipped: true }),
+      item({ name: 'aegis shield', slot: 'Off-Hand', equipped: true }),
+      item({ name: 'wicked bone scythe', realmSlot: 'Weapon Hand' })
+    ];
+    expect(weaponsIn(gearSetChoicesFor(listed, [], null))).toEqual([
+      'ethereal dagger',
+      'wicked bone scythe'
+    ]);
+    expect(weaponsIn(gearSetChoicesFor(null, [], null))).toEqual([]);
+    expect(weaponsIn(null)).toEqual([]);
   });
 
   it('answers null for an unlisted inventory, and still places the saved names', () => {

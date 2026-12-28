@@ -153,6 +153,7 @@ import { BrokenFight } from './BrokenFight';
 import { OffEcho } from './OffEcho';
 import { BossFlags } from './BossFlags';
 import { NoEffect } from './NoEffect';
+import { RowArms, type RowArmsEvents } from './RowArms';
 import { AttackLast, type Reattack } from './AttackLast';
 import { DeathLook } from './DeathLook';
 import type { AwaitedWeapon } from './SwapBack';
@@ -172,7 +173,7 @@ export interface OpeningGuard {
   fled(): readonly FledEntry[];
 }
 
-export interface AutoCombatEvents extends AttackSpellEvents {
+export interface AutoCombatEvents extends AttackSpellEvents, RowArmsEvents {
   /** The running loop's stop name where it opens no fight in this room (`attack: false`), else null. */
   noAttackHere?(): string | null;
   /**
@@ -259,9 +260,12 @@ export interface AutoCombatEvents extends AttackSpellEvents {
    * (`weaponReach`, todo 46), or with `handRefused` once the server said the
    * hand has no effect. Undefined is unknown, which never refuses.
    */
-  reach?(state: CharacterState, target: string, handRefused: boolean): WeaponReach;
-  /** Put `weapon` in hand ahead of the attack on `target` (`EquipmentManager.wieldFor`). */
-  wield?(state: CharacterState, weapon: string, target: string): void;
+  reach?(
+    state: CharacterState,
+    target: string,
+    handRefused: boolean,
+    wanted: string | null
+  ): WeaponReach;
   /**
    * An attack that is no backstab is about to go at `target`: the fight's
    * set goes on ahead of it (`EquipmentManager.fightOpens`). A backstab keeps
@@ -374,11 +378,12 @@ function answersTo(skill: string, word: string): boolean {
 type Refusal = { blames: 'character' } | { blames: 'weapon'; weapon: string | null };
 
 /**
- * Why no opener goes out on this swing: the monster's row, or anything else
+ * Why no opener goes out on this swing: the monster's row, the character's own
+ * weapon going back in hand first (`RowArms`), or anything else
  * (none set, spent this fight, refused, the class, the shadows), each of which
- * says itself where it is decided. `swing` names the row's in the trace.
+ * says itself where it is decided. `firstBlow` names the first two in the trace.
  */
-type OpenerHeld = 'row' | 'other';
+type OpenerHeld = 'row' | 'own' | 'other';
 
 /**
  * The word the trace uses for each hazard a monster brings.
@@ -522,6 +527,8 @@ export class AutoCombat implements SessionModule {
   private readonly cannotBackstabWith = new Set<string>();
   /** Monsters the server said the hand cannot hurt (todo 46). */
   private readonly noEffect = new NoEffect();
+  /** What a monster row says to fight it with, at an opening. */
+  private readonly rowArms: RowArms;
   /** Bosses the server said this character is flagged for and cannot fight yet. */
   private readonly flags = new BossFlags();
   /**
@@ -706,6 +713,7 @@ export class AutoCombat implements SessionModule {
       (state) => this.choose(state, 'crowd')?.taken ?? []
     );
     this.spell.configure(undefined, config.mobRules);
+    this.rowArms = new RowArms(events, () => this.config.mobRules);
     this.last = new AttackLast(this.party, { notice: (m, d) => this.events.notice?.(m, d) });
   }
 
@@ -808,6 +816,7 @@ export class AutoCombat implements SessionModule {
     this.refused.clear();
     this.cannotBackstabWith.clear();
     this.noEffect.reset();
+    this.rowArms.reset();
     this.flags.reset();
     this.spell.reset();
     this.last.reset();
@@ -2651,7 +2660,7 @@ export class AutoCombat implements SessionModule {
     this.opened.set(key, now);
     this.focus = key;
     this.openerSpent = true;
-    if (reach.kind === 'swap' && state !== null) this.events.wield?.(state, reach.weapon, target);
+    if (state !== null) this.rowArms.arm(state, target, this.named(state, target), reach);
     // By the word that goes, whatever decided it: a reattack can owe the fight its backstab.
     const backstab = answersTo('backstab', proposal.command.split(' ')[0] ?? '');
     if (state !== null && !backstab) this.events.opens?.(state, target);
@@ -2695,12 +2704,15 @@ export class AutoCombat implements SessionModule {
     resumed = false
   ): { proposal: Proposal; reach: WeaponReach; plain: boolean } | null {
     const opener = 'verb' in open ? open.verb : null;
-    // A backstab the row withheld is said in the trace, as the other holds are
-    // said — and only that hold, not a spent or refused opener (818, on 816's review).
+    // A backstab the row or the own weapon withheld is said in the trace, as the other holds are
+    // said — and only those two holds, not a spent or refused opener (818, on 816's review).
+    const held = 'held' in open ? open.held : null;
     const because =
-      'held' in open && open.held === 'row'
+      held === 'row'
         ? t('automation.combat.whyNoBackstab', { why, target })
-        : why;
+        : held === 'own'
+          ? t('automation.combat.whyNoBackstabOwn', { why })
+          : why;
     /*
      * An attack spell opens the fight in place of the attack verb (todo 816):
      * the server engages on the cast and casts it every round from then on,
@@ -2720,7 +2732,7 @@ export class AutoCombat implements SessionModule {
     const verb = opener ?? this.attackVerb(target);
     if (cast === null && verb.length === 0) return null;
     // A blow the hand cannot land is not sent; a carried weapon that can goes in hand first.
-    const reach = cast === null && state !== null ? this.reachOf(state, target) : REACH_UNKNOWN;
+    const reach = state === null ? REACH_UNKNOWN : this.openingReach(state, target, cast !== null);
     if (reach.kind === 'cannot') {
       // The opener is a blow too (`AttackCommand.cs:210`); an attack spell can still open.
       if (opener === null || state === null) return null;
@@ -2872,6 +2884,9 @@ export class AutoCombat implements SessionModule {
         this.sayOpenerNeedsStealth(opener);
         return { held: 'other' };
       }
+      // A `wear` breaks stealth (`EquipCommand.cs:138,165`), so a weapon asked for by name goes in and the attack opens.
+      const arms = state === null ? null : this.namedSwap(state, target);
+      if (arms !== null) return { held: arms };
     }
     return { verb: opener };
   }
@@ -2941,9 +2956,29 @@ export class AutoCombat implements SessionModule {
    */
   private reachOf(state: CharacterState, target: string): WeaponReach {
     const refused = this.noEffect.refuses(this.rowOf(state, target), weaponInHand(state));
-    const said = this.events.reach?.(state, target, refused) ?? REACH_UNKNOWN;
-    if (said.kind === 'swap' && !this.config.swapWeapons) return { kind: 'cannot' };
+    const who = this.named(state, target);
+    const said =
+      this.events.reach?.(state, target, refused, this.rowArms.wanted(state, who)) ?? REACH_UNKNOWN;
+    // A row's weapon, and the character's own going back, are asked for by name: `swapWeapons` holds neither.
+    if (this.rowArms.reason(state, who, said) === 'reach' && !this.config.swapWeapons)
+      return { kind: 'cannot' };
     return refused && said.kind !== 'swap' ? { kind: 'cannot' } : said;
+  }
+
+  /** Whether the opening puts a weapon asked for by name in hand, and whose: the row's or the character's own. */
+  private namedSwap(state: CharacterState, target: string): 'row' | 'own' | null {
+    const why = this.rowArms.reason(state, this.named(state, target), this.reachOf(state, target));
+    return why === 'reach' ? null : why;
+  }
+
+  /**
+   * The weapon an opening puts in hand. Under a spell only one asked for by
+   * name goes in, for the blows after the casts, and a hand that cannot land a
+   * blow holds no spell back.
+   */
+  private openingReach(state: CharacterState, target: string, casting: boolean): WeaponReach {
+    if (!casting) return this.reachOf(state, target);
+    return this.namedSwap(state, target) === null ? REACH_UNKNOWN : this.reachOf(state, target);
   }
 
   /** The verb a round would swing at `target`, empty where no blow of the hand lands (todo 54). */
@@ -2972,9 +3007,10 @@ export class AutoCombat implements SessionModule {
     return this.isRefused(verb, 'character') ? PLAIN_ATTACK_VERB : verb;
   }
 
-  /** The attack typed or chosen against `target` (`attackWord`); never blank, which sends a bare line. */
+  /** The attack the row for `target` names, else the one typed or chosen (`attackWord`); never blank, which sends a bare line. */
   private fightWord(target: string | null): string {
-    const chosen = target === null ? undefined : this.events.attackWord?.(target);
+    const rowed = target === null ? null : this.rowArms.attack(this.named(this.state, target));
+    const chosen = target === null ? undefined : (rowed ?? this.events.attackWord?.(target));
     const word = (chosen ?? this.config.attack).trim();
     if (word.length === 0 || this.missesByHand(word, target)) return PLAIN_ATTACK_VERB;
     return word;
@@ -3149,10 +3185,12 @@ export class AutoCombat implements SessionModule {
       return;
     }
     const { proposal } = blow;
+    if (blow.plain) this.lastChosen = this.fightWord(target);
     // An opening or a switch is recorded as `swing` records one, so `stillEngaged` holds the room.
     if (opening) {
       this.opened.set(key, Date.now());
       this.focus = key;
+      this.rowArms.arm(state, target, this.named(state, target), blow.reach);
     }
     if (proposal.decision === 'opener') this.openerSpent = true;
     this.note(target, true, undefined, why, proposal.command);

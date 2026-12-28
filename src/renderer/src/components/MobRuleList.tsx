@@ -18,7 +18,8 @@ export interface MobRuleListProps {
   rows: readonly MobRule[];
   /**
    * The monsters the realm names, as suggestions rather than options
-   * (`WorldGraph.mobNames`).
+   * (`WorldGraph.mobNames`), and the character's weapons, which a row's Wield
+   * offers; none where the list is no one character's.
    *
    * Empty for a client with no realm loaded, and the field stays typable
    * either way — the same rule the potion picker follows. A derivative realm
@@ -26,7 +27,7 @@ export interface MobRuleListProps {
    * write a rule for one would be the client overruling the player about their
    * own realm.
    */
-  known: readonly string[];
+  known: { monsters: readonly string[]; weapons: readonly string[] };
   /** The spells a row's own attack spell is picked from; empty offers none, and typing works. */
   spells: readonly SpellOption[];
   /** Distinguishes the two forms' controls for the harnesses and for labels. */
@@ -102,7 +103,7 @@ export default function MobRuleList({
                   ariaLabel={t('settings.combat.mobRuleNameAria', { number: index + 1 })}
                   name={`${namePrefix}-${index}-mob`}
                   onChange={(value) => replace(index, { ...row, mob: value })}
-                  options={known}
+                  options={known.monsters}
                   placeholder={t('settings.combat.mobRuleNamePlaceholder')}
                   value={row.mob}
                 />
@@ -134,6 +135,7 @@ export default function MobRuleList({
                   number={index + 1}
                   onChange={(next) => replace(index, next)}
                   row={row}
+                  weapons={known.weapons}
                 />
               )}
             </li>

@@ -35,7 +35,9 @@ import {
   defaultSet,
   displacedBy,
   heldWeapon,
+  inOffHand,
   kitFor,
+  OFF_HAND_KEY,
   WEAPON_KEY,
   offRoundPlan,
   overlayFor,
@@ -54,6 +56,7 @@ import {
   placeKey
 } from '../../shared/gear';
 import { sameItem } from '../../shared/items';
+import type { LendReason, WieldReason } from '../../shared/reach';
 import { GearAsks } from './GearAsks';
 import type { SessionModule } from './Module';
 import {
@@ -111,6 +114,25 @@ interface Fight {
 
 /** A carried weapon taken up for a monster the hand cannot hurt, and put back after. */
 const SWAP: DecisionKind = 'weapon-swap';
+
+/**
+ * What a wield is recorded under and says, by why the weapon went in hand:
+ * the reach's swap is Swap Weapon When Immune's, a row's weapon the monster
+ * list's (`decisionSettings.ts`).
+ */
+const WIELDS: Record<
+  LendReason,
+  { kind: DecisionKind; says(weapon: string, target: string): string }
+> = {
+  reach: {
+    kind: SWAP,
+    says: (weapon, target) => t('automation.gear.reachWield', { weapon, target })
+  },
+  row: {
+    kind: 'row-weapon',
+    says: (weapon, target) => t('automation.gear.rowWield', { weapon, target })
+  }
+};
 const OFF_ROUND: DecisionKind = 'off-round-use';
 
 export class EquipmentManager implements SessionModule {
@@ -123,14 +145,17 @@ export class EquipmentManager implements SessionModule {
   /** Rounds seen since the last invocation, so `everyRounds` counts rounds and not seconds. */
   private roundsSince = 0;
   /**
-   * The weapon put in hand for a monster the hand could not hurt (todo 46),
-   * what it replaced, and that monster's key: the old weapon waits until the
-   * monster is gone (`reachedBack`).
+   * The weapon put in hand for a monster the hand could not hurt (todo 46)
+   * or its row names (null once the server refused it), what it replaced, the
+   * off-hand item a two-hander took off, and that monster's key: both wait
+   * until the monster is gone (`reachedBack`).
    */
   private reached: {
-    weapon: string;
+    weapon: string | null;
     was: string | null;
+    offHand: string | null;
     target: string;
+    why: LendReason;
   } | null = null;
   /** The fight under way and its monster, kept across the `*Combat Off*` a `wear` causes. */
   private fight: Fight | null = null;
@@ -312,9 +337,14 @@ export class EquipmentManager implements SessionModule {
     const items = state.inventory.items;
     // A weapon wielded for a monster is `reachedBack`'s to return and the room's
     // armour is the place layer's, so neither is owed back as the character's own.
-    const reached = this.reached === null ? [] : [this.reached.weapon];
+    const reached = this.reached?.weapon ?? null;
     const placed = this.place.lent;
-    const lent = [...layer.wear.values(), ...(layer.held?.values() ?? []), ...placed, ...reached];
+    const lent = [
+      ...layer.wear.values(),
+      ...(layer.held?.values() ?? []),
+      ...placed,
+      ...(reached === null ? [] : [reached])
+    ];
     const displaced = displacedBy(sets, now, items, slotOf, handsOf).filter(
       (each) => !lent.some((item) => sameItem(item, each.item))
     );
@@ -327,8 +357,10 @@ export class EquipmentManager implements SessionModule {
       handsOf,
       this.before.map((each) => each.item)
     );
-    // A weapon wielded for a monster the hand cannot hurt outranks a set's until it goes back.
-    if (this.reached !== null && kit.has(WEAPON_KEY)) kit.set(WEAPON_KEY, this.reached.weapon);
+    // A weapon wielded for a monster outranks a set's until it goes back, and a two-hander keeps the off-hand empty.
+    const lentWeapon = this.reached?.weapon ?? null;
+    if (lentWeapon !== null && kit.has(WEAPON_KEY)) kit.set(WEAPON_KEY, lentWeapon);
+    if (lentWeapon !== null && handsOf(lentWeapon) === 2) kit.delete(OFF_HAND_KEY);
     // Said ahead of the empty kit's return: a slot kept as it is sends nothing.
     this.sayPlace(layer, state);
     if (kit.size === 0) return this.replan([]);
@@ -430,18 +462,24 @@ export class EquipmentManager implements SessionModule {
 
   /**
    * Put a carried weapon in hand because the one there cannot hurt `target`
-   * (`AutoCombatEvents.wield`, todo 46). Not gated on the gear sets: it is
-   * the attack's own precondition, sent in `combat` so the queue keeps it
-   * ahead of the attack that asked for it.
+   * (todo 46) or the monster's row names it (`AutoCombatEvents.wield`). Not
+   * gated on the gear sets: it is the attack's own precondition, sent in
+   * `combat` so the queue keeps it ahead of the attack that asked for it.
    */
-  wieldFor(state: CharacterState, weapon: string, target: string): void {
+  wieldFor(state: CharacterState, weapon: string, target: string, why: WieldReason): void {
     if (!this.enabled || state.inventory.listedAt === null) return;
-    if (!this.wieldInHand(state, weapon, 'combat', SWAP)) return;
+    if (why === 'own') return this.putBack(state, 'combat');
+    const items = state.inventory.items;
+    // Read before the swap goes: the plan takes the off-hand item off for a two-hander.
+    const shield = this.sources.handsOf(weapon) === 2 ? (inOffHand(items)?.name ?? null) : null;
+    const { kind, says } = WIELDS[why];
+    if (!this.wieldInHand(state, new Map([[WEAPON_KEY, weapon]]), 'combat', kind)) return;
     // A bless weapon's swap mid-way: the weapon it would put back is the one to come home.
     const swapped = this.sources.blessSwap().yieldHand();
-    const was = this.reached?.was ?? swapped ?? heldWeapon(state.inventory.items)?.name ?? null;
-    this.reached = { weapon, was, target: mobKey(target) };
-    this.events.notice?.(t('automation.gear.reachWield', { weapon, target }), SWAP);
+    const was = this.reached?.was ?? swapped ?? heldWeapon(items)?.name ?? null;
+    const offHand = this.reached?.offHand ?? shield;
+    this.reached = { weapon, was, offHand, target: mobKey(target), why };
+    this.events.notice?.(says(weapon, target), kind);
   }
 
   /**
@@ -458,11 +496,16 @@ export class EquipmentManager implements SessionModule {
       return;
     }
     const reached = this.reached;
-    if (reached === null) return;
+    if (reached === null || reached.weapon === null) return;
     const refused = this.wearRefused.heard(block, answering, reached.weapon);
     if (refused === null) return;
-    this.reached = reached.was === null ? null : { ...reached, weapon: reached.was };
-    this.events.notice?.(t('automation.gear.reachRefused', { weapon: refused }), SWAP);
+    // The refused weapon stops overriding the kit; what it replaced and the off-hand item are still owed back.
+    this.reached =
+      reached.was === null && reached.offHand === null ? null : { ...reached, weapon: reached.was };
+    this.events.notice?.(
+      t('automation.gear.reachRefused', { weapon: refused }),
+      WIELDS[reached.why].kind
+    );
   }
 
   /** Whether the server would not put `weapon` in hand this session. */
@@ -481,25 +524,58 @@ export class EquipmentManager implements SessionModule {
     const reached = this.reached;
     if (reached === null || fightIsRunning(state)) return;
     if (mobListed(state.room.occupants, reached.target) !== undefined) return;
-    this.reached = null;
-    if (reached.was === null || !this.enabled) return;
-    if (this.wieldInHand(state, reached.was, 'probe', SWAP)) {
-      this.events.notice?.(t('automation.gear.reachBack', { weapon: reached.was }), SWAP);
-    }
+    // With a monster here the next attack is close behind, and a `wear` after it would break that fight.
+    const mobs = state.room.occupants.some((who) => who.kind === 'mob');
+    this.putBack(state, mobs ? 'combat' : 'probe');
   }
 
-  /** `swapPlan` for the weapon hand alone; whether anything was sent. */
+  /**
+   * The character's own weapon where a row's monster is gone and another is
+   * about to be attacked, or null: it goes back ahead of that attack
+   * (`RowArms`). A weapon the reach lent stays until no fight runs, as todo 46 has it.
+   */
+  ownWeapon(state: CharacterState): string | null {
+    const reached = this.reached;
+    if (reached === null || reached.why !== 'row') return null;
+    return mobListed(state.room.occupants, reached.target) === undefined ? reached.was : null;
+  }
+
+  /**
+   * The lent weapon still in hand is `target`'s now: tied to the monster it was
+   * put on for, dead already, it would come off at the next heal's `*Combat Off*`.
+   */
+  keepFor(state: CharacterState, target: string): void {
+    const lent = this.reached?.weapon ?? null;
+    const held = heldWeapon(state.inventory.items);
+    if (this.reached === null || lent === null || held === undefined) return;
+    if (sameItem(held.name, lent)) this.reached = { ...this.reached, target: mobKey(target) };
+  }
+
+  /** What `wieldFor` replaced goes back in hand, and nothing is owed any more. */
+  private putBack(state: CharacterState, band: Priority): void {
+    const reached = this.reached;
+    if (reached === null) return;
+    this.reached = null;
+    if (!this.enabled) return;
+    // The weapon first, then the off-hand item: a one-hander frees the hand a two-hander held (`swapPlan`).
+    const back = new Map<string, string>();
+    if (reached.was !== null) back.set(WEAPON_KEY, reached.was);
+    if (reached.offHand !== null) back.set(OFF_HAND_KEY, reached.offHand);
+    const { kind } = WIELDS[reached.why];
+    const said = backWords(reached.was, reached.offHand);
+    if (said === null || !this.wieldInHand(state, back, band, kind)) return;
+    this.events.notice?.(said, kind);
+  }
+
+  /** `swapPlan` for the hands alone; whether anything was sent. */
   private wieldInHand(
     state: CharacterState,
-    weapon: string,
+    hands: ReadonlyMap<string, string>,
     band: Priority,
     decision?: DecisionKind
   ): boolean {
-    const plan = swapPlan(
-      new Map([[WEAPON_KEY, weapon]]),
-      state.inventory.items,
-      tuning().spending.maxGear,
-      (item) => this.sources.handsOf(item)
+    const plan = swapPlan(hands, state.inventory.items, tuning().spending.maxGear, (item) =>
+      this.sources.handsOf(item)
     );
     if (plan.commands.length === 0) return false;
     this.send(plan, band, null, decision);
@@ -742,4 +818,13 @@ export class EquipmentManager implements SessionModule {
 function bandFor(now: GearSituation, set: GearSet | null): Priority {
   if (now.fighting) return 'combat';
   return set?.when === 'backstab' ? 'movement' : 'probe';
+}
+
+/** What a weapon going back after the fight says: the weapon, the off-hand item, or both; null for nothing owed. */
+function backWords(weapon: string | null, item: string | null): string | null {
+  if (weapon === null)
+    return item === null ? null : t('automation.gear.reachBackOffHand', { item });
+  return item === null
+    ? t('automation.gear.reachBack', { weapon })
+    : t('automation.gear.reachBackWith', { weapon, item });
 }

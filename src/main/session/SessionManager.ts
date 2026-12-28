@@ -922,12 +922,11 @@ export class SessionManager {
         round: (state) => [this.gear, this.routines].forEach((it) => it.round(state)),
         // The trace, not the console: a refusal happens in every corridor (the Automation card).
         decided: (decision) => this.publisher.noteEngagement(decision),
-        reach: handReach(
+        ...handReach(
           this.errands,
           () => this.world,
-          () => ({ reads: this.gearDesk.reads, refusals: this.gear })
+          () => ({ reads: this.gearDesk.reads, hands: this.gear })
         ),
-        wield: (state, weapon, target) => this.gear.wieldFor(state, weapon, target),
         opens: (state, target) => this.gear.fightOpens(state, target),
         // The class row's `ClassStealth` or the race row's `RaceStealth` (issue 12); null never refuses.
         canHide: () => this.errands.canHide(),

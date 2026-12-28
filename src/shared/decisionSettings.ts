@@ -88,6 +88,7 @@ export const DECISION_SETTINGS = {
     since: '2026-10-13'
   },
   'weapon-swap': ['automation.combat.swapWeapons'],
+  'row-weapon': ['automation.combat.mobRules'],
   'realm-avoid': ['automation.combat.mobRules'],
   'fled-from': ['automation.combat.fledLevels', 'automation.combat.fledForgetMinutes'],
   'exp-cap': ['automation.combat.maxMonsterExperience'],

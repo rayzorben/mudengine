@@ -10,23 +10,32 @@
 import type { CarriedItem, CharacterState } from '../../shared/character';
 import { equipBlock, heldWeapon, restrictionsOf } from '../../shared/gear';
 import { keptByFields } from '../../shared/keptByParts';
+import { sameItem } from '../../shared/items';
 import {
   hitMagicOf,
   reachTarget,
   REACH_UNKNOWN,
+  wantedAnswer,
   weaponReach,
+  type ReachTarget,
   type ReachWeapon,
-  type WeaponReach
+  type WantedWeapon,
+  type WeaponReach,
+  type WieldReason
 } from '../../shared/reach';
 import { mobListed } from '../../shared/mobRules';
 import { WEARER_READS, type WearerState } from '../world/wearer';
 import type { WorldGraph } from '../world/WorldGraph';
+import type { AutoCombatEvents } from '../automation/AutoCombat';
 import type { Errands } from './Errands';
 import type { GearReads } from './gearReads';
 
-/** The weapons the server would not put in hand this session (`EquipmentManager`). */
-export interface WieldRefusals {
+/** What puts a weapon in hand, what is owed back, and what the server refused this session (`EquipmentManager`). */
+export interface WieldHands {
   refusesWield(weapon: string): boolean;
+  wieldFor(state: CharacterState, weapon: string, target: string, why: WieldReason): void;
+  ownWeapon(state: CharacterState): string | null;
+  keepFor(state: CharacterState, target: string): void;
 }
 
 /** An item's rows, or null where the realm has none for a name off the wire. */
@@ -34,11 +43,26 @@ function unreadAsNull(item: CarriedItem): NonNullable<CarriedItem['abilities']> 
   return item.abilities ?? (item.source === 'wire' ? null : []);
 }
 
+/** The session's reach, the row weapon's answer and the hands, wired into `AutoCombatEvents` as they are. */
+export type HandReach = Required<
+  Pick<AutoCombatEvents, 'reach' | 'rowDecline' | 'wield' | 'ownWeapon' | 'keepWeapon'>
+>;
+
+/** An item the realm cannot name off the wire may be a weapon: carried as unread, never refusing. */
+function mayBeWeapon(item: CarriedItem): boolean {
+  return item.kind === 'weapon' || (item.kind === undefined && item.source === 'wire');
+}
+
+/** Whether class, race, level and alignment let this character use the item (`equipBlock`). */
+function mayWield(item: CarriedItem, wearer: ReturnType<Errands['wearer']>): boolean {
+  return equipBlock(restrictionsOf(item), wearer) === null;
+}
+
 export function handReach(
   errands: Pick<Errands, 'capabilities' | 'wearer'>,
   world: () => Pick<WorldGraph, 'spellNamed'> | undefined,
-  gear: () => { reads: Pick<GearReads, 'attacks' | 'wearing'>; refusals: WieldRefusals }
-): (state: CharacterState, target: string, handRefused: boolean) => WeaponReach {
+  gear: () => { reads: Pick<GearReads, 'attacks' | 'wearing'>; hands: WieldHands }
+): HandReach {
   const asWeapon = (item: CarriedItem): ReachWeapon => ({
     name: item.name,
     abilities: unreadAsNull(item) ?? undefined,
@@ -70,28 +94,59 @@ export function handReach(
         ...(buffs ?? []).map((buff) => realm?.spellNamed(buff.spell)?.abilities ?? null)
       ]);
       const wearer = errands.wearer();
-      // An item the realm cannot name may be a weapon: carried as unread, never refusing.
       const wieldable = items.filter(
-        (item) =>
-          !item.equipped &&
-          (item.kind === 'weapon' || (item.kind === undefined && item.source === 'wire')) &&
-          equipBlock(restrictionsOf(item), wearer) === null
+        (item) => !item.equipped && mayBeWeapon(item) && mayWield(item, wearer)
       );
       return { hand: hand === undefined ? null : asWeapon(hand), hitMagic, wieldable };
     }
   );
-  return (state, target, handRefused) => {
+  const armsNow = (state: CharacterState) =>
+    armsOf(state, state.inventory.items, state.buffs, world());
+  /** The monster's side, or null where the room cannot place it. */
+  const targetOf = (state: CharacterState, target: string): ReachTarget | null => {
+    const mob = mobListed(state.room.occupants, target)?.mob;
+    if (mob === undefined) return null;
+    // One row's own figures: a room resolved it, or the name has only the one.
+    const oneRow = mob.row !== undefined || (mob.ids?.length ?? 1) <= 1;
+    return reachTarget(mob.abilities ?? (mob.source === 'wire' ? undefined : []), oneRow);
+  };
+  /*
+   * The row's weapon (`MobRule.wield`), one answer for the reach and for the
+   * notice that says why it stayed in the pack. Null while the pack is unread
+   * or the weapon is already in hand: neither is a decision.
+   */
+  const rowAnswer = (state: CharacterState, target: string, wanted: string) => {
+    if (state.inventory.listedAt === null) return null;
+    const items = state.inventory.items;
+    const held = heldWeapon(items);
+    if (held !== undefined && sameItem(held.name, wanted)) return null;
+    const item = items.find((each) => !each.equipped && sameItem(each.name, wanted));
+    const weapon: WantedWeapon | null =
+      item === undefined
+        ? null
+        : {
+            name: item.name,
+            abilities: asWeapon(item).abilities,
+            weapon: mayBeWeapon(item),
+            wieldable: mayWield(item, errands.wearer()),
+            refused: gear().hands.refusesWield(item.name)
+          };
+    return wantedAnswer(targetOf(state, target), weapon, armsNow(state).hitMagic);
+  };
+  const reach = (
+    state: CharacterState,
+    target: string,
+    handRefused: boolean,
+    wanted: string | null
+  ): WeaponReach => {
+    const asked = wanted === null ? null : rowAnswer(state, target, wanted);
+    if (asked?.kind === 'swap') return asked;
     const mob = mobListed(state.room.occupants, target);
     if (mob?.mob === undefined || state.inventory.listedAt === null) return REACH_UNKNOWN;
-    const { hand, hitMagic, wieldable } = armsOf(
-      state,
-      state.inventory.items,
-      state.buffs,
-      world()
-    );
+    const { hand, hitMagic, wieldable } = armsNow(state);
     // What the server refused to put in hand moves with no line of the state, so it is asked each time.
-    const { refusals } = gear();
-    const carried = wieldable.filter((item) => !refusals.refusesWield(item.name));
+    const { hands } = gear();
+    const carried = wieldable.filter((item) => !hands.refusesWield(item.name));
     const rank = (weapon: string): number | null => {
       const reads = gear().reads;
       const held = reads.wearing([weapon], state);
@@ -102,15 +157,24 @@ export function handReach(
         .filter((value): value is number => value !== null);
       return best.length === 0 ? null : Math.max(...best);
     };
-    // One row's own figures: a room resolved it, or the name has only the one.
-    const oneRow = mob.mob.row !== undefined || (mob.mob.ids?.length ?? 1) <= 1;
     return weaponReach(
-      reachTarget(mob.mob.abilities ?? (mob.mob.source === 'wire' ? undefined : []), oneRow),
+      targetOf(state, target),
       hand,
       carried.map(asWeapon),
       hitMagic,
       rank,
       handRefused
     );
+  };
+  const rowDecline = (state: CharacterState, target: string, wanted: string) => {
+    const answer = rowAnswer(state, target, wanted);
+    return answer?.kind === 'declined' ? answer.why : null;
+  };
+  return {
+    reach,
+    rowDecline,
+    wield: (state, weapon, target, why) => gear().hands.wieldFor(state, weapon, target, why),
+    ownWeapon: (state) => gear().hands.ownWeapon(state),
+    keepWeapon: (state, target) => gear().hands.keepFor(state, target)
   };
 }

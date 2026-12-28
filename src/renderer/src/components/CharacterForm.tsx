@@ -187,7 +187,7 @@ export default function CharacterForm({
   onStartLoop,
   actions
 }: CharacterFormProps): React.JSX.Element {
-  const { trainers, serving, wards, mobs, banks } = realm;
+  const { trainers, serving, wards, mobs, weapons, banks } = realm;
   // A character another player shares: its realm, account and login stay the sharer's.
   const shared = isShared(form.id);
   const shows = (id: CharacterSection): boolean => searching || section === id;
@@ -382,7 +382,7 @@ export default function CharacterForm({
             <p className="settings-note">{t('settings.combat.mobRuleNote')}</p>
             <MobRuleList
               setting="automation.combat.mobRules"
-              known={mobs}
+              known={{ monsters: mobs, weapons }}
               namePrefix="mob-rule"
               inherits={{ scope: 'character', realm: form.serverName ?? '' }}
               spells={shownBook.spells}

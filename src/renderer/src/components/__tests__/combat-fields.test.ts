@@ -54,7 +54,8 @@ function draw(): void {
       invokeChoices: null,
       blessingChoice: null,
       chosen: null,
-      gear: null
+      gear: null,
+      weapons: []
     },
     shelf: { catalogue: [], picking: false, onOpenPicker: noop, onDonePicking: noop },
     inheritedLoops: [],

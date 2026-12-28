@@ -7,6 +7,7 @@ import type { MonsterRuleState } from '../../hooks/useMonsterRule';
 import { t } from '../../lib/i18n';
 import { SOURCE_WORD, TREATMENT_NAME } from '../../lib/mobRuleWords';
 import MobRuleFace from '../MobRuleFace';
+import NameCombo, { type NameComboProps } from '../NameCombo';
 import Select from '../Select';
 import type { MobRule, MobRuleScope, MonsterRuleRows } from '@shared/mobRules';
 
@@ -21,9 +22,9 @@ afterEach(() => probe.unmount());
 
 const NONE: MonsterRuleRows = { megamud: null, global: null, realm: null, character: null };
 
-function draw(rows: MonsterRuleRows | undefined) {
+function draw(rows: MonsterRuleRows | undefined, weapons: readonly string[] = []) {
   const write = vi.fn<(scope: MobRuleScope, row: MobRule | null) => void>();
-  const rule: MonsterRuleState = { rows, refused: null, write };
+  const rule: MonsterRuleState = { rows, refused: null, weapons, write };
   probe.render(createElement(MobRuleFace, { mob: 'Drunken Brawler', rule }));
   return write;
 }
@@ -121,10 +122,27 @@ describe("a monster's rule on its card", () => {
     probe.render(
       createElement(MobRuleFace, {
         mob: 'Drunken Brawler',
-        rule: { rows: NONE, refused: null, write }
+        rule: { rows: NONE, refused: null, weapons: [], write }
       })
     );
     treat().onChange('avoid');
     expect(write).toHaveBeenCalledWith('global', { mob: 'drunken brawler', treat: 'avoid' });
+  });
+
+  it('offers the attacks and the weapons carried, and drops the key once cleared', () => {
+    const field = (name: RegExp): NameComboProps =>
+      probe.root().find((node) => node.type === NameCombo && name.test(String(node.props.name)))
+        .props as NameComboProps;
+    const row: MobRule = { mob: 'drunken brawler', treat: 'high', attack: 'smash' };
+    const write = draw({ ...NONE, character: row }, ['ethereal dagger', 'wicked bone scythe']);
+    expect(field(/-attack$/).options).toContain('smash');
+    expect(field(/-wield$/)).toMatchObject({
+      options: ['ethereal dagger', 'wicked bone scythe'],
+      value: ''
+    });
+    field(/-wield$/).onChange('wicked bone scythe');
+    expect(write).toHaveBeenCalledWith('character', { ...row, wield: 'wicked bone scythe' });
+    field(/-attack$/).onChange('');
+    expect(write).toHaveBeenLastCalledWith('character', { mob: 'drunken brawler', treat: 'high' });
   });
 });

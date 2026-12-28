@@ -381,6 +381,7 @@ export type CardApi = Pick<
   | 'treatMonster'
   | 'monsterRule'
   | 'setMonsterRule'
+  | 'gearSetChoices'
   | 'startLoop'
   | 'reverseLoop'
   | 'setGangRemotes'

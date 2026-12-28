@@ -1,15 +1,18 @@
 /**
  * How a banded monster rule fights its monster (todo 816, 818): the spell
  * that opens on it, how many casts and down to what mana, the health and mana
- * waited for, and the three switches. Drawn under a row of the settings form's monster list
- * and on the monster card's Settings face, so one rule has one set of fields.
+ * waited for, the attack word and weapon, and the three switches. Drawn under
+ * a row of the settings form's monster list and on the monster card's Settings
+ * face, so one rule has one set of fields.
  */
 import { fieldHintId } from './FormField';
 import { Hint } from './Hint';
+import NameCombo from './NameCombo';
 import { SpellCombo } from './SpellPicker';
 import ToggleChip from './ToggleChip';
 import { fractionOf, percentOf, shareOf } from '../lib/form';
 import { t } from '../lib/i18n';
+import { ATTACK_WORDS } from '@shared/attackOptions';
 import { MOB_CAST_MOST, type BandedRule } from '@shared/mobRules';
 import { int } from '@shared/values';
 import type { SpellOption } from '@shared/ipc';
@@ -18,6 +21,8 @@ export interface MobRuleFightingProps {
   row: BandedRule;
   /** The spells a row's own attack spell is picked from; empty offers none, and typing works. */
   attacks: readonly SpellOption[];
+  /** The inventory's weapons, which Wield offers; empty offers none, and typing works. */
+  weapons: readonly string[];
   /** Each control's name starts with this, which tells one row's from the next. */
   name: string;
   /** The row's place in its list, as a screen reader hears each control. */
@@ -28,6 +33,7 @@ export interface MobRuleFightingProps {
 export default function MobRuleFighting({
   row,
   attacks,
+  weapons,
   name,
   number,
   onChange
@@ -98,6 +104,26 @@ export default function MobRuleFighting({
           label={t('settings.combat.mobRuleWaitMana')}
           name={`${name}-wait-mana`}
           onChange={onChange}
+          row={row}
+        />
+        <ArmsField
+          aria={t('settings.combat.mobRuleAttackAria', { number })}
+          field="attack"
+          hint={t('settings.combat.mobRuleAttackHint')}
+          label={t('settings.combat.mobRuleAttack')}
+          name={`${name}-attack`}
+          onChange={onChange}
+          options={ATTACK_WORDS}
+          row={row}
+        />
+        <ArmsField
+          aria={t('settings.combat.mobRuleWieldAria', { number })}
+          field="wield"
+          hint={t('settings.combat.mobRuleWieldHint')}
+          label={t('settings.combat.mobRuleWield')}
+          name={`${name}-wield`}
+          onChange={onChange}
+          options={weapons}
           row={row}
         />
       </div>
@@ -174,6 +200,48 @@ function WaitField({
         value={percentOf(row[field] ?? 0)}
       />
       <Hint id={fieldHintId(name)}>{t('settings.combat.mobRuleWaitHint')}</Hint>
+    </label>
+  );
+}
+
+/**
+ * The row's attack word or weapon, picked or typed. Blank is the character's own and
+ * drops the key, as the settings file reads it (`fightingOf`).
+ */
+function ArmsField({
+  field,
+  label,
+  aria,
+  hint,
+  name,
+  options,
+  row,
+  onChange
+}: {
+  field: 'attack' | 'wield';
+  label: string;
+  aria: string;
+  hint: string;
+  name: string;
+  options: readonly string[];
+  row: BandedRule;
+  onChange(row: BandedRule): void;
+}): React.JSX.Element {
+  return (
+    <label data-field={field}>
+      <span>{label}</span>
+      <NameCombo
+        ariaLabel={aria}
+        describedBy={fieldHintId(name)}
+        name={name}
+        options={options}
+        onChange={(value) => {
+          const { [field]: _, ...rest } = row;
+          onChange(value.trim().length > 0 ? { ...rest, [field]: value } : rest);
+        }}
+        value={row[field] ?? ''}
+      />
+      <Hint id={fieldHintId(name)}>{hint}</Hint>
     </label>
   );
 }

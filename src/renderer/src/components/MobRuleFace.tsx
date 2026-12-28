@@ -49,7 +49,7 @@ export default function MobRuleFace({
   mob: string;
   rule: MonsterRuleState;
 }): React.JSX.Element {
-  const { rows, refused, write } = rule;
+  const { rows, refused, weapons, write } = rule;
   const [picked, setPicked] = useState<MobRuleScope | null>(null);
   if (rows == null) {
     return <p className="quiet-note mob-rule-face">{t('cards.reference.mob.rule.loading')}</p>;
@@ -96,6 +96,7 @@ export default function MobRuleFace({
           number={1}
           onChange={(row) => write(scope, row)}
           row={shown}
+          weapons={weapons}
         />
       )}
 

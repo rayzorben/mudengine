@@ -250,7 +250,7 @@ export default function ServerForm({
             *session* has loaded. The field is typable, as it is
             for a realm the client holds no data for. */}
         <MobRuleList
-          known={[]}
+          known={{ monsters: [], weapons: [] }}
           namePrefix="realm-mob-rule"
           inherits={{ scope: 'realm', realm: draft.name }}
           spells={[]}

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { ChosenWords } from '@shared/attackChoice';
 import type { BlessingChoiceView } from '@shared/blessingchoice';
 import type { PotionWhen } from '@shared/config';
-import type { GearSetChoices } from '@shared/gearSetChoices';
+import { weaponsIn, type GearSetChoices } from '@shared/gearSetChoices';
 import type { InvokeChoice } from '@shared/invoke';
 import type { SessionId } from '@shared/ipc';
 import type { BankChoice, TrainerChoice, WardRule } from '@shared/world';
@@ -29,6 +29,8 @@ export interface CharacterRealm {
   chosen: ChosenWords | null;
   /** The inventory's wearable items and the saved sets' slots; null while not asked. */
   gear: GearSetChoices | null;
+  /** The weapons among them, which a monster row's Wield offers. */
+  weapons: string[];
 }
 
 /** The questions it asks, each addressed to the character on screen. */
@@ -261,7 +263,8 @@ export function useCharacterRealm(
     };
   }, [active, section, session, loadInvokeChoices, loadBlessingChoice]);
   useEffect(() => {
-    if (!active || section !== 'gear') return;
+    // Equipment's slots and the monster rows' Wield pick from it.
+    if (!active || (section !== 'gear' && section !== 'combat')) return;
     setGear(null);
     if (session === null) return;
     let stale = false;
@@ -274,5 +277,17 @@ export function useCharacterRealm(
       stale = true;
     };
   }, [active, section, session, loadGearSetChoices]);
-  return { trainers, serving, wards, mobs, banks, invokeChoices, blessingChoice, chosen, gear };
+  const weapons = useMemo(() => weaponsIn(gear), [gear]);
+  return {
+    trainers,
+    serving,
+    wards,
+    mobs,
+    banks,
+    invokeChoices,
+    blessingChoice,
+    chosen,
+    gear,
+    weapons
+  };
 }

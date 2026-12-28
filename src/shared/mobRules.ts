@@ -60,6 +60,19 @@ export type MobRule =
       waitHealth?: number;
       /** The same for mana: rested back to it, then the fight is opened. */
       waitMana?: number;
+      /**
+       * The attack word sent at this monster in place of `combat.attack`
+       * (`smash`, `bash`, `kick`): the server keeps it as the round's attack
+       * until the fight ends. A word the server refuses falls back as the
+       * typed one does (`REFUSED_WORDS`).
+       */
+      attack?: string;
+      /**
+       * A carried weapon put in hand before the attack on this monster, and
+       * the weapon it replaced (and an off-hand item a two-hander took off)
+       * put back once the monster is gone (`EquipmentManager.wieldFor`).
+       */
+      wield?: string;
     };
 
 /**
@@ -505,6 +518,19 @@ export function avoidedFor(
   return avoid === undefined || mobRuleFor(rules, who) !== undefined ? null : avoid;
 }
 
+/** What a row says to fight its monster with: the attack word and the weapon, each null for the character's own. */
+export interface MobArms {
+  attack: string | null;
+  wield: string | null;
+}
+
+/** The row's attack word and weapon for a monster; both null without a banded row naming them. */
+export function mobArmsFor(rules: readonly MobRule[], who: RowNamed): MobArms {
+  const row = mobRuleFor(rules, who);
+  if (row === undefined || !isBanded(row)) return { attack: null, wield: null };
+  return { attack: row.attack ?? null, wield: row.wield ?? null };
+}
+
 /** Whether the row for a monster says it is stopped for and killed (`stopToKill`). */
 export function stopsToKill(rules: readonly MobRule[], who: RowNamed): boolean {
   const row = mobRuleFor(rules, who);
@@ -617,6 +643,8 @@ function fightingOf(entry: Record<string, unknown>): {
   stopToKill?: boolean;
   waitHealth?: number;
   waitMana?: number;
+  attack?: string;
+  wield?: string;
 } {
   const raw = isRecord(entry['cast']) ? entry['cast'] : {};
   const spell = str(raw['spell'], '').trim();
@@ -624,13 +652,18 @@ function fightingOf(entry: Record<string, unknown>): {
   const minMana = fraction(raw['minMana'], -1);
   const waitHealth = fraction(entry['waitHealth'], 0);
   const waitMana = fraction(entry['waitMana'], 0);
+  // A blank word or weapon says nothing, so it is dropped rather than kept as one.
+  const attack = str(entry['attack'], '').trim();
+  const wield = str(entry['wield'], '').trim();
   return {
     ...(spell.length > 0 ? { cast: { spell, times, ...(minMana < 0 ? {} : { minMana }) } } : {}),
     ...(entry['noBackstab'] === true ? { noBackstab: true } : {}),
     ...(entry['notHostile'] === true ? { notHostile: true } : {}),
     ...(entry['stopToKill'] === true ? { stopToKill: true } : {}),
     ...(waitHealth > 0 ? { waitHealth } : {}),
-    ...(waitMana > 0 ? { waitMana } : {})
+    ...(waitMana > 0 ? { waitMana } : {}),
+    ...(attack.length > 0 ? { attack } : {}),
+    ...(wield.length > 0 ? { wield } : {})
   };
 }
 

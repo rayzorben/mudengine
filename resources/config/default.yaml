@@ -2597,13 +2597,17 @@ automation:
     # `waitHealth` and `waitMana` are the share of maximum health and mana it
     # waits for before it is attacked, resting until then; once the fight is
     # on it is fought to the kill however low they fall, and it is still hit
-    # back if it attacks first:
+    # back if it attacks first; `attack` is the attack command used on it in
+    # place of `attack` above, such as smash; `wield` is a weapon from the
+    # inventory put in hand before it is attacked, and the weapon it replaced
+    # (and a shield a two-handed weapon took off) goes back on once it is gone:
     #
     #     - { mob: gnoll shaman, treat: first, cast: { spell: harm, times: 2 } }
     #     - { mob: black bear, treat: default, noBackstab: true }
     #     - { mob: old hermit, treat: default, notHostile: true }
     #     - { mob: cave bear, treat: high, stopToKill: true }
     #     - { mob: gravedigger, treat: default, cast: { spell: harm, times: 0 }, waitMana: 0.5 }
+    #     - { mob: gemstone juggernaut, treat: high, attack: smash, wield: wicked bone scythe }
     #     - { mob: orc chieftain, treat: first, cast: { spell: harm, times: 0, minMana: 0 } }
     #
     # Where a banded monster is in the room the band decides outright and the

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import { REACH_ABILITY } from '../abilities';
-import { hitMagicOf, reachTarget, weaponHurts, weaponReach, type ReachWeapon } from '../reach';
+import {
+  hitMagicOf,
+  reachTarget,
+  wantedAnswer,
+  weaponHurts,
+  weaponReach,
+  type ReachWeapon,
+  type WantedWeapon
+} from '../reach';
 
 const { magical, hitMagic, reqToHit, meetsReqToHit } = REACH_ABILITY;
 
@@ -117,5 +125,46 @@ describe('weaponReach', () => {
   it('is unknown without the monster row or the attacker HitMagic', () => {
     expect(weaponReach(null, club, [], 0, none)).toEqual({ kind: 'unknown' });
     expect(weaponReach(dragon, club, [], null, none)).toEqual({ kind: 'unknown' });
+  });
+});
+
+/*
+ * A monster row's weapon (`MobRule.wield`): Soul's row asks for the wicked
+ * bone scythe (Magical 4) at the gemstone juggernaut (Magical 3), MajorBBS,
+ * 2026-12-28 04:01 UTC.
+ */
+describe('wantedAnswer', () => {
+  const juggernaut = reachTarget([[magical, 3]], true)!;
+  const scythe: WantedWeapon = {
+    name: 'wicked bone scythe',
+    abilities: [[magical, 4]],
+    weapon: true,
+    wieldable: true,
+    refused: false
+  };
+
+  it('puts the row weapon in hand where it hurts the monster', () => {
+    expect(wantedAnswer(juggernaut, scythe, 0)).toEqual({
+      kind: 'swap',
+      weapon: 'wicked bone scythe'
+    });
+  });
+
+  it('puts it in hand where nothing says it misses: an unplaced monster, unread rows', () => {
+    expect(wantedAnswer(null, scythe, 0)).toMatchObject({ kind: 'swap' });
+    expect(wantedAnswer(juggernaut, scythe, null)).toMatchObject({ kind: 'swap' });
+    expect(wantedAnswer(juggernaut, { ...scythe, abilities: undefined }, 0)).toMatchObject({
+      kind: 'swap'
+    });
+  });
+
+  it.each([
+    ['missing', null],
+    ['not-weapon', { ...scythe, weapon: false }],
+    ['barred', { ...scythe, wieldable: false }],
+    ['refused', { ...scythe, refused: true }],
+    ['misses', { ...scythe, abilities: [] }]
+  ] as const)('says %s where it stays in the pack', (why, weapon) => {
+    expect(wantedAnswer(juggernaut, weapon, 0)).toEqual({ kind: 'declined', why });
   });
 });

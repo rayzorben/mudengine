@@ -51,7 +51,7 @@ const festus: CharacterState = {
 
 const paladin: Wearer = { ...UNKNOWN_WEARER, classId: 3, level: 47 };
 
-function reach(wearer: Wearer, refused: readonly string[] = []) {
+function hands(wearer: Wearer, refused: readonly string[] = []) {
   const errands = {
     capabilities: () => ({ abilities: [] }),
     wearer: () => wearer
@@ -61,14 +61,23 @@ function reach(wearer: Wearer, refused: readonly string[] = []) {
     () => undefined,
     () => ({
       reads: { wearing: () => ({ worn: [] }), attacks: () => [] } as never,
-      refusals: { refusesWield: (name: string) => refused.includes(name) }
+      hands: {
+        refusesWield: (name: string) => refused.includes(name),
+        wieldFor: () => undefined,
+        ownWeapon: () => null,
+        keepFor: () => undefined
+      }
     })
   );
 }
 
+function reach(wearer: Wearer, refused: readonly string[] = []) {
+  return hands(wearer, refused).reach;
+}
+
 describe('handReach', () => {
   it('takes up the ethereal dagger, not Darkbane, for a level 47 Paladin', () => {
-    expect(reach(paladin)(festus, 'big crowned spider', true)).toEqual({
+    expect(reach(paladin)(festus, 'big crowned spider', true, null)).toEqual({
       kind: 'swap',
       weapon: 'ethereal dagger'
     });
@@ -107,7 +116,7 @@ describe('handReach', () => {
         ]
       }
     };
-    expect(reach({ ...UNKNOWN_WEARER, level: 47 })(yang, 'spectral knight', false)).toEqual({
+    expect(reach({ ...UNKNOWN_WEARER, level: 47 })(yang, 'spectral knight', false, null)).toEqual({
       kind: 'swap',
       weapon: 'enchanted dagger'
     });
@@ -115,7 +124,7 @@ describe('handReach', () => {
 
   // Positive control: a character the realm lets wield Darkbane is offered it first.
   it('offers Darkbane at level 50', () => {
-    expect(reach({ ...paladin, level: 50 })(festus, 'big crowned spider', true)).toEqual({
+    expect(reach({ ...paladin, level: 50 })(festus, 'big crowned spider', true, null)).toEqual({
       kind: 'swap',
       weapon: 'Darkbane'
     });
@@ -123,7 +132,7 @@ describe('handReach', () => {
 
   // Unknown never refuses: a character whose sheet is unread is offered Darkbane.
   it('offers Darkbane while the sheet is unread', () => {
-    expect(reach(UNKNOWN_WEARER)(festus, 'big crowned spider', true)).toEqual({
+    expect(reach(UNKNOWN_WEARER)(festus, 'big crowned spider', true, null)).toEqual({
       kind: 'swap',
       weapon: 'Darkbane'
     });
@@ -131,12 +140,12 @@ describe('handReach', () => {
 
   it('passes over a weapon the server refused, whatever the rows say', () => {
     expect(
-      reach({ ...paladin, level: 50 }, ['Darkbane'])(festus, 'big crowned spider', true)
+      reach({ ...paladin, level: 50 }, ['Darkbane'])(festus, 'big crowned spider', true, null)
     ).toEqual({ kind: 'swap', weapon: 'ethereal dagger' });
   });
 
   it('cannot when every weapon that would hurt it is ruled out', () => {
-    expect(reach(paladin, ['ethereal dagger'])(festus, 'big crowned spider', true)).toEqual({
+    expect(reach(paladin, ['ethereal dagger'])(festus, 'big crowned spider', true, null)).toEqual({
       kind: 'cannot'
     });
   });
@@ -148,9 +157,12 @@ describe('handReach', () => {
   it('asks what the server refused on each ask, on a state it has read before', () => {
     const refused: string[] = [];
     const ask = reach({ ...paladin, level: 50 }, refused);
-    expect(ask(festus, 'big crowned spider', true)).toEqual({ kind: 'swap', weapon: 'Darkbane' });
+    expect(ask(festus, 'big crowned spider', true, null)).toEqual({
+      kind: 'swap',
+      weapon: 'Darkbane'
+    });
     refused.push('Darkbane');
-    expect(ask(festus, 'big crowned spider', true)).toEqual({
+    expect(ask(festus, 'big crowned spider', true, null)).toEqual({
       kind: 'swap',
       weapon: 'ethereal dagger'
     });
@@ -167,17 +179,22 @@ describe('handReach', () => {
       () => realm as never,
       () => ({
         reads: { wearing: () => ({ worn: [] }), attacks: () => [] } as never,
-        refusals: { refusesWield: () => false }
+        hands: {
+          refusesWield: () => false,
+          wieldFor: () => undefined,
+          ownWeapon: () => null,
+          keepFor: () => undefined
+        }
       })
-    );
+    ).reach;
     const blessed: CharacterState = {
       ...festus,
       buffs: [{ spell: 'bless', by: null, appliedAt: 0 }]
     };
     // A spell no realm names may grant hit magic: unknown, never a refusal.
-    expect(ask(blessed, 'big crowned spider', true)).toEqual({ kind: 'unknown' });
+    expect(ask(blessed, 'big crowned spider', true, null)).toEqual({ kind: 'unknown' });
     realm = { spellNamed: () => ({ abilities: [] }) };
-    expect(ask(blessed, 'big crowned spider', true)).toEqual({
+    expect(ask(blessed, 'big crowned spider', true, null)).toEqual({
       kind: 'swap',
       weapon: 'ethereal dagger'
     });
@@ -194,16 +211,78 @@ describe('handReach', () => {
       () => undefined,
       () => ({
         reads: { wearing: () => ({ worn: [] }), attacks: () => [] } as never,
-        refusals: { refusesWield: () => false }
+        hands: {
+          refusesWield: () => false,
+          wieldFor: () => undefined,
+          ownWeapon: () => null,
+          keepFor: () => undefined
+        }
       })
-    );
-    expect(ask(festus, 'big crowned spider', true)).toEqual({
+    ).reach;
+    expect(ask(festus, 'big crowned spider', true, null)).toEqual({
       kind: 'swap',
       weapon: 'ethereal dagger'
     });
     // Level 50, on a sheet that is another object: Darkbane may be wielded now.
     wearer = { ...paladin, level: 50 };
     const trained: CharacterState = { ...festus, progress: { ...festus.progress, level: 50 } };
-    expect(ask(trained, 'big crowned spider', true)).toEqual({ kind: 'swap', weapon: 'Darkbane' });
+    expect(ask(trained, 'big crowned spider', true, null)).toEqual({
+      kind: 'swap',
+      weapon: 'Darkbane'
+    });
+  });
+});
+
+/*
+ * A monster row's weapon (`MobRule.wield`): put in hand over what the reach
+ * would choose, or a reason it stays in the pack, from one answer.
+ */
+describe("handReach and a monster row's weapon", () => {
+  const SPIDER = 'big crowned spider';
+
+  it("takes the row's weapon over the one the reach would choose", () => {
+    const level50 = hands({ ...paladin, level: 50 });
+    expect(level50.reach(festus, SPIDER, true, null)).toEqual({ kind: 'swap', weapon: 'Darkbane' });
+    expect(level50.reach(festus, SPIDER, false, 'Ethereal Dagger')).toEqual({
+      kind: 'swap',
+      weapon: 'ethereal dagger'
+    });
+    expect(level50.rowDecline(festus, SPIDER, 'ethereal dagger')).toBeNull();
+  });
+
+  it('says why the row weapon stays in the pack', () => {
+    const bronze = weapon('bronze sickle', { abilities: [[MAGICAL, 2]] });
+    const packed: CharacterState = {
+      ...festus,
+      inventory: { ...festus.inventory, items: [...festus.inventory.items, bronze] }
+    };
+    expect(hands(paladin).rowDecline(packed, SPIDER, 'nexus spear')).toBe('missing');
+    const shielded = {
+      ...packed,
+      inventory: {
+        ...packed.inventory,
+        items: [
+          ...packed.inventory.items,
+          { ...bronze, name: 'aegis shield', kind: 'armour' as const }
+        ]
+      }
+    };
+    expect(hands(paladin).rowDecline(shielded, SPIDER, 'aegis shield')).toBe('not-weapon');
+    expect(hands(paladin).rowDecline(packed, SPIDER, 'Darkbane')).toBe('barred');
+    expect(hands(paladin, ['ethereal dagger']).rowDecline(packed, SPIDER, 'ethereal dagger')).toBe(
+      'refused'
+    );
+    expect(hands(paladin).rowDecline(packed, SPIDER, 'bronze sickle')).toBe('misses');
+    // And the reach falls back to its own choice for each.
+    expect(hands(paladin).reach(packed, SPIDER, true, 'Darkbane')).toEqual({
+      kind: 'swap',
+      weapon: 'ethereal dagger'
+    });
+  });
+
+  it('says nothing while the pack is unread or the weapon is in hand', () => {
+    const unread = { ...festus, inventory: { ...festus.inventory, listedAt: null } };
+    expect(hands(paladin).rowDecline(unread, SPIDER, 'nexus spear')).toBeNull();
+    expect(hands(paladin).rowDecline(festus, SPIDER, 'golden sickle')).toBeNull();
   });
 });

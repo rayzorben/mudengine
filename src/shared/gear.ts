@@ -1126,8 +1126,8 @@ export function kitFor(
   }
   const laid = lay(overlay?.wear ?? []);
   const held = laid.has(WEAPON_KEY) ? kit.get(WEAPON_KEY) : undefined;
-  if (held !== undefined && handsOf(held) === 2 && !laid.has(OFF_HAND.toLowerCase())) {
-    kit.delete(OFF_HAND.toLowerCase());
+  if (held !== undefined && handsOf(held) === 2 && !laid.has(OFF_HAND_KEY)) {
+    kit.delete(OFF_HAND_KEY);
   }
   for (const [slot, item] of place.held ?? []) {
     // A ring a set already has on the other finger stays there, and the first keeps its own.
@@ -1139,6 +1139,9 @@ export function kitFor(
 
 /** The weapon hand's key in a kit, as `kitFor` files a slot. */
 export const WEAPON_KEY = WEAPON_HAND.toLowerCase();
+
+/** The off-hand's kit key. */
+export const OFF_HAND_KEY = OFF_HAND.toLowerCase();
 
 /** A kit's key for one place of a slot: the slot itself, then `finger/2`. */
 function placeIn(slot: string, place: number): string {
@@ -1169,7 +1172,7 @@ export function displacedBy(
   const kit = kitFor(overlays, now, slotOf, NO_PLACE, handsOf);
   const slots = new Set([...kit.keys()].map(slotOfKey));
   const held = kit.get(WEAPON_KEY);
-  if (held !== undefined && handsOf(held) === 2) slots.add(OFF_HAND.toLowerCase());
+  if (held !== undefined && handsOf(held) === 2) slots.add(OFF_HAND_KEY);
   const named = [...kit.values()];
   return items.flatMap((item): TakenOff[] => {
     if (!item.equipped || item.slot === null) return [];
@@ -1268,7 +1271,7 @@ export function swapPlan(
   const removals: string[] = [];
   if (weapon !== undefined && handsOf(weapon.item) === 2) {
     const held = inOffHand(items);
-    if (held !== undefined && !kit.has(OFF_HAND.toLowerCase())) removals.push(unequip(held.name));
+    if (held !== undefined && !kit.has(OFF_HAND_KEY)) removals.push(unequip(held.name));
   }
 
   const rest = wanted.filter((row) => row !== weapon);

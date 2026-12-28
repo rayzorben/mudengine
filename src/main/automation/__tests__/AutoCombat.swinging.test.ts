@@ -1517,6 +1517,31 @@ describe('attacking last', () => {
     expect(kinds).toEqual(['attack-last']);
   });
 
+  // Soul attacks last on MajorBBS: a member who hits the boss first opens his fight with it.
+  it("fights the member's monster with its row's weapon and attack", () => {
+    const wielded: string[] = [];
+    const rows = [
+      { mob: 'orc rogue', treat: 'high' as const, attack: 'smash', wield: 'nexus spear' }
+    ];
+    const settings = combat({ mobRules: rows });
+    const auto = make(settings, true, undefined, undefined, undefined, undefined, undefined, {
+      reach: (_state, _target, _refused, wanted) =>
+        wanted === null ? { kind: 'hurts' } : { kind: 'swap', weapon: wanted },
+      wield: (_state, weapon, target, why) => wielded.push(`${weapon} at ${target} (${why})`)
+    });
+    auto.configure(settings, true, undefined, {
+      ...DEFAULT_CONFIG.automation.party,
+      attackLast: true
+    });
+    auto.onCharacter(fighting());
+    drain();
+    expect(wielded).toEqual([]);
+    auto.onBlock(block('player-attacks', { attacker: 'Soul', target: 'orc rogue.' }));
+    drain();
+    expect(wielded).toEqual(['nexus spear at orc rogue (row)']);
+    expect(sent).toEqual(['smash orc rogue']);
+  });
+
   // On review: a switch is an opening, and passes what one does.
   it('switches only past the gates an opening passes, and traces the decline', () => {
     const fleeing = combat({ mobRules: [{ mob: 'black ooze', treat: 'escape' }] });

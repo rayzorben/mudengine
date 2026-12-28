@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { MonsterRuleDoor } from '../lib/monsterRule';
 import { tuning } from '../lib/tuning';
+import { weaponsIn } from '@shared/gearSetChoices';
 import { rowsKeyOf, type MobRule, type MobRuleScope, type MonsterRuleRows } from '@shared/mobRules';
 
 export interface MonsterRuleState {
@@ -16,6 +17,8 @@ export interface MonsterRuleState {
   rows: MonsterRuleRows | null | undefined;
   /** Why the last write was refused, until the next one. */
   refused: string | null;
+  /** The weapons in the inventory, which the row's Wield offers; none until read. */
+  weapons: readonly string[];
   /** Put `row` in `scope`'s list for this monster, or take its row out with null. */
   write(scope: MobRuleScope, row: MobRule | null): void;
 }
@@ -29,6 +32,7 @@ interface Pending {
 export function useMonsterRule({ session, api }: MonsterRuleDoor, mob: string): MonsterRuleState {
   const [rows, setRows] = useState<MonsterRuleRows | null | undefined>(undefined);
   const [refused, setRefused] = useState<string | null>(null);
+  const [weapons, setWeapons] = useState<readonly string[]>([]);
   const pending = useRef<Pending | null>(null);
   const live = useRef(true);
 
@@ -64,6 +68,18 @@ export function useMonsterRule({ session, api }: MonsterRuleDoor, mob: string): 
     };
   }, [read, send]);
 
+  useEffect(() => {
+    let stale = false;
+    void api.gearSetChoices(session).then(
+      (found) => void (stale || setWeapons(weaponsIn(found))),
+      // Wield still takes a typed name.
+      () => void (stale || setWeapons([]))
+    );
+    return () => {
+      stale = true;
+    };
+  }, [api, session]);
+
   const write = useCallback(
     (scope: MobRuleScope, row: MobRule | null) => {
       const waiting = pending.current;
@@ -81,5 +97,5 @@ export function useMonsterRule({ session, api }: MonsterRuleDoor, mob: string): 
     [send]
   );
 
-  return { rows, refused, write };
+  return { rows, refused, weapons, write };
 }

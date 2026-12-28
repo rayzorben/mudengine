@@ -7028,6 +7028,15 @@ settings:
       and the character rests until they are. Once the fight starts it goes on to the kill, however
       low they fall. 0 does not wait. Auto-combat still hits it back if it attacks first. A
       character with no mana never meets a mana wait.
+    mobRuleAttack: Attack With
+    mobRuleAttackAria: 'Attack command for monster {number}'
+    mobRuleAttackHint: The attack command used on this monster in place of the usual one, such as
+      smash or bash. Blank uses the usual attack.
+    mobRuleWield: Wield
+    mobRuleWieldAria: 'Weapon to wield for monster {number}'
+    mobRuleWieldHint: A weapon in your inventory, wielded before attacking this monster. The weapon
+      it replaces, and a shield a two-handed weapon took off, go back on once the monster is gone.
+      Blank keeps the weapon in hand.
     mobRuleTimesAria: 'Most casts at monster {number}'
     mobRuleNote: 'One row per monster: Never Attack, Avoid, Friend, Run and Hang Up are not attacked
       on sight, and the rest set the order monsters are attacked in.'
@@ -9646,6 +9655,7 @@ automation:
       attacks first'
     # Todo 816: a monster's row withholds the backstab opener.
     whyNoBackstab: '{why}; no backstab, as the monster rule for {target} says'
+    whyNoBackstabOwn: '{why}; no backstab, as your own weapon goes back in hand first'
     whyRanked: 'first of {count} here: your monster rules rank {target} {band}'
     whyRankedAlone: your monster rules rank {target} {band}
     whyRankedOver: 'first of {count} here: your monster rules rank {other} {band}'
@@ -10274,7 +10284,17 @@ automation:
     offRound: 'Using {item} on {target} between rounds.'
     offRoundMissing: '{item} is set to be used between rounds but is not in your inventory.'
     reachWield: 'Wielding {weapon}: the weapon in hand has no effect against {target}.'
-    reachBack: 'Wielding {weapon} again after the fight.'
+    reachBack: 'Wielding {weapon} again.'
+    reachBackWith: 'Wielding {weapon} and wearing {item} again.'
+    reachBackOffHand: 'Wearing {item} again.'
+    rowWield: 'Wielding {weapon} for {target}, as its monster row says.'
+    rowWeaponMissing: '{weapon} is set for {target} but is not in your inventory.'
+    rowWeaponNotWeapon: '{weapon} is set for {target} but is not a weapon.'
+    rowWeaponBarred: '{weapon} is set for {target} but your class, race, level or alignment cannot
+      use it.'
+    rowWeaponRefused: '{weapon} is set for {target} but the game would not let you wield it this
+      session.'
+    rowWeaponMisses: '{weapon} is set for {target} but has no effect on it.'
     reachRefused: 'You may not wear {weapon}, so it is left out of the weapons tried this session.'
   hangUp:
     reasonPvpNow: you are in PvP combat with {name}

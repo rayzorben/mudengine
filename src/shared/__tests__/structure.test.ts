@@ -106,7 +106,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Held by the trips' options comment, one line, as the Left Behind removals came (2026-12-27).
   // Lowered by the quest run's construction, out with the weekly quests' (`questRuns.ts`, 2026-12-27).
   // Held by `publishLine`'s comment, condensed as the monsters' casts were timed (2026-12-27).
-  'src/main/session/SessionManager.ts': 3040,
+  'src/main/session/SessionManager.ts': 3039,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
   // Lowered by shortening the portals' comment, as `sparedItems` came (todo 31).

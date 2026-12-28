@@ -56,6 +56,9 @@ const ATTACKS: ReadonlyArray<{ verb: string; kind: AttackKind }> = [
   { verb: 'ju', kind: 'jumpkick' }
 ];
 
+/** Each attack's whole word, as a settings field offers it. */
+export const ATTACK_WORDS: readonly string[] = ATTACKS.map(({ kind }) => kind);
+
 /** Each attack command the realm's table reaches, by kind. */
 const KIND_OF: Partial<Record<CommandName, AttackKind>> = {
   Attack: 'attack',

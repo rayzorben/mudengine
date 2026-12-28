@@ -989,7 +989,7 @@ describe('the weapon that can hurt the monster', () => {
   it('wields it with the sets off, and wields the old weapon again after the fight', () => {
     const manager = make(off);
     const before = [worn('club', WEAPON_HAND), carried('golden pike')];
-    manager.wieldFor(standing(before, golem), 'golden pike', 'stone golem');
+    manager.wieldFor(standing(before, golem), 'golden pike', 'stone golem', 'reach');
     vi.advanceTimersByTime(500);
     expect(sent).toEqual(['wear golden pike']);
 
@@ -1013,7 +1013,8 @@ describe('the weapon that can hurt the monster', () => {
     manager.wieldFor(
       standing([worn('club', WEAPON_HAND), carried('golden pike')], golem),
       'golden pike',
-      'stone golem'
+      'stone golem',
+      'reach'
     );
     const holding = [carried('club'), worn('golden pike', WEAPON_HAND)];
     manager.onCharacter({ ...fighting('stone golem', holding), ...golem }, false);
@@ -1033,7 +1034,8 @@ describe('the weapon that can hurt the monster', () => {
     manager.wieldFor(
       standing([worn('club', WEAPON_HAND), carried('golden pike')], golem),
       'golden pike',
-      'stone golem'
+      'stone golem',
+      'reach'
     );
     const holding = [carried('club'), worn('golden pike', WEAPON_HAND)];
     manager.onCharacter(fighting('stone golem', holding), false);
@@ -1055,7 +1057,7 @@ describe('the weapon that can hurt the monster', () => {
       worn('shimmering longsword', WEAPON_HAND),
       carried('golden pike')
     ];
-    manager.wieldFor(standing(blessing, golem), 'golden pike', 'stone golem');
+    manager.wieldFor(standing(blessing, golem), 'golden pike', 'stone golem', 'reach');
     vi.advanceTimersByTime(500);
     expect(sent).toEqual(['wear golden pike']);
     expect(yieldHand).toHaveBeenCalledTimes(1);
@@ -1098,7 +1100,7 @@ describe('the weapon that can hurt the monster', () => {
       carried('Darkbane'),
       carried('ethereal dagger')
     ];
-    manager.wieldFor(standing(sickleHand, golem), 'Darkbane', 'stone golem');
+    manager.wieldFor(standing(sickleHand, golem), 'Darkbane', 'stone golem', 'reach');
     vi.advanceTimersByTime(500);
     expect(sent).toEqual(['wear Darkbane']);
 
@@ -1114,7 +1116,7 @@ describe('the weapon that can hurt the monster', () => {
       carried('Darkbane'),
       worn('ethereal dagger', WEAPON_HAND)
     ];
-    manager.wieldFor(standing(sickleHand, golem), 'ethereal dagger', 'stone golem');
+    manager.wieldFor(standing(sickleHand, golem), 'ethereal dagger', 'stone golem', 'reach');
     manager.onCharacter(fighting('stone golem', dagger), false);
     manager.onCharacter(standing(dagger), false);
     vi.advanceTimersByTime(500);
@@ -1131,7 +1133,7 @@ describe('the weapon that can hurt the monster', () => {
       return { ...state, progress: { ...state.progress, level } };
     };
     manager.onCharacter(at(49), false);
-    manager.wieldFor(at(49), 'Darkbane', 'stone golem');
+    manager.wieldFor(at(49), 'Darkbane', 'stone golem', 'reach');
     manager.onBlock(refusal(), 'wear Darkbane');
     manager.onCharacter(at(49), false);
     expect(manager.refusesWield('Darkbane')).toBe(true);
@@ -1144,7 +1146,8 @@ describe('the weapon that can hurt the monster', () => {
     manager.wieldFor(
       standing([worn('club', WEAPON_HAND), carried('golden pike')], golem),
       'golden pike',
-      'stone golem'
+      'stone golem',
+      'reach'
     );
     const holding = [carried('club'), worn('golden pike', WEAPON_HAND)];
     manager.onCharacter(standing(holding, golem), false);
@@ -1154,6 +1157,111 @@ describe('the weapon that can hurt the monster', () => {
     manager.onCharacter(standing(holding), false);
     vi.advanceTimersByTime(500);
     expect(sent).toEqual(['wear golden pike', 'wear club']);
+  });
+
+  /*
+   * Soul's row for the gemstone juggernaut names the wicked bone scythe, a
+   * two-hander (MajorMUD `WeaponType` 3), over his ethereal dagger and aegis
+   * shield (MajorBBS, 2026-12-28). He wears no gear sets, so nothing else
+   * would put the shield back.
+   */
+  it('puts the off-hand item a two-hander took off back on with the old weapon', () => {
+    const manager = make(off, { handsOf: (name) => (name === 'nexus spear' ? 2 : 1) });
+    const before = [
+      worn('club', WEAPON_HAND),
+      worn('golden chalice', OFF_HAND),
+      carried('nexus spear')
+    ];
+    manager.wieldFor(standing(before, golem), 'nexus spear', 'stone golem', 'row');
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['remove golden chalice', 'wear nexus spear']);
+
+    const holding = [carried('club'), carried('golden chalice'), worn('nexus spear', WEAPON_HAND)];
+    manager.onCharacter(standing(holding), false);
+    vi.advanceTimersByTime(500);
+    expect(sent.slice(2)).toEqual(['wear club', 'wear golden chalice']);
+  });
+
+  /* The user, 2026-12-28: the usual weapon whenever Soul is not fighting the row's monster. */
+  it("puts the weapon and the off-hand item back for the next monster once the row's is gone", () => {
+    const manager = make(off, { handsOf: (name) => (name === 'nexus spear' ? 2 : 1) });
+    const before = [
+      worn('club', WEAPON_HAND),
+      worn('golden chalice', OFF_HAND),
+      carried('nexus spear')
+    ];
+    manager.wieldFor(standing(before, golem), 'nexus spear', 'stone golem', 'row');
+    vi.advanceTimersByTime(500);
+
+    const holding = [carried('club'), carried('golden chalice'), worn('nexus spear', WEAPON_HAND)];
+    expect(manager.ownWeapon(standing(holding, golem))).toBeNull();
+    // The golem is dead and an orc is still swinging: the fight has not ended.
+    const orc = fighting('orc', holding);
+    manager.onCharacter(orc, false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toHaveLength(2);
+    expect(manager.ownWeapon(orc)).toBe('club');
+    manager.wieldFor(orc, 'club', 'orc', 'own');
+    vi.advanceTimersByTime(500);
+    expect(sent.slice(2)).toEqual(['wear club', 'wear golden chalice']);
+    expect(manager.ownWeapon(orc)).toBeNull();
+  });
+
+  /* On review: tied to the dead golem, the spear came off and went on again at every heal. */
+  it("keeps the row's weapon through a heal while the next monster it is for is fought", () => {
+    const orcHere: Partial<CharacterState> = {
+      room: {
+        ...structuredClone(EMPTY_CHARACTER).room,
+        occupants: [
+          classifyOccupant('orc', { players: new Set<string>(), mob: () => undefined })
+        ].map((who) => ({ ...who, kind: 'mob' as const }))
+      }
+    };
+    const lent = () => {
+      sent.length = 0;
+      const manager = make(off);
+      const before = [worn('club', WEAPON_HAND), carried('nexus spear')];
+      manager.wieldFor(standing(before, golem), 'nexus spear', 'stone golem', 'row');
+      vi.advanceTimersByTime(500);
+      return manager;
+    };
+    const holding = [carried('club'), worn('nexus spear', WEAPON_HAND)];
+    const kept = lent();
+    kept.keepFor(standing(holding, orcHere), 'orc');
+    kept.onCharacter(standing(holding, orcHere), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear']);
+    // Positive control: an orc it was not kept for does not hold it.
+    const other = lent();
+    other.onCharacter(standing(holding, orcHere), false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear nexus spear', 'wear club']);
+  });
+
+  it('keeps a weapon the reach lent in hand while another monster is fought', () => {
+    const manager = make(off);
+    const before = [worn('club', WEAPON_HAND), carried('golden pike')];
+    manager.wieldFor(standing(before, golem), 'golden pike', 'stone golem', 'reach');
+    const holding = [carried('club'), worn('golden pike', WEAPON_HAND)];
+    expect(manager.ownWeapon(fighting('orc', holding))).toBeNull();
+  });
+
+  it('stops asking for a refused two-hander and still owes the off-hand item back', () => {
+    const manager = make(off, { handsOf: (name) => (name === 'nexus spear' ? 2 : 1) });
+    const bare = [worn('golden chalice', OFF_HAND), carried('nexus spear')];
+    manager.wieldFor(standing(bare, golem), 'nexus spear', 'stone golem', 'row');
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['remove golden chalice', 'wear nexus spear']);
+    manager.onBlock(refusal(), 'wear nexus spear');
+
+    const after = [carried('golden chalice'), carried('nexus spear')];
+    manager.onCharacter(standing(after, golem), false);
+    vi.advanceTimersByTime(500);
+    // Positive control below: the chalice goes back once the golem is gone, and the spear is never asked again.
+    expect(sent).toEqual(['remove golden chalice', 'wear nexus spear']);
+    manager.onCharacter(standing(after), false);
+    vi.advanceTimersByTime(500);
+    expect(sent.slice(2)).toEqual(['wear golden chalice']);
   });
 });
 

@@ -1111,6 +1111,39 @@ describe('an attack spell opens the fight', () => {
     expect(sent).toEqual(['mmis tall kobold thief', 'harm tall kobold thief']);
   });
 
+  it("puts a row's weapon in hand under the spell that opens, for the blows after it", () => {
+    const wielded: string[] = [];
+    const cast = { spell: 'mmis', times: 1 };
+    const open = (wield?: string): string[] => {
+      wielded.length = 0;
+      sent.length = 0;
+      const row = { mob: 'tall kobold thief', treat: 'default' as const, cast };
+      const auto = make(
+        fights({ mobRules: [wield === undefined ? row : { ...row, wield }] }),
+        true,
+        caster(),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {
+          reach: (_state, _target, _refused, wanted) => ({
+            kind: 'swap',
+            weapon: wanted ?? 'golden pike'
+          }),
+          wield: (_state, weapon, _target, why) => wielded.push(`${weapon} (${why})`)
+        }
+      );
+      auto.onCharacter(standing());
+      drain();
+      expect(sent).toEqual(['mmis tall kobold thief']);
+      return [...wielded];
+    };
+    expect(open('nexus spear')).toEqual(['nexus spear (row)']);
+    // A spell needs no weapon that can hurt the monster.
+    expect(open()).toEqual([]);
+  });
+
   /* Issue 34: a boss's spell cast on under Melee Below Mana %, for that monster alone. */
   describe("a row's own mana floor", () => {
     const named = (minMana?: number, mob = 'tall kobold thief') =>

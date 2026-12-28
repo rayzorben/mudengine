@@ -1,11 +1,11 @@
 /**
- * What an equipment set can name, for the settings form's slots: the items a
+ * What an equipment set, or a monster row's Wield, can name: the items a
  * listed inventory holds that go in a slot, and where the realm puts a set's
  * own items. See `mudengine-settings` › `parts/pages.md`.
  */
 import type { CarriedItem } from './character';
 import { gearSlotOf, type SlotRealm } from './gear';
-import { sameItem, slotNameOf } from './items';
+import { sameItem, slotNameOf, WEAPON_HAND } from './items';
 
 /** A worn or carried item with the slot it goes in, as `WORN_SLOT` words it. */
 export interface GearSetChoice {
@@ -39,6 +39,13 @@ export function gearSetChoices(items: readonly CarriedItem[]): GearSetChoice[] {
     else if (found[at]?.worn !== true) found[at] = choice;
   }
   return found;
+}
+
+/** The weapons among the choices, by name; none while the inventory is unread. */
+export function weaponsIn(choices: GearSetChoices | null): string[] {
+  return (choices?.carried ?? [])
+    .filter((choice) => choice.slot === WEAPON_HAND)
+    .map((choice) => choice.name);
 }
 
 /**

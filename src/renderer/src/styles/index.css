@@ -14864,13 +14864,29 @@ button.gear-tile[data-missing='true'] {
   grid-column: 2;
 }
 
+/* The attack word and the weapon share the line under the waits: a weapon's
+   name is long, so its field takes the two figure columns. */
+.settings-mob-rules .mob-rule-detail [data-field='attack'] {
+  grid-column: 1;
+}
+
+.settings-mob-rules .mob-rule-detail [data-field='wield'] {
+  grid-column: 2 / -1;
+}
+
+.settings-mob-rules .mob-rule-detail [data-field] .spell-picker {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* Under the form's 800px floor the line stacks, as a check takes its row. */
 @media (max-width: 799px) {
   .settings-mob-rules .mob-rule-detail {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .settings-mob-rules .mob-rule-detail [data-field='waitHealth'] {
+  .settings-mob-rules .mob-rule-detail [data-field='waitHealth'],
+  .settings-mob-rules .mob-rule-detail [data-field='wield'] {
     grid-column: auto;
   }
 }

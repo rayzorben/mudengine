@@ -595,7 +595,7 @@ export default function GlobalSettings({
                 for either. */}
               <MobRuleList
                 setting="automation.combat.mobRules"
-                known={[]}
+                known={{ monsters: [], weapons: [] }}
                 namePrefix="global-mob-rule"
                 inherits={{ scope: 'global', realm: '' }}
                 spells={realmSpells}

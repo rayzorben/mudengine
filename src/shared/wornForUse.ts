@@ -11,12 +11,13 @@ import type { CarriedItem } from './character';
 import {
   equip,
   heldWeapon,
+  OFF_HAND_KEY,
   offRoundSteps,
   unequip,
   type HandsOf,
   type OffRoundSteps
 } from './gear';
-import { OFF_HAND, placesOf, sameItem } from './items';
+import { placesOf, sameItem } from './items';
 
 /** What the plan needs to know of an item: its hands and the slot it is worn in. */
 export interface WornReads {
@@ -91,7 +92,7 @@ function wornForUseSteps(
     useAt: 2,
     putBack: old
   });
-  const held = slot === OFF_HAND.toLowerCase() ? heldWeapon(items) : undefined;
+  const held = slot === OFF_HAND_KEY ? heldWeapon(items) : undefined;
   if (held !== undefined && reads.handsOf(held.name) === 2)
     return { ...inPlaceOf(held.name), kept: [held.name], hand: 'empties' };
 

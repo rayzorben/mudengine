@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AutoCombat, type OpeningGuard } from '../AutoCombat';
-import type { WeaponReach } from '../../../shared/reach';
+import type { RowDecline, WeaponReach } from '../../../shared/reach';
 import type { FledEntry } from '../../../shared/fled';
 import type { Survival } from '../../../shared/survival';
 import { CommandQueue } from '../CommandQueue';
@@ -22,6 +22,7 @@ import { laidFromTable, mergeMobRules } from '../../../shared/mobRules';
 import type { ItemEntity, MobEntity } from '../../../shared/entities';
 import { GUARDED_BY_ABILITY } from '../../../shared/guards';
 import { WEAPON_HAND } from '../../../shared/items';
+import { RowArms } from '../RowArms';
 import { menacePlayerOf } from '../../../shared/verdict';
 import {
   automation,
@@ -34,6 +35,7 @@ import {
   make,
   mob,
   player,
+  notices,
   queue,
   refusals,
   sent,
@@ -1856,6 +1858,22 @@ describe('why a backstab did not open', () => {
     ]);
   });
 
+  it("says the character's own weapon went back in hand first, where it did", () => {
+    const auto = make(
+      combat({ opener: 'bs' }),
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { ownWeapon: () => 'club', reach: () => ({ kind: 'swap', weapon: 'club' }) }
+    );
+    auto.onCharacter(rat());
+    expect(sent).toEqual(['a giant rat']);
+    expect(reasons()[0]).toContain(t('automation.combat.whyNoBackstabOwn', { why: '' }));
+  });
+
   it('does not blame the row for a backstab the realm refused', () => {
     const auto = make(combat({ opener: 'bs', mobRules: noBackstab }));
     auto.onBlock(block('attack-refused', { skill: 'backstab' }));
@@ -2199,6 +2217,212 @@ describe('a weapon that cannot hurt the monster', () => {
     expect(open([[158, 3]])).toEqual(['a stone golem']);
     // Positive control: any other monster is jumpkicked.
     expect(open([[28, 3]])).toEqual(['ju stone golem']);
+  });
+
+  /*
+   * A monster row's weapon (`MobRule.wield`) goes in hand whatever the hand
+   * can do, and with Swap Weapon When Immune off too: Soul's row asks for the
+   * wicked bone scythe at the gemstone juggernaut (MajorBBS, 2026-12-28).
+   */
+  it("asks the reach for the row's weapon and wields it as the row's, swap switch off", () => {
+    const asked: Array<string | null> = [];
+    const wielded: string[] = [];
+    const rows = [{ mob: 'stone golem', treat: 'high' as const, wield: 'golden pike' }];
+    const auto = make(
+      combat({ swapWeapons: false, mobRules: rows }),
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        reach: (_state, _target, _refused, wanted) => {
+          asked.push(wanted);
+          return wanted === null ? { kind: 'hurts' } : { kind: 'swap', weapon: 'golden pike' };
+        },
+        wield: (_state, weapon, _target, why) => wielded.push(`${weapon} (${why})`)
+      }
+    );
+    auto.onCharacter(holding('club'));
+    drain();
+    expect(asked).toContain('golden pike');
+    expect(wielded).toEqual(['golden pike (row)']);
+    expect(sent).toEqual(['a stone golem']);
+  });
+
+  it("says why the row's weapon stays in the pack, and fights with the hand", () => {
+    const rows = [{ mob: 'stone golem', treat: 'high' as const, wield: 'golden pike' }];
+    const asked: string[] = [];
+    const auto = make(
+      combat({ mobRules: rows }),
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        reach: () => ({ kind: 'hurts' }),
+        rowDecline: (_state, target, wanted) => {
+          asked.push(`${wanted} at ${target}`);
+          return 'barred';
+        }
+      }
+    );
+    auto.onCharacter(holding('club'));
+    drain();
+    expect(asked).toEqual(['golden pike at stone golem']);
+    expect(sent).toEqual(['a stone golem']);
+    expect(notices).toContainEqual(
+      t('automation.gear.rowWeaponBarred', { weapon: 'golden pike', target: 'stone golem' })
+    );
+  });
+
+  it("says the row's weapon is missing when the reach swaps to another one", () => {
+    const rows = [{ mob: 'stone golem', treat: 'high' as const, wield: 'wicked bone scythe' }];
+    const wielded: string[] = [];
+    const auto = make(
+      combat({ mobRules: rows }),
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        reach: () => ({ kind: 'swap', weapon: 'golden pike' }),
+        wield: (_state, weapon, _target, why) => wielded.push(`${weapon} (${why})`),
+        rowDecline: () => 'missing'
+      }
+    );
+    auto.onCharacter(holding('club'));
+    drain();
+    expect(wielded).toEqual(['golden pike (reach)']);
+    expect(notices).toContainEqual(
+      t('automation.gear.rowWeaponMissing', { weapon: 'wicked bone scythe', target: 'stone golem' })
+    );
+  });
+
+  /*
+   * The server hangs a modifier on the row's name (`large beholder`), and the
+   * typed attack is what everything else is fought with (the user, 2026-12-28).
+   */
+  it("attacks with the row's word, under a modifier too, and the typed word elsewhere", () => {
+    const rows = [{ mob: 'beholder', treat: 'high' as const, attack: 'smash' }];
+    const opens = (printed: string, realm: string): string[] => {
+      sent.length = 0;
+      const auto = make(
+        combat({ attack: 'aa', mobRules: rows }),
+        true,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { attackWord: () => 'aa' }
+      );
+      const who = mob(printed, 'hostile');
+      who.mob = { name: realm, source: 'mdb', abilities: [] } as unknown as MobEntity;
+      auto.onCharacter({
+        ...holding('club'),
+        room: { ...EMPTY_CHARACTER.room, occupants: [who] }
+      });
+      drain();
+      return [...sent];
+    };
+    expect(opens('beholder', 'beholder')).toEqual(['smash beholder']);
+    expect(opens('large beholder', 'beholder')).toEqual(['smash large beholder']);
+    expect(opens('stone golem', 'stone golem')).toEqual(['aa stone golem']);
+  });
+
+  it("puts the character's own weapon back before the next monster, swap switch off", () => {
+    const wielded: string[] = [];
+    const auto = make(
+      combat({ swapWeapons: false }),
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        ownWeapon: () => 'club',
+        reach: (_state, _target, _refused, wanted) =>
+          wanted === null ? { kind: 'hurts' } : { kind: 'swap', weapon: wanted },
+        wield: (_state, weapon, _target, why) => wielded.push(`${weapon} (${why})`),
+        rowDecline: () => 'missing'
+      }
+    );
+    auto.onCharacter(holding('golden pike'));
+    drain();
+    expect(wielded).toEqual(['club (own)']);
+    expect(sent).toEqual(['a stone golem']);
+    expect(notices).toEqual([]);
+  });
+
+  // A `wear` breaks stealth, so the backstab would land as an ordinary blow.
+  it("opens with the row's attack, not a backstab, where its weapon has to go in hand", () => {
+    const open = (reach: WeaponReach): string[] => {
+      sent.length = 0;
+      const rows = [
+        { mob: 'stone golem', treat: 'high' as const, attack: 'smash', wield: 'golden pike' }
+      ];
+      const auto = make(
+        combat({ opener: 'bs', mobRules: rows }),
+        true,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { reach: () => reach }
+      );
+      auto.onCharacter(holding('club'));
+      drain();
+      return [...sent];
+    };
+    expect(open({ kind: 'swap', weapon: 'golden pike' })).toEqual(['smash stone golem']);
+    // Positive control: the row's weapon in hand already leaves the backstab alone.
+    expect(open({ kind: 'hurts' })).toEqual(['bs stone golem']);
+  });
+
+  describe('an opening after an opening (RowArms)', () => {
+    const rows = [{ mob: 'beholder', treat: 'high' as const, wield: 'wicked bone scythe' }];
+    const armed = (answer: () => RowDecline | null) => {
+      const said: string[] = [];
+      const kept: string[] = [];
+      const arms = new RowArms(
+        {
+          rowDecline: answer,
+          keepWeapon: (_state, target) => kept.push(target),
+          notice: (message) => said.push(message)
+        },
+        () => rows
+      );
+      const open = (target: string) => arms.arm(holding('club'), target, target, { kind: 'hurts' });
+      return { said, kept, open };
+    };
+
+    it('says why the weapon stays in the pack once, until it can go in again', () => {
+      let answer: RowDecline | null = 'missing';
+      const { said, open } = armed(() => answer);
+      open('beholder');
+      open('beholder');
+      expect(said).toHaveLength(1);
+      answer = null;
+      open('beholder');
+      answer = 'missing';
+      open('beholder');
+      expect(said).toHaveLength(2);
+    });
+
+    it("keeps the lent weapon for the next monster its row names it for, and no other's", () => {
+      const { kept, open } = armed(() => null);
+      open('beholder');
+      open('orc');
+      expect(kept).toEqual(['beholder']);
+    });
   });
 
   it('takes nothing from the pack with Swap Weapon When Immune off, and says why', () => {
