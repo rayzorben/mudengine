@@ -1,11 +1,11 @@
 /**
  * Walking a gear trip (`shared/gearTrip.ts`): each stop in the plan's order,
  * a vault drawn on (`Withdrawal`) or a counter bought from one item at a time
- * (`Handover`, the pack gaining it the confirmation), then the bought items
- * worn. Started only by the player from the Gear card (or an extension), and
- * walked or run as they chose: a run turns auto-combat off for the way and on
- * again at the last stop, as *Run it* does, and a run stopped short leaves it
- * off. Each leg is planned again from where the character stands, never
+ * (`Handover`, the pack gaining it the confirmation) and its scrolls read
+ * there (`ScrollReading`), then the bought items worn. Started only by the
+ * player from the Gear card (or an extension), and walked or run as they
+ * chose: a run turns auto-combat off for the way and on again however it
+ * ends, as *Run it* does. Each leg is planned again from where the character stands, never
  * replayed; a fight on the way is waited out and the leg planned again, up to
  * `tuning.gear.maxLegs`. Yields to an escape; holds the lap; dropped on a
  * death; every ending said. See `mudengine-automation` › *Errands*.
@@ -17,6 +17,7 @@ import type { SessionModule } from './Module';
 import { tripRefusal, type TripPlanner } from './askedTrip';
 import { walkLeg } from './errandLeg';
 import { stoppedByPerson } from './personStop';
+import { ScrollReading, type ScrollReadingEnd } from './ScrollReading';
 import { Withdrawal, type WithdrawalEnd } from './Withdrawal';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -51,8 +52,8 @@ export interface GearTripPlanner extends TripPlanner {
   combatOnAfterRun(arrived: boolean): void;
   /** The commands that put the bought items on, the slot's weakest taken off first where it must be. */
   wearCommands(bought: readonly GearBuy[], state: CharacterState): string[];
-  /** The `read` of each bought scroll, which teaches its spell. */
-  readCommands(bought: readonly GearBuy[]): string[];
+  /** The bought items that are scrolls teaching a spell, by name. */
+  scrolls(bought: readonly GearBuy[]): string[];
 }
 
 export interface GearTripEvents {
@@ -85,6 +86,7 @@ export class GearTrip implements SessionModule {
   private trip: Trip | null = null;
   private readonly handover: Handover;
   private readonly withdrawal: Withdrawal;
+  private readonly reading: ScrollReading;
   private last: GearTripProgress | null = null;
 
   constructor(
@@ -106,6 +108,14 @@ export class GearTrip implements SessionModule {
       now
     );
     this.withdrawal = new Withdrawal(queue, { ended: (end) => this.drew(end) }, now);
+    this.reading = new ScrollReading(
+      queue,
+      {
+        ended: (end) => this.read(end),
+        again: (scroll) => this.trace(t('automation.gearTrip.readAgain', { item: scroll }))
+      },
+      now
+    );
   }
 
   configure(enabled: boolean): void {
@@ -116,6 +126,7 @@ export class GearTrip implements SessionModule {
   reset(): void {
     this.handover.cancel();
     this.withdrawal.cancel();
+    this.reading.cancel();
     this.trip = null;
   }
 
@@ -184,6 +195,7 @@ export class GearTrip implements SessionModule {
 
   onBlock(block: Block): void {
     this.withdrawal.onBlock(block);
+    this.reading.onBlock(block);
   }
 
   onCharacter(state: CharacterState): void {
@@ -340,7 +352,7 @@ export class GearTrip implements SessionModule {
     this.next(trip);
   }
 
-  /** What the counter sold. */
+  /** What the counter sold. Its scrolls are read here: a trip that ends on the way has learned them. */
   private bought(end: HandoverEnd): void {
     const trip = this.trip;
     if (trip === null || end.kind !== 'handed') return;
@@ -353,6 +365,40 @@ export class GearTrip implements SessionModule {
     if (missed.length > 0) {
       this.say(t('automation.gearTrip.notSold', { items: missed.join(', ') }), missed.join(', '));
     }
+    const stop = trip.plan.stops[trip.stop];
+    const scrolls = stop?.kind === 'shop' ? this.planner.scrolls(soldOf(stop.items, end.gone)) : [];
+    if (scrolls.length === 0) {
+      this.next(trip);
+      return;
+    }
+    trip.stage = 'reading';
+    this.publish(trip);
+    this.reading.start({
+      scrolls,
+      key: 'gear',
+      reason: t('automation.gearTrip.reasonRead'),
+      answerMs: tuning().gear.confirmMs,
+      expiresMs: tuning().supplies.expiresMs,
+      againMs: tuning().gear.readAgainMs,
+      againTries: tuning().gear.readAgainTries
+    });
+  }
+
+  /** What the scrolls taught; the trip goes on either way. */
+  private read(end: ScrollReadingEnd): void {
+    const trip = this.trip;
+    if (trip === null) return;
+    if (end.learned.length > 0) {
+      this.events.notice?.(t('automation.gearTrip.read', { items: end.learned.join(', ') }));
+    }
+    if (end.kept.length > 0) {
+      const kept = end.kept.join(', ');
+      this.say(t('automation.gearTrip.notRead', { items: kept }), kept);
+    }
+    if (end.roundUsed.length > 0) {
+      const items = end.roundUsed.join(', ');
+      this.say(t('automation.gearTrip.roundUsed', { items }), items);
+    }
     this.next(trip);
   }
 
@@ -362,30 +408,18 @@ export class GearTrip implements SessionModule {
     this.toStop(trip, this.planner.current());
   }
 
-  /** The bought items put on and the bought scrolls read, then the trip is over. */
+  /** The bought items put on, then the trip is over. */
   private wear(trip: Trip, state: CharacterState): void {
     trip.stage = 'wearing';
     const expiresAt = this.now() + tuning().supplies.expiresMs;
     const bought = planBuys(trip.plan).filter((buy) => trip.bought.includes(buy.name));
-    const offer = (commands: string[], key: string, reason: string): string[] =>
-      offerEach(this.queue, commands, (command) => ({
-        command,
-        priority: 'probe',
-        coalesceKey: `gear:${key}:${command}`,
-        expiresAt,
-        reason
-      }));
-    const unworn = offer(
-      this.planner.wearCommands(bought, state),
-      'wear',
-      t('automation.gearTrip.reasonWear')
-    );
-    const unread = offer(
-      this.planner.readCommands(bought),
-      'read',
-      t('automation.gearTrip.reasonRead')
-    );
-    const unsent = [...unworn, ...unread];
+    const unsent = offerEach(this.queue, this.planner.wearCommands(bought, state), (command) => ({
+      command,
+      priority: 'probe',
+      coalesceKey: `gear:wear:${command}`,
+      expiresAt,
+      reason: t('automation.gearTrip.reasonWear')
+    }));
     if (unsent.length > 0) {
       const commands = unsent.join(', ');
       this.say(t('automation.gearTrip.notWorn', { commands }), commands);
@@ -399,6 +433,7 @@ export class GearTrip implements SessionModule {
     if (trip === null) return;
     this.handover.cancel();
     this.withdrawal.cancel();
+    this.reading.cancel();
     this.trip = null;
     if (trip.held) this.planner.release();
     const ended =
@@ -439,6 +474,11 @@ export class GearTrip implements SessionModule {
   /** A refusal or a setback, said and traced. */
   private say(message: string, refused: string): void {
     this.events.notice?.(message);
+    this.trace(refused);
+  }
+
+  /** A refusal in the activity log only. */
+  private trace(refused: string): void {
     this.events.decided?.({
       at: this.now(),
       action: ACTION,
@@ -447,4 +487,15 @@ export class GearTrip implements SessionModule {
       refused
     });
   }
+}
+
+/** The rows that were sold, one for each name in `gone`: two rows can share a name. */
+function soldOf(items: readonly GearBuy[], gone: readonly string[]): GearBuy[] {
+  const left = [...gone];
+  return items.filter((buy) => {
+    const at = left.indexOf(buy.name);
+    if (at === -1) return false;
+    left.splice(at, 1);
+    return true;
+  });
 }

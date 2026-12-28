@@ -680,6 +680,12 @@ export const RULES: Rule[] = [
   { type: 'user-reads-known', pattern: /^You already know how to cast (?<name>.+?)!$/ },
   { type: 'user-reads-refused', pattern: /^Unable to learn (?<name>.+?)!$/ },
   { type: 'user-reads-blank', pattern: /^No spells are assigned to this scroll!$/ },
+  /*
+   * MajorMUD lets only so many items be used in a round (rayzor_cleric's log,
+   * 2026-12-28): 21 scrolls read 0.2 s apart had five answered with this, each
+   * scroll kept.
+   */
+  { type: 'item-round-used', pattern: /^You have already used an item this round!$/ },
   { type: 'user-gains', pattern: /^You gain (?<count>\d+) (?<what>additional lives|CPs?)\.?$/ },
   {
     type: 'user-warnings',

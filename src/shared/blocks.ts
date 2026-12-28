@@ -191,6 +191,8 @@ export type BlockType =
   | 'user-reads-refused'
   /** `No spells are assigned to this scroll!` */
   | 'user-reads-blank'
+  /** `You have already used an item this round!`: the `read` did nothing, and the scroll is kept. */
+  | 'item-round-used'
   /**
    * The telnet field screen has taken the terminal: `train stats` at a trainer.
    *
@@ -1185,6 +1187,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'user-reads-known': 'status',
   'user-reads-refused': 'status',
   'user-reads-blank': 'status',
+  'item-round-used': 'status',
   'user-stats-screen': 'session',
   'user-stats-assigned': 'status',
   'user-gains': 'status',

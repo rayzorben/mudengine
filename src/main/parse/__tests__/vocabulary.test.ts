@@ -212,6 +212,8 @@ describe('every fact the parser produces reaches something', () => {
       'src/main/automation/PauseAnswer.ts',
       // What came out of another player's corpse, carried for `return`.
       'src/main/session/RecoveredLoot.ts',
+      // A scroll that taught nothing, and one refused for the round (2026-12-28).
+      'src/main/automation/ScrollReading.ts',
       'src/main/parse/expectations.ts'
     ]
       .filter((file) => fs.existsSync(path.resolve(file)))
@@ -265,9 +267,6 @@ describe('every fact the parser produces reaches something', () => {
     // spent and `user-dies` already acted; this is read so the line every
     // death prints is not one the client cannot explain (todo 110).
     'user-saved': "the death's second line; user-dies already acted on the death",
-    // `ReadCommand` on a scroll whose `LearnSp` names no spell: nothing is
-    // learned and the scroll is kept, so no state moves (todo 20, 2026-10-03).
-    'user-reads-blank': 'a scroll that teaches nothing; no state moves',
     // The equip reply's second line (`EquipCommand.cs:147-161`). The realm's
     // `StrReq` already says heavy (`weaponHeavy`) and `prowess.ts` charges it;
     // typed so the line never reaches the effect learning as an unread

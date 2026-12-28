@@ -82,7 +82,7 @@ export interface GearTripPlan {
 }
 
 /** Where a trip stands, for the card. */
-export type GearTripStage = 'walking' | 'bank' | 'buying' | 'wearing' | 'ended';
+export type GearTripStage = 'walking' | 'bank' | 'buying' | 'reading' | 'wearing' | 'ended';
 
 export interface GearTripProgress {
   plan: GearTripPlan;

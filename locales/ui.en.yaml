@@ -10053,6 +10053,10 @@ automation:
     bankSilent: '{bank} did not answer; going on to the shops.'
     bought: 'Bought {items}.'
     notSold: 'Not bought: {items}.'
+    read: 'Read {items}.'
+    notRead: 'Learned nothing from {items}.'
+    readAgain: '{item}: an item was already used this round, reading it again'
+    roundUsed: 'Still not read, the realm says an item was already used this round: {items}.'
     notReached: 'did not reach {place}: {why}'
     stoppedByPlayer: you pressed Stop
     notWorn: 'Not sent, the command queue would not take: {commands}'

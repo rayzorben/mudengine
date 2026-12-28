@@ -118,8 +118,7 @@ const planner = (over: Partial<GearTripPlanner> = {}): GearTripPlanner => ({
   combatOnAfterRun: (arrived) => void log.push(arrived ? 'combat on' : 'combat on, short'),
   wearCommands: (bought) =>
     bought.filter((buy) => !buy.name.startsWith('scroll')).map((buy) => `wear ${buy.name}`),
-  readCommands: (bought) =>
-    bought.filter((buy) => buy.name.startsWith('scroll')).map((buy) => `read ${buy.name}`),
+  scrolls: (bought) => bought.filter((buy) => buy.name.startsWith('scroll')).map((buy) => buy.name),
   ...over
 });
 
@@ -192,38 +191,110 @@ describe('a gear trip', () => {
     expect(notices.at(-1)).toBe(t('automation.gearTrip.done', { bought: 2, wanted: 2 }));
   });
 
-  it('reads each scroll it bought, after putting on the gear', () => {
+  describe('with scrolls on the list', () => {
+    const SPELLS = '1/30';
+    const HEALING = 'scroll of minor healing';
+    const BLESS = 'scroll of bless';
+    const buy = (item: number, name: string) => ({ item, name, replaces: null, charged: 300 });
     const plan: GearTripPlan = {
       ...PLAN,
       stops: [
         {
           kind: 'shop',
-          room: STORE,
+          room: SPELLS,
           place: 'Magic Shop',
           shop: 'Magic Shop',
-          items: [
-            { item: 3, name: 'scroll of minor healing', replaces: null, charged: 300 },
-            { item: 1, name: 'leather cap', replaces: null, charged: 900 }
-          ],
+          items: [buy(3, HEALING), buy(4, BLESS)],
+          leg: LEG
+        },
+        {
+          kind: 'shop',
+          room: STORE,
+          place: 'Armoury',
+          shop: 'Armoury',
+          items: [buy(1, 'leather cap')],
           leg: LEG
         }
       ]
     };
-    here = STORE;
-    const trip = make();
-    expect(trip.start(plan, false, current)).toBeNull();
-    drain();
-    expect(sent.at(-1)).toBe('buy scroll of minor healing');
-    trip.onCharacter(carrying('scroll of minor healing'));
-    drain();
-    expect(sent.at(-1)).toBe('buy leather cap');
-    current = carrying('scroll of minor healing', 'leather cap');
-    trip.onCharacter(current);
-    drain();
+    /** Standing at the first counter with both scrolls bought. */
+    const bothBought = (): GearTrip => {
+      here = SPELLS;
+      const trip = make();
+      expect(trip.start(plan, false, current)).toBeNull();
+      drain();
+      trip.onCharacter(carrying(HEALING));
+      drain();
+      current = carrying(HEALING, BLESS);
+      trip.onCharacter(current);
+      drain();
+      return trip;
+    };
 
-    expect(sent.slice(-2)).toEqual(['wear leather cap', 'read scroll of minor healing']);
-    expect(trip.busy).toBe(false);
-    expect(notices.at(-1)).toBe(t('automation.gearTrip.done', { bought: 2, wanted: 2 }));
+    it('reads them at the counter, each answered, before it walks on', () => {
+      const trip = bothBought();
+      expect(sent.at(-1)).toBe(`read ${HEALING}`);
+      expect(trip.progress?.stage).toBe('reading');
+      expect(log).not.toContain('walk');
+
+      trip.onBlock(block('user-reads-spell', { name: 'minor healing' }));
+      drain();
+      expect(sent.at(-1)).toBe(`read ${BLESS}`);
+      expect(log).not.toContain('walk');
+
+      trip.onBlock(block('user-reads-spell', { name: 'bless' }));
+      expect(notices).toContain(t('automation.gearTrip.read', { items: `${HEALING}, ${BLESS}` }));
+      expect(log.slice(-2)).toEqual([`route:${STORE}`, 'walk']);
+
+      arrive(trip, STORE, carrying());
+      current = carrying('leather cap');
+      trip.onCharacter(current);
+      drain();
+      expect(sent.at(-1)).toBe('wear leather cap');
+      expect(sent.filter((command) => command.startsWith('read'))).toHaveLength(2);
+      expect(trip.busy).toBe(false);
+    });
+
+    it('goes on past a refused and an unanswered one, and names them', () => {
+      const trip = bothBought();
+      trip.onBlock(block('user-reads-refused', { name: 'minor healing' }));
+      drain();
+      expect(sent.at(-1)).toBe(`read ${BLESS}`);
+      vi.advanceTimersByTime(tuning().gear.confirmMs);
+      expect(notices).toContain(
+        t('automation.gearTrip.notRead', { items: `${HEALING}, ${BLESS}` })
+      );
+      expect(log.slice(-2)).toEqual([`route:${STORE}`, 'walk']);
+    });
+
+    it('reads a name once where two rows share it and one was sold', () => {
+      here = SPELLS;
+      const twins = { ...plan.stops[0]!, items: [buy(3, HEALING), buy(5, HEALING)] };
+      const trip = make();
+      trip.start({ ...plan, stops: [twins as (typeof plan.stops)[number]] }, false, current);
+      drain();
+      current = carrying(HEALING);
+      trip.onCharacter(current);
+      drain();
+      vi.advanceTimersByTime(tuning().gear.confirmMs);
+      trip.onCharacter(current);
+      drain();
+      expect(sent.filter((command) => command.startsWith('buy'))).toHaveLength(2);
+      trip.onBlock(block('user-reads-spell', { name: 'minor healing' }));
+      drain();
+      expect(sent.filter((command) => command.startsWith('read'))).toHaveLength(1);
+      expect(trip.busy).toBe(false);
+    });
+
+    it('reads no more once the player stops it', () => {
+      const trip = bothBought();
+      expect(sent.at(-1)).toBe(`read ${HEALING}`);
+      trip.stop();
+      trip.onBlock(block('user-reads-spell', { name: 'minor healing' }));
+      vi.advanceTimersByTime(tuning().gear.confirmMs);
+      expect(sent).not.toContain(`read ${BLESS}`);
+      expect(log).not.toContain('walk');
+    });
   });
 
   /* The run's one start line is the trip's, said for a walk that is going, the switch's clause once. */

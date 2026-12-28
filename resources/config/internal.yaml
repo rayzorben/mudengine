@@ -1088,12 +1088,17 @@ tuning:
   # exactly up to `exactStops` stops (items at the same counters are one stop,
   # a vault is one; each doubles the table) and past that is nearest first, shortened by swaps; it weighs the
   # nearest `counters` of each; a buy the pack does not confirm in
-  # `confirmMs` is refused, a vault silent for `vaultMs` is that vault's
+  # `confirmMs` is refused, as is a bought scroll's `read` unanswered that long;
+  # one refused because an item was already used this round is sent again after
+  # `readAgainMs`, up to `readAgainTries` times;
+  # a vault silent for `vaultMs` is that vault's
   # refusal, and a stop is given up on after `maxLegs` legs.
   gear:
     exactStops: 10
     counters: 3
     confirmMs: 8000
+    readAgainMs: 1000
+    readAgainTries: 8
     vaultMs: 8000
     maxLegs: 4
 

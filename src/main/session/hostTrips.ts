@@ -263,7 +263,7 @@ export function hostTrips(
           }));
         return wearPlan(wanted, state.inventory.items);
       },
-      readCommands: (bought) => bought.filter(reading).map((buy) => `read ${buy.name}`)
+      scrolls: (bought) => bought.filter(reading).map((buy) => buy.name)
     },
     events
   );

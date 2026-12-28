@@ -1375,8 +1375,11 @@ const TUNING_DEFAULTS = {
     exactStops: 10,
     /** The nearest counters of each item weighed for the order. */
     counters: 3,
-    /** A `buy` the pack does not confirm within this is refused. */
+    /** A `buy` the pack does not confirm within this is refused, as is a bought scroll's `read` unanswered. */
     confirmMs: 8000,
+    /** How long before a `read` refused for the round is sent again, and how many times; together past a round. */
+    readAgainMs: 1000,
+    readAgainTries: 8,
     /** A `bank` or `withdraw` unanswered this long is that vault's refusal. */
     vaultMs: 8000,
     /** Legs one stop may take (a fight ends a leg) before the trip gives up on it. */

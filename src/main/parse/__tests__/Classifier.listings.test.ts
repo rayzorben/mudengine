@@ -346,6 +346,10 @@ describe('the cheap eight', () => {
     ).toBe('harm');
   });
 
+  it('reads an item refused for the round', () => {
+    expectType('You have already used an item this round!', 'item-round-used');
+  });
+
   it('reads coins landing on the floor', () => {
     expect(expectType('18 gold drop to the ground.', 'room-coins')).toMatchObject({
       count: '18',
