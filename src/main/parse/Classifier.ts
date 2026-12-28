@@ -78,6 +78,13 @@ const POSSESSIVE_LED = /^(?:a|an|your|his|her|its|their) /i;
  * `The greater hellion kicks Steel with a clawed foot` (captures/).
  */
 const WEAPON_CLAUSE = / with (?:its|his|her|their|a|an) [^]+$/;
+/**
+ * A second verb after the victim: `Quickling lord circles around behind Rayzor
+ * and backstabs` (the user's wire, 2026-12-28), and off the server's message
+ * table `leaps on %s and chomps him` (33), `charges at %s and skewers` (976),
+ * `picks up %s and slams them on the ground` (3333).
+ */
+const SECOND_VERB_CLAUSE = / and [a-z]+s(?: (?:him|her|it|them)(?: [a-z ]+)?)?$/;
 const CONNECTIVE = / (?:at|with|upon|on|into|through|from|and) /i;
 
 /** SGR foreground codes present in a raw line, in order of appearance. */
@@ -1238,10 +1245,7 @@ export class Classifier {
         rest = middle.slice(word[0].length);
       }
     }
-    const armed = rest.replace(WEAPON_CLAUSE, '');
-    const named = this.names
-      ? (nameAtEnd(rest, this.names) ?? (armed === rest ? null : nameAtEnd(armed, this.names)))
-      : null;
+    const named = this.names ? victimIn(rest, this.names) : null;
     if (named !== null) groups['target'] = named;
     else if (rule.nameFallback) {
       const byGrammar = targetByGrammar(rest);
@@ -1562,6 +1566,18 @@ export class Classifier {
       confidence: tuning().parse.baseConfidence
     };
   }
+}
+
+/** The name a blow's words end in, else the one they end in without the clause after the victim. */
+function victimIn(rest: string, names: NameSources): string | null {
+  const whole = nameAtEnd(rest, names);
+  if (whole !== null) return whole;
+  for (const clause of [WEAPON_CLAUSE, SECOND_VERB_CLAUSE]) {
+    const before = rest.replace(clause, '');
+    const named = before === rest ? null : nameAtEnd(before, names);
+    if (named !== null) return named;
+  }
+  return null;
 }
 
 /**

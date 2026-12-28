@@ -91,6 +91,35 @@ describe("a member's bar between listings", () => {
     expect(brakkle(dark(['Brakkle'])).vitals?.hp).toBe(43);
   });
 
+  /*
+   * The user, 2026-12-28: a quickling lord backstabbed Rayzor for 134 in a
+   * round, the healer's figure for him never moved, and he got a small heal.
+   * The other wordings are the server's message table, rows 33, 976 and 3333.
+   */
+  it.each([
+    ['Quickling lord circles around behind Brakkle and backstabs for 75 damage!', 75],
+    ['The fierce zombie leaps on Brakkle and chomps him for 12 damage!', 12],
+    ['The fierce zombie charges at Brakkle and skewers for 20 damage!', 20],
+    ['Fierce zombie picks up Brakkle and slams them on the ground for 30 damage!', 30]
+  ])('takes off a blow whose second verb follows the member: %s', (line, damage) => {
+    const lair = new Classifier({
+      present: () => ['Brakkle', 'quickling lord', 'fierce zombie'],
+      mob: (name) => (/^(quickling lord|fierce zombie)$/i.test(name) ? HOSTILE : undefined)
+    });
+    const { block } = lair.classify(lineOf(line));
+    expect(block.groups['target']).toBe('Brakkle');
+    expect(brakkle(withMemberBars(leading({ hp: 134, hpMax: 134 }), block)).vitals?.hp).toBe(
+      134 - damage
+    );
+  });
+
+  it("leaves the bar alone when the member's own backstab is the blow", () => {
+    const state = leading({ hp: 134, hpMax: 134 });
+    const line = 'Brakkle circles around behind fierce zombie and backstabs for 75 damage!';
+    expect(classifier.classify(lineOf(line)).block.groups['target']).toBe('fierce zombie');
+    expect(after(state, line)).toBe(state);
+  });
+
   it("reads a monster's name ahead of a member's it ends in", () => {
     // A member called Ogre, in the dark, and a blow on the cave ogre the realm knows.
     const unlit = new Classifier({
