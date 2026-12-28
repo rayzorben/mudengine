@@ -185,7 +185,8 @@ describe('every fact the parser produces reaches something', () => {
       'src/main/session/StatScreenHold.ts',
       // A remote telepath the server refused, sent again (2026-12-05).
       'src/main/automation/TelepathResend.ts',
-      // A directed say the realm refused, taken off the sends awaiting a receipt (2026-12-24).
+      // A directed say the realm refused, or a telepath to nobody online, taken
+      // off the sends awaiting a receipt (2026-12-24, 2026-12-27).
       'src/main/parse/receipts.ts',
       // The leader's failed bash, helped with (todo 03).
       'src/main/automation/LeaderDoors.ts',

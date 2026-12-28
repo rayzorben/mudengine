@@ -2429,6 +2429,8 @@ export const RULES: Rule[] = [
   { type: 'telepath-refused', pattern: /^--- Telepath Not Sent ---/ },
   // The same for a `>name` say: OmniverseBBS and MajorBBS, OCI's wire (`directed-refused` in `blocks.ts`).
   { type: 'directed-refused', pattern: /^--- Message Not Sent ---/ },
+  // A telepath to nobody online (`telepath-no-user` in `blocks.ts`).
+  { type: 'telepath-no-user', pattern: /^Cannot find user!$/ },
   /*
    * The command was thrown away before the server even looked at it.
    *

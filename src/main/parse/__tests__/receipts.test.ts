@@ -61,6 +61,65 @@ describe('a send the server never confirmed', () => {
     expect(read(RECEIPT).groups['sent']).toBe(SAID);
   });
 
+  /*
+   * Rayzor's cleric to Hog on OmniverseBBS, 2026-12-28
+   * (`2026-12-28_03-25-28_rayzor_cleric.mudcap.jsonl` t=2572502): the first got
+   * an empty line and the prompt, and the Talk card ran one message behind.
+   */
+  const PROMPT = '[HP=166/194,MA=152/152]:';
+  const TO_HOG = '--- Telepath Sent to Hog ---';
+
+  it('drops a telepath answered by an empty line and the prompt', () => {
+    const { send, read } = session();
+    send('/hog necro is i');
+    read('/hog necro is i');
+    read('');
+    read(PROMPT);
+    send('/hog got skull mask lol');
+    read('/hog got skull mask lol');
+    expect(read(TO_HOG).groups['sent']).toBe('got skull mask lol');
+  });
+
+  it('keeps a telepath whose receipt follows an empty line', () => {
+    // A bare Enter sent behind it echoes as the empty line.
+    const { send, read } = session();
+    send('/hog pretty much!');
+    read('/hog pretty much!');
+    read('');
+    expect(read(TO_HOG).groups['sent']).toBe('pretty much!');
+  });
+
+  it('keeps a telepath whose receipt comes after a prompt with no empty line', () => {
+    const { send, read } = session();
+    send('/hog pretty much!');
+    read('/hog pretty much!');
+    read(PROMPT);
+    expect(read(TO_HOG).groups['sent']).toBe('pretty much!');
+  });
+
+  it('drops a telepath to nobody online', () => {
+    const { send, read } = session();
+    send('/hog are you there');
+    read('/hog are you there');
+    read('Yang just entered the Realm.');
+    const refused = read('Cannot find user!');
+    expect(refused.type).toBe('telepath-no-user');
+    expect(refused.groups).toMatchObject({ player: 'hog', sent: 'are you there' });
+    send('/hog there you are');
+    read('/hog there you are');
+    expect(read(TO_HOG).groups['sent']).toBe('there you are');
+  });
+
+  it('drops a telepath the server answered with `slow down`', () => {
+    const { send, read } = session();
+    send('/Yang @health');
+    read('/Yang @health');
+    read("Why don't you slow down for a few seconds?");
+    send('/Yang @stats');
+    read('/Yang @stats');
+    expect(read('--- Telepath Sent to Yang ---').groups['sent']).toBe('@stats');
+  });
+
   it('binds two echoed before either receipt in the order they were sent', () => {
     const { send, read } = session();
     send('>Dimebag one');

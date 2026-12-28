@@ -376,6 +376,8 @@ export class Classifier {
    * (`asSpellMessage`).
    */
   private echoed: string | null = null;
+  /** Whether an empty line has followed `echoed`, with nothing else since. */
+  private blankAnswer = false;
   /**
    * A bare `search` is out and its answer has not arrived.
    *
@@ -594,21 +596,33 @@ export class Classifier {
     this.pendingEchoes = [];
     this.receipts.reset();
     this.echoed = null;
+    this.blankAnswer = false;
     this.searching = false;
     this.inDescription = false;
     this.batch = null;
   }
 
   /**
-   * Moves `echoed` past one line. A fumble straight after a telepath's echo
-   * means the server threw the telepath away, so no receipt is coming for it.
+   * Moves `echoed` past one line. A fumble or a `slow down` straight after a
+   * telepath's echo means the server threw the telepath away, so no receipt is
+   * coming for it. So does an empty line and then the prompt: `/hog necro is i`
+   * got only that (OCI, `2026-12-28_03-25-28_rayzor_cleric.mudcap.jsonl`,
+   * t=2572502), and every later telepath to Hog was shown with the words of the
+   * one before. The empty line alone is not enough, since a bare Enter sent
+   * behind the telepath echoes as one ahead of the receipt.
    */
-  private heard(block: Block, text: string): void {
-    if (text.trim().length === 0) return;
-    if (block.type === 'command-fumbled' && this.echoed !== null) {
-      this.receipts.refused(this.echoed);
+  private heard(block: Block, line: StreamLine, text: string): void {
+    if (text.trim().length === 0) {
+      if (line.terminator === 'newline' && this.echoed !== null) this.blankAnswer = true;
+      return;
     }
+    const thrownAway =
+      block.type === 'command-fumbled' ||
+      block.type === 'slow-down' ||
+      (block.type === 'status-line' && this.blankAnswer);
+    if (thrownAway && this.echoed !== null) this.receipts.refused(this.echoed);
     this.echoed = block.type === 'command-echo' ? text.trim() : null;
+    this.blankAnswer = false;
   }
 
   private classifyLine(line: StreamLine, text: string): Block {
@@ -641,7 +655,7 @@ export class Classifier {
         )
       )
     );
-    this.heard(block, text);
+    this.heard(block, line, text);
 
     /*
      * Anything with a marker of its own ends the description: `Also here:`,

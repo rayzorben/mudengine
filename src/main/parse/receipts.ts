@@ -68,11 +68,12 @@ export class Receipts {
   }
 
   /**
-   * The server threw away the command it echoed as `echoed` (a fumble), so
-   * no receipt is coming for it. Left queued, a refused send to the same
-   * person stays oldest and every later receipt to them binds the body one
-   * send early: two stunned `@wait`s on 2026-11-01 put Festus's own
-   * telepaths to Ire two behind for the rest of the session.
+   * The server threw away the command it echoed as `echoed` (a fumble, a
+   * `slow down`, or no answer at all: `Classifier.heard`), so no receipt is
+   * coming for it. Left queued, a refused send to the same person stays
+   * oldest and every later receipt to them binds the body one send early: two
+   * stunned `@wait`s on 2026-11-01 put Festus's own telepaths to Ire two
+   * behind for the rest of the session.
    */
   refused(echoed: string): void {
     const at = this.addressed.findIndex((sent) => echoes(echoed, sent.command));
@@ -103,8 +104,8 @@ export class Receipts {
    * the recipient speaking.
    */
   bind(type: BlockType, groups: Record<string, string | undefined>): void {
-    if (type === 'telepath-refused' || type === 'directed-refused') {
-      this.bindRefusal(type === 'telepath-refused' ? '/' : '>', groups);
+    if (type === 'telepath-refused' || type === 'telepath-no-user' || type === 'directed-refused') {
+      this.bindRefusal(type === 'directed-refused' ? '>' : '/', groups);
       return;
     }
     if (
@@ -132,11 +133,12 @@ export class Receipts {
   }
 
   /**
-   * `--- Telepath Not Sent ---` or `--- Message Not Sent ---`, which name
-   * nobody, bound to the oldest send on that sigil still waiting, since the
-   * server answers in order. Left queued, the refused send took the next
-   * `Telepath Sent` receipt and every later one bound a body one send early
-   * (Yang to Rayzor on MajorBBS, 2026-12-06).
+   * `--- Telepath Not Sent ---`, `Cannot find user!` or
+   * `--- Message Not Sent ---`, which name nobody, bound to the oldest send
+   * on that sigil still waiting, since the server answers in order. Left
+   * queued, the refused send took the next `Telepath Sent` receipt and every
+   * later one bound a body one send early (Yang to Rayzor on MajorBBS,
+   * 2026-12-06).
    */
   private bindRefusal(sigil: Addressed['sigil'], groups: Record<string, string | undefined>): void {
     const refused = this.waiting(sigil)[0];

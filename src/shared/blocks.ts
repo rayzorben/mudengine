@@ -910,6 +910,13 @@ export type BlockType =
    */
   | 'directed-refused'
   /**
+   * `Cannot find user!`: a telepath to a name nobody online has, bound by
+   * `Receipts` as `telepath-refused` is. Apart from that one because sending
+   * it again is no use (`TelepathResend`). OCI's wire, eight times, every one
+   * after a `/name` (`2026-12-22_04-26-02_soul.mudcap.jsonl` among them).
+   */
+  | 'telepath-no-user'
+  /**
    * `Please be more specific.  You could have meant any of these:` — a look or
    * a command whose argument reached more than one thing.
    *
@@ -1327,6 +1334,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'autocombat-refused': 'failure',
   'telepath-refused': 'failure',
   'directed-refused': 'failure',
+  'telepath-no-user': 'failure',
   'target-missing': 'failure',
   'target-ambiguous': 'failure',
   'open-failed': 'failure',
