@@ -411,7 +411,9 @@
   --style-steel-light: #8d929c;
   --style-coin-ink: #1a1205;
   --dur-point: 0.8s;
-  --face-text-mode: 'Web437 IBM VGA 8x16', monospace;
+  /* The console's stack, which `App` writes on the root; the DOS face until then.
+   * Not `--font-dos`, which reads `--font-mono`, which the style sets from this. */
+  --face-text-mode: var(--font-terminal, 'Web437 IBM VGA 8x16', monospace);
   --face-codex: 'Alegreya', Georgia, serif;
   --face-codex-head: 'IM Fell English SC', 'Alegreya', serif;
   --face-flight-deck: 'Chakra Petch', 'Segoe UI', sans-serif;

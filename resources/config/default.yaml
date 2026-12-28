@@ -301,7 +301,8 @@ ui:
   # text-mode is a DOS screen, codex a book page, flight-deck a cockpit, forged
   # riveted steel, cathedral stained glass and 16-bit a console RPG. The others
   # use their own font and text size, in place of `font` above, for everything
-  # but the game's text. The game view and the phone view keep their own look.
+  # but the game's text; text-mode uses the terminal's font. The game view and
+  # the phone view keep their own look.
   #
   # Switch without editing this file: Ctrl+K "Style", or the theme button at
   # the foot of the window. That choice is remembered and outranks this

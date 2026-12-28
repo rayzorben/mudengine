@@ -6818,7 +6818,7 @@ settings:
       colorsLegend: Colors
       styleLabel: Style
       styleHint: How the cards, tabs and bars are drawn, in any theme's colors. All but Glass
-        use their own font and text size.
+        use their own font and text size; Text Mode uses the console's font.
       layoutLegend: Layout
       gameLegend: Game View
       fontsLegend: Fonts

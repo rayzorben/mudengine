@@ -1,5 +1,7 @@
-/* Text Mode, a DOS screen: the IBM VGA face, windows with their name in a double border, bars of blocks, inverse video for what is on. */
+/* Text Mode, a DOS screen: the console's font everywhere, windows with their name in a double border, bars of blocks, inverse video for what is on. */
 html[data-style='text-mode'] {
+  /* Any face is drawn eight pixels to a character, the cell the style is laid out in. */
+  font-size-adjust: ch-width 0.5;
   --font-ui-family: var(--face-text-mode) !important;
   --font-mono: var(--face-text-mode);
   --font-ui-base: 16px !important;
@@ -19,9 +21,26 @@ html[data-style='text-mode'] .card[data-card-theme] {
   --rule-line: color-mix(in srgb, var(--text-lo-normal) 70%, var(--ink-card));
 }
 
+/* A card's own font gives way too, so every window is in the one face. */
+html[data-style='text-mode'] .card[data-card-font] {
+  --font-ui-family: var(--face-text-mode) !important;
+}
+
 html[data-style='text-mode'] {
+  /* The browser gives these a face of its own. */
+  & :is(code, kbd, pre, input, select, textarea) {
+    font-family: var(--font-mono);
+  }
+  /* A `font` of its own, a control's or a route label's, drops the adjustment. */
+  & :is(button, input, select, textarea),
+  & :is(.route-lane-name, .route-lane-figures, .route-forecast-axis, .route-lair-figure) {
+    font-size-adjust: inherit;
+  }
+  /* The console keeps its size, and `useTagCompletion` measures the template on a canvas. */
+  & :is(.terminal-mount, .rewrite-template) {
+    font-size-adjust: none;
+  }
   & .app {
-    -webkit-font-smoothing: none;
     font-synthesis: none;
     font-weight: 400;
     letter-spacing: 0;

@@ -57,6 +57,15 @@ describe('the styles the window can wear', () => {
     ).toEqual([]);
   });
 
+  // A token that reads one the style sets from it is a loop, and the browser draws its default serif.
+  it('draws Text Mode in the console’s font, through no token the style sets', () => {
+    const face = /--face-text-mode:([^;]+);/.exec(
+      fs.readFileSync(path.join(LOOKS, '../tokens.css'), 'utf8')
+    )?.[1];
+    expect(face?.match(/var\(--[\w-]+/g)).toEqual(['var(--font-terminal']);
+    expect(read('text-mode.css')).not.toContain('--font-terminal:');
+  });
+
   it('states no literal color outside tokens.css', () => {
     for (const file of sheets) {
       expect(read(file).match(/#[0-9a-f]{3,8}\b|\brgba?\(/gi) ?? [], file).toEqual([]);
