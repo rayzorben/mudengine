@@ -791,6 +791,7 @@ export class CharacterTracker {
      */
     if (!proc && !keepsProcBinding(block, before, this.fight)) this.fight.interrupt();
     this.fight.heard(block, before);
+    this.company.heard(block);
     this.expect.heard(block); // The echo, and a `sys go` answered by no room (todos 768, 769).
     /*
      * **The sheet is open from its header until its batch closes.** Its lines
@@ -2397,10 +2398,9 @@ export class CharacterTracker {
        * it back, see `EffectTracker.noteContradiction`); with several it is
        * held as a pending ending and the next sheet says which. Only a
        * sentence shaped like an effect — one sentence, no figure, nobody in
-       * the room named — is considered at all, so an emote never becomes a
-       * lesson; and a line of a listing the classifier is collecting is
-       * refused before its shape is looked at, because `You have no keys.`
-       * has the shape.
+       * the room named — is considered at all, so an emote is never a lesson;
+       * and a line of a listing the classifier is collecting is refused before
+       * its shape is looked at, because `You have no keys.` has the shape.
        */
       case 'unknown':
         return this.effects.unread(s, block.text, block.at, {

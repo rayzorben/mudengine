@@ -917,6 +917,16 @@ export const REFUSED_REPLY = '{command invalid or not allowed}';
 /** `@do`'s acknowledgement as MegaMUD sends it (the corpus, above), sent for every command carried out. */
 export const OK_REPLY = '{ok}';
 
+/** MegaMUD 2.1's answer to `@join` while following somebody else (`%s {following %s}` in `megamud.exe`). */
+export function followingReply(leader: string): string {
+  return `{following ${leader}}`;
+}
+
+/** `@join` while leading `joined` members: this client's own `{no: …}`, MegaMUD having no answer for it. */
+export function leadingReply(joined: number): string {
+  return `{no: leading a party of ${joined + 1}}`;
+}
+
 /** `{DaoLordQuest(134) - 2 (ask guard sergeant saracen) -> 3 (ask Meia tolgard)}` (Brakkle, OCI, 2026-12-27). */
 const ABIL_ANSWER = /^\{[^(){}]*\((?<id>\d+)\) - (?<value>-?\d+|unknown)(?:[ ,][^{}]*)?\}$/;
 /** `{ok: abil 126 3 -> 3}` (Soul, OCI, 2026-12-27). */

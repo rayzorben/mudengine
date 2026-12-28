@@ -138,7 +138,7 @@ import {
 } from '../../shared/tally';
 import type { SessionModule } from './Module';
 import { AutoInvite } from './AutoInvite';
-import { AutoJoin, joinIntent } from './AutoJoin';
+import { AutoJoin } from './AutoJoin';
 import { AutoRank } from './AutoRank';
 import { restoreKit } from './restoreKit';
 import { takeFloor } from './takeFloor';
@@ -1883,9 +1883,8 @@ export class Remotes implements SessionModule {
       }
 
       case 'join': {
-        // The invitation's own `join` is queued or still unanswered.
-        if (this.autoJoin.joining(from)) return;
-        this.queue.enqueue(joinIntent(from, t('automation.remotes.reasonJoin', { from }), ITEMS));
+        const answer = this.autoJoin.asked(from, state, ITEMS);
+        if (answer !== null) this.reply(from, answer, prefix, ITEMS);
         return;
       }
 

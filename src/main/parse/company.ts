@@ -116,7 +116,10 @@ export class Company {
   private lookedAt: string | null = null;
   /** Whether the look being read gave this character's appearance (todo 20261019-0931-01). */
   private selfDescribed = false;
-  /** The last `You are following <leader>.` and its line, to tell whether it heads a listing. */
+  /**
+   * The last `You are following <leader>.` and the line it reaches, its own or
+   * a blank one behind it (`heard`), to tell whether it heads a listing.
+   */
   private followingLine: { leader: string; seq: number } | null = null;
 
   constructor(
@@ -386,6 +389,17 @@ export class Company {
       this.fold(withRemoteVitals(s, this.registry, name, message, at)) ??
       withMemberSheet(s, name, message)
     );
+  }
+
+  /**
+   * A blank line behind `You are following <leader>.` keeps it directly above
+   * the header: Paradigm repaints the line between the two (`ESC[79D ESC[K`,
+   * every follower listing on OCI, 2026-12-27 and 12-28), MajorMUD does not.
+   */
+  heard(block: Block): void {
+    const line = this.followingLine;
+    if (line === null || block.seq !== line.seq + 1 || block.text.trim() !== '') return;
+    this.followingLine = { ...line, seq: block.seq };
   }
 
   /** `You are following <leader>.` (`withFollowing`), kept by line for the listing it may head. */

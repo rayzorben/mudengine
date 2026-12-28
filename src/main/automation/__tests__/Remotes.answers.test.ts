@@ -937,6 +937,86 @@ describe('joining when invited', () => {
     expect(notices).toEqual([t('automation.remotes.autoJoinInParty', { from: 'Swampfox' })]);
   });
 
+  // Bob's log, Paradigm, 2026-12-28: `join Yang` refused ten times, Yin's invitation unanswered.
+  const ownInvitation = {
+    ...EMPTY_CHARACTER.party,
+    members: [partyMember('Vaelor'), partyMember('Yin', { invited: true })]
+  };
+
+  it('disbands a party nobody has joined, then joins, for a @join and for an invitation', () => {
+    const state = who({ name: 'Vaelor', party: ownInvitation });
+    peers.onBlock(said('conversation-telepath', 'Yang', '@join'), state);
+    drain();
+    expect(sent).toEqual(['disband party', 'join Yang']);
+    expect(notices).toEqual([
+      t('automation.remotes.joinDisbands', { from: 'Yang', members: 'Yin' })
+    ]);
+    sent.length = 0;
+    joining().onBlock(invited('Swampfox'), state);
+    drain();
+    expect(sent).toEqual(['disband party', 'join Swampfox']);
+  });
+
+  it('keeps the party when the invitation is answered before the disband goes', () => {
+    queue.noteTyping(true);
+    peers.onBlock(
+      said('conversation-telepath', 'Yang', '@join'),
+      who({ name: 'Vaelor', party: ownInvitation })
+    );
+    const party = {
+      ...EMPTY_CHARACTER.party,
+      members: [partyMember('Vaelor'), partyMember('Yin')]
+    };
+    peers.onBlock(
+      { ...invited('x'), type: 'party-joined', groups: {} } as unknown as Block,
+      who({ name: 'Vaelor', party })
+    );
+    queue.noteTyping(false);
+    drain();
+    expect(sent).toEqual([]);
+    expect(notices).toEqual([t('automation.remotes.joinLeading', { from: 'Yang' })]);
+  });
+
+  it('answers @join with whom it follows, as MegaMUD does, and stays', () => {
+    const party = {
+      ...EMPTY_CHARACTER.party,
+      following: 'Yin',
+      members: [partyMember('Yin'), partyMember('Soul')]
+    };
+    peers.onBlock(said('conversation-telepath', 'Yang', '@join'), who({ party }));
+    drain();
+    expect(sent).toEqual(['party', '/Yang {following Yin}']);
+    expect(notices).toEqual([
+      t('automation.remotes.joinFollowing', { from: 'Yang', leader: 'Yin' })
+    ]);
+    // Somebody in the same party may be taking it over.
+    sent.length = 0;
+    peers.onBlock(said('conversation-telepath', 'Soul', '@join'), who({ party }));
+    drain();
+    expect(sent).toEqual(['join Soul']);
+  });
+
+  it('asks for the listing with automation off, in case the leader it holds is gone', () => {
+    // The send gate reads the live switch, as `CommandQueue.test.ts` does.
+    const off = { ...config, enabled: false };
+    queue.configure(off);
+    peers.configure(off);
+    const party = { ...EMPTY_CHARACTER.party, following: 'Yin' };
+    peers.onBlock(said('conversation-telepath', 'Yang', '@join'), who({ party }));
+    drain();
+    expect(sent).toEqual(['party', '/Yang {following Yin}']);
+  });
+
+  it('answers @join with the party it leads, and keeps it', () => {
+    const party = {
+      ...EMPTY_CHARACTER.party,
+      members: [partyMember('Vaelor'), partyMember('Yin')]
+    };
+    peers.onBlock(said('conversation-telepath', 'Yang', '@join'), who({ name: 'Vaelor', party }));
+    drain();
+    expect(sent).toEqual(['party', '/Yang {no: leading a party of 2}']);
+  });
+
   it('reads nothing into this character inviting somebody', () => {
     const own = { ...invited('x'), groups: { player: 'Swampfox' } } as unknown as Block;
     joining().onBlock(own, who());

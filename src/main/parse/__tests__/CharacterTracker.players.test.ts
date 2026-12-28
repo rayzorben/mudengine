@@ -498,6 +498,23 @@ describe('the party this character travels with', () => {
     ]);
   });
 
+  /*
+   * Bob's wire on Paradigm, 2026-12-28 05:32:16: a blank repaint between the
+   * two lines. Read as a listing he led, he invited Yin instead of joining him.
+   */
+  it('follows the leader of a listing with a repaint above its header', () => {
+    const { tracker, feed } = feeder();
+    feed('[HP=59/MA=10]:');
+    feed('You are following Yin.');
+    feed('');
+    feed('The following people are in your travel party:');
+    feed('  Yin Yang                      (Ranger)     [M:100%] [H:100%]  - Frontrank');
+    feed('  Bob                           (Paladin)    [M:100%] [H:100%]  - Midrank');
+    feed('[HP=59/MA=10]:');
+    expect(tracker.current.party.following).toBe('Yin');
+    expect(tracker.current.party.members.map((m) => m.name)).toEqual(['Yin', 'Bob']);
+  });
+
   /* The `par` asked after a follower's teleport (`FleeGoto`), answered with the header alone. */
   it('follows nobody once the listing says this character is in no party', () => {
     const { tracker, feed } = feeder();

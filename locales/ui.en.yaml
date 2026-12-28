@@ -10817,6 +10817,9 @@ automation:
     emptyDo: 'Nothing to run in the @do from {from}.'
     emptyParty: 'Nothing to run in the @party from {from}.'
     autoJoinInParty: '{from} invited this character; not joining, because it is already in a party.'
+    joinFollowing: '{from} sent @join; not joining, because this character is following {leader}.'
+    joinLeading: 'Not joining {from}, because this character is leading a party.'
+    joinDisbands: 'Disbanding to join {from}: nobody has answered the invitation to {members}.'
     autoJoinDenied: '{from} invited this character; not joining, because @join is denied to {from} by name.'
     autoJoinNotGranted:
       '{from} invited this character; not joining, because {from} has not been granted
@@ -11011,6 +11014,7 @@ automation:
     reasonGetAll: '@get-all from {from}'
     reasonInvite: '@invite from {from}'
     reasonJoin: '@join from {from}'
+    reasonJoinDisband: 'disbanding first, to join {from}'
     reasonAutoJoin: 'invited by {from}'
     reasonParty: '@party from {from}'
     refusal:

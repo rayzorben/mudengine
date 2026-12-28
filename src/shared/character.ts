@@ -2178,6 +2178,11 @@ export function walkerLevels(state: Pick<CharacterState, 'name' | 'party'>): (nu
   return joinedMembers(state).map((member) => member.sheet?.level ?? null);
 }
 
+/** Whom this character's party has invited and nobody has answered for, by name. */
+export function invitedMembers(state: Pick<CharacterState, 'party'>): string[] {
+  return state.party.members.filter((member) => member.invited).map((member) => member.name);
+}
+
 /** The joined member called `name`, whatever its case, or undefined. */
 export function joinedMember(
   state: Pick<CharacterState, 'name' | 'party'>,
