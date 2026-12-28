@@ -11,12 +11,12 @@ import { mount } from './mount';
  */
 
 interface ProbeProps {
-  toggle: () => void;
+  connect: (() => void) | null;
   hangUp: () => void;
 }
 
-function Probe({ toggle, hangUp }: ProbeProps): null {
-  useConnectionKeys(toggle, hangUp);
+function Probe({ connect, hangUp }: ProbeProps): null {
+  useConnectionKeys(connect, hangUp);
   return null;
 }
 
@@ -43,9 +43,9 @@ afterEach(() => {
 
 describe('useConnectionKeys', () => {
   it('hangs up on Alt H and on Ctrl Q, and never dials', () => {
-    const toggle = vi.fn();
+    const connect = vi.fn();
     const hangUp = vi.fn();
-    probe.render(createElement(Probe, { toggle, hangUp }));
+    probe.render(createElement(Probe, { connect, hangUp }));
 
     expect(press({ key: 'h', code: 'KeyH', alt: true }).defaultPrevented).toBe(true);
     expect(press({ key: 'q', code: 'KeyQ', ctrl: true }).defaultPrevented).toBe(true);
@@ -53,19 +53,30 @@ describe('useConnectionKeys', () => {
     press({ key: '˙', code: 'KeyH', alt: true });
 
     expect(hangUp).toHaveBeenCalledTimes(3);
-    expect(toggle).not.toHaveBeenCalled();
+    expect(connect).not.toHaveBeenCalled();
   });
 
-  it('keeps Ctrl Enter as the toggle, and leaves a bare H and Q to the game', () => {
-    const toggle = vi.fn();
+  it('dials on Ctrl Enter, and leaves a bare H and Q to the game', () => {
+    const connect = vi.fn();
     const hangUp = vi.fn();
-    probe.render(createElement(Probe, { toggle, hangUp }));
+    probe.render(createElement(Probe, { connect, hangUp }));
 
     expect(press({ key: 'h' }).defaultPrevented).toBe(false);
     expect(press({ key: 'q' }).defaultPrevented).toBe(false);
-    press({ key: 'Enter', ctrl: true });
+    expect(press({ key: 'Enter', ctrl: true }).defaultPrevented).toBe(true);
 
-    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(connect).toHaveBeenCalledTimes(1);
     expect(hangUp).not.toHaveBeenCalled();
+  });
+
+  it('leaves Ctrl Enter to the box holding the caret while connected', () => {
+    const hangUp = vi.fn();
+    probe.render(createElement(Probe, { connect: null, hangUp }));
+
+    expect(press({ key: 'Enter', ctrl: true }).defaultPrevented).toBe(false);
+    expect(hangUp).not.toHaveBeenCalled();
+    // The keys are live: the one that hangs up still does.
+    press({ key: 'q', code: 'KeyQ', ctrl: true });
+    expect(hangUp).toHaveBeenCalledTimes(1);
   });
 });

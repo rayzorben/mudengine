@@ -391,7 +391,7 @@ allow, on the channel the command came in on.
 
 | | |
 |---|---|
-| <img src=".github/readme/icons/keyboard.svg" width="32"> | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>K</kbd> opens the command palette: commands, rooms to goto, monsters and items to look up or acquire, cards to show. |
+| <img src=".github/readme/icons/keyboard.svg" width="32"> | <kbd>Ctrl</kbd> <kbd>K</kbd> opens the command palette: commands, rooms to goto, monsters and items to look up or acquire, cards to show. |
 | <img src=".github/readme/icons/tune.svg" width="32"> | Settings has a page for each character, each realm and the client. It opens with the caret in **Find a setting**, which searches all of them. |
 | <img src=".github/readme/icons/menu_book.svg" width="32"> | Everything is saved as YAML you can edit by hand. The client keeps your comments when it writes. Each realm has its own folder and login script, and Learn the Login records yours the first time you log in by hand. |
 | <img src=".github/readme/icons/palette.svg" width="32"> | 27 themes, dark and light, such as Dracula, Nord, Gruvbox, Solarized and Vivid VGA, each shown as you click it. The terminal stays black. |

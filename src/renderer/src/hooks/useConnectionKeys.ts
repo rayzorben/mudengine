@@ -1,15 +1,18 @@
 /**
- * The connection's keys, for the character on screen: `Ctrl/Cmd Enter` dials
- * or hangs up, and `Alt H` or `Ctrl/Cmd Q` only ever hangs up (todo 04). The
- * second pair is for a panic: pressed twice in a hurry, it never dials back in.
+ * The connection's keys, for the character on screen: `Ctrl/Cmd Enter` only
+ * ever dials, and `Alt H` or `Ctrl/Cmd Q` only ever hangs up (todo 04), so
+ * neither pressed twice in a hurry undoes itself.
  * All three are chords, so they work with the caret in a chrome field too.
  */
 import { useHotkeys } from './useHotkeys';
 import { CLIENT_KEYS } from '@shared/keys';
 
-export function useConnectionKeys(toggleConnection: () => void, hangUp: () => void): void {
+/** `connect` is null while connected, when there is nothing to dial. */
+export function useConnectionKeys(connect: (() => void) | null, hangUp: () => void): void {
   useHotkeys([
-    { ...CLIENT_KEYS.connection, run: toggleConnection },
+    // Unbound while connected, so Ctrl held by accident on Enter in the Talk
+    // box still sends the line (Ray, 2026-12-27).
+    ...(connect === null ? [] : [{ ...CLIENT_KEYS.connection, run: connect }]),
     { ...CLIENT_KEYS.hangUp, run: hangUp },
     { ...CLIENT_KEYS.hangUpQuit, run: hangUp }
   ]);

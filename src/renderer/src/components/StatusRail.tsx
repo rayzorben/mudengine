@@ -1,11 +1,12 @@
 import { memo, useEffect, useState } from 'react';
 
 import Icon from './Icon';
-import { chord } from '../lib/platform';
+import { chord, clientChord } from '../lib/platform';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { dialWaits, type ConnectionState, type TerminalSize } from '@shared/types';
 import type { Density, DensityPreference } from '@shared/config';
+import { CLIENT_KEYS } from '@shared/keys';
 import { useMeter, type Pressure, type StreamMeter } from '../hooks/useStreamPressure';
 import { tuning } from '../lib/tuning';
 
@@ -107,8 +108,12 @@ function StatusRail({
         onMouseDown={keepFocus}
         title={
           connected
-            ? t('statusRail.phase.disconnectTooltip', { shortcut: chord('Enter', true) })
-            : t('statusRail.phase.connectTooltip', { shortcut: chord('Enter', true) })
+            ? t('statusRail.phase.disconnectTooltip', {
+                shortcut: clientChord(CLIENT_KEYS.hangUpQuit)
+              })
+            : t('statusRail.phase.connectTooltip', {
+                shortcut: clientChord(CLIENT_KEYS.connection)
+              })
         }
         type="button"
       >
@@ -174,7 +179,7 @@ function StatusRail({
         {t('statusRail.chars.count', { count: chars.toLocaleString() })}
       </span>
       <button className="quiet kbd-hint" onClick={onOpenPalette} type="button">
-        {t('statusRail.palette.button')} <kbd>{chord('K', true)}</kbd>
+        {t('statusRail.palette.button')} <kbd>{clientChord(CLIENT_KEYS.palette)}</kbd>
       </button>
       <button
         aria-label={t('statusRail.help.tooltip')}

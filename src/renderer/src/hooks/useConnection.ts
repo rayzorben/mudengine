@@ -98,7 +98,7 @@ export function useConnection({
     else handleConnect();
   }, [connected, handleConnect, handleDisconnect]);
 
-  useConnectionKeys(toggleConnection, handleDisconnect);
+  useConnectionKeys(connected ? null : handleConnect, handleDisconnect);
 
   return { dial, hangUp, handleConnect, toggleSessionConnection, toggleConnection };
 }
