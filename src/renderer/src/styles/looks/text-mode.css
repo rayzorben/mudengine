@@ -284,6 +284,25 @@ html[data-style='text-mode'] {
   & .card-rail-head {
     background: var(--ink-void);
     min-height: var(--topbar-h);
+    /* In line with the double line of the cards under it. */
+    padding-inline-start: 3px;
+    /*
+     * Two characters each side, down to one on a narrow row. `10 put away` and
+     * `Layout` take 230px at one and 262px at two; four sides grow at half the
+     * spare width each, so they start halfway. A longer layout name is cut
+     * sooner. The wrappers have no box, so the percentage is of the row.
+     */
+    --switch-w: 0px;
+    & :is(.card-picker, .layout-menu) {
+      display: contents;
+    }
+    & .chip:not(.view-switch) {
+      padding-inline: clamp(8px, 8px + (100% - 246px - var(--switch-w)) / 2, 16px);
+    }
+  }
+  /* Here the view switch stands in the row too. */
+  & .workspace:is([data-tabs='right'], [data-rail-side='left'][data-tabs='left']) .card-rail-head {
+    --switch-w: calc(var(--view-switch-w) + var(--gap));
   }
   & .loop-tiles button {
     background: none;
