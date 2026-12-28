@@ -361,7 +361,7 @@ describe('the pack', () => {
     expect(header.indexOf(t('rewrites.labels.weight'))).toBeGreaterThan(
       header.indexOf(t('rewrites.labels.item'))
     );
-    expect(text.at(-3)).toBe('Keys: bone key, bone key');
+    expect(text.at(-3)).toBe('Keys: 2 bone key');
     /*
      * The realm's own count, not the ladder (todo 04, 2026-09-12). The fixture
      * states three denominations and a copper total that does not agree with
@@ -391,6 +391,18 @@ describe('the pack', () => {
     expect(
       pack('{keyCount} {itemCount} {gold} {encumbrancePercent}% {me.level} {me.hp}').map(plainOf)
     ).toEqual(['2 5 2 42% 3 120']);
+  });
+
+  it('writes two of a key once, as the realm printed them', () => {
+    // Soul, 2026-12-28: `platinum key, 2 ancient obsidian keys, iron key.`
+    const ring = ['platinum key', 'ancient obsidian keys', 'ancient obsidian keys', 'iron key'];
+    const drawn = renderRewrite(
+      design('inventory', '{keyCount}: {keys}'),
+      { ...facts, pack: { ...facts.pack, keys: ring } },
+      BANDS,
+      t
+    );
+    expect(drawn.map(plainOf)).toEqual(['4: platinum key, 2 ancient obsidian keys, iron key']);
   });
 
   it('says what the template says for an empty key ring, and draws nothing for a blank template', () => {

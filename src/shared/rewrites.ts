@@ -21,7 +21,7 @@ import type { EquipVerdict } from './gear';
 import type { UseVerdict } from './canUse';
 import type { LearnRefusal, ScrollLesson } from './learning';
 import type { UiLookup } from './i18n';
-import { countedLabel, ITEM_KIND_WORD } from './items';
+import { countedLabel, countedList, ITEM_KIND_WORD } from './items';
 import type { StatlineFigures } from './statline';
 import {
   bandFor,
@@ -918,7 +918,9 @@ export function inventoryScope(facts: InventoryFacts, t: UiLookup): Row {
   return {
     items: facts.items.map((row) => carriedRow(row, t)),
     itemCount: facts.items.length,
-    keys: names(facts.keys),
+    // The realm prints `2 ancient obsidian keys` and the ring holds two of that
+    // name: drawn one by one, each would carry the plural.
+    keys: names(countedList(facts.keys)),
     keyCount: facts.keys.length,
     ...coins,
     wealth: facts.wealth,
