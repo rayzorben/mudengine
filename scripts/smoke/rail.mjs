@@ -713,47 +713,74 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       JSON.stringify(closed.tabs)
     );
     /*
-     * A BBS group (`.tab-group`): the box the open rail draws would be cut in
-     * half by the clip, so the column draws a capsule on the circles instead.
-     * It changes in step with the clip's close, which waits
-     * `--delay-tabs-hide`, so this waits for it before reading the drawing.
-     * A pseudo-element has no rect: the capsule's box is the group's rect
-     * plus its computed `left` and `width`.
+     * Each tab is a tile (`.side-tab::before`). The clip would cut the open
+     * rail's tile in half, so closed it is as wide as the picture's cell. It
+     * changes in step with the clip's close, which waits `--delay-tabs-hide`,
+     * so this waits for it before reading the drawing. A pseudo-element has no
+     * rect: its box is the tab's rect less its computed `left` and `right`.
      */
     // A `color-mix` at 0% computes as `color(srgb 0 0 0 / 0)`, not `rgba(...)`.
     const unseen = (colour) => /^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(colour);
-    const groupDrawing = () =>
+    const tileDrawing = () =>
       evaluate(`JSON.stringify((() => {
-        const group = document.querySelector('.tab-rail .tab-group');
-        if (!group) return null;
-        const own = getComputedStyle(group);
-        const capsule = getComputedStyle(group, '::before');
-        const box = group.getBoundingClientRect();
-        const scroller = group.closest('.tabs').getBoundingClientRect();
-        const circle = group.querySelector('.tab .char-badge').getBoundingClientRect();
-        const left = box.left + Number.parseFloat(capsule.left);
+        const edges = (el) => {
+          const b = el.getBoundingClientRect();
+          return { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
+        };
+        const rail = document.querySelector('.tab-rail');
         return {
-          open: getComputedStyle(group.closest('.tab-rail')).getPropertyValue('--rail-open').trim(),
-          background: own.backgroundColor,
-          capsule: Number(capsule.opacity),
-          left,
-          right: left + Number.parseFloat(capsule.width),
-          circle: { left: circle.left, right: circle.right },
-          scroller: { left: scroller.left, right: scroller.right }
+          open: getComputedStyle(rail).getPropertyValue('--rail-open').trim(),
+          scroller: edges(rail.querySelector('.tabs')),
+          heads: [...rail.querySelectorAll('.tab-group-short > span')].map(edges),
+          tiles: [...rail.querySelectorAll('.side-tab')].map((tab) => {
+            const drawn = getComputedStyle(tab, '::before');
+            const box = edges(tab);
+            return {
+              background: drawn.backgroundColor,
+              tab: box,
+              tile: {
+                ...box,
+                left: box.left + Number.parseFloat(drawn.left),
+                right: box.right - Number.parseFloat(drawn.right)
+              },
+              words: [...tab.querySelectorAll('.char-badge, .column-only > *')].map(edges)
+            };
+          })
         };
       })())`).then((text) => JSON.parse(String(text)));
-    const capsule = await readUntil(groupDrawing, (now) => now !== null && now.open === '0');
+    const inside = (inner, outer) =>
+      inner.left >= outer.left &&
+      inner.right <= outer.right &&
+      inner.top >= outer.top &&
+      inner.bottom <= outer.bottom;
+    const small = await readUntil(tileDrawing, (now) => now.open === '0');
     check(
-      capsule !== null &&
-        capsule.open === '0' &&
-        capsule.capsule === 1 &&
-        unseen(capsule.background) &&
-        capsule.left >= capsule.scroller.left - 0.5 &&
-        capsule.right <= tucked.console.left + 0.5 &&
-        capsule.left <= capsule.circle.left &&
-        capsule.right >= capsule.circle.right,
-      'and a BBS group is a capsule on the circles, inside the column, with no box behind it',
-      JSON.stringify(capsule)
+      small.open === '0' &&
+        small.tiles.length > 0 &&
+        small.tiles.every(
+          ({ background, tile }) =>
+            !unseen(background) &&
+            tile.left >= small.scroller.left - 0.5 &&
+            tile.right <= tucked.console.left + 0.5
+        ),
+      'and each tab is a tile inside the column',
+      JSON.stringify(small)
+    );
+    // Names and badges ran onto the borders at the column's old width (Ray, 2026-12-28).
+    check(
+      small.tiles.every(
+        ({ tile, words }) => words.length > 1 && words.every((w) => inside(w, tile))
+      ),
+      "and the picture and every word over it are inside the tile's edges",
+      JSON.stringify(small.tiles)
+    );
+    check(
+      small.heads.length > 0 &&
+        small.heads.every(
+          (head) => head.left >= small.tiles[0].tile.left && head.right <= small.tiles[0].tile.right
+        ),
+      "and a BBS's name is no wider than the tiles under it",
+      JSON.stringify(small.heads)
     );
     // The clip is wider than a picture's cell, so what is beside the cell must not be drawn.
     const besideColumn = () =>
@@ -817,11 +844,15 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       "and a tab's keys come out under the pointer with no tab moved",
       JSON.stringify({ keys: keyCount, closed: closed.tabs, held: held.tabs })
     );
-    const boxed = await readUntil(groupDrawing, (now) => now !== null && now.open === '1');
+    const wide = await readUntil(tileDrawing, (now) => now.open === '1');
     check(
-      boxed !== null && boxed.open === '1' && boxed.capsule === 0 && !unseen(boxed.background),
-      'and opened, the BBS group is its box again, with no capsule',
-      JSON.stringify(boxed)
+      wide.open === '1' &&
+        wide.tiles.every(
+          ({ tab, tile }) =>
+            Math.abs(tile.left - tab.left) <= 0.5 && Math.abs(tile.right - tab.right) <= 0.5
+        ),
+      'and opened, a tile is as wide as its tab',
+      JSON.stringify(wide)
     );
     const besideOpen = await besideColumn();
     check(besideOpen === '1', 'and the rows beside the circles are drawn', String(besideOpen));

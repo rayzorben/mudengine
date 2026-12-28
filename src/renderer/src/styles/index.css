@@ -84,8 +84,8 @@ body {
 
 /*
  * Whether the auto-hidden tab rail is open (1) or closed to its column (0).
- * Registered as a number so it transitions with the clip, and the BBS groups
- * (`.tab-group`) redraw as the rail widens, in step with the clip.
+ * Registered as a number so it transitions with the clip, and the tabs' tiles
+ * (`side-tabs.css`) widen in step with it.
  */
 @property --rail-open {
   syntax: '<number>';
@@ -10726,7 +10726,7 @@ button.left-remove:hover {
   transition:
     clip-path var(--dur-surface) var(--ease-inout) var(--delay-tabs-hide),
     --rail-open var(--dur-surface) var(--ease-inout) var(--delay-tabs-hide);
-  /* Closed to the column: a BBS group is drawn as the column's capsule (`.tab-group`). */
+  /* Closed to the column: a tab's tile is as wide as its picture's cell. */
   --rail-open: 0;
 }
 
@@ -11278,8 +11278,8 @@ button.left-remove:hover {
 /*
  * Remote characters (`RemoteTabs`) and the ones in windows of their own
  * (`AwayTabs`), after this install's own tabs across the top. There is no room
- * for a word, so a seam and an icon say it; down a side they are a box with a
- * name (`TabGroup`).
+ * for a word, so a seam and an icon say it; down a side they are under a line
+ * that names them (`TabGroup`).
  */
 .tab-rail .remote-tabs-head {
   align-items: center;

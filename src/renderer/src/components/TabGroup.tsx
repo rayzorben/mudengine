@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import Icon, { type IconName } from './Icon';
 
 /**
- * One box of tabs down a side, under one line that names it: a BBS's
+ * A run of tabs down a side, under one line that names it: a BBS's
  * characters (`TabGroups`), or the ones that are not this window's own
  * (`TabSection`).
  */
@@ -15,7 +15,7 @@ export default function TabGroup({
   children
 }: {
   name: string;
-  /** The box's colour, as a CSS value. */
+  /** The colour of the line and of the tiles under it, as a CSS value. */
   hue: string;
   icon?: IconName;
   /** After the name: how many characters it holds, or whom they are reached through. */

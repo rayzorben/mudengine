@@ -6,8 +6,8 @@ import TabGroup from './TabGroup';
 /**
  * Tabs that are not this window's own characters, after the ones that are:
  * shared with this install (`RemoteTabs`) or in a window of their own
- * (`AwayTabs`). Down a side they are a box with a name; across the top there
- * is no room for a word, so a seam and the icon say it.
+ * (`AwayTabs`). Down a side they are under a line that names them; across
+ * the top there is no room for a word, so a seam and the icon say it.
  */
 export default function TabSection({
   stacked,

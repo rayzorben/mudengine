@@ -1,19 +1,33 @@
 /*
- * The character tabs down a side (`SideTab`, `TabGroup`; Ray, 2026-12-27, thin
- * mockup B): two lines a character. The picture is in a cell at the window's
- * edge, as wide as the hidden rail's column leaves it, and the hidden rail is
- * the same tab clipped to that cell, so a picture is at one place hidden, open
- * and chosen. Nothing here may change a height by the rail's state, the pointer
- * or the character shown (`mudengine-ui` › `parts/cards.md` › *The character
- * tabs down a side*).
+ * The character tabs down a side (`SideTab`, `TabGroup`; Ray, 2026-12-28,
+ * roomy mockup B): a tile a character, two lines in it. The picture is in a
+ * cell at the window's edge, as wide as the hidden rail's column leaves it, and
+ * the hidden rail is the same tab clipped to that cell, so a picture is at one
+ * place hidden, open and chosen. Nothing here may change a height by the rail's
+ * state, the pointer or the character shown (`mudengine-ui` ›
+ * `parts/cards.md` › *The character tabs down a side*).
  */
 .tab-rail {
   --face-w: calc(var(--tab-column-w) - var(--gap));
   /* From the rail's content edge to a circle: the rest of the cell is the level's. */
-  --column-inset: 4px;
-  --face-top: 2px;
-  --side-tab-h: max(var(--badge-d) + 2 * var(--face-top), 2 * var(--font-ui) + 10px);
+  --column-inset: 6px;
+  --face-top: 5px;
+  --side-tab-h: max(var(--badge-d) + 2 * var(--face-top), 2 * var(--font-ui) + 18px);
   --side-small: calc(var(--font-ui) - 1px);
+  /* What the closed column's words keep from the tile's edge. */
+  --tile-inset: 3px;
+  --tile-gap: 5px;
+  --group-gap: 12px;
+  /* The row's inner end, which the grip takes. */
+  --grip-room: 18px;
+}
+
+.tab-rail:is([data-side='left'], [data-side='right']) {
+  --badge-d: var(--side-badge-d);
+}
+
+.tab-rail:is([data-side='left'], [data-side='right']) .tabs {
+  gap: var(--tile-gap);
 }
 
 .tab.side-tab {
@@ -30,9 +44,55 @@
   grid-template-columns: minmax(0, 1fr) var(--face-w);
 }
 
-/* Near death the whole row says so, on the hidden column too. */
+/*
+ * The tile, in its BBS's hue: around the picture in the column and around the
+ * whole row once open. Its inner edge follows `--rail-open`, so it widens in
+ * step with the clip and is never cut in half by it.
+ */
+:root:not([data-style]) .tab.side-tab {
+  --tile-hue: var(--group-hue, var(--text-lo-normal));
+  --tile: color-mix(in srgb, var(--tile-hue) var(--tone), transparent);
+  background: none;
+}
+
+:root:not([data-style]) .tab.side-tab:hover {
+  --tile: color-mix(in srgb, var(--tile-hue) var(--tone-strong), transparent);
+}
+
+:root:not([data-style]) .tab.side-tab[data-active='true'] {
+  --tile: color-mix(in srgb, var(--tab-accent) var(--tone-strong), transparent);
+}
+
+/* Near death the whole tile says so, on the hidden column too. */
 :root:not([data-style]) .tab.side-tab:has(.hp[data-level='critical']) {
-  background: color-mix(in srgb, var(--danger) var(--tone-strong), transparent);
+  --tile: color-mix(in srgb, var(--danger) calc(2 * var(--tone)), transparent);
+}
+
+:root:not([data-style]) .tab.side-tab::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  right: calc((100% - var(--face-w)) * (1 - var(--rail-open)));
+  border-radius: var(--r-control);
+  background: var(--tile);
+  pointer-events: none;
+  transition: background var(--dur-tint) var(--ease-out);
+}
+
+:root:not([data-style]) .tab-rail[data-side='right'] .tab.side-tab::before {
+  right: 0;
+  left: calc((100% - var(--face-w)) * (1 - var(--rail-open)));
+}
+
+/* The character shown has a rim as well. */
+:root:not([data-style]) .tab.side-tab[data-active='true']::before {
+  box-shadow: inset 0 0 0 1.5px var(--tab-accent);
+}
+
+/* The dots stop short of the tile's round corners; the grip itself does not. */
+.tab-rail:is([data-side='left'], [data-side='right']) .tab-grip {
+  background-clip: content-box;
+  padding-block: 9px;
 }
 
 /* The height is the cell's, so a style's padding goes round it. */
@@ -104,35 +164,44 @@
   white-space: nowrap;
 }
 
-/* Over the picture's lower edge, on a ground of its own to be read there. */
+/*
+ * Over the picture's lower edge, on a ground of its own to be read there. As
+ * wide as the picture at least; a longer name grows inward from its outer edge.
+ */
 .tab-face .column-name {
-  bottom: 0;
-  left: 50%;
-  max-width: 100%;
+  bottom: var(--tile-inset);
+  left: var(--column-inset);
+  min-width: var(--badge-d);
+  max-width: calc(var(--face-w) - var(--column-inset) - var(--tile-inset));
   padding: 0 3px;
   overflow: hidden;
   border-radius: var(--r-chip);
   background: color-mix(in srgb, var(--ink-void) 82%, transparent);
   color: var(--text);
   font-size: calc(var(--font-micro) - 1px);
+  text-align: center;
   text-overflow: ellipsis;
-  translate: -50% 0;
+}
+
+.tab-rail[data-side='right'] .tab-face .column-name {
+  right: var(--column-inset);
+  left: auto;
 }
 
 /* Beside the picture, inward: the level, and under it the one it can train to. */
 .tab-face .level-tag {
   top: var(--face-top);
-  right: 0;
+  right: var(--column-inset);
   display: grid;
-  justify-items: center;
-  width: calc(var(--face-w) - var(--column-inset) - var(--badge-d));
+  justify-items: end;
   color: var(--group-hue, var(--text-lo-normal));
   font-weight: 700;
 }
 
 .tab-rail[data-side='right'] .tab-face .level-tag {
   right: auto;
-  left: 0;
+  left: var(--column-inset);
+  justify-items: start;
 }
 
 .tab-face .level-next {
@@ -152,8 +221,8 @@
 }
 
 .tab-face .alert-count {
-  top: 0;
-  left: 0;
+  top: calc(var(--tile-inset) - 1px);
+  left: var(--tile-inset);
   min-width: 1.4em;
   padding: 0 3px;
   border-radius: var(--r-pill);
@@ -164,7 +233,7 @@
 }
 
 .tab-rail[data-side='right'] .tab-face .alert-count {
-  right: 0;
+  right: var(--tile-inset);
   left: auto;
 }
 
@@ -176,15 +245,15 @@
 .tab-rail .tab-face .exp-pill {
   position: absolute;
   top: calc(var(--face-top) + var(--badge-d) / 2);
-  left: 0;
+  left: var(--tile-inset);
   padding: 0 2px;
   font-size: calc(var(--font-micro) - 1px);
-  line-height: 1.2;
-  translate: 0 -60%;
+  line-height: 1.1;
+  translate: 0 -50%;
 }
 
 .tab-rail[data-side='right'] .tab-face .exp-pill {
-  right: 0;
+  right: var(--tile-inset);
   left: auto;
 }
 
@@ -198,20 +267,21 @@
  * on over the hidden column's level, up to the picture.
  */
 .side-text {
-  --over: calc(var(--face-w) - var(--column-inset) - var(--badge-d) - 6px);
+  --over: calc(var(--face-w) - var(--column-inset) - var(--badge-d) - 10px);
   position: relative;
   display: grid;
+  gap: 1px;
   min-width: 0;
 }
 
 .tab-rail[data-side='left'] .side-text {
   margin-left: calc(-1 * var(--over));
-  padding-right: 16px;
+  padding-right: var(--grip-room);
 }
 
 .tab-rail[data-side='right'] .side-text {
   margin-right: calc(-1 * var(--over));
-  padding-left: 16px;
+  padding-left: var(--grip-room);
 }
 
 .side-line {
@@ -283,13 +353,14 @@
   color: var(--text-lo-quiet);
 }
 
-/* Health: the figures in the bar, which is as wide as four digits of each. */
+/* Health: the figures in the bar, with room at its ends past four digits of each. */
 .tab.side-tab .hp {
   --level: var(--ok);
   position: relative;
   flex: 0 0 auto;
   justify-content: center;
-  width: calc(9ch + 8px);
+  width: calc(9ch + 22px);
+  min-height: calc(var(--font-ui) + 3px);
   font-family: var(--font-mono);
   font-size: var(--font-micro);
 }
@@ -310,12 +381,10 @@
   background: color-mix(in srgb, var(--ink-void) 70%, transparent);
 }
 
-/* The colour full strength only at its end, so the figures read across it. */
+/* No mark at the fill's end: it ran through the figures (Ray, 2026-12-28). */
 :root:not([data-style]) .tab.side-tab .hp:not([data-level='unknown']) .fill {
-  box-sizing: border-box;
-  border-right: 2px solid var(--level);
   border-radius: 0;
-  background: color-mix(in srgb, var(--level) 38%, var(--ink-void));
+  background: color-mix(in srgb, var(--level) 45%, var(--ink-void));
 }
 
 .tab.side-tab .figures {
@@ -323,6 +392,11 @@
   color: var(--text-hi);
   font-size: inherit;
   font-variant-numeric: tabular-nums;
+}
+
+/* Little is left of it, on a tile of the same red. */
+:root:not([data-style]) .tab.side-tab .hp[data-level='critical'] .fill {
+  background: var(--level);
 }
 
 /* What it is doing, or the room: quiet words, and only trouble on a ground. */
@@ -475,7 +549,7 @@
 
   .tab.side-tab .side-line > .exp-pill {
     position: absolute;
-    right: 16px;
+    right: var(--grip-room);
     bottom: -1px;
   }
 
@@ -511,31 +585,6 @@
   }
 }
 
-/*
- * The character shown: one box on its accent, around the picture in the
- * column and around the whole row once open. Its inner edge follows
- * `--rail-open`, so it widens in step with the clip.
- */
-.tab-rail .tab.side-tab[data-active='true'] {
-  background: transparent;
-}
-
-:root:not([data-style]) .tab.side-tab[data-active='true']::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  right: calc((100% - var(--face-w)) * (1 - var(--rail-open)));
-  border-radius: var(--r-control);
-  background: color-mix(in srgb, var(--tab-accent) var(--tone), transparent);
-  box-shadow: inset 0 0 0 1.5px var(--tab-accent);
-  pointer-events: none;
-}
-
-:root:not([data-style]) .tab-rail[data-side='right'] .tab.side-tab[data-active='true']::before {
-  right: 0;
-  left: calc((100% - var(--face-w)) * (1 - var(--rail-open)));
-}
-
 /* The other styles draw a tab their own way and mark the picture with a ring. */
 :root[data-style] .tab.side-tab[data-active='true'] .char-badge {
   box-shadow:
@@ -544,59 +593,35 @@
 }
 
 /*
- * A box of tabs (`TabGroup`): a wash of its colour under one line that names
- * it, so the rows inside drop the name. The rim is an inset shadow rather than
- * a border, so the circles stay on the hidden column's line.
- *
- * Closed to the column (`--rail-open: 0`), the clip cut that box in half
- * (user, 2026-11-28): the box and the line's words fade out, and a capsule as
- * wide as the pictures' cell carries the wash and the rim, with the name over
- * the circles in two short lines. Nothing moves between the two, so the
- * circles hold still as the rail opens.
+ * A run of tabs under a line that names it (`TabGroup`): a heading on the
+ * rail's own ground, with no box round the run (Ray, 2026-12-28), since each
+ * tab under it is a tile of its hue. Closed to the column the line fades out
+ * and the name is over the pictures in two short lines.
  */
 .tab-rail .tab-group {
-  --open: var(--rail-open);
-  position: relative;
-  isolation: isolate;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  border-radius: var(--r-control);
-  background: color-mix(
-    in srgb,
-    var(--group-hue) calc(var(--tone-weak) * var(--open)),
-    transparent
-  );
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--group-hue) calc(var(--tone) * var(--open)), transparent);
+  gap: var(--tile-gap);
 }
 
-.tab-rail .tab-group::before,
-.tab-rail .tab-group-short {
-  position: absolute;
-  left: 0;
-  width: var(--face-w);
-  opacity: calc(1 - var(--open));
-  pointer-events: none;
-}
-
-.tab-rail .tab-group::before {
-  content: '';
-  z-index: -1;
-  inset-block: 0;
-  border-radius: var(--r-control);
-  background: color-mix(in srgb, var(--group-hue) var(--tone-weak), transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--group-hue) var(--tone), transparent);
+.tab-rail .tab-group:not(:first-child) {
+  margin-top: calc(var(--group-gap) - var(--tile-gap));
 }
 
 .tab-rail .tab-group-short {
   display: grid;
+  position: absolute;
   inset-block: 0;
+  left: 0;
+  width: var(--face-w);
   align-content: center;
-  font-size: calc(var(--font-micro) - 2px);
+  padding: 0 var(--tile-inset);
+  font-size: calc(var(--font-micro) - 1px);
   letter-spacing: -0.04em;
-  line-height: 1.05;
+  line-height: 1.15;
   text-align: center;
+  text-wrap: balance;
   white-space: normal;
 }
 
@@ -608,7 +633,6 @@
   -webkit-line-clamp: 2;
 }
 
-.tab-rail[data-side='right'] .tab-group::before,
 .tab-rail[data-side='right'] .tab-group-short {
   right: 0;
   left: auto;
@@ -619,8 +643,8 @@
   position: relative;
   align-items: center;
   gap: 6px;
-  min-height: calc(var(--font-ui) + 7px);
-  padding: 0 10px 0 16px;
+  min-height: calc(var(--font-ui) + 13px);
+  padding: 0 8px;
   color: var(--group-hue);
   font-size: var(--side-small);
   font-weight: 700;
@@ -629,7 +653,7 @@
 }
 
 .tab-rail .tab-group-head > :not(.tab-group-short) {
-  opacity: var(--open);
+  opacity: var(--rail-open);
 }
 
 .tab-rail .tab-group-name,

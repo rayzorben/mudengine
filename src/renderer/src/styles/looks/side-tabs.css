@@ -11,8 +11,6 @@ html[data-style] .tab-rail:is([data-side='left'], [data-side='right']) {
   & .tab-group {
     background: none;
     box-shadow: none;
-    gap: 4px;
-    margin: 1px 0;
   }
   & .tab-group-head {
     background: none;
@@ -93,7 +91,7 @@ html[data-style]:not([data-style='16-bit'])
  */
 html[data-style] .workspace[data-tabs-hide] > .tab-rail {
   /* A style's padding round a row comes off the room for its words. */
-  --tab-flyout-w: 396px;
+  --tab-flyout-w: 432px;
   background: var(--ink-card);
   box-shadow: inset 0 0 0 1px
     color-mix(in srgb, var(--text-hi) calc(30% * var(--rail-open)), transparent);
@@ -131,9 +129,12 @@ html[data-style] .workspace[data-tabs-hide] > .tab-rail[data-side='right'] .tab 
 
 html[data-style='text-mode'] .tab-rail:is([data-side='left'], [data-side='right']) {
   /* Every letter is 16px: the name goes under the picture, and a BBS's two lines take two. */
-  --side-tab-h: 50px;
+  --side-tab-h: calc(var(--face-top) + var(--badge-d) + 16px + var(--tile-inset));
   & .tab-group-head {
     min-height: 34px;
+  }
+  & .tab-group-short {
+    padding: 0;
   }
   & .tab-face .level-next > .icon {
     width: 8px;
@@ -191,7 +192,7 @@ html[data-style='text-mode'] .workspace[data-tabs-hide] > .tab-rail {
     var(--ink-void)
   );
   --shadow-w: 8px;
-  --tab-flyout-w: 420px;
+  --tab-flyout-w: 456px;
   --shadow-x: var(--shadow-w);
   background: var(--rail-ground);
   box-shadow: var(--shadow-x) var(--shadow-w) 0
