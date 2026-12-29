@@ -14,7 +14,7 @@ const { WorldGraph } = await import('../../src/main/world/WorldGraph.ts');
 const { Classifier } = await import('../../src/main/parse/Classifier.ts');
 const { mainThreadProfiler } = await import('../../src/main/app/mainProfiler.ts');
 const { worldLeg } = await import('../../src/main/session/navigation.ts');
-const { heldWeapon } = await import('../../src/shared/gear.ts');
+const { heldWeapon } = await import('../../src/shared/hands.ts');
 const { WORN_SLOT } = await import('../../src/shared/items.ts');
 const { sameSpell } = await import('../../src/shared/spellcraft.ts');
 const { roomId } = await import('../../src/shared/world.ts');
@@ -124,12 +124,14 @@ export async function microBenches({ worldFile, capturesDirectory }) {
   rows.push({
     name: 'weapon in hand',
     value: await measure({
-      work: () => {
-        for (let ask = 0; ask < 10_000; ask += 1) heldWeapon(items);
+      // The answer is kept by list, so each ask is of a list not asked about before.
+      setup: () => Array.from({ length: 10_000 }, () => [...items]),
+      work: (packs) => {
+        for (const fresh of packs) heldWeapon(fresh);
       }
     }),
     unit: 'ms/10k',
-    note: `heldWeapon over a pack of ${items.length}`
+    note: `heldWeapon over a pack of ${items.length}, a new list each time`
   });
 
   // A short walk, so what is measured is what the first route reads of the realm and not the search.
