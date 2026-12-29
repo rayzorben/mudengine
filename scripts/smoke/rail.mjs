@@ -1013,7 +1013,10 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
             cell,
             left: g.left,
             top: g.top,
-            columns: Math.floor(grid.clientWidth / cell),
+            // Half the last cards' gap may run past the grid (\`cellsAcross\`).
+            columns: Math.floor(
+              (grid.clientWidth + parseFloat(style.getPropertyValue('--gap')) / 2) / cell
+            ),
             // What the rail drew against: behind \`columns\` until its observer has run.
             drawnFor: Number(grid.style.getPropertyValue('--rail-columns')),
             scroll: rail.scrollTop,
@@ -1086,7 +1089,7 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     mobile: false
   });
   const settled = (now) => now !== null && now.drawnFor === now.columns;
-  const laid = await readUntil(grid, (now) => settled(now) && now.columns >= 51);
+  const laid = await readUntil(grid, (now) => settled(now) && now.columns >= 102);
   check(
     laid !== null && laid.cards.length >= 3,
     'the rail has cards to arrange',
@@ -1150,8 +1153,8 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     const grip = await boxOf(`.rail [data-card="${third}"] .card-grip`);
     const thirdCells = cellsOf(shape, third);
     const others = shape.cards.filter((c) => c.id !== third);
-    const top = Math.ceil((rail.top - shape.top) / shape.cell) + 2;
-    const last = Math.floor((rail.bottom - shape.top) / shape.cell) - 3;
+    const top = Math.ceil((rail.top - shape.top) / shape.cell) + 4;
+    const last = Math.floor((rail.bottom - shape.top) / shape.cell) - 6;
     let want = null;
     for (let y = Math.max(0, top); thirdCells && !want && y <= last; y += 1) {
       for (let x = 0; !want && x + thirdCells.w <= shape.columns + 0.02; x += 1) {
@@ -1166,10 +1169,10 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       JSON.stringify({ third, top, last, shape })
     );
     want ??= { x: thirdCells?.x ?? 0, y: thirdCells?.y ?? 0 };
-    // Held where it was grabbed, at most a cell under its top: `gridTarget`'s hold.
+    // Held where it was grabbed, at most a row (two cells) under its top: `gridTarget`'s hold.
     const to = {
       x: shape.left + want.x * shape.cell + (grip.x - card.left),
-      y: shape.top + want.y * shape.cell + Math.min(grip.y - card.top, shape.cell)
+      y: shape.top + want.y * shape.cell + Math.min(grip.y - card.top, 2 * shape.cell)
     };
     await cdp('Input.dispatchMouseEvent', {
       type: 'mousePressed',
@@ -1546,22 +1549,22 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
 
   /*
    * A narrower rail draws every card narrower where it stood (todo 06): the
-   * window made twenty cells narrower leaves each card on the rows it had,
-   * the cards that met still meeting, none of them wider. Twenty cells keeps
+   * window made forty cells narrower leaves each card on the rows it had,
+   * the cards that met still meeting, none of them wider. Forty cells keeps
    * the rail over the width under which it stacks.
    */
   {
     await evaluate(`(document.querySelector('.rail').scrollTop = 0, true)`);
     const wide = await stable(grid);
     await cdp('Emulation.setDeviceMetricsOverride', {
-      width: 1800 - 20 * wide.cell,
+      width: 1800 - 40 * wide.cell,
       height: tall,
       deviceScaleFactor: 1,
       mobile: false
     });
     const narrower = await readUntil(
       grid,
-      (now) => settled(now) && now.columns <= wide.columns - 15
+      (now) => settled(now) && now.columns <= wide.columns - 30
     );
     const moved = (narrower?.cards ?? []).filter((card) => {
       const was = cellsOf(wide, card.id);

@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { keepsFixedCards, withGridSizes, withRailColumns } from '../layoutMigration';
+import {
+  keepsFixedCards,
+  withCellsPerRow,
+  withGridSizes,
+  withRailColumns
+} from '../layoutMigration';
+import { onRail, type RailKept } from '../railCards';
+import { arrange } from '../railGrid';
 
 /*
- * A rail 900px tall, 16px cells and a 12px gap: a card that took a fifth of
- * it was a 180px box, which is twelve cells with the gap under it.
+ * A rail 900px tall, 16px rows and a 12px gap: a card that took a fifth of
+ * it was a 180px box, which is twelve rows with the gap under it.
  */
-const rail = () => ({ rail: 900, cell: 16, gap: 12 });
+const rail = () => ({ rail: 900, row: 16, gap: 12 });
 
 describe('a layout stored before the rail was a grid', () => {
   it('turns each dragged height into whole cells and drops the old key', () => {
@@ -27,7 +34,7 @@ describe('a layout stored before the rail was a grid', () => {
   });
 
   it('keeps the shipped sizes when the rail cannot be measured', () => {
-    const unmeasured = () => ({ rail: 0, cell: 0, gap: 0 });
+    const unmeasured = () => ({ rail: 0, row: 0, gap: 0 });
     expect(withGridSizes({ heights: { room: 0.5 } }, unmeasured)).toEqual({ sizes: {} });
   });
 
@@ -76,6 +83,42 @@ describe('a layout stored before it kept the width of its rail', () => {
     expect(withRailColumns(after)).toBe(after);
     const fresh = { rail: ['room'] };
     expect(withRailColumns(fresh)).toBe(fresh);
+  });
+});
+
+describe('a layout stored while a cell was a whole console row', () => {
+  const before = {
+    rail: ['map', 'vitals'],
+    spots: { map: { x: 0, y: 0 }, vitals: { x: 29, y: 3 } },
+    sizes: { vitals: { w: 20, h: 14 } },
+    columns: 49
+  };
+
+  it('stands every card where it was, in half rows, once', () => {
+    const after = withCellsPerRow(before);
+    expect(after).toEqual({
+      rail: ['map', 'vitals'],
+      spots: { map: { x: 0, y: 0 }, vitals: { x: 58, y: 6 } },
+      sizes: { map: { w: 58, h: 54 }, vitals: { w: 40, h: 28 } },
+      columns: 98,
+      cellsPerRow: 2
+    });
+    expect(withCellsPerRow(after)).toBe(after);
+  });
+
+  /* At 48 rows' width Map is 28.4 across, kept as 28; in half rows it rounds to 57, over Vitals. */
+  it('leaves a card with no size of its own clear of the one beside it, at every width', () => {
+    for (let columns = 30; columns <= 90; columns += 1) {
+      const across = Math.round((29 * columns) / 49);
+      const kept = withCellsPerRow({
+        spots: { map: { x: 0, y: 0 }, vitals: { x: across, y: 0 } },
+        columns
+      });
+      const layout = kept as unknown as RailKept;
+      const drawn = arrange(onRail(['map', 'vitals'], layout, layout.columns).cards, 2 * columns);
+      expect(drawn.get('map')).toEqual({ x: 0, y: 0, w: 2 * across, h: 54 });
+      expect(drawn.get('vitals')).toMatchObject({ x: 2 * across, y: 0, h: 28 });
+    }
   });
 });
 

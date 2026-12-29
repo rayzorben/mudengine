@@ -22,7 +22,8 @@ import {
 } from '../lib/cardDesktop';
 import { isConsoleCard, LAYOUT_KINDS, LEAST_CARD, type LayoutKind } from '../lib/cards';
 import { focusedPane } from '../lib/consoleWidth';
-import type { GridSize } from '../lib/railGrid';
+import { cellScale } from '../lib/layoutMigration';
+import { CELLS_PER_ROW, type GridSize } from '../lib/railGrid';
 import { CONSOLE_COLUMNS } from '../lib/splitter';
 import { readStored, writeStored } from '../lib/storage';
 import { gridCell, gridGap } from './useRailGrid';
@@ -56,14 +57,15 @@ export interface CardDesktop {
 /** A start read back from storage, or null for anything that is not one. */
 function asStart(value: string): DesktopStart | null {
   try {
-    const raw = JSON.parse(value) as Partial<DesktopStart>;
+    const raw = JSON.parse(value) as Partial<DesktopStart> & Record<string, unknown>;
     const whole = (n: unknown): n is number =>
       typeof n === 'number' && Number.isInteger(n) && n > 0;
     if (!whole(raw.columns) || !whole(raw.console?.w) || !whole(raw.console?.h)) return null;
     if (raw.railSide !== 'left' && raw.railSide !== 'right') return null;
+    const scale = cellScale(raw);
     return {
-      columns: raw.columns,
-      console: { w: raw.console.w, h: raw.console.h },
+      columns: raw.columns * scale,
+      console: { w: raw.console.w * scale, h: raw.console.h * scale },
       railSide: raw.railSide
     };
   } catch {
@@ -170,7 +172,7 @@ export function useCardDesktop(
       },
       railSide
     };
-    writeStored(START_KEY, JSON.stringify(start));
+    writeStored(START_KEY, JSON.stringify({ ...start, cellsPerRow: CELLS_PER_ROW }));
     return start;
   }, [kind, railSide]);
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { insertionIndex } from '../lib/reorder';
 import {
+  CELLS_PER_ROW,
   keptInside,
   nearestFree,
   pushedAside,
@@ -122,18 +123,19 @@ function overConsole(x: number, y: number): boolean {
 }
 
 /**
- * A drag held at the rail's top or bottom edge scrolls it a cell a move, so
+ * A drag held at the rail's top or bottom edge scrolls it a row a move, so
  * a card can be carried to rows the rail is not showing. The top edge is the
  * rail head's foot, since the head stays over the cards.
  */
-function scrollAtEdge(rail: RailGridView, cell: number, y: number): void {
+function scrollAtEdge(rail: RailGridView, y: number): void {
+  const row = (rail.frame()?.cell ?? 0) * CELLS_PER_ROW;
   const scroller = rail.scroller();
   const seen = rail.seen();
   if (!scroller || !seen) return;
   const { top, bottom } = seen;
-  if (cell <= 0 || y < top || y > bottom) return;
-  if (y > bottom - cell) scroller.scrollTop += cell;
-  else if (y < top + cell) scroller.scrollTop -= cell;
+  if (row <= 0 || y < top || y > bottom) return;
+  if (y > bottom - row) scroller.scrollTop += row;
+  else if (y < top + row) scroller.scrollTop -= row;
 }
 
 /**
@@ -217,7 +219,7 @@ export function useCardDrag(
       const { w, h } = drawnOn(at.id, layout, width);
       const size = { w, h };
       const dx = Math.min(at.hold.dx, size.w * frame.cell);
-      const dy = Math.min(at.hold.dy, frame.cell);
+      const dy = Math.min(at.hold.dy, frame.cell * CELLS_PER_ROW);
       const others = [...rail.drawn()].filter(([id]) => id !== at.id).map(([, other]) => other);
       const wanted = {
         x: Math.round((x - dx - frame.left) / frame.cell),
@@ -399,7 +401,7 @@ export function useCardDrag(
         Math.abs(event.clientX - at.x) > tuning().dragSlop ||
         Math.abs(event.clientY - at.y) > tuning().dragSlop;
       const live = far || (latest.current?.live ?? false);
-      if (live && docks(at)) scrollAtEdge(rail, rail.frame()?.cell ?? 0, event.clientY);
+      if (live && docks(at)) scrollAtEdge(rail, event.clientY);
       // The pointer goes on reporting past the window's edge while its button is held.
       const target: DropTarget = leftTheWindow(event.clientX, event.clientY, viewportNow())
         ? { where: 'outside' }

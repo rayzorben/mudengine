@@ -73,12 +73,12 @@ describe('a rail that has never been arranged', () => {
     const { cards } = onRail(layout.rail, layout, layout.columns);
     const at = (id: CardId) => cards.find((card) => card.id === id)!;
     expect(at('map').wanted).toEqual({ x: 0, y: 0 });
-    expect(at('vitals').wanted).toEqual({ x: 29, y: 0 });
-    expect(at('combat').wanted).toEqual({ x: 29, y: 14 });
-    expect(at('stats').wanted).toEqual({ x: 0, y: 27 });
-    expect(at('navigation').wanted).toEqual({ x: 29, y: 27 });
-    expect(at('conversation').wanted).toEqual({ x: 0, y: 49 });
-    expect(at('conversation').size).toEqual({ w: 49, h: 21 });
+    expect(at('vitals').wanted).toEqual({ x: 58, y: 0 });
+    expect(at('combat').wanted).toEqual({ x: 58, y: 28 });
+    expect(at('stats').wanted).toEqual({ x: 0, y: 54 });
+    expect(at('navigation').wanted).toEqual({ x: 58, y: 54 });
+    expect(at('conversation').wanted).toEqual({ x: 0, y: 98 });
+    expect(at('conversation').size).toEqual({ w: 98, h: 42 });
   });
 });
 
@@ -598,27 +598,27 @@ describe('a card sized and placed on the rail', () => {
 /*
  * Placing a card on the grid writes down every rail card at the row it is
  * drawn on, so what was on screen is what is kept and the card in hand lands
- * where the landing box said. On festus's rail, 49 cells: Vitals on the
+ * where the landing box said. On festus's rail, 98 cells: Vitals on the
  * right where it is wanted, Room raised to the top of the left column.
  */
 describe('placing a card on the rail', () => {
   const on = (columns: number, stacked = false) => ({ columns, stacked });
   const layout = normalizeLayout({ rail: ['vitals', 'room'], away: ['map'] });
   const drawn = new Map<CardId, GridBox>([
-    ['vitals', { x: 29, y: 0, w: 20, h: 14 }],
-    ['room', { x: 0, y: 0, w: 29, h: 14 }]
+    ['vitals', { x: 58, y: 0, w: 40, h: 28 }],
+    ['room', { x: 0, y: 0, w: 58, h: 28 }]
   ]);
 
   it('stands it in its cells and keeps the rest at the rows they are drawn on', () => {
-    const next = placed(layout, 'room', { x: 0, y: 14, w: 29, h: 14 }, drawn, on(49));
-    expect(next.spots).toEqual({ vitals: { x: 29, y: 0 }, room: { x: 0, y: 14 } });
+    const next = placed(layout, 'room', { x: 0, y: 28, w: 58, h: 28 }, drawn, on(98));
+    expect(next.spots).toEqual({ vitals: { x: 58, y: 0 }, room: { x: 0, y: 28 } });
     expect(next.sizes).toEqual({});
-    expect(next.columns).toBe(49);
+    expect(next.columns).toBe(98);
   });
 
   it('keeps a size that is not the preferred one', () => {
-    const next = placed(layout, 'room', { x: 0, y: 0, w: 10, h: 6 }, drawn, on(49));
-    expect(next.sizes).toEqual({ room: { w: 10, h: 6 } });
+    const next = placed(layout, 'room', { x: 0, y: 0, w: 20, h: 12 }, drawn, on(98));
+    expect(next.sizes).toEqual({ room: { w: 20, h: 12 } });
   });
 
   /*
@@ -646,9 +646,9 @@ describe('placing a card on the rail', () => {
   });
 
   it('stands the cards with a place in the order they are read in', () => {
-    const next = placed(layout, 'room', { x: 0, y: 14, w: 29, h: 14 }, drawn, on(49));
+    const next = placed(layout, 'room', { x: 0, y: 28, w: 58, h: 28 }, drawn, on(98));
     expect(next.rail.slice(0, 2)).toEqual(['vitals', 'room']);
-    const up = placed(next, 'room', { x: 0, y: 0, w: 29, h: 14 }, drawn, on(49));
+    const up = placed(next, 'room', { x: 0, y: 0, w: 58, h: 28 }, drawn, on(98));
     expect(up.rail.slice(0, 2)).toEqual(['room', 'vitals']);
   });
 
@@ -657,18 +657,18 @@ describe('placing a card on the rail', () => {
    * that order and writes no row: widened, the arrangement is as it was.
    */
   it('writes only the order and the height on a stacked rail', () => {
-    const kept = placed(layout, 'room', { x: 0, y: 14, w: 29, h: 14 }, drawn, on(49));
+    const kept = placed(layout, 'room', { x: 0, y: 28, w: 58, h: 28 }, drawn, on(98));
     const stack = new Map<CardId, GridBox>([
-      ['vitals', { x: 0, y: 0, w: 20, h: 14 }],
-      ['room', { x: 0, y: 14, w: 20, h: 14 }]
+      ['vitals', { x: 0, y: 0, w: 40, h: 28 }],
+      ['room', { x: 0, y: 28, w: 40, h: 28 }]
     ]);
-    const moved = placed(kept, 'room', { x: 0, y: 0, w: 20, h: 14 }, stack, on(20, true));
+    const moved = placed(kept, 'room', { x: 0, y: 0, w: 40, h: 28 }, stack, on(40, true));
     expect(moved.rail.slice(0, 2)).toEqual(['room', 'vitals']);
     expect(moved.spots).toEqual(kept.spots);
-    expect(moved.columns).toBe(49);
-    const taller = placed(kept, 'room', { x: 0, y: 14, w: 20, h: 18 }, stack, on(20, true));
+    expect(moved.columns).toBe(98);
+    const taller = placed(kept, 'room', { x: 0, y: 28, w: 40, h: 36 }, stack, on(40, true));
     expect(taller.spots).toEqual(kept.spots);
-    expect(taller.sizes).toEqual({ room: { w: 29, h: 18 } });
+    expect(taller.sizes).toEqual({ room: { w: 58, h: 36 } });
   });
 
   /*
@@ -676,26 +676,26 @@ describe('placing a card on the rail', () => {
    * stacked rail drew, for the cards on the rail now.
    */
   it('puts back a kept arrangement for the cards still on the rail', () => {
-    const kept = placed(layout, 'room', { x: 0, y: 14, w: 10, h: 6 }, drawn, on(49));
+    const kept = placed(layout, 'room', { x: 0, y: 28, w: 20, h: 12 }, drawn, on(98));
     const since = { ...docked(kept, 'vitals', 'below', 0), rail: ['map', 'room'] as CardId[] };
     const back = restoredRail(since, readArrangement(JSON.parse(JSON.stringify(kept)))!);
     expect(back.rail).toEqual(['room', 'map']);
-    expect(back.spots).toEqual({ room: { x: 0, y: 14 } });
+    expect(back.spots).toEqual({ room: { x: 0, y: 28 } });
     expect(back.sizes).toEqual(kept.sizes);
-    expect(back.columns).toBe(49);
+    expect(back.columns).toBe(98);
   });
 
   it('brings a card from elsewhere onto the rail', () => {
-    const next = placed(layout, 'map', { x: 0, y: 14, w: 29, h: 27 }, drawn, on(49));
+    const next = placed(layout, 'map', { x: 0, y: 28, w: 58, h: 54 }, drawn, on(98));
     expect(next.rail).toContain('map');
     expect(next.away).not.toContain('map');
-    expect(next.spots['map']).toEqual({ x: 0, y: 14 });
+    expect(next.spots['map']).toEqual({ x: 0, y: 28 });
     expect(next.sizes['map']).toBeUndefined();
   });
 
   it('writes nothing when nothing moved', () => {
-    const settled = placed(layout, 'room', { x: 0, y: 0, w: 29, h: 14 }, drawn, on(49));
-    expect(placed(settled, 'room', { x: 0, y: 0, w: 29, h: 14 }, drawn, on(49))).toBe(settled);
+    const settled = placed(layout, 'room', { x: 0, y: 0, w: 58, h: 28 }, drawn, on(98));
+    expect(placed(settled, 'room', { x: 0, y: 0, w: 58, h: 28 }, drawn, on(98))).toBe(settled);
   });
 
   it('gives the spot up when the card leaves the rail', () => {

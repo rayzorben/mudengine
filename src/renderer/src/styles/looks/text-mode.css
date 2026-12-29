@@ -12,13 +12,17 @@ html[data-style='text-mode'] {
   --r-chip: 0px;
   --r-pill: 0px;
   --r-strip: 0px;
-  --gap: 8px;
   --strip-h: 16px;
 }
 
 html[data-style='text-mode'],
 html[data-style='text-mode'] .card[data-card-theme] {
   --rule-line: color-mix(in srgb, var(--text-lo-normal) 70%, var(--ink-card));
+}
+
+/* A window's double line is already 3px in from its card, so less stands between two. */
+html[data-style='text-mode'][data-density] {
+  --gap: 8px;
 }
 
 /* A card's own font gives way too, so every window is in the one face. */
@@ -88,7 +92,7 @@ html[data-style='text-mode'] {
     gap: 0;
     height: 18px;
     justify-content: center;
-    padding: 0 16px;
+    padding: 0 12px;
     position: relative;
     z-index: 1;
     & h2 {
@@ -104,7 +108,7 @@ html[data-style='text-mode'] {
     }
   }
   & :is(.rail-cell, .float, .card-window) > .card > .body {
-    padding: 6px 16px 14px;
+    padding: 5px 12px 10px;
   }
   & .card {
     --card-side-width: 34px;

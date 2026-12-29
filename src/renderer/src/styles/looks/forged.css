@@ -179,7 +179,7 @@ html[data-style='forged'] {
     }
   }
   & :is(.rail-cell, .float, .card-window) > .card > .body {
-    padding: 8px 13px 11px;
+    padding: 6px 10px 9px;
   }
   & .crumbs {
     gap: 5px;

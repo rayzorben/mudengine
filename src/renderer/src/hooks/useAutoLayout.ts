@@ -69,7 +69,7 @@ export function useAutoLayout(
   session: SessionId,
   layout: Pick<
     CardLayoutApi,
-    'placeAll' | 'restoreRail' | 'isRolled' | 'rail' | 'spots' | 'sizes' | 'columns'
+    'placeAll' | 'restoreRail' | 'isRolled' | 'rail' | 'spots' | 'sizes' | 'columns' | 'cellsPerRow'
   >,
   rail: RailGridView,
   /** Each kind of layout keeps its own arrangement, so its own undo too. */
@@ -117,8 +117,9 @@ export function useAutoLayout(
     // the one the first replaced, not the first run's. The arrangement as
     // kept, never as a stacked rail draws it.
     if (kept(key) === null) {
-      const { rail: order, spots, sizes, columns } = live.current;
-      writeStored(key, JSON.stringify({ rail: order, spots, sizes, columns }));
+      const { rail: order, spots, sizes, columns, cellsPerRow } = live.current;
+      const now: RailArrangement = { rail: order, spots, sizes, columns, cellsPerRow };
+      writeStored(key, JSON.stringify(now));
     }
     setCanUndo(kept(key) !== null);
     const needs = new Map<CardId, FitCard<CardId>['needs']>();

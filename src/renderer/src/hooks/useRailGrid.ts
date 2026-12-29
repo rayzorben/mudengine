@@ -35,6 +35,15 @@ export function gridGap(element: Element): number {
   return parseFloat(getComputedStyle(element).getPropertyValue('--gap')) || 0;
 }
 
+/**
+ * Whole cells across the grid. The cards at its right edge stop a gap short of
+ * their cells, and half of that gap may run past the grid, which clips it
+ * (`.rail-grid`), so the cards end nearer the rail's edge.
+ */
+function cellsAcross(grid: HTMLElement, cell: number): number {
+  return Math.max(1, Math.floor((grid.clientWidth + gridGap(grid) / 2) / cell));
+}
+
 export function useRailGrid(): RailGrid {
   const [columns, setColumns] = useState<number | null>(null);
   const [showing, setShowing] = useState(0);
@@ -48,7 +57,7 @@ export function useRailGrid(): RailGrid {
     if (!grid) return;
     const cell = gridCell(grid);
     if (cell <= 0) return;
-    setColumns(Math.max(1, Math.floor(grid.clientWidth / cell)));
+    setColumns(cellsAcross(grid, cell));
     setShowing(Math.floor((grid.parentElement?.clientHeight ?? 0) / cell));
   }, []);
 
@@ -94,7 +103,7 @@ export function useRailGrid(): RailGrid {
           top,
           cell,
           gap: gridGap(grid),
-          columns: Math.max(1, Math.floor(grid.clientWidth / cell))
+          columns: cellsAcross(grid, cell)
         };
       },
       bounds: () => (element.current ? cardSizeBounds(element.current) : null),

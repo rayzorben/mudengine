@@ -1,21 +1,21 @@
 import { isRecord } from '@shared/values';
 
-import { FIXED_ABOVE } from './cards';
-import { inReadingOrder, NARROWEST_RAIL } from './railCards';
-import type { GridSpot } from './railGrid';
+import { FIXED_ABOVE, isCardId } from './cards';
+import { inReadingOrder, KEPT_COLUMNS, preferredSize } from './railCards';
+import { CELLS_PER_ROW, type GridSpot } from './railGrid';
 
-/** The rail as laid out now, in px: its height, a grid cell, and the gap between cards. */
+/** The rail as laid out now, in px: its height, a console row of the grid, and the gap between cards. */
 export interface RailMeasure {
   rail: number;
-  cell: number;
+  row: number;
   gap: number;
 }
 
 /**
  * A stored card layout from before the rail was a grid (todo 09, 2026-10-03)
  * kept each dragged card's height as `heights`, a fraction of the rail. This
- * turns each into `sizes` in grid cells, the box the card had and the gap
- * under it in whole cells, against the rail as laid out now, and drops the
+ * turns each into `sizes` in console rows, the box the card had and the gap
+ * under it in whole rows, against the rail as laid out now, and drops the
  * old key. A layout without it comes back as the same
  * object, so the caller can tell a migration from a read.
  *
@@ -29,22 +29,26 @@ export function withGridSizes(
 ): Record<string, unknown> {
   if (!('heights' in raw)) return raw;
   const { heights, ...rest } = raw;
-  const { rail, cell, gap } = measure();
+  const { rail, row, gap } = measure();
   const sizes: Record<string, { h: number }> = {};
-  if (typeof heights === 'object' && heights !== null && rail > 0 && cell > 0) {
+  if (typeof heights === 'object' && heights !== null && rail > 0 && row > 0) {
     for (const [id, fraction] of Object.entries(heights as Record<string, unknown>)) {
       if (typeof fraction === 'number' && Number.isFinite(fraction)) {
-        sizes[id] = { h: Math.round((fraction * rail + gap) / cell) };
+        sizes[id] = { h: Math.round((fraction * rail + gap) / row) };
       }
     }
   }
   return { ...rest, sizes };
 }
 
+/** The card rail's narrowest then, in console rows' width: what a card with no width of its own took. */
+const ACROSS_THEN = 17;
+
 /**
  * The size each card stood at before it had a preferred box (todo 06,
- * 2026-10-05), in cells: rows, and 17 across but for the four tables that
- * needed 20. A ledger of what was drawn then, for the layouts kept then.
+ * 2026-10-05), in console rows: down, and `ACROSS_THEN` across but for the
+ * four tables that needed 20. A ledger of what was drawn then, for the
+ * layouts kept then.
  */
 const BEFORE_PREFERRED: Record<string, [rows: number, across?: number]> = {
   toolbar: [4],
@@ -96,13 +100,13 @@ export function withRailColumns(raw: Record<string, unknown>): Record<string, un
   for (const id of Object.keys(spots)) {
     const before = BEFORE_PREFERRED[id];
     if (given[id] === undefined && before !== undefined) {
-      given[id] = { w: before[1] ?? NARROWEST_RAIL, h: before[0] };
+      given[id] = { w: before[1] ?? ACROSS_THEN, h: before[0] };
     }
   }
   const edges = [
-    NARROWEST_RAIL,
+    ACROSS_THEN,
     ...Object.entries(spots).map(
-      ([id, spot]) => (number(spot['x']) ?? 0) + (number(given[id]?.['w']) ?? NARROWEST_RAIL)
+      ([id, spot]) => (number(spot['x']) ?? 0) + (number(given[id]?.['w']) ?? ACROSS_THEN)
     ),
     ...Object.values(given).map((size) => number(size['w']) ?? 0)
   ];
@@ -119,6 +123,52 @@ export function withRailColumns(raw: Record<string, unknown>): Record<string, un
       )
     : raw['rail'];
   return { ...raw, rail: order, sizes: given, columns: Math.round(Math.max(...edges)) };
+}
+
+/** What a stored arrangement's cells are multiplied by: those kept before `cellsPerRow` are whole rows. */
+export function cellScale(raw: Record<string, unknown>): number {
+  return raw['cellsPerRow'] === CELLS_PER_ROW ? 1 : CELLS_PER_ROW;
+}
+
+/**
+ * A stored arrangement in cells of `CELLS_PER_ROW` to a console row (Ray,
+ * 2026-12-29). One kept while a cell was a whole row has its spots, sizes and
+ * width multiplied, so every card is drawn where it was; one already in these
+ * cells comes back as the same object. A figure that is not a number is left
+ * for the reader to refuse.
+ *
+ * A placed card kept no size where it had the preferred one, which was rounded
+ * to whole rows: it is given that size first. Worked out again in the smaller
+ * cells it can come out one wider and push the card beside it down the rail.
+ */
+export function withCellsPerRow(raw: Record<string, unknown>): Record<string, unknown> {
+  const scale = cellScale(raw);
+  if (scale === 1) return raw;
+  const width = raw['columns'];
+  const columns = typeof width === 'number' && width > 0 ? width : KEPT_COLUMNS / scale;
+  const sizes = entries(raw['sizes']);
+  for (const id of Object.keys(entries(raw['spots']))) {
+    if (!isCardId(id)) continue;
+    const { w, h } = preferredSize(id, columns);
+    sizes[id] = { w, h: h / scale, ...sizes[id] };
+  }
+  const cells = (value: unknown): unknown => (typeof value === 'number' ? value * scale : value);
+  const boxes = (
+    kept: Record<string, Record<string, unknown>>
+  ): Record<string, Record<string, unknown>> =>
+    Object.fromEntries(
+      Object.entries(kept).map(([id, box]) => [
+        id,
+        Object.fromEntries(Object.entries(box).map(([side, n]) => [side, cells(n)]))
+      ])
+    );
+  return {
+    ...raw,
+    spots: boxes(entries(raw['spots'])),
+    sizes: boxes(sizes),
+    columns: columns * scale,
+    cellsPerRow: CELLS_PER_ROW
+  };
 }
 
 /**

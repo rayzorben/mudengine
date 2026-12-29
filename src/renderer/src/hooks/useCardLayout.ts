@@ -30,7 +30,9 @@ import {
 } from '../lib/cards';
 import { describeOutside, readScreenBox, screenBox } from '../lib/cardWindow';
 import {
+  cellScale,
   keepsFixedCards,
+  withCellsPerRow,
   withGridSizes,
   withRailColumns,
   type RailMeasure
@@ -43,6 +45,7 @@ import {
   standsOn
 } from '../lib/railCards';
 import {
+  CELLS_PER_ROW,
   keptInside,
   scaled,
   type GridBox,
@@ -403,7 +406,8 @@ function without(current: CardLayout, id: CardId): CardLayout {
     // would be the client undoing a choice in order to honour another.
     rolled: current.rolled,
     // The rail its spots and sizes are cells of goes with them.
-    columns: current.columns
+    columns: current.columns,
+    cellsPerRow: current.cellsPerRow
   };
 }
 
@@ -464,7 +468,7 @@ function readSizes(value: unknown, columns: number): Partial<Record<CardId, Grid
  */
 export function readArrangement(value: unknown): RailArrangement | null {
   if (typeof value !== 'object' || value === null) return null;
-  const raw = value as Record<string, unknown>;
+  const raw = withCellsPerRow(value as Record<string, unknown>);
   if (!Array.isArray(raw['rail'])) return null;
   const rail: CardId[] = [];
   for (const id of raw['rail'] as unknown[]) if (isCardId(id) && !rail.includes(id)) rail.push(id);
@@ -473,7 +477,8 @@ export function readArrangement(value: unknown): RailArrangement | null {
     rail,
     spots: readSpots(raw['spots'], rail, columns),
     sizes: readSizes(raw['sizes'], columns),
-    columns
+    columns,
+    cellsPerRow: CELLS_PER_ROW
   };
 }
 
@@ -697,17 +702,19 @@ export function normalizeLayout(
     sizes: readSizes(partial.sizes, columns),
     spots: readSpots(partial.spots, ordered, columns),
     rolled: readRolled(partial.rolled).filter((id) => !staysPut(id)),
-    columns
+    columns,
+    cellsPerRow: CELLS_PER_ROW
   };
 }
 
 /**
  * A stored layout, and the key its stored value is kept under when it was in
- * an older shape: before the grid, or before a place kept its rail's width.
+ * an older shape: before the grid, before a place kept its rail's width, or in
+ * cells a whole row tall.
  */
 interface Parsed {
   layout: CardLayout;
-  migrated: 'before-grid' | 'before-columns' | 'before-toolbar' | null;
+  migrated: 'before-grid' | 'before-columns' | 'before-half-cells' | 'before-toolbar' | null;
 }
 
 /**
@@ -717,9 +724,10 @@ interface Parsed {
  * what it should be.
  */
 export function layoutOf(
-  raw: Readonly<Record<string, unknown>>,
+  written: Readonly<Record<string, unknown>>,
   kind: LayoutKind = 'classic'
 ): CardLayout {
+  const raw = withCellsPerRow(written);
   return normalizeLayout(
     {
       rail: Array.isArray(raw['rail']) ? (raw['rail'] as CardId[]) : undefined,
@@ -757,9 +765,11 @@ function parse(stored: string | null, measure: () => RailMeasure, kind: LayoutKi
         ? 'before-grid'
         : raw !== gridded
           ? 'before-columns'
-          : keepsFixedCards(raw)
-            ? null
-            : 'before-toolbar';
+          : cellScale(raw) !== 1
+            ? 'before-half-cells'
+            : keepsFixedCards(raw)
+              ? null
+              : 'before-toolbar';
     return { layout, migrated };
   } catch {
     return null;
@@ -773,7 +783,7 @@ function parse(stored: string | null, measure: () => RailMeasure, kind: LayoutKi
 function measureRail(): RailMeasure {
   return {
     rail: document.querySelector<HTMLElement>('.rail')?.clientHeight ?? window.innerHeight,
-    cell: gridCell(document.documentElement),
+    row: gridCell(document.documentElement) * CELLS_PER_ROW,
     gap: gridGap(document.documentElement)
   };
 }

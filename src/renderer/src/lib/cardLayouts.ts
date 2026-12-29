@@ -29,8 +29,8 @@ export function layoutName(typed: string): string | null {
 
 /** Where every card is in `layout`, without what is set on each. */
 export function arrangementOf(layout: SavedLayout): CardArrangement {
-  const { rail, above, below, floats, away, sizes, spots, columns, rolled } = layout;
-  return { rail, above, below, floats, away, sizes, spots, columns, rolled };
+  const { rail, above, below, floats, away, sizes, spots, columns, cellsPerRow, rolled } = layout;
+  return { rail, above, below, floats, away, sizes, spots, columns, cellsPerRow, rolled };
 }
 
 /** What a named layout keeps of `layout`: where every card is and what is set on each. */

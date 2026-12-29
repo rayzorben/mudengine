@@ -8,6 +8,7 @@
  */
 import { LEAST_CARD, type CardId, type CardLayout } from './cards';
 import {
+  CELLS_PER_ROW,
   inWantedOrder,
   scaled,
   squeezed,
@@ -23,18 +24,18 @@ import {
  * 12px between two, which is what a card was drawn at before it had a
  * preferred box. The rail's track keeps it (`--card-columns`).
  */
-export const NARROWEST_RAIL = 17;
+export const NARROWEST_RAIL = 17 * CELLS_PER_ROW;
 
 /**
- * The narrowest a card stands where it was put, in cells: 11 is 164px of card
- * at the widest gap, over `--card-size-medium` (160px). The rail stacks once a
- * card's width in proportion rounds under it (`railFor`). Until then,
- * rounding both sides can lose a cell and draw a card 10 wide, which is small.
+ * The narrowest a card stands where it was put, in cells: eleven rows' width
+ * is 166px of card at the widest gap, over `--card-size-medium` (160px). The
+ * rail stacks once a card's width in proportion rounds under it (`railFor`).
+ * Until then, rounding both sides can lose a cell.
  */
-export const NARROWEST_CARD = 11;
+export const NARROWEST_CARD = 11 * CELLS_PER_ROW;
 
 /** How wide the rail `PREFERRED` was drawn on is, in cells. */
-const PREFERRED_COLUMNS = 49;
+const PREFERRED_COLUMNS = 49 * CELLS_PER_ROW;
 
 /**
  * Where each card is wanted on the rail and how big, before anybody moves or
@@ -47,8 +48,10 @@ const PREFERRED_COLUMNS = 49;
  * no gap. A card with more to say scrolls inside its box: a card that grows
  * moves the cards around it, and **Stop walking** is reached for while the
  * thing moving it is running.
+ *
+ * Written in console rows, across and down (`CELLS_PER_ROW` cells each).
  */
-const PREFERRED: Record<CardId, GridBox> = {
+const PREFERRED: Record<CardId, GridBox> = inCells({
   map: { x: 0, y: 0, w: 29, h: 27 },
   vitals: { x: 29, y: 0, w: 20, h: 14 },
   // A name, a bar, a legend and up to three readout rows.
@@ -105,7 +108,18 @@ const PREFERRED: Record<CardId, GridBox> = {
   quests: { x: 0, y: 312, w: 49, h: 24 },
   // The Map card's box: the arena and a ring of rooms round it. Under the console's, so none overlaps.
   gameMap: { x: 0, y: 364, w: 29, h: 27 }
-};
+});
+
+/** Boxes written in console rows as the cells they are. */
+function inCells(rows: Record<CardId, GridBox>): Record<CardId, GridBox> {
+  const cells = (n: number): number => n * CELLS_PER_ROW;
+  return Object.fromEntries(
+    Object.entries(rows).map(([id, { x, y, w, h }]) => [
+      id,
+      { x: cells(x), y: cells(y), w: cells(w), h: cells(h) }
+    ])
+  ) as Record<CardId, GridBox>;
+}
 
 /** Cards in the order the rail with every card open reads, top row first. */
 export function inPreferredOrder(cards: readonly CardId[]): CardId[] {

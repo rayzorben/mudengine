@@ -16,7 +16,13 @@ import { sameJson } from '@shared/values';
 import type { SessionId } from '@shared/ipc';
 import type { CardSizeBounds } from './cardSize';
 import type { ScreenBox } from './cardWindow';
-import type { GridBox, GridSize, GridSpot, RailWidth } from './railGrid';
+import {
+  CELLS_PER_ROW,
+  type GridBox,
+  type GridSize,
+  type GridSpot,
+  type RailWidth
+} from './railGrid';
 import type { WorkspaceBox } from './workspaceBox';
 
 /**
@@ -248,7 +254,7 @@ export function isDiagnosticCard(id: CardId): boolean {
  * its corner and a row of what it says. A card dragged to nothing cannot be
  * dragged back.
  */
-export const LEAST_CARD: GridSize = { w: 6, h: 4 };
+export const LEAST_CARD: GridSize = { w: 6 * CELLS_PER_ROW, h: 4 * CELLS_PER_ROW };
 
 /** The smallest a float can be made, in fractions of the workspace. */
 export const MIN_FLOAT = { w: 0.12, h: 0.1 } as const;
@@ -537,6 +543,8 @@ export interface CardLayout {
    * so two cards that met there meet on any rail.
    */
   columns: number;
+  /** What the cells above are, kept so an arrangement in whole rows is told apart. */
+  cellsPerRow: typeof CELLS_PER_ROW;
   /**
    * The cards drawn as their heading alone — name, badge and the controls that
    * fit beside them — with the body put away.
@@ -555,7 +563,10 @@ export interface CardLayout {
 }
 
 /** What a layout keeps of the rail's arrangement: its order, and where and how big each card is. */
-export type RailArrangement = Pick<CardLayout, 'rail' | 'spots' | 'sizes' | 'columns'>;
+export type RailArrangement = Pick<
+  CardLayout,
+  'rail' | 'spots' | 'sizes' | 'columns' | 'cellsPerRow'
+>;
 
 /** Where every card is, without what is set on each. */
 export type CardArrangement = Omit<CardLayout, 'settings'>;

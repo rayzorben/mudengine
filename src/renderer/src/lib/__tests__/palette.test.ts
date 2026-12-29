@@ -380,6 +380,7 @@ describe('the palette commands', () => {
       sizes: {},
       spots: {},
       columns: 49,
+      cellsPerRow: 2,
       rolled: []
     };
     const named = {

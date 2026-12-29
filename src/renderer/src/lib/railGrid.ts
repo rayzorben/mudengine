@@ -12,6 +12,13 @@
 
 import { sidesOf, type ResizeEdge, type Side, type Span } from './resizeEdge';
 
+/**
+ * Cells to one console row (Ray, 2026-12-29: half the step they had). The cell
+ * is `--grid-cell`, and an arrangement keeps this beside its cells, so one kept
+ * in whole rows is told apart and brought over (`withCellsPerRow`).
+ */
+export const CELLS_PER_ROW = 2;
+
 /** Where a card's top-left corner is, in cells from the grid's own corner. */
 export interface GridSpot {
   x: number;

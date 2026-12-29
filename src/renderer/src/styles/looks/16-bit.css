@@ -209,7 +209,7 @@ html[data-style='16-bit'] {
     }
   }
   & :is(.rail-cell, .float, .card-window) > .card > .body {
-    padding: 3px 18px 16px;
+    padding: 2px 15px 12px;
   }
   & .crumbs {
     gap: 16px;

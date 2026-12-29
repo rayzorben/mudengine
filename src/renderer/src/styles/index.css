@@ -121,11 +121,17 @@ body {
    */
   /*
    * The card rail's narrowest: one card column, which is `NARROWEST_RAIL`
-   * cells (`lib/cards.ts`, set here as `--card-columns`), and the strip it
-   * keeps for its scrollbar. Under it the map's legend and
+   * cells (`lib/railCards.ts`, set here as `--card-columns`) less the half gap
+   * its last cards may run past it (`cellsAcross`), and the strip it keeps for
+   * its scrollbar, as far as that is inside the track. Under it the map's legend and
    * an inventory row with its slot stop fitting.
    */
-  --rail-column-min: calc(var(--card-columns) * var(--grid-cell) + var(--scrollbar-w));
+  --rail-column-min: calc(
+    var(--card-columns) * var(--grid-cell) - var(--gap) / 2 + var(--scrollbar-w) -
+      var(--rail-overhang)
+  );
+  /* How far the rail's scrollbar stands out in the gap beside it. */
+  --rail-overhang: 0px;
   /* `consoleRoom` (lib/consoleWidth.ts) reads the rail's track by this order. */
   --track-tabs: 0;
   --track-tsplit: 0;
@@ -185,6 +191,19 @@ body {
 .workspace[data-tabs-hide] {
   --track-tabs: var(--tab-column-w);
   --track-tsplit: var(--gap);
+}
+
+/*
+ * With no handle in it, the gap at the rail's outer side takes the rail's
+ * scrollbar rather than standing empty beside it (Ray, 2026-12-29: 51px
+ * between the last card and the hidden tabs' column). A rail on the left has
+ * the console's handle on that side, except on the card desktop.
+ */
+.workspace:is([data-rail-side='right'], [data-desktop]):is(
+    [data-tabs-hide],
+    :not([data-tabs='right'])
+  ) {
+  --rail-overhang: min(var(--gap), var(--scrollbar-w));
 }
 
 .workspace[data-tabs='top'] {
@@ -382,6 +401,7 @@ body {
    * nine cards is always.
    */
   scrollbar-gutter: stable;
+  margin-inline-end: calc(-1 * var(--rail-overhang));
 }
 
 .rail > * {
@@ -400,6 +420,8 @@ body {
   grid-template-columns: repeat(var(--rail-columns, 1), var(--grid-cell));
   grid-auto-rows: var(--grid-cell);
   min-height: calc(var(--rail-rows, 0) * var(--grid-cell));
+  /* Half the last cards' gap may run past it (`cellsAcross`), and is not scrolled to. */
+  overflow-x: clip;
   position: relative;
 }
 

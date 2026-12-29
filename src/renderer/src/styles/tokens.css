@@ -203,16 +203,16 @@
   --strip-h: 18px;
 
   /*
-   * One cell of the card rail's grid (todo 09, 2026-10-03): square, one
-   * console row tall at the shipped terminal font. Measured in Electron with
+   * One cell of the card rail's grid (todo 09, 2026-10-03): square, half a
+   * console row at the shipped terminal font (`CELLS_PER_ROW`; Ray, 2026-12-29). Measured in Electron with
    * the bundled LucidaProgrammer at 16px: a row is 16px under the WebGL and
    * the DOM renderer alike, and a column is 9px under WebGL and 9.64px under
    * the DOM, so the row is the one measure every machine agrees on; nine
-   * cells are sixteen WebGL columns. Not read off the live terminal, so a
+   * rows are sixteen WebGL columns. Not read off the live terminal, so a
    * larger console font moves no card. Not density-dependent either: a
    * card's cells are its size on every density.
    */
-  --grid-cell: 16px;
+  --grid-cell: 8px;
   /* Every scrollbar in the chrome, and the strip the card rail keeps for its own. */
   --scrollbar-w: 10px;
   /*
@@ -482,8 +482,8 @@
  */
 :root,
 :root[data-density='comfortable'] {
-  --gap: 12px;
-  --pad-card: 14px;
+  --gap: 10px;
+  --pad-card: 11px;
   --control-h: 32px;
   /*
    * The band the three controls at the top of the window share: the rail head
