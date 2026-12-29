@@ -2,9 +2,10 @@
  * What the loop runner (`LoopRunner`) is handed: a leg to each stop from here,
  * the walk, where each stop is, and when this character last killed the boss at
  * each clocked stop (from the fight log, so a boss loop's clocks outlive a
- * restart). A loop is walked by the walker, so every guard a walk has holds for
- * a lap too. Out of `SessionManager`'s constructor whole, as `huntPlanner.ts`
- * is. `mudengine-automation` › `parts/loops.md`.
+ * restart), and the room next door to step out to while a boss is waited for.
+ * A loop is walked by the walker, so every guard a walk has holds for a lap
+ * too. Out of `SessionManager`'s constructor whole, as `huntPlanner.ts` is.
+ * `mudengine-automation` › `parts/loops.md`.
  */
 import { tuning } from '../app/tuning';
 import type { AutoCombat } from '../automation/AutoCombat';
@@ -24,7 +25,8 @@ import { lapWalk, stopLeg } from './stopLeg';
 
 export interface LoopPlannerParts {
   tracker: Pick<CharacterTracker, 'current'>;
-  errands: Pick<Errands, 'findStop' | 'standsOnLeg' | 'stopRoom'> & LegReadsParts['errands'];
+  errands: Pick<Errands, 'findStop' | 'standsOnLeg' | 'stopRoom' | 'stepOutOf'> &
+    LegReadsParts['errands'];
   /** Plans a leg that takes long off this thread; absent, every leg is planned here. */
   legWorker?: LegWorker;
   walker: Walker;
@@ -81,6 +83,13 @@ export function loopPlanner(parts: LoopPlannerParts): LoopPlanner {
         const next = walker.remaining[0];
         return next !== undefined && next.from === roomAddress(state.room) && wantsEmptyRoom(next);
       }
+    },
+    // The room next door to step to and back from while the boss here is waited for (`BossKnock`).
+    stepOut: (room) => {
+      const world = parts.world();
+      const camp = world?.byId(room);
+      const boss = world === null || camp === undefined ? null : bossOf(world, camp);
+      return boss === null ? null : errands.stepOutOf(room, boss.name);
     },
     ...(kills === undefined ? {} : { killedAt: (rooms) => killedAt(rooms, parts.world(), kills) })
   };

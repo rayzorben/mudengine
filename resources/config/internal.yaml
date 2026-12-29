@@ -1673,6 +1673,11 @@ tuning:
     # In a boss loop, a boss found gone is looked for again after this share
     # of its clock: somebody else killed it at a time nobody saw. A guess.
     missedClockShare: 0.5
+    # In a boss loop, seconds between steps out of a boss's room and back in
+    # while the lap waits there past the boss's clock with the room empty. The
+    # server brings a room's own monster back only when a player walks in,
+    # never while one stands there.
+    knockSeconds: 10
     # Trips a loop makes for what one leg to or from a stop with a clock needs (a
     # potion, a raft, a potion for a party member) before the stop is given up
     # until it is looked at again.

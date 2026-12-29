@@ -9,6 +9,7 @@
  * place. `mudengine-automation` › `parts/loops.md`.
  */
 import {
+  arrivalDue,
   dueStop,
   NO_LOOP,
   expRateSince,
@@ -54,7 +55,13 @@ import {
 } from '../../shared/walk';
 import type { CarriedLap } from '../../shared/underway';
 import type { DecisionKind } from '../../shared/decisionSettings';
-import { asRoomReference, roomAddress, type RoomId, type Route } from '../../shared/world';
+import {
+  asRoomReference,
+  roomAddress,
+  type NextDoor,
+  type RoomId,
+  type Route
+} from '../../shared/world';
 import { stoppedBefore } from '../../shared/stopShort';
 import { refusedLegOf, type RefusedLeg } from '../../shared/refusedLeg';
 import { describeBlock } from '../../shared/routeBlocks';
@@ -69,6 +76,7 @@ import { LoopArrival, type ArrivalPlanner } from './LoopArrival';
 import { LoopFight, type LoopFightEvents } from './LoopFight';
 import { LapPassing, type Passing, type PassingFigures } from './LapPassing';
 import { LoopStay } from './LoopStay';
+import { BossKnock, type KnockWalk } from './BossKnock';
 import { RefillLaps } from './RefillLaps';
 import { StopClocks } from './StopClocks';
 import type { SuppliesConfig, SupplyItem } from '../../shared/packConfig';
@@ -237,6 +245,12 @@ export interface LoopPlanner {
    * with bosses on it, the user, 2026-12-18). Absent where there is no log.
    */
   killedAt?(rooms: readonly (RoomId | null)[]): Promise<ReadonlyMap<number, number>>;
+  /**
+   * The room next door the lap steps to and back from while it waits for the
+   * boss living in `room` (`BossKnock`); null where `room` has no boss or no
+   * room is one move out and one move back. Absent, the lap stands and waits.
+   */
+  stepOut?(room: RoomId): NextDoor | null;
   /** What a room is worth fighting in, for a loop's `passBelow`; absent, no room is passed for it. */
   passing?: PassingFigures;
 }
@@ -328,6 +342,14 @@ export class LoopRunner implements SessionModule {
   private lingering = false;
   /** The waits a `stay` stop brings: how long each dwell is, when it is over, and the fight it leaves. */
   private readonly stay = new LoopStay();
+  /** Steps out of a boss's room and back in while the lap waits there past its clock. */
+  private readonly knock = new BossKnock({
+    now: () => this.now(),
+    here: () => this.planner.hereNow(),
+    held: () => this.knockHeld(),
+    walkTo: (room, name) => this.knockWalk(room, name),
+    notice: (message) => this.events.notice?.(message)
+  });
   private readonly arrival = new LoopArrival();
   private readonly clocks = new StopClocks();
   private readonly refillLaps = new RefillLaps();
@@ -734,6 +756,7 @@ export class LoopRunner implements SessionModule {
     }
     this.clearTimer();
     this.fight.forget();
+    this.knock.forget();
     this.leg = null;
     // Before anything else moves: where the character is standing *now* is the
     // baseline the resume measures its wander against. See `stoppedIn`.
@@ -897,11 +920,13 @@ export class LoopRunner implements SessionModule {
   dispose(): void {
     this.clearTimer();
     this.fight.forget();
+    this.knock.forget();
   }
 
   reset(): void {
     this.clearTimer();
     this.fight.forget();
+    this.knock.forget();
     this.loop = null;
     this.stopRooms = [];
     this.loadOptions(null);
@@ -982,6 +1007,8 @@ export class LoopRunner implements SessionModule {
     this.offline = true;
     this.clearTimer();
     this.fight.forget();
+    // The walker's stop that follows is the offline hold's to book, not the knock's.
+    this.knock.interrupted();
     this.errand = false;
     /*
      * The beat after an escape ends with the socket too. Its clock is a
@@ -1123,6 +1150,7 @@ export class LoopRunner implements SessionModule {
     this.errand = true;
     // The errand's walk supersedes the leg, and `Walker.start` says no `ended` for it.
     this.leg = null;
+    this.knock.interrupted();
     this.waiting = true;
     this.events.notice?.(t('automation.loops.heldForErrand'));
     this.publish();
@@ -1164,6 +1192,7 @@ export class LoopRunner implements SessionModule {
     if (this.escaped) return this.notePvpWindow(until);
     this.escaped = true;
     this.escapedAt = this.now();
+    this.knock.interrupted();
     this.escapedUntil = until;
     this.escapeManaFloor = runBelowMana;
     this.escapeToLimits = toLimits;
@@ -1222,7 +1251,12 @@ export class LoopRunner implements SessionModule {
      * the hold lets go.
      */
     if (this.escaped || this.errand || this.offline) {
+      this.knock.interrupted();
       this.waiting = true;
+      return;
+    }
+    if (this.knock.walking) {
+      this.knocked(ok, why, state);
       return;
     }
     if (ok) {
@@ -1311,7 +1345,8 @@ export class LoopRunner implements SessionModule {
      * the next stop's lair — a false clear, and a lair sat out for a full
      * clock on the strength of it.
      */
-    if (this.lingering) {
+    // Next door on a knock, what is there is not the stop's.
+    if (this.lingering && !this.knock.away(this.planner.hereNow())) {
       const monsters = monstersHere(state);
       if (monsters) this.sawMonster = true;
       this.roomClear = !monsters;
@@ -1429,6 +1464,8 @@ export class LoopRunner implements SessionModule {
     if (this.lingerUntil > this.now()) return;
     if (this.sheetWait.holds(this.now())) return;
     if (this.lingering) {
+      // A knock's walk under way ends first; its end walks on (`knocked`).
+      if (this.knock.walking) return;
       // The stay is up: on to the next stop, not back to this one.
       this.lingering = false;
       this.waiting = false;
@@ -1819,6 +1856,7 @@ export class LoopRunner implements SessionModule {
     this.lingerUntil = this.now() + dwell;
     this.lingering = true;
     this.waiting = true;
+    this.beginKnock(loop, stop);
     /*
      * The stop moved, which the card draws. The dwell's *end* is deliberately
      * not published: it was a countdown ("Leaving in 2s") beside a status chip
@@ -1844,6 +1882,50 @@ export class LoopRunner implements SessionModule {
       this.onDwellElapsed();
     }, remaining + 50);
     this.timer.unref?.();
+  }
+
+  /**
+   * A boss loop standing in a boss's room it waits for: the knock that steps
+   * out and back in once the boss's clock is up (`BossKnock`), from the room
+   * next door to a room's own monster (`bossOf`, `LoopPlanner.stepOut`).
+   */
+  private beginKnock(loop: Loop, stop: LoopStop | undefined): void {
+    const camp = this.stopRooms[this.index] ?? null;
+    if (loop.arriveAfter === undefined || stop?.every === undefined || camp === null) return;
+    const out = this.planner.stepOut?.(camp) ?? null;
+    // A boss never killed is due now, as `dueStop` counts it.
+    this.knock.begin(camp, splitStop(stop).name, out, arrivalDue(stop, this.clearedAt, 0) ?? 0);
+  }
+
+  /** Whether the knock waits: the wait is over, the room held a monster, or the lap is held. */
+  private knockHeld(): boolean {
+    if (this.status !== 'running' || !this.lingering || this.sawMonster || this.fighting)
+      return true;
+    return this.heldInPlace() || this.planner.walking() || this.planner.moveInFlight();
+  }
+
+  /** One walk of the knock, planned and walked as the lap's own leg. */
+  private knockWalk(room: RoomId, name: string): KnockWalk {
+    const leg = this.planner.routeTo({ name, at: asRoomReference(room) }, 'lap', this.avoided);
+    if (stillPlanning(leg)) return { kind: 'planning' };
+    const refused = typeof leg === 'string' ? leg : this.planner.walk(leg, 'lap', false);
+    return refused === null ? { kind: 'walking' } : { kind: 'refused', why: refused };
+  }
+
+  /**
+   * A knock's walk ended (`BossKnock.ended`): back in with the wait over, on
+   * to the next stop. A fight met on the way holds the lap as any fight does.
+   */
+  private knocked(ok: boolean, why: string | null, state: CharacterState): void {
+    if (!ok) this.waiting = true;
+    const holding = this.fightHeld(state) || why === t('automation.walk.reasonCombat');
+    const left = this.knock.ended(ok, why ?? t('automation.loops.fallbackWhy'), holding);
+    if (left === 'in' && this.lingerUntil <= this.now()) this.onDwellElapsed();
+  }
+
+  /** Whether something holds the character where it stands, past a dwell's end. */
+  private heldInPlace(): boolean {
+    return this.hurt || this.drained || this.restingUp || this.escaped || this.standingAside();
   }
 
   /**
@@ -1882,7 +1964,7 @@ export class LoopRunner implements SessionModule {
 
   /** The dwell timer fired. A fight in progress keeps holding the loop. */
   private onDwellElapsed(): void {
-    if (this.status !== 'running' || !this.lingering) return;
+    if (this.status !== 'running' || !this.lingering || this.knock.walking) return;
     // A fight, a hurt hold, the beat after an escape or an errand outlives the
     // dwell: the linger stays armed and `onCharacter` releases it when the
     // fight ends, the health returns, the retreat has settled or the shopping
@@ -1890,7 +1972,7 @@ export class LoopRunner implements SessionModule {
     // *started* by the character standing still — `Supplies.consider` refuses
     // while anything else has it — so a dwell is where it always begins.
     if (this.fighting && !this.leavesFight()) return;
-    if (this.hurt || this.drained || this.restingUp || this.escaped || this.standingAside()) {
+    if (this.heldInPlace()) {
       return;
     }
     this.lingering = false;
@@ -2077,6 +2159,7 @@ export class LoopRunner implements SessionModule {
   private step(reached = true, reread = false): void {
     const loop = this.loop;
     if (!loop) return;
+    this.knock.forget();
     /*
      * A clocked stop reached and being left: its boss's clock from the fight
      * log's kill, read again now. The visit's own reading starts a clock only

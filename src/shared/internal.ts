@@ -2101,6 +2101,14 @@ const TUNING_DEFAULTS = {
      */
     missedClockShare: 0.5,
     /**
+     * In a boss loop, seconds between steps out of a boss's room and back in
+     * while the lap waits there past the boss's clock with the room empty. The
+     * server brings a room's own monster back only when a player walks in,
+     * never while one stands there (the user, 2026-12-28; GreaterMUD
+     * `Player.cs` `RegenNPCs`), so each walk back in is one more look.
+     */
+    knockSeconds: 10,
+    /**
      * Trips a lap makes for what one leg to or from a stop with a clock needs,
      * before the stop is given up until it is looked at again. The leg to the
      * necromancer takes three (a potion, a raft, a potion for the party); the
