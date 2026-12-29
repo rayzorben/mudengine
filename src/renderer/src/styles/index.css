@@ -5436,8 +5436,13 @@ button.select.loop-card-picker {
   fill: color-mix(in srgb, var(--mark-corpse) 22%, transparent);
 }
 
+/*
+ * It pulses until the character walks back, so it is drawn in steps: a smooth
+ * SVG animation repaints the window at the screen's full rate for as long as
+ * it runs.
+ */
 .map-corpse-pulse {
-  animation: corpse-beacon var(--dur-beacon) ease-out infinite;
+  animation: corpse-beacon var(--dur-beacon) steps(var(--beacon-steps)) infinite;
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
@@ -9431,7 +9436,7 @@ button.left-remove:hover {
 }
 
 .map-away[data-kind='teleport'] .map-away-glyph {
-  animation: map-turn calc(var(--dur-beacon) * 2.5) linear infinite;
+  animation: map-turn calc(var(--dur-beacon) * 2.5) linear;
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -9442,9 +9447,13 @@ button.left-remove:hover {
   }
 }
 
-/* The room stood in: sonar rings out of it, its ways out lit and named. */
+/*
+ * The room stood in: sonar rings out of it, its ways out lit and named. The
+ * rings play on arrival and rest, for the reason at `.map-corpse-pulse`;
+ * `.map-you` stays.
+ */
 .map-sonar {
-  animation: map-sonar var(--dur-beacon) ease-out infinite;
+  animation: map-sonar var(--dur-beacon) ease-out var(--map-beats);
   fill: none;
   opacity: 0;
   pointer-events: none;
@@ -9628,7 +9637,7 @@ button.left-remove:hover {
 }
 
 .map-boss-beat {
-  animation: map-heartbeat calc(var(--dur-beacon) / 2) ease-in-out infinite;
+  animation: map-heartbeat calc(var(--dur-beacon) / 2) ease-in-out var(--map-beats);
   fill: var(--danger);
   opacity: 0.25;
   pointer-events: none;

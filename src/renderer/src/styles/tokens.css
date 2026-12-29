@@ -255,6 +255,10 @@
   --map-area-7: var(--marker);
   /* One beat of the gravestone's pulse; two rings, half a beat apart. */
   --dur-beacon: 2.4s;
+  /* Frames drawn per beat of the gravestone's pulse, the one map mark that never rests. */
+  --beacon-steps: 12;
+  /* Beats a map mark plays when it appears, before it rests. */
+  --map-beats: 3;
   /* One breath of a ring that says "pending, look here" (`ring-pulse`). */
   --dur-pulse: 1.6s;
   /* From one pulse of the update pill to the next (`update-pulse`). */
