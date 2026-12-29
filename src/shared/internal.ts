@@ -1690,6 +1690,14 @@ const TUNING_DEFAULTS = {
      */
     followSettleMs: 350,
     /**
+     * How long the step out of a room a trap was walked into waits for the
+     * prompt with the new health, and leading, for the party list asked for
+     * after it, before walking on by the figures it has (`walk/TrapReads.ts`).
+     * Yang's prompt came with the room and a `par` was answered inside a
+     * second (2026-12-28), so this only runs out on a lost answer.
+     */
+    trapReadMs: 5_000,
+    /**
      * How many steps away a room's spell is readied for while following a
      * leader (`session/RoomAhead.ts`): the leader's step moves the follower
      * with no command of its own, so its ward is used and its stopper worn

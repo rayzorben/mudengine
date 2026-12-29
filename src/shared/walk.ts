@@ -730,6 +730,14 @@ export interface LeverTurn {
 }
 
 /**
+ * The hit points to have before walking into a trap of up to `damage`: that
+ * and `reserve` left after it, or a full bar where the two come to more.
+ */
+export function trapFloor(damage: number, hpMax: number, reserve: number): number {
+  return Math.min(hpMax, Math.ceil(damage + reserve));
+}
+
+/**
  * What a trap is expected to take from each of the `walkers` going through:
  * its damage walked into, or where a disarm costs less (`disarmWorth`), the
  * failed disarms before one holds, shared among them. Null damage stays null.

@@ -903,8 +903,8 @@ export class SessionManager {
       ...this.errands.keyHands,
       askHand: (name, job, direction) => this.remotes.askHand(name, job, direction),
       progress: (progress) => {
-        // The Combat Stats' `Moving` clock: only the walker knows a route is in progress.
-        this.tracker.noteMoving(progress.status === 'walking');
+        this.tracker.noteMoving(progress.status === 'walking'); // the Combat Stats' `Moving` clock
+        this.travel.walkPublished();
         this.carryOver.remember();
         this.walkPush.walked();
       }

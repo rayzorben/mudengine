@@ -182,6 +182,7 @@ function travel(
       forgetWay: vi.fn(),
       walking: walk !== 'none',
       holding: walk === 'held' ? 'fight' : null,
+      waitsOnMember: false,
       progress: IDLE_WALK,
       journey: null,
       unfinished: null,

@@ -267,6 +267,7 @@ export interface TravelParts {
     | 'forgetWay'
     | 'walking'
     | 'holding'
+    | 'waitsOnMember'
     | 'progress'
     | 'journey'
     | 'unfinished'
@@ -714,7 +715,7 @@ export class Travel implements SessionModule {
     this.parWhileWaiting = new ParWhileWaiting(
       this.queue,
       () => this.automationConfig,
-      () => this.partyWait.holdingForABar
+      () => this.partyWait.holdingForABar || this.walker.waitsOnMember
     );
     this.heldCombat = new CombatWhileHeld({
       owedByRun: () => this.combatHeldOff,
@@ -1575,6 +1576,11 @@ export class Travel implements SessionModule {
     this.aimedHold.onCharacter();
     this.comeBack.onCharacter(state);
     this.returnToMember.onCharacter(state, away);
+  }
+
+  /** The walk published: standing before a trap for a member, it wants the party list (`Holds.waitsOnMember`). */
+  walkPublished(): void {
+    this.parWhileWaiting.check();
   }
 
   /** The session is closing: nothing may walk on for a wait it held. */

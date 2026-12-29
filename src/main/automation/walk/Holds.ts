@@ -14,6 +14,7 @@ import {
   afflictionHolding,
   isAfflictionHold,
   type AfflictionHold,
+  trapFloor,
   type WalkHold
 } from '../../../shared/walk';
 import { roomAddress, trapOn, type RoomId, type RouteStep } from '../../../shared/world';
@@ -30,6 +31,8 @@ import { countThreats } from '../RuleEngine';
 import { askWhere } from './Landings';
 import type { SneakAfterFight } from './SneakAfterFight';
 import type { StepRecall } from './StepRecall';
+import type { TrapMembers } from './TrapMembers';
+import type { TrapReads } from './TrapReads';
 import type { WalkClock } from './clock';
 import { isLeverPull, type IntentFilter, type WalkerEvents, type WalkInFlight } from './ports';
 
@@ -263,7 +266,10 @@ export class Holds {
     /** The step out of a room just cleared of a fight, held for a member to sneak. */
     private readonly sneaks: Pick<SneakAfterFight, 'noteRoom' | 'holdMs'>,
     /** The step still queued when a monster comes into the room. */
-    private readonly recall: Pick<StepRecall, 'noteRoom' | 'cameIn'>
+    private readonly recall: Pick<StepRecall, 'noteRoom' | 'cameIn'>,
+    /** What the last trap took, read before the next step; the members the next one would leave too hurt. */
+    private readonly trapReads: Pick<TrapReads, 'passed' | 'owed' | 'reset'>,
+    private readonly trapMembers: Pick<TrapMembers, 'holds' | 'clear' | 'waiting'>
   ) {}
 
   configure(config: AutomationConfig): void {
@@ -440,6 +446,7 @@ export class Holds {
     this.teleportHeld = false;
     this.passageSaid = null;
     this.hurtsSaid = null;
+    this.trapMembers.clear();
     // An escape belongs to the walk that ran away. A fresh route is the player
     // asking again, from here, with that already taken into account.
     this.escaped = false;
@@ -456,6 +463,8 @@ export class Holds {
     this.hold = null;
     this.waitedFor = null;
     this.trapFloor = null;
+    this.trapReads.reset();
+    this.trapMembers.clear();
     this.fightClearedAt = null;
     this.fightHeldSince = null;
     this.heldSince = null;
@@ -546,6 +555,7 @@ export class Holds {
      * `onsetAnsweredStep`).
      */
     this.onsetAnsweredStep = null;
+    this.throughTrap(this.walk.step(), false);
     /*
      * And the step is the other half of `leavingAFight`'s bound.
      *
@@ -840,6 +850,8 @@ export class Holds {
       return;
     }
 
+    // Fought in the room the step goes to: the prompts since have the health its trap left.
+    if (here === step.to) this.throughTrap(step, true);
     // Moved: the journey is planned again from here, arrived, or stopped for
     // the router's reason — `Walker.onward`, which a scatter landing shares.
     this.walk.onward(state, here);
@@ -1456,8 +1468,36 @@ export class Holds {
     return true;
   }
 
+  /** The step landed; through a trap, what it took is read before the next one (`TrapReads`). */
+  private throughTrap(step: RouteStep | undefined, promptRead: boolean): void {
+    if (step === undefined || trapOn(step) === null || this.walk.trapDisarmed(step)) return;
+    this.trapReads.passed(promptRead);
+  }
+
+  /** Whether the walk stands before a trap for a member's health, which only a party list tells. */
+  get waitsOnMember(): boolean {
+    return this.hold === 'trap' && this.trapMembers.waiting;
+  }
+
+  /** Leaving a fight or running: no trap is waited for a member's sake, nor what the last one took. */
+  private get leavesHere(): boolean {
+    return this.leavingAFight || this.events.escaping?.() === true;
+  }
+
   /**
-   * Stand still before a trap the character is not yet fit to take.
+   * The step out of a room a trap was walked into waits for what the trap
+   * took to be read (`TrapReads`), so every hold after this one is asked of
+   * the health it left. Shorter than a round, so it takes no hold of its own.
+   */
+  holdForTrapReads(state: CharacterState): boolean {
+    if (this.leavesHere || !this.trapReads.owed(state, this.config)) return false;
+    this.walk.retryAfter(tuning().walk.followSettleMs, state);
+    return true;
+  }
+
+  /**
+   * Stand still before a trap the character is not yet fit to take, or
+   * leading, a member here is not (`TrapMembers`).
    *
    * *"Rest for traps if health is too low"* (todo 01, 2026-09-10). A trap is
    * the one gate on a route that is walked into and taken, and the walk was
@@ -1482,11 +1522,14 @@ export class Holds {
     const step = this.walk.step();
     const floor = step === undefined ? null : this.trapFloorFor(step, state);
     const { hp } = state.vitals;
-    if (floor === null || hp === null || hp >= floor) {
+    const own = floor !== null && hp !== null && hp < floor;
+    const members = this.membersHoldTrap(step, state);
+    if (!own && !members) {
       if (this.hold === 'trap') {
+        const rested = this.trapFloor !== null; // a member's wait says its own end
         this.hold = null;
         this.trapFloor = null;
-        if (!this.walk.quiet() && step !== undefined) {
+        if (rested && !this.walk.quiet() && step !== undefined) {
           this.events.notice?.(
             t('automation.walk.trapResumed', { stepName: step.name }),
             'walk-trap-rest'
@@ -1496,11 +1539,12 @@ export class Holds {
       }
       return false;
     }
-    if (this.hold !== 'trap' || this.trapFloor !== floor) {
-      const fresh = this.hold !== 'trap';
+    const wanted = own ? floor : null;
+    if (this.hold !== 'trap' || this.trapFloor !== wanted) {
+      const fresh = this.hold !== 'trap' || this.trapFloor === null;
       this.hold = 'trap';
-      this.trapFloor = floor;
-      if (fresh && !this.walk.quiet() && step !== undefined) {
+      this.trapFloor = wanted;
+      if (own && fresh && !this.walk.quiet() && step !== undefined) {
         this.events.notice?.(
           t('automation.walk.trapHolding', {
             stepName: step.name,
@@ -1517,6 +1561,23 @@ export class Holds {
     return true;
   }
 
+  /** Whether a member following is too hurt for the step's trap (`TrapMembers`), on `trapFloorFor`'s terms. */
+  private membersHoldTrap(step: RouteStep | undefined, state: CharacterState): boolean {
+    const damage = step === undefined || this.leavesHere ? null : this.trapAhead(step, state);
+    if (step === undefined || damage === null) {
+      this.trapMembers.clear();
+      return false;
+    }
+    return this.trapMembers.holds(step, damage, state, this.config);
+  }
+
+  /** The damage of a trap the walk waits before, or null where it waits for none. */
+  private trapAhead(step: RouteStep, state: CharacterState): number | null {
+    // No rest is taken in a room on a timer, so a hold for one would never end.
+    if (this.config.health.restBeforeTraps <= 0 || keepsMoving(state)) return null;
+    return this.walk.trapDisarmed(step) ? null : (trapOn(step)?.damage ?? null);
+  }
+
   /**
    * The health a step's trap wants first, in hit points, or null: no trap, a
    * trap whose damage the realm does not state (a hold on a figure nobody
@@ -1524,18 +1585,15 @@ export class Holds {
    * or a trap this character has just disarmed.
    */
   private trapFloorFor(step: RouteStep, state: CharacterState): number | null {
-    const share = this.config.health.restBeforeTraps;
-    // No rest is taken in a room on a timer, so a hold for one would never end.
-    if (share <= 0 || keepsMoving(state)) return null;
-    const trap = trapOn(step);
-    if (trap === null || trap.damage === null || this.walk.trapDisarmed(step)) return null;
+    const damage = this.trapAhead(step, state);
+    if (damage === null) return null;
     const { hpMax } = state.vitals;
     if (hpMax === null || hpMax <= 0) return null;
     // In points, both halves: the lair's figure is the pass in hit points
     // (`RouteStep.lairDamage`), never `danger`, which is a share of the bar
     // as it stood when the route was planned.
-    const reserve = Math.max(share * hpMax, step.lairDamage ?? 0);
-    return Math.min(hpMax, Math.ceil(trap.damage + reserve));
+    const reserve = Math.max(this.config.health.restBeforeTraps * hpMax, step.lairDamage ?? 0);
+    return trapFloor(damage, hpMax, reserve);
   }
 }
 

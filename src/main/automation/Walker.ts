@@ -81,6 +81,8 @@ import type { DecisionKind } from '../../shared/decisionSettings';
 import { Holds } from './walk/Holds';
 import { SneakBeforeStep } from './walk/Sneak';
 import { DisarmBeforeStep } from './walk/Disarm';
+import { TrapMembers } from './walk/TrapMembers';
+import { TrapReads } from './walk/TrapReads';
 import { PartyHands } from './walk/PartyHands';
 import { MemberLook } from './walk/MemberLook';
 import { Levers } from './walk/Levers';
@@ -156,6 +158,7 @@ export class Walker implements SessionModule {
   /** The `sn` before each step, and when not to ask (`walk/Sneak.ts`). */
   private readonly sneak: SneakBeforeStep;
   private readonly disarm: DisarmBeforeStep;
+  private readonly trapReads: TrapReads;
   private readonly hands: PartyHands;
   /**
    * Whether this walk is owed back after the connection is lost and regained:
@@ -241,6 +244,7 @@ export class Walker implements SessionModule {
     this.disarm = new DisarmBeforeStep(queue, events, inFlight, this.clock, this.hands);
     this.offRounds = new OffRounds(this.stepTimes, this.clocks.rounds, events);
     this.followSettle = new FollowSettle(events);
+    this.trapReads = new TrapReads(queue, events);
     this.holds = new Holds(
       config,
       events,
@@ -255,7 +259,9 @@ export class Walker implements SessionModule {
       },
       this.clock,
       new SneakAfterFight(),
-      new StepRecall(queue)
+      new StepRecall(queue),
+      this.trapReads,
+      new TrapMembers(events)
     );
     this.levers = new Levers(queue, events, {
       ...inFlight,
@@ -407,10 +413,12 @@ export class Walker implements SessionModule {
     return this.walking ? this.holds.waitingFor : null;
   }
 
-  /**
-   * The hit points the walk rests towards before the trap ahead, or null;
-   * `Recovery.needAtLeast` reads it, so resting has one sender.
-   */
+  /** Whether the walk stands before a trap for a member's health (`Holds.waitsOnMember`). */
+  get waitsOnMember(): boolean {
+    return this.walking && this.holds.waitsOnMember;
+  }
+
+  /** The hit points rested towards before the trap ahead, or null: `Recovery.needAtLeast` reads it. */
   get restingFor(): number | null {
     return this.walking ? this.holds.restingFor : null;
   }
@@ -682,17 +690,9 @@ export class Walker implements SessionModule {
     this.events.destination?.(to, destination);
 
     /*
-     * A resting character is walked, and nothing is sent to stand it up.
-     *
-     * This used to spend a `l` first and announce it. Two things were wrong
-     * with that: a look does not break a rest (2026-08-27 — see `Recovery`), so
-     * the command bought nothing; and moving *does*, so the first step of the
-     * route ends the rest by itself. The command it spent was for a state that
-     * stops nothing anyway.
-     *
-     * Nothing is said out loud either, because nothing is done — the rest ends
-     * as a side effect of the walk the player asked for, and a notice about it
-     * would be the client narrating the game's own rules.
+     * A resting character is walked, and nothing is sent or said to stand it
+     * up: a look does not break a rest (2026-08-27, see `Recovery`), and the
+     * route's first step ends it.
      */
     /*
      * And the same beat the *middle* of a route already took, before the first
@@ -799,10 +799,8 @@ export class Walker implements SessionModule {
    * **A landed move, not a keystroke.** This used to fire on every command the
    * player typed, so checking a stat sheet mid-lap (`st`) ended the loop with
    * `Manually stopped` and nothing about it said which of the two had happened.
-   * Typing is not taking the wheel: `l`, `st`, `exp`, a `say` and a direction
-   * into a wall all leave the character exactly where the route left it.
-   * `SessionManager` holds the typed direction until a room answers it and
-   * calls this then — see its `playerMove`.
+   * Typing is not taking the wheel, nor a direction into a wall: `SessionManager`
+   * calls this once a room answers the typed direction (its `playerMove`).
    */
   notePlayerMoved(): void {
     this.stop(t('automation.walk.reasonPlayerTookOver'));
@@ -835,6 +833,7 @@ export class Walker implements SessionModule {
    */
   onBlock(block: Block, answering: string | null = null): void {
     this.offRounds.onBlock(block);
+    this.trapReads.onBlock(block);
     if (this.sneak.onBlock(block) || this.status !== 'walking') return;
     this.teleportBreak.heard(block, answering);
     if (block.type === 'trap-disarmed') return this.disarm.answered(block.groups['direction']);
@@ -1242,6 +1241,7 @@ export class Walker implements SessionModule {
      */
     if (this.events.moveOnly?.(state) === true) return this.holds.holdUnderSpell(state);
     if (this.holds.holdForOtherMove(state, this.movesInFlight() ?? 0)) return true; // one mover
+    if (this.holds.holdForTrapReads(state)) return true; // ahead of all that read the health
     /*
      * A rest this client has just asked for, first of all and outside the
      * beat's budget — and the floor read after a kill (`Holds.holdForFloor`).

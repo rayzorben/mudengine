@@ -1834,7 +1834,9 @@ automation:
     # more than the bar holds is walked at full health. The walk stands still
     # and says so, and the rest is sent as any other rest is -- under
     # `automation.enabled`, never in a fight -- and on its own switch, so a
-    # `restBelow` of 0 does not turn this off.
+    # `restBelow` of 0 does not turn this off. Leading, the members in the room
+    # are held to the same share of their own maximum, since your step takes
+    # them through the trap too.
     restBeforeTraps: 0.45
 
     # And the same for mana: rest when it falls below this share, with `rest`,

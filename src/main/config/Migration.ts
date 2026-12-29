@@ -10063,6 +10063,8 @@ function theTuningBlockGainedKeys(
      * somebody who plays a realm with different pacing would want to raise.
      */
     addKey('walk', 'followSettleMs', DEFAULT_INTERNAL.tuning.walk.followSettleMs);
+    // How long the step after a trap waits for what it took to be read (2026-12-28).
+    addKey('walk', 'trapReadMs', DEFAULT_INTERNAL.tuning.walk.trapReadMs);
     // How long an item errand waits on a summons it asked for (todo 806).
     addKey('walk', 'errandAskMs', DEFAULT_INTERNAL.tuning.walk.errandAskMs);
     // And how late a handover's item can land, once that window's minutes (todo 765).

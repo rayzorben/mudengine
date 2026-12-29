@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Holds, type HoldsWalk } from '../Holds';
 import { SneakAfterFight } from '../SneakAfterFight';
 import { StepRecall } from '../StepRecall';
+import { TrapMembers } from '../TrapMembers';
+import { TrapReads } from '../TrapReads';
 import { WalkClock } from '../clock';
 import { t } from '../../../app/i18n';
 import { NO_AFFLICTIONS, partyMember, type RoomOccupant } from '../../../../shared/character';
@@ -32,9 +34,11 @@ import {
 const TUNING = DEFAULT_INTERNAL.tuning;
 
 /** The units `Walker` hands `Holds`, on a queue holding nothing. */
-const units = (): [SneakAfterFight, StepRecall] => [
+const units = (): [SneakAfterFight, StepRecall, TrapReads, TrapMembers] => [
   new SneakAfterFight(),
-  new StepRecall({ queued: () => false })
+  new StepRecall({ queued: () => false }),
+  new TrapReads({ offer: () => 'queued' }, {}),
+  new TrapMembers({})
 ];
 
 const walkerOn = useRigs();

@@ -4,7 +4,7 @@ import { t } from '../../../app/i18n';
 import { DEFAULT_INTERNAL } from '../../../../shared/internal';
 import { DEFAULT_CONFIG } from '../../../../shared/config';
 import { disarmOdds, disarmTries, disarmWorth, trapHurt } from '../../../../shared/walk';
-import type { CharacterState, PartyMember } from '../../../../shared/character';
+import { partyMember, type CharacterState, type PartyMember } from '../../../../shared/character';
 import { DisarmBeforeStep } from '../Disarm';
 import { PartyHands } from '../PartyHands';
 import { at, configWith, moves, routeOf, settle, stepOf, useRigs, wire } from './walking';
@@ -59,7 +59,7 @@ const thief = (traps: number | null, over: Partial<CharacterState> = {}): Charac
   state.vitals = { ...state.vitals, hp: 165, hpMax: 165 };
   return state;
 };
-const member = (name: string): PartyMember => ({ name }) as PartyMember;
+const member = (name: string): PartyMember => partyMember(name);
 
 describe('disarming before a trapped step', () => {
   it('sends disarm trap, then the step once the trap is disarmed', async () => {

@@ -502,7 +502,7 @@ export const DECISION_SETTINGS = {
     'automation.health.restBelowMana',
     'automation.health.restToMana'
   ],
-  'walk-trap-rest': ['automation.health.restBeforeTraps'],
+  'walk-trap-rest': ['automation.health.restBeforeTraps', 'automation.party.waitMinutes'],
   'walk-affliction-hold': [
     'automation.movement.walkWhileBlind',
     'automation.movement.walkWhilePoisoned',

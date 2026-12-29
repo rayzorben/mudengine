@@ -1238,6 +1238,8 @@ describe("the walk's nudge interval in an existing tuning file", () => {
       // like the two below: the shipped file states it beside `maxHolds`, and
       // `addKey` writes to the end of a block somebody may have rearranged.
       'followSettleMs',
+      // How long the step after a trap waits for what it took to be read.
+      'trapReadMs',
       // How long an item errand waits on a summons it asked for (todo 806).
       'errandAskMs',
       // And how late a handover's item can land (todo 765).
@@ -1297,6 +1299,7 @@ describe("the walk's nudge interval in an existing tuning file", () => {
       trailSteps: DEFAULT_INTERNAL.tuning.walk.trailSteps,
       lightWaitMs: DEFAULT_INTERNAL.tuning.walk.lightWaitMs,
       followSettleMs: DEFAULT_INTERNAL.tuning.walk.followSettleMs,
+      trapReadMs: DEFAULT_INTERNAL.tuning.walk.trapReadMs,
       errandAskMs: DEFAULT_INTERNAL.tuning.walk.errandAskMs,
       handoverDelayMs: DEFAULT_INTERNAL.tuning.walk.handoverDelayMs,
       leverErrandDepth: DEFAULT_INTERNAL.tuning.walk.leverErrandDepth

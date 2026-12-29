@@ -7358,7 +7358,7 @@ settings:
       rests once.
     restToLabel: Rest To HP %
     restBeforeTrapsHint: Before a trap, rests until health covers its damage with this share of your
-      maximum left over; 0 never waits.
+      maximum left over. Leading, waits for your party's health too; 0 never waits.
     restBeforeTrapsLabel: HP Left After Trap %
     restNextDoor: Rest Next Door to a Lair
     restNextDoorMinutes: Regen Time Under
@@ -11217,6 +11217,14 @@ automation:
     trapHolding: The way into {stepName} has a trap of up to {damage} damage; resting here to
       {needed} HP (now {hp}) before going through.
     trapResumed: Enough health for the trap into {stepName}; walking on.
+    trapPartyHolding: The way into {stepName} has a trap of up to {damage} damage; waiting here for
+      {who} to have the health for it.
+    trapPartyGaveUp:
+      'Waited {minutes} minutes for {who} before the trap into {stepName}. Its {damage}
+      damage would not kill them, so walking on.'
+    trapPartyResumed: No longer waiting for {who} before the trap into {stepName}.
+    trapUnread: No party list or prompt came after the trap; walking on by the health last read.
+    reasonParAfterTrap: what the trap took from the party
     reasonDisarm: disarming the trap into {stepName}
     trapDisarmed: Disarmed the trap into {stepName}; walking on.
     disarmGaveUp: 'Not disarming the trap into {stepName}: {count} tries in a row failed, more
