@@ -1468,6 +1468,12 @@ tuning:
     # with the sentence it always had.
     lightWaitMs: 8000
 
+    # How long a step waits for a blessing that gives light to be cast, from
+    # the spellbook or an item, when this room or the next is too dark to see.
+    # A swap for a bless item right after a heal can take about ten seconds,
+    # two rounds. Past this the walk goes on in the dark.
+    blessLightWaitMs: 15000
+
     # How much longer than this realm's own slowest answer a step may go
     # unanswered before the walk sends one bare Enter to force a status line out
     # of the server.

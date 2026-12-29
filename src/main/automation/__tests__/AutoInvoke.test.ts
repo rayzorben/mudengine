@@ -369,7 +369,9 @@ describe('asking a carried item for its blessing', () => {
       ];
 
       it('takes the weapon off for the use and wields it again', () => {
-        horn(slots, twoHander).consider(state({}, pack));
+        const invoke = horn(slots, twoHander);
+        expect(invoke.due(state({}, pack))).toHaveLength(1);
+        invoke.consider(state({}, pack));
         vi.advanceTimersByTime(200);
         expect(sent).toEqual([
           'remove greataxe',
@@ -378,6 +380,10 @@ describe('asking a carried item for its blessing', () => {
           'remove engraved warhorn',
           'wear greataxe'
         ]);
+        // A walk waiting for its light waits for the weapon too (`LightBlessing`).
+        expect(invoke.due(state({}, pack))).toHaveLength(1);
+        invoke.consider(state({}, pack));
+        expect(invoke.due(state({}, pack))).toEqual([]);
       });
 
       it('leaves a one-handed weapon in hand', () => {

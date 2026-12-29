@@ -70,10 +70,18 @@ export function spellLightOf(
 ): number {
   if ((spell.duration ?? 0) <= 0) return 0;
   if (spellTargeting(spell.targets) !== 'self') return 0;
+  if ((spell.abilities ?? []).some(([ability]) => !LIGHT_ONLY.has(ability))) return 0;
+  return lightWhileUp(spell);
+}
+
+/**
+ * What any spell adds to its caster's sight while it is up, whatever else it
+ * does: cross of vengeance's 200 beside its fifteen off stealth.
+ */
+export function lightWhileUp(spell: Pick<WorldSpell, 'abilities' | 'power'>): number {
   const floor = Math.min(...(spell.power ?? [0, 0]));
   let total = 0;
   for (const [ability, value] of spell.abilities ?? []) {
-    if (!LIGHT_ONLY.has(ability)) return 0;
     if (ability !== NIGHT_VISION_ABILITY && ability !== ROOM_LIGHT_ABILITY) continue;
     total += value !== 0 ? value : floor;
   }

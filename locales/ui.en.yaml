@@ -11288,6 +11288,8 @@ automation:
     afflictionResumed: The condition has passed; walking on.
     holdingDark: Too dark to tell where this is; waiting for a light.
     lightResumed: The room can be read again; walking on.
+    blessLightHolding: Too dark to see; casting {spell} for its light before moving on.
+    blessLightGivenUp: '{spell} has not been cast; walking on in the dark.'
     gateMissed: The way through needed {condition}, which this client cannot check. You are in
       {roomName} instead; re-planning from here.
     leverFetching: The way to {stepName} is opened by "{phrase}" in {roomName}. Going there to pull

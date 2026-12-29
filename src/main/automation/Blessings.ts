@@ -508,6 +508,29 @@ export class Blessings implements SessionModule, BlessingsDue {
       .map((entry) => entry.spell);
   }
 
+  /**
+   * The spells of the self rows a cast is about to go out for with no fight
+   * here: down, affordable, not waiting out a rest and not cast within the
+   * retry floor. Narrower than `selfDue`, which counts a buff still up: a walk
+   * in the dark waits for one that gives light (`walk/LightBlessing.ts`).
+   */
+  comingUp(state: CharacterState): readonly WorldSpell[] {
+    if (!this.enabled || this.due.negateDue || this.onTheGround()) return [];
+    const now = this.now();
+    return this.entries().flatMap((entry) => {
+      if (entry.target !== 'self' || this.heldAs(entry, state) !== undefined) return [];
+      if (!this.selfRowDue(entry, state, now) || waitsOutTheRest(entry, state)) return [];
+      if (this.castLately(clockKey(entry, '@self'), now)) return [];
+      const found = resolveSpell(entry.spell, state.spellbook, this.realmSpell);
+      return canPayFor(state, spellCost(found)) ? (this.realmSpell(entry.spell) ?? []) : [];
+    });
+  }
+
+  /** Whether the clock's cast went out within the retry floor. */
+  private castLately(key: string, now: number): boolean {
+    return now - (this.proposedAt.get(key) ?? 0) < tuning().spells.blessRetryMs;
+  }
+
   /** `wanted`, and health under the row's `belowHealth` where it states one. */
   private selfRowDue(entry: BlessingConfig, state: CharacterState, now: number): boolean {
     return this.wanted(entry, state, now) && healthHeldAt(entry, state) === null;
@@ -590,12 +613,11 @@ export class Blessings implements SessionModule, BlessingsDue {
     }
     if (paced) return false;
 
-    const proposed = this.proposedAt.get(key) ?? 0;
     // The last proposal may still be queued, in flight, or refused; a
     // confirmation resets nothing here — the buff appearing on the list is
     // what stops the recast — so an unconfirmed cast is retried on the
     // cures' own cadence rather than every state change.
-    if (now - proposed < tuning().spells.blessRetryMs) return false;
+    if (this.castLately(key, now)) return false;
     if (this.leftToSheet(entry, state, key, now)) return false;
 
     return this.enqueue(entry, null, state, key, now);
@@ -688,8 +710,7 @@ export class Blessings implements SessionModule, BlessingsDue {
       const key = clockKey(entry, member.name);
       if (!this.partyDue(key, entry, now)) continue;
       if (this.waitsOutRest(entry, state, key, `${entry.spell} ${member.name}`)) continue;
-      const proposed = this.proposedAt.get(key) ?? 0;
-      if (now - proposed < tuning().spells.blessRetryMs) continue;
+      if (this.castLately(key, now)) continue;
       /*
        * Mana is one pool, so a blessing this character cannot pay for is one
        * it cannot pay for on anybody. Stopping is the honest answer; walking

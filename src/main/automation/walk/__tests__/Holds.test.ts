@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Holds, type HoldsWalk } from '../Holds';
+import { LightBlessing } from '../LightBlessing';
 import { SneakAfterFight } from '../SneakAfterFight';
 import { StepRecall } from '../StepRecall';
 import { TrapMembers } from '../TrapMembers';
@@ -11,6 +12,7 @@ import { NO_AFFLICTIONS, partyMember, type RoomOccupant } from '../../../../shar
 import { classifyOccupant } from '../../../../shared/mobs';
 import { AFFLICTION_HOLDS } from '../../../../shared/walk';
 import { DEFAULT_INTERNAL } from '../../../../shared/internal';
+import type { WorldSpell } from '../../../../shared/world';
 import {
   CONFIG,
   ROUTE,
@@ -34,11 +36,12 @@ import {
 const TUNING = DEFAULT_INTERNAL.tuning;
 
 /** The units `Walker` hands `Holds`, on a queue holding nothing. */
-const units = (): [SneakAfterFight, StepRecall, TrapReads, TrapMembers] => [
+const units = (): [SneakAfterFight, StepRecall, TrapReads, TrapMembers, LightBlessing] => [
   new SneakAfterFight(),
   new StepRecall({ queued: () => false }),
   new TrapReads({ offer: () => 'queued' }, {}),
-  new TrapMembers({})
+  new TrapMembers({}),
+  new LightBlessing({})
 ];
 
 const walkerOn = useRigs();
@@ -548,5 +551,79 @@ describe('a room kept moving through', () => {
     timed.walker.start(ROUTE, kept);
     expect(timed.walker.progress.hold).toBeNull();
     expect(moves(timed.sent)).toHaveLength(1);
+  });
+});
+
+/*
+ * Festus, 2026-12-29 17:31:05: the Cross of Vengeance ran out as a roper died,
+ * and the lap walked seven dark rooms before the swap for it went.
+ */
+describe('a blessing that gives light', () => {
+  const CROSS: WorldSpell = {
+    id: 448,
+    name: 'cross of vengeance',
+    mana: 15,
+    abilities: [
+      [14, 200],
+      [27, -15]
+    ]
+  };
+  const cavern = routeOf(stepOf(1, 2, 'e', { dark: true, light: -175 }));
+
+  it('is cast before the step into the dark, and the step goes once it is up', () => {
+    let due = [CROSS];
+    const { walker, sent, kindOf } = walkerOn({ blessingsDue: () => due });
+    walker.start(cavern, at(1, 1));
+    vi.advanceTimersByTime(TUNING.walk.holdMs * 3);
+    expect(moves(sent)).toEqual([]);
+    expect(walker.progress.hold).toBe('dark');
+    expect(kindOf(t('automation.walk.blessLightHolding', { spell: CROSS.name }))).toBe(
+      'walk-light-blessing'
+    );
+
+    due = [];
+    vi.advanceTimersByTime(TUNING.walk.holdMs);
+    expect(moves(sent)).toEqual(['e']);
+    expect(walker.progress.hold).toBeNull();
+  });
+
+  it('is waited for no longer than its bound, and not again past a lit room', () => {
+    const { walker, sent, notices } = walkerOn({ blessingsDue: () => [CROSS] });
+    walker.start(
+      routeOf(
+        stepOf(1, 2, 'e', { dark: true, light: -175 }),
+        stepOf(2, 3, 'e'),
+        stepOf(3, 4, 'e', { dark: true, light: -175 })
+      ),
+      at(1, 1)
+    );
+    expect(moves(sent)).toEqual([]);
+    vi.advanceTimersByTime(TUNING.walk.blessLightWaitMs + TUNING.walk.holdMs);
+    expect(moves(sent)).toEqual(['e']);
+    expect(notices).toContain(t('automation.walk.blessLightGivenUp', { spell: CROSS.name }));
+    walker.onCharacter(at(1, 2));
+    walker.onCharacter(at(1, 3));
+    expect(moves(sent)).toEqual(['e', 'e', 'e']);
+  });
+
+  it('is not waited for beside a monster that attacks on sight and nothing here fights', () => {
+    const wolf = classifyOccupant('grey wolf', {
+      players: new Set<string>(),
+      mob: () => ({ disposition: 'hostile', uncertain: false, costly: 'never' })
+    });
+    const beside = at(1, 1);
+    beside.room.occupants = [wolf];
+    const { walker, sent } = walkerOn({ blessingsDue: () => [CROSS], willFight: () => false });
+    walker.start(cavern, beside);
+    expect(moves(sent)).toEqual(['e']);
+  });
+
+  it('holds no step where the way is lit, or for a blessing that gives none', () => {
+    const lit = walkerOn({ blessingsDue: () => [CROSS] });
+    lit.walker.start(ROUTE, at(1, 1));
+    expect(moves(lit.sent)).toEqual(['e']);
+    const other = walkerOn({ blessingsDue: () => [{ ...CROSS, abilities: [[2, 5]] }] });
+    other.walker.start(cavern, at(1, 1));
+    expect(moves(other.sent)).toEqual(['e']);
   });
 });

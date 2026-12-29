@@ -1844,6 +1844,14 @@ const TUNING_DEFAULTS = {
      */
     lightWaitMs: 8_000,
     /**
+     * How long a step waits for a blessing that gives light, where the way is
+     * dark (`walk/LightBlessing.ts`). A swap for a bless item right after a
+     * heal waits for the off-round of the second round on, about ten seconds
+     * (Festus, 2026-12-29); the rest is the swap itself. Past it the walk goes
+     * on in the dark.
+     */
+    blessLightWaitMs: 15_000,
+    /**
      * How much longer than this realm's own slowest answer a step may go
      * unanswered before the walk sends one bare Enter to force a status line
      * out of the server.

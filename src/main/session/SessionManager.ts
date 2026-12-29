@@ -894,8 +894,9 @@ export class SessionManager {
       // nothing else (`Holds.canEndAFight`), and never past an escape's move.
       willFight: () => this.combat.wouldFight,
       escaping: () => this.travel.escapeUnanswered || this.travel.isRetreating(),
-      // A light coming for this room, which a walk waits on; asked, as this runs after the walker.
+      // A light coming, which a walk waits on: asked, as both run after the walker.
       lightComing: (state) => this.light.couldReady(state),
+      blessingsDue: (state) => [...this.blessings.comingUp(state), ...this.invoke.due(state)],
       regrouping: (state) => this.travel.waitsForParty(state),
       regroupingUnderSpell: (state) => this.remotes.regroupingUnderSpell(state),
       sneakersHere: (state) => this.errands.sneakers(state),
@@ -971,8 +972,7 @@ export class SessionManager {
       supplyList: { dropSupply: (name) => sink.dropSupply?.(name) ?? false }
     });
     this.deathSummons = new DeathSummons(floor);
-    // The light, asked before each step and arrival; a torch not lit is traced as a decision.
-    // And what the room ahead wants first: its ward used, its stopper worn (`RoomAhead`, todo 105).
+    // What the room ahead wants first: its ward used, its stopper worn (`RoomAhead`, todo 105).
     this.ahead = new RoomAhead({
       ...{ health: automation.health, enabled: automation.enabled, queue: this.queue, notice },
       ...{ errands: this.errands, hazards: this.roomHazards, world: () => this.world, realmSpeed },

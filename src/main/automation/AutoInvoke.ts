@@ -105,6 +105,8 @@ export class AutoInvoke implements SessionModule {
   /** Since when each item has waited for a blessing about to be cast that takes its own off. */
   private readonly waitingSince = new Map<string, number>();
   private readonly swapBack: SwapBack;
+  /** The spell of the swap last asked for; read only while one is under way (`swapUnderWay`). */
+  private swapping: WorldSpell | null = null;
 
   constructor(
     spells: InvokeSettings,
@@ -115,7 +117,7 @@ export class AutoInvoke implements SessionModule {
     private readonly now: () => number = () => Date.now(),
     private readonly picked: ChosenItems = NO_CHOSEN_ITEMS,
     private readonly events: AutoInvokeEvents = {},
-    private readonly due: NegateDue = NO_NEGATE_DUE
+    private readonly negate: NegateDue = NO_NEGATE_DUE
   ) {
     this.swapBack = new SwapBack(events, now);
     this.configure(spells, enabled);
@@ -195,7 +197,7 @@ export class AutoInvoke implements SessionModule {
     // fight, not during one.
     if (state.inCombat) return;
     // A cash run's token is next, and its negate magic would take the blessing off.
-    if (this.due.negateDue) return;
+    if (this.negate.negateDue) return;
     // An unlisted pack is not an empty one — the router and `AutoKeys` refuse
     // on the same silence, and this refuses on it too rather than asking for
     // items nobody has read.
@@ -204,8 +206,7 @@ export class AutoInvoke implements SessionModule {
     if (this.swapBack.pending) return;
 
     const now = this.now();
-    // Auto Choose Blessings' items where it has chosen; the hand list otherwise.
-    const chosen = this.picked.chosenItems() ?? this.chosen;
+    const chosen = this.chosenNow();
     if (chosen.length === 0) return;
     for (const carried of state.inventory.items) {
       const name = bareName(carried.name);
@@ -224,7 +225,7 @@ export class AutoInvoke implements SessionModule {
        * is what actually stops it, since the spell's onset is in the message
        * table and reaches `state.buffs`.
        */
-      if (now - (this.sentAt.get(name) ?? 0) < tuning().spells.blessRetryMs) continue;
+      if (this.usedLately(name, now)) continue;
 
       if (found.swap) {
         if (this.swap(name, found, state, now)) return;
@@ -247,6 +248,53 @@ export class AutoInvoke implements SessionModule {
       });
       return;
     }
+  }
+
+  /**
+   * The spells `consider` is about to use a chosen item for, and that of a
+   * swap under way until its last command has gone and the weapon is back.
+   * A walk in the dark waits for one that gives light (`walk/LightBlessing.ts`).
+   * A reading only: nothing is asked for, said or forgotten here.
+   */
+  due(state: CharacterState): readonly WorldSpell[] {
+    if (this.swapping !== null && this.swapUnderWay) return [this.swapping];
+    if (!this.enabled || this.negate.negateDue || state.inventory.listedAt === null) return [];
+    const chosen = this.chosenNow();
+    if (chosen.length === 0) return [];
+    const now = this.now();
+    return state.inventory.items.flatMap((carried) => {
+      const name = bareName(carried.name);
+      if (!chosenToInvoke(chosen, name) || this.usedLately(name, now)) return [];
+      const hold = this.held.get(name);
+      if (hold !== undefined && stillHeld(hold, state)) return [];
+      const blessing = renewingBlessing(name, this.sources);
+      if (blessing === null || !this.worthUsing(blessing.spell, state)) return [];
+      if (blessing.capacity.kind === 'charged' && this.sources.charges.usesLeft(name) === 0)
+        return [];
+      if (this.takenOffNext(blessing.spell, state) && this.waits(name, now)) return [];
+      return [blessing.spell];
+    });
+  }
+
+  /** Auto Choose Blessings' items where it has chosen; the hand list otherwise. */
+  private chosenNow(): readonly string[] {
+    return this.picked.chosenItems() ?? this.chosen;
+  }
+
+  /** Whether `name`'s `use` went out within the retry floor. */
+  private usedLately(name: string, now: number): boolean {
+    return now - (this.sentAt.get(name) ?? 0) < tuning().spells.blessRetryMs;
+  }
+
+  /** A swap's commands still queued, or its weapon not yet back in hand. */
+  private get swapUnderWay(): boolean {
+    return (
+      this.swapBack.pending ||
+      this.queue.queued(
+        ({ coalesceKey: key }) =>
+          key !== undefined && (key.startsWith(SWAP_KEY) || key.startsWith(WORN_KEY))
+      )
+    );
   }
 
   /**
@@ -373,6 +421,7 @@ export class AutoInvoke implements SessionModule {
     });
     const [first, ...rest] = steps;
     if (first === undefined) return false;
+    this.swapping = found.spell;
     // Armed before the offer: the queue may send the first command at once.
     // Nothing to put back (an empty hand or slot): the bless item stays on.
     if (putBack !== null)
@@ -428,38 +477,47 @@ export class AutoInvoke implements SessionModule {
     }
     const swap = blessing.mustBeEquipped && !equipped;
     const { spell, several, weapon } = blessing;
-    if (!canPayFor(state, spell.mana ?? null)) return null;
-
-    // Already up, under its own name or any the establishing sentence could
-    // have meant (`sameSpell`: the server prints the whole name).
-    if (spellIsUp(state.buffs, spell.name, state.spellbook, this.sources.spellNamed)) return null;
-    // A blessing up that this one's cast would take off (`RemovesSpell`): the one up stays.
-    const strips = state.buffs.some((buff) => {
-      const up = this.sources.spellNamed(buff.spell);
-      return up !== null && up.id !== spell.id && takesOff(spell, up);
-    });
-    if (strips) return null;
-    /*
-     * The other way round the item is used: zeal's cast takes off the engraved
-     * warhorn's blast, and the blast cast after zeal stays up beside it until
-     * zeal is cast again (`Spell.cs`, source; Festus, 2026-11-18: held while
-     * zeal was up, the warhorn was never used). It waits only while such a
-     * blessing is about to be cast, and no longer than one retry window, so a
-     * row that never comes up does not hold the item.
-     */
-    const due = this.sources.selfDue(state).some((row) => {
-      const cast = this.sources.spellNamed(row);
-      return cast !== null && cast.id !== spell.id && takesOff(cast, spell);
-    });
-    if (!due) {
+    if (!this.worthUsing(spell, state)) return null;
+    if (!this.takenOffNext(spell, state)) {
       this.waitingSince.delete(name);
       return { spell, several, swap, weapon };
     }
-    const since = this.waitingSince.get(name) ?? this.now();
-    this.waitingSince.set(name, since);
-    return this.now() - since < tuning().spells.blessRetryMs
-      ? null
-      : { spell, several, swap, weapon };
+    const now = this.now();
+    if (!this.waitingSince.has(name)) this.waitingSince.set(name, now);
+    return this.waits(name, now) ? null : { spell, several, swap, weapon };
+  }
+
+  /** Whether `spell` can be paid for, is not up, and takes no blessing off that is. */
+  private worthUsing(spell: WorldSpell, state: CharacterState): boolean {
+    if (!canPayFor(state, spell.mana ?? null)) return false;
+    // Already up, under its own name or any the establishing sentence could
+    // have meant (`sameSpell`: the server prints the whole name).
+    if (spellIsUp(state.buffs, spell.name, state.spellbook, this.sources.spellNamed)) return false;
+    // A blessing up that this one's cast would take off (`RemovesSpell`): the one up stays.
+    return !state.buffs.some((buff) => {
+      const up = this.sources.spellNamed(buff.spell);
+      return up !== null && up.id !== spell.id && takesOff(spell, up);
+    });
+  }
+
+  /**
+   * The other way round the item is used: zeal's cast takes off the engraved
+   * warhorn's blast, and the blast cast after zeal stays up beside it until
+   * zeal is cast again (`Spell.cs`, source; Festus, 2026-11-18: held while
+   * zeal was up, the warhorn was never used). It waits only while such a
+   * blessing is about to be cast, and no longer than one retry window
+   * (`waits`), so a row that never comes up does not hold the item.
+   */
+  private takenOffNext(spell: WorldSpell, state: CharacterState): boolean {
+    return this.sources.selfDue(state).some((row) => {
+      const cast = this.sources.spellNamed(row);
+      return cast !== null && cast.id !== spell.id && takesOff(cast, spell);
+    });
+  }
+
+  /** Whether `name` still waits for the blessing that takes its own off. */
+  private waits(name: string, now: number): boolean {
+    return now - (this.waitingSince.get(name) ?? now) < tuning().spells.blessRetryMs;
   }
 }
 

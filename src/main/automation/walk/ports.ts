@@ -18,7 +18,8 @@ import type {
   RemoteLever,
   RoomId,
   Route,
-  RouteStep
+  RouteStep,
+  WorldSpell
 } from '../../../shared/world';
 
 /**
@@ -150,6 +151,8 @@ export interface WalkerEvents {
    * refusal loud.
    */
   lightComing?(state: CharacterState): boolean;
+  /** The spells about to be cast on this character, by its book or an item's use (`LightBlessing`). */
+  blessingsDue?(state: CharacterState): readonly WorldSpell[];
   /**
    * Whether this character, leading, waits for its party: on the far side of
    * a portal until it rejoins (`PartyRegroup`, todo 839, which owns the

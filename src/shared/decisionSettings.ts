@@ -475,6 +475,7 @@ export const DECISION_SETTINGS = {
   },
   'walk-dark-stop': { exempt: 'a dark room cannot be placed, never guessed', since: '2026-10-13' },
   'walk-dark-hold': ['automation.movement.provideLight'],
+  'walk-light-blessing': ['automation.spells.blessings', 'automation.spells.invokeWith'],
   'walk-follow-settle': { exempt: "a timeout: the leader's move lands first", since: '2026-10-13' },
   'walk-sneak-after-fight': ['automation.party.sneakWaitMs'],
   'walk-teleport-hold': ['automation.safety.fleeGoto.enabled'],

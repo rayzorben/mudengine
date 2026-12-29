@@ -81,6 +81,7 @@ import type { DecisionKind } from '../../shared/decisionSettings';
 import { Holds } from './walk/Holds';
 import { SneakBeforeStep } from './walk/Sneak';
 import { DisarmBeforeStep } from './walk/Disarm';
+import { LightBlessing } from './walk/LightBlessing';
 import { TrapMembers } from './walk/TrapMembers';
 import { TrapReads } from './walk/TrapReads';
 import { PartyHands } from './walk/PartyHands';
@@ -261,7 +262,8 @@ export class Walker implements SessionModule {
       new SneakAfterFight(),
       new StepRecall(queue),
       this.trapReads,
-      new TrapMembers(events)
+      new TrapMembers(events),
+      new LightBlessing(events)
     );
     this.levers = new Levers(queue, events, {
       ...inFlight,
@@ -1243,22 +1245,19 @@ export class Walker implements SessionModule {
     if (this.holds.holdForOtherMove(state, this.movesInFlight() ?? 0)) return true; // one mover
     if (this.holds.holdForTrapReads(state)) return true; // ahead of all that read the health
     /*
-     * A rest this client has just asked for, first of all and outside the
-     * beat's budget — and the floor read after a kill (`Holds.holdForFloor`).
-     *
-     * They are the shortest of the holds and the only ones about something
-     * *this client* did a millisecond ago. Ahead of health because a walk that
-     * is about to stand still for health anyway must not spend its one step
-     * breaking the rest that would have fixed it, and ahead of the fight
-     * because a rest is only ever asked for with nothing swinging.
+     * A rest just asked for, first and outside the beat's budget, and the
+     * floor read after a kill (`Holds.holdForFloor`). Ahead of health so the
+     * step does not break the rest that would have fixed it, and ahead of the
+     * fight because a rest is only asked for with nothing swinging.
      */
     if (this.holds.holdForRest(state) || this.holds.holdForFloor(state)) return true;
     // Health, then a monster's row waiting on health and mana, outside the beat's budget (`Holds`).
     if (this.holds.holdForHealth(state) || this.holds.holdForWait(state)) return true;
     // Then a condition the server has stated, on the same terms.
     if (this.holds.holdForAffliction(state)) return true;
-    // Then the trap the step ahead fires, and the party rejoining, on the same terms again.
+    // Then the trap ahead, the party rejoining, and a blessing that gives light, on the same terms.
     if (this.holds.holdForTrap(state) || this.holds.holdForParty(state)) return true;
+    if (this.holds.holdForLightBlessing(state)) return true;
     /*
      * A fight here is not "no quarry": engagement answers "already fighting"
      * while a target is live, and read as nothing to wait for it sent a leg's

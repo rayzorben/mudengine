@@ -29,6 +29,7 @@ import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import { countThreats } from '../RuleEngine';
 import { askWhere } from './Landings';
+import type { LightBlessing } from './LightBlessing';
 import type { SneakAfterFight } from './SneakAfterFight';
 import type { StepRecall } from './StepRecall';
 import type { TrapMembers } from './TrapMembers';
@@ -94,6 +95,7 @@ export type HoldsEvents = Pick<
   | 'roomHurts'
   | 'teleportDue'
   | 'lightComing'
+  | 'blessingsDue'
   | 'regrouping'
   | 'regroupingUnderSpell'
   | 'sneakersHere'
@@ -269,7 +271,9 @@ export class Holds {
     private readonly recall: Pick<StepRecall, 'noteRoom' | 'cameIn'>,
     /** What the last trap took, read before the next step; the members the next one would leave too hurt. */
     private readonly trapReads: Pick<TrapReads, 'passed' | 'owed' | 'reset'>,
-    private readonly trapMembers: Pick<TrapMembers, 'holds' | 'clear' | 'waiting'>
+    private readonly trapMembers: Pick<TrapMembers, 'holds' | 'clear' | 'waiting'>,
+    /** A blessing that gives light, about to be cast where the way is dark. */
+    private readonly lightBlessing: Pick<LightBlessing, 'begin' | 'noteRoom' | 'waits' | 'reset'>
   ) {}
 
   configure(config: AutomationConfig): void {
@@ -447,6 +451,7 @@ export class Holds {
     this.passageSaid = null;
     this.hurtsSaid = null;
     this.trapMembers.clear();
+    this.lightBlessing.begin();
     // An escape belongs to the walk that ran away. A fresh route is the player
     // asking again, from here, with that already taken into account.
     this.escaped = false;
@@ -465,6 +470,7 @@ export class Holds {
     this.trapFloor = null;
     this.trapReads.reset();
     this.trapMembers.clear();
+    this.lightBlessing.reset();
     this.fightClearedAt = null;
     this.fightHeldSince = null;
     this.heldSince = null;
@@ -1246,6 +1252,7 @@ export class Holds {
   /** Every state, walking or not, for the beat after a fight and for who comes in (`StepRecall`). */
   noteRoom(state: CharacterState): void {
     this.sneaks.noteRoom(state);
+    this.lightBlessing.noteRoom(state);
     this.recall.noteRoom(state);
   }
 
@@ -1267,6 +1274,13 @@ export class Holds {
       this.holdWhile('partyFight', this.partyFighting(state), state) ||
       this.sneakBeat(state)
     );
+  }
+
+  /** A blessing that gives light goes before the step into, or out of, the dark (`LightBlessing`). */
+  holdForLightBlessing(state: CharacterState): boolean {
+    // Beside a monster nothing here fights the step goes, as from the health hold.
+    const waits = !this.goesOnThrough(state) && this.lightBlessing.waits(state, this.walk.step());
+    return this.holdWhile('dark', waits, state);
   }
 
   /**
@@ -1313,7 +1327,7 @@ export class Holds {
    * when it starts and ends.
    */
   private holdWhile(
-    kind: 'party' | 'partyFight',
+    kind: 'party' | 'partyFight' | 'dark',
     holding: boolean,
     state: CharacterState
   ): boolean {
