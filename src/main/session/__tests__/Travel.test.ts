@@ -125,6 +125,9 @@ function travel(
       boughtTo: vi.fn(() => null),
       priceAt: vi.fn(() => null),
       legsThrough: vi.fn(() => null),
+      // As `Errands.legForState` and `stopRoom` with no realm loaded.
+      legForState: vi.fn(() => null),
+      stopRoom: vi.fn(() => null),
       // A way that charges nothing, or within the share (`Errands.fareOf`).
       fareOf: vi.fn(() => null),
       cashFrom: vi.fn(() => []),
@@ -181,6 +184,7 @@ function travel(
       stop: vi.fn(),
       forgetWay: vi.fn(),
       walking: walk !== 'none',
+      remaining: [],
       holding: walk === 'held' ? 'fight' : null,
       waitsOnMember: false,
       progress: IDLE_WALK,
@@ -214,7 +218,10 @@ function travel(
       headingKind: null,
       avoided: new Set(),
       strayedFrom: null,
-      place: null
+      place: null,
+      lapRun: 0,
+      // As `LoopRunner.joining` for a character on none of the stops.
+      joining: () => ({ stop: 0, standing: false })
     },
     combat: { willFight: true, alsoFight: vi.fn(), stopFighting: vi.fn() },
     supplies: {
@@ -269,7 +276,8 @@ function travel(
     signs: NO_FIGHT_SIGNS,
     // No heal due unless a test says so (`HealFirst`).
     heal: overrides.heal ?? { selfHealDue: () => false, selfHealSentSince: () => false },
-    castRound: overrides.castRound ?? { unspent: () => true, answering: false }
+    castRound: overrides.castRound ?? { unspent: () => true, answering: false },
+    raft: { quests: { wantedBy: () => null } }
   };
   const settings = overrides.settings ?? config;
   // The session's auto-combat switch, on unless said, and every flip of it.
@@ -1395,6 +1403,130 @@ describe('a route run with auto-combat off', () => {
     moving.combatOnForLap();
     expect(combat.flips).toEqual([true]);
     expect(notices).toContain(t('automation.combat.onForLap'));
+  });
+});
+
+/*
+ * Ray, 2026-12-29: a raft the loop does without is dropped before it starts,
+ * so the start waits on the server's answer. Nothing else may be lost to it.
+ */
+describe('a loop whose start waits for a raft to be dropped', () => {
+  const LOOP = { name: 'crypt', stops: [{ room: 'Crypt 1/3' }] };
+  const RIVER = { id: 753, name: 'silver river', hazard: { damage: 15, avoidedBy: [690] } };
+  const world = {
+    item: (id: number) => (id === 690 ? { name: 'log raft', abilities: [[27, -125]] } : undefined),
+    byId: () => undefined,
+    spellById: () => RIVER,
+    everyRoom: () => [{ spell: RIVER.id }],
+    // The shop is the room stood in, so the way back is no steps at all.
+    itemSources: () => [{ kind: 'buy', room: '1/3' }]
+  } as unknown as NonNullable<TravelParts['world']>;
+
+  const ROUTE = {
+    steps: [{ from: '1/3', to: '1/2' }],
+    cost: 1,
+    blocked: false
+  } as unknown as Route;
+
+  async function held(over: { following?: string; lapRunning?: boolean } = {}) {
+    const base = beside();
+    const state: CharacterState = {
+      ...base,
+      room: { ...base.room, map: 1, number: 3, occupants: [] },
+      party: { ...base.party, following: over.following ?? null },
+      inventory: {
+        ...base.inventory,
+        listedAt: 1,
+        rows: [690],
+        items: [{ name: 'log raft', equipped: false }] as CharacterState['inventory']['items']
+      }
+    };
+    const settings = {
+      ...config,
+      drop: { ...config.drop, raftBeforeLoop: true }
+    };
+    const movement = { now: NOT_MOVING };
+    const rig = travel(state, 'none', false, undefined, {
+      settings,
+      world,
+      movement: () => movement.now
+    });
+    Object.assign(rig.parts.errands, { stopRoom: () => '1/3', legsThrough: () => [] });
+    if (over.lapRunning === true) {
+      Object.assign(rig.parts.loops, { progress: { ...NO_LOOP, status: 'running' } });
+    }
+    const cancel = vi.spyOn(rig.travel.retry, 'cancel');
+    const answer = rig.travel.startAskedLoop(LOOP);
+    if (over.following === undefined) {
+      await vi.waitFor(() => expect(rig.sent).toEqual(['drop log raft']));
+    }
+    /** The server's answer: the raft has left the pack. */
+    const dropped = async (): Promise<void> => {
+      const without = { ...state, inventory: { ...state.inventory, rows: [], items: [] } };
+      Object.assign(rig.parts.tracker, { current: without });
+      rig.travel.beforeWalkTick(without);
+      await new Promise((done) => setTimeout(done, 0));
+    };
+    return { ...rig, answer, cancel, dropped, movement };
+  }
+
+  it('starts once the raft has gone, and keeps Stop until then', async () => {
+    const h = await held();
+    expect(h.answer).toEqual({ started: true });
+    expect(h.travel.picksUp).toBe(true);
+    expect(h.parts.loops.start).not.toHaveBeenCalled();
+    await h.dropped();
+    expect(h.parts.loops.start).toHaveBeenCalledTimes(1);
+    expect(h.travel.picksUp).toBe(false);
+  });
+
+  it('stops the lap already running, which would walk on meanwhile', async () => {
+    const h = await held({ lapRunning: true });
+    expect(h.parts.loops.stop).toHaveBeenCalledWith(t('session.loop.stoppedForLoop'));
+  });
+
+  it('ends an older lap’s next try, and gives way to a lap played again', async () => {
+    const h = await held();
+    expect(h.cancel).toHaveBeenCalledWith(t('session.loop.stoppedForLoop'));
+    Object.assign(h.parts.loops, {
+      progress: { ...NO_LOOP, status: 'stopped', name: 'sewer' },
+      resume: () => null
+    });
+    h.movement.now = { ...NOT_MOVING, kind: 'loop', resumable: true };
+    expect(h.travel.startMoving(null, null)).toEqual({ started: true });
+    await h.dropped();
+    expect(h.parts.loops.start).not.toHaveBeenCalled();
+  });
+
+  it('leaves the character with whatever set off meanwhile', async () => {
+    const h = await held();
+    h.movement.now = { kind: 'route', moving: true, resumable: false, onTrack: true };
+    await h.dropped();
+    expect(h.parts.loops.start).not.toHaveBeenCalled();
+    expect(h.notices).toContain(t('automation.drop.raftLoopPassed', { loopName: 'crypt' }));
+  });
+
+  it('is not started after a Stop, a route or a death, and says why', async () => {
+    for (const end of [
+      (moving: Travel) => moving.stopMoving(),
+      (moving: Travel) => void moving.walkRoute(ROUTE, false),
+      (moving: Travel) => moving.stopGoingAnywhere()
+    ]) {
+      const h = await held();
+      // The control: the start was waiting.
+      expect(h.travel.picksUp).toBe(true);
+      end(h.travel);
+      await h.dropped();
+      expect(h.parts.loops.start).not.toHaveBeenCalled();
+      expect(h.notices.some((line) => line.startsWith('crypt was not started'))).toBe(true);
+    }
+  });
+
+  it('drops nothing for a follower, whose leader’s way may want it', async () => {
+    const h = await held({ following: 'Rayzor' });
+    expect(h.parts.loops.start).toHaveBeenCalledTimes(1);
+    expect(h.sent).toEqual([]);
+    expect(h.notices).toContain(t('automation.drop.raftNotFree', { item: 'log raft' }));
   });
 });
 

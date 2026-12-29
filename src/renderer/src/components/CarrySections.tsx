@@ -339,6 +339,24 @@ export default function CarrySections({
             onChange={(value) => setDrop({ keepQuestItems: value })}
           />
         </div>
+        <div className="settings-inline">
+          <CheckField
+            checked={drop.raftToSneak}
+            hint={t('settings.movement.dropRaftToSneakHint')}
+            label={t('settings.movement.dropRaftToSneakLabel')}
+            name={id('drop-raft-sneak')}
+            setting="automation.drop.raftToSneak"
+            onChange={(value) => setDrop({ raftToSneak: value })}
+          />
+          <CheckField
+            checked={drop.raftBeforeLoop}
+            hint={t('settings.movement.dropRaftBeforeLoopHint')}
+            label={t('settings.movement.dropRaftBeforeLoopLabel')}
+            name={id('drop-raft-loop')}
+            setting="automation.drop.raftBeforeLoop"
+            onChange={(value) => setDrop({ raftBeforeLoop: value })}
+          />
+        </div>
       </fieldset>
 
       {/* Outgrown gear, beside the junk: both are what the pack puts down (todo 12). */}

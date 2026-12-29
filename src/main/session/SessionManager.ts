@@ -1376,10 +1376,10 @@ export class SessionManager {
         ...{ outgrown: this.outgrown, recoverGear: this.recoverGear, remotes: this.remotes },
         roomHazards: this.roomHazards,
         ...{ hostTrips: this.hostTrips, areaSearch: this.areaSearch },
-        hunt: this.hunt,
-        itemErrand: this.itemErrand,
+        ...{ hunt: this.hunt, itemErrand: this.itemErrand },
         questRunner: this.questRuns,
-        ...{ light, signs, heal: this.heal, castRound: this.castRound }
+        ...{ light, signs, heal: this.heal, castRound: this.castRound },
+        raft: { quests: trip.kept, worker: deps.legWorker }
       },
       {
         config: () => this.automationConfig,
@@ -2999,9 +2999,9 @@ export class SessionManager {
     return this.travel.startMoving(loopName, confirmed);
   }
 
-  /** A lap the player asked for. See `Travel.startLoop`. */
+  /** A lap the player asked for. See `Travel.startAskedLoop`. */
   startLoop(loop: Loop): MovementStart {
-    return this.travel.startLoop(loop);
+    return this.travel.startAskedLoop(loop);
   }
 
   /** The decision trace, for a renderer that mounted mid-session. See `Publisher.automation`. */

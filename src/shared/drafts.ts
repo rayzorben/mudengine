@@ -1322,7 +1322,9 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
       keepQuestItems:
         typeof drop['keepQuestItems'] === 'boolean'
           ? drop['keepQuestItems']
-          : DEFAULT_DROP.keepQuestItems
+          : DEFAULT_DROP.keepQuestItems,
+      raftToSneak: drop['raftToSneak'] === true,
+      raftBeforeLoop: drop['raftBeforeLoop'] === true
     },
     outgrown: {
       enabled: outgrown['enabled'] === true,

@@ -41,6 +41,14 @@ export interface DropConfig {
    * (todo 52). On; off drops it like any other.
    */
   keepQuestItems: boolean;
+  /**
+   * Drop a raft once the character has been through the water with it, is
+   * trying to sneak and nothing ahead needs it (`RaftDrop`). A log raft is
+   * Stealth -125. Its own switch: `enabled` is the junk list's. Off.
+   */
+  raftToSneak: boolean;
+  /** Drop a raft as a loop is started, where the loop does not need it (`RaftDrop`). Off. */
+  raftBeforeLoop: boolean;
 }
 
 /**
@@ -376,7 +384,9 @@ export const DEFAULT_DROP: DropConfig = {
   items: [],
   whenEncumbered: false,
   worthless: false,
-  keepQuestItems: true
+  keepQuestItems: true,
+  raftToSneak: false,
+  raftBeforeLoop: false
 };
 
 /** Each figure at what the client did before it was a setting. */
@@ -441,7 +451,9 @@ export function normalizeDrop(value: unknown): DropConfig {
     items,
     whenEncumbered: bool(raw['whenEncumbered'], d.whenEncumbered),
     worthless: bool(raw['worthless'], d.worthless),
-    keepQuestItems: bool(raw['keepQuestItems'], d.keepQuestItems)
+    keepQuestItems: bool(raw['keepQuestItems'], d.keepQuestItems),
+    raftToSneak: bool(raw['raftToSneak'], d.raftToSneak),
+    raftBeforeLoop: bool(raw['raftBeforeLoop'], d.raftBeforeLoop)
   };
 }
 

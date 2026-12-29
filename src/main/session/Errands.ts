@@ -854,6 +854,24 @@ export class Errands implements SessionModule {
     return this.legKey(to, traveller, route);
   }
 
+  /**
+   * A leg between two rooms for the character as `state` says it is
+   * (`RaftNeeds`: with its raft gone), held to `ms` of the thread; past that,
+   * the ask for the route worker. Nothing is said or kept. Null while worldless.
+   */
+  legForState(
+    state: CharacterState,
+    from: RoomId,
+    to: RoomId,
+    kind: WalkKind,
+    ms: number
+  ): Route | RouteReadAsk | null {
+    if (this.world === undefined) return null;
+    const traveller = this.travellerFor(kind, state, to);
+    const leg = this.world.budgeted(ms, () => this.navigation.leg(from, to, traveller));
+    return leg ?? this.readAsk(from, to, {}, traveller);
+  }
+
   /** `planFromHere` held to `ms` of the thread: null where its searches ran past that (`LegReads`). */
   legWithin(ms: number, to: RoomId, options: PlanOptions, kind: WalkKind): Route | string | null {
     const plan = (): Route | string => this.planFromHere(to, options, kind);

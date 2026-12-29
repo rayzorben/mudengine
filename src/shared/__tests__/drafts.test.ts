@@ -742,7 +742,13 @@ describe('a character', () => {
       });
       expect(draft?.hunting).toMatchObject({ ...DEFAULT_HUNT_CHOICES, moveMargin: 0.1 });
       expect(draft?.outgrown).toMatchObject({ ...DEFAULT_OUTGROWN, sellFromCopper: 200 });
-      expect(draft?.drop.keepQuestItems).toBe(true);
+      expect(draft?.drop).toMatchObject({
+        keepQuestItems: true,
+        raftToSneak: false,
+        raftBeforeLoop: false
+      });
+      const rafts = { raftToSneak: true, raftBeforeLoop: true };
+      expect(asProfileDraft({ ...good, drop: rafts })?.drop).toMatchObject(rafts);
       expect(draft?.supplies).toMatchObject({
         cashBuffer: DEFAULT_SUPPLIES.cashBuffer,
         dearerSteps: DEFAULT_SUPPLIES.dearerSteps

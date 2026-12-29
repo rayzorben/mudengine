@@ -1436,6 +1436,17 @@ automation:
     # Keep an item a quest you can still do needs, whatever the list says. On;
     # off drops it like any other junk.
     keepQuestItems: true
+    # Drop a raft (log raft, wooden skiff, silverbark canoe, river punt) once
+    # you have been through the water with it and are trying to sneak. A log
+    # raft takes 125 off your Stealth, so every `sn` is refused while you
+    # carry one. It is kept while the rest of the route or the loop goes
+    # through that water, while you follow a leader, where you could not walk
+    # back to a shop that sells one, and where a quest or your supplies list
+    # wants it. Works with `enabled` off, which is the junk list's switch.
+    raftToSneak: false
+    # Drop a raft when you start a loop that does not go through the water,
+    # under the same limits. The loop sets off once it is dropped.
+    raftBeforeLoop: false
 
   # Getting rid of gear the character has outgrown, MegaMUD's "Auto-sell (or
   # stash)". An unworn item for a slot that is full and holds something at

@@ -634,6 +634,9 @@ notices:
     attackReverse:
       many: 'Attack in Reverse Order was added, off, to {count} files: {fileList}'
       one: 'Attack in Reverse Order was added, off, to {fileList}'
+    raftDrops:
+      many: 'Drop Raft to Sneak and Drop Raft Before Loop were added, off, to {count} files: {fileList}'
+      one: 'Drop Raft to Sneak and Drop Raft Before Loop were added, off, to {fileList}'
     reinviteADay:
       many: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {count} files: {fileList}'
       one: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {fileList}'
@@ -7627,6 +7630,10 @@ settings:
     dropWorthlessLabel: Auto-Drop Worthless Items
     dropKeepQuestItemsLabel: Keep Quest Items
     dropKeepQuestItemsHint: Never drops an item a quest you can still do needs.
+    dropRaftToSneakLabel: Drop Raft to Sneak
+    dropRaftToSneakHint: Drops a raft after the water, when you sneak and the rest of your route or loop does not need it.
+    dropRaftBeforeLoopLabel: Drop Raft Before Loop
+    dropRaftBeforeLoopHint: Drops a raft when you start a loop that does not go through the water.
     outgrownLegend: Auto-Sell (or Stash)
     outgrownEnabledLabel: Auto-Sell Outgrown Gear
     outgrownEnabledHint: Gear no better than what you wear is hidden in the ganghouse when worth enough, else sold at the nearest shop that buys it, else dropped.
@@ -10555,6 +10562,22 @@ automation:
     reasonWorthless: 'drop: the world data values {item} at nothing'
     kept: 'Not dropping: {why}.'
     heldForTrip: 'Auto-drop waits while the ganghouse is sorted.'
+    # A raft nothing ahead needs (`RaftDrop`).
+    raftToSneak: 'Dropping {item} to sneak: nothing ahead needs it.'
+    raftBeforeLoop: 'Dropping {item}: the loop does not need it.'
+    raftKeptWay: 'Keeping {item}: the way ahead goes through water it protects you in.'
+    raftKeptLap: 'Keeping {item}: the loop, or the way to it, goes through water it protects you in.'
+    raftKeptNoShop: 'Keeping {item}: no shop sells another.'
+    raftKeptNoWayBack: 'Keeping {item}: you could not walk from here to a shop that sells one without it.'
+    raftKeptUnread: 'Keeping {item}: the way ahead could not be planned without it.'
+    raftListed: 'Keeping {item}: your supplies or auto-get list has it.'
+    raftNotFree: 'Keeping {item} as the loop starts: you follow a leader or a trip is under way.'
+    raftChecking: 'Checking whether {loopName} needs the raft you carry before it starts.'
+    raftLoopOff: '{loopName} was not started: {reason}.'
+    raftLoopPassed: '{loopName} was not started: you were already on the move once the raft was dropped.'
+    raftRefused: 'Not dropping {item}: the command was not sent ({why}).'
+    raftFailed: 'Keeping {item}: working out whether it is still needed failed ({error}).'
+    raftOverdue: 'The raft was not dropped in time, so the loop starts with it.'
   # Selling listed items at a shop that buys them (`AutoSell`).
   sell:
     reason: 'sell: {item} is on the auto-sell list and {shop} buys it'

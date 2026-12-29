@@ -1061,9 +1061,13 @@ tuning:
     sentenceMs: 500
     expiresMs: 8000
 
-  # Shedding named junk — `AutoDrop`.
+  # Shedding named junk — `AutoDrop`. And a raft nothing ahead needs —
+  # `RaftDrop`: one kept is judged again after raftAgainMs, and a loop's start
+  # waits raftWaitMs for the drop.
   drop:
     expiresMs: 5000
+    raftAgainMs: 60000
+    raftWaitMs: 8000
 
   # Selling listed items at a shop that buys them (`AutoSell`). A queued sell is dropped
   # after expiresMs; a walk waits up to answerMs after each sell for the pack

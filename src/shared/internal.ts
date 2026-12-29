@@ -1344,7 +1344,11 @@ const TUNING_DEFAULTS = {
   },
   /** Shedding named junk — `AutoDrop`. */
   drop: {
-    expiresMs: 5000
+    expiresMs: 5000,
+    /** How long a raft kept for want of a way back or a plan stays so before it is judged again. */
+    raftAgainMs: 60_000,
+    /** How long a loop's start waits for its raft to be judged and dropped (`RaftDrop`). */
+    raftWaitMs: 8000
   },
   /** Selling listed items at a shop that buys them (`AutoSell`). */
   sell: {

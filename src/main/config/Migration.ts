@@ -392,6 +392,7 @@ function migrateAll(options: MigrationOptions): void {
   thePalettePinsAreOneList(home, note, options.internalTemplate);
   statedTheReverseOrder(home, note, options.template);
   statedTheGearSwaps(home, note, options.template);
+  statedTheRaftDrops(home, note, options.template);
 }
 
 /**
@@ -6095,6 +6096,29 @@ function statedTheReverseOrder(
 }
 
 /**
+ * `automation.drop.raftToSneak` and `raftBeforeLoop` (Ray, 2026-12-29) into
+ * every file stating `drop:` without them, off, after `keepQuestItems`.
+ */
+function statedTheRaftDrops(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const { raftToSneak, raftBeforeLoop } = DEFAULT_CONFIG.automation.drop;
+  const stated = stateKeysIn(home, template, DROP_BLOCK, 'keepQuestItems', [
+    ['raftToSneak', raftToSneak],
+    ['raftBeforeLoop', raftBeforeLoop]
+  ]);
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', ') };
+  note(
+    stated.length === 1
+      ? t('notices.migration.raftDrops.one', params)
+      : t('notices.migration.raftDrops.many', params)
+  );
+}
+
+/**
  * `automation.stash` (2026-12-12, issue 11: what a loop's stash points hide)
  * into the options file after `supplies`, empty as the template ships it.
  * The options file only, as `statedTheNewAutomation` put its whole blocks: a
@@ -10065,6 +10089,9 @@ function theTuningBlockGainedKeys(
     addKey('walk', 'followSettleMs', DEFAULT_INTERNAL.tuning.walk.followSettleMs);
     // How long the step after a trap waits for what it took to be read (2026-12-28).
     addKey('walk', 'trapReadMs', DEFAULT_INTERNAL.tuning.walk.trapReadMs);
+    // When a raft kept is judged again, and how long a loop's start waits for its drop (2026-12-29).
+    addKey('drop', 'raftAgainMs', DEFAULT_INTERNAL.tuning.drop.raftAgainMs);
+    addKey('drop', 'raftWaitMs', DEFAULT_INTERNAL.tuning.drop.raftWaitMs);
     // How long an item errand waits on a summons it asked for (todo 806).
     addKey('walk', 'errandAskMs', DEFAULT_INTERNAL.tuning.walk.errandAskMs);
     // And how late a handover's item can land, once that window's minutes (todo 765).

@@ -2385,6 +2385,32 @@ describe('attacking in reverse order', () => {
   });
 });
 
+/* Ray, 2026-12-29: a raft nothing ahead needs. */
+describe('the two raft drops', () => {
+  const stated = (file: string): Record<string, unknown> =>
+    (parse(fs.readFileSync(file, 'utf8')) as Record<string, Record<string, unknown>>)[
+      'automation'
+    ]?.['drop'] as Record<string, unknown>;
+
+  beforeEach(() => {
+    fs.mkdirSync(at.home.globalDir, { recursive: true });
+  });
+
+  it('are written off where drop is stated, said once, and a choice stays', () => {
+    fs.writeFileSync(at.home.options, 'automation:\n  drop:\n    keepQuestItems: true\n', 'utf8');
+    const chosen = profile(
+      'vaelor',
+      'automation:\n  drop:\n    raftToSneak: true\n    raftBeforeLoop: true\n'
+    );
+    migrate(true);
+    expect(stated(at.home.options)).toMatchObject({ raftToSneak: false, raftBeforeLoop: false });
+    expect(stated(chosen)).toMatchObject({ raftToSneak: true, raftBeforeLoop: true });
+    expect(notesOf(at.said, 'notices.migration.raftDrops.one')).toHaveLength(1);
+    migrate(true);
+    expect(notesOf(at.said, 'notices.migration.raftDrops.one')).toEqual([]);
+  });
+});
+
 /* 2026-12-13, issue 11: the heal's mana floor in a fight. */
 describe('the combat heal floor', () => {
   const stated = (file: string): Record<string, unknown> =>

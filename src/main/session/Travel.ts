@@ -87,6 +87,8 @@ import { RunLanding } from './runLanding';
 import { deadlyTraps } from './trapsOut';
 import { FareCash, type FareCashStart } from './FareCash';
 import { PressOwed } from './PressOwed';
+import type { RaftDrop } from '../automation/RaftDrop';
+import { lapAhead, raftDropFor, type RaftDropWiring } from './raftDropFor';
 import { GoingRound } from './GoingRound';
 import { ChosenRoute } from './ChosenRoute';
 import { portalRefusal, portalWords } from './portalAsk';
@@ -228,10 +230,13 @@ export interface TravelParts {
     CharacterTracker,
     'current' | 'pendingMoves' | 'trail' | 'wayBackFrom' | 'retraced' | 'players'
   >;
-  readonly world: Pick<WorldGraph, 'byId' | 'item' | 'spellById'> | undefined;
+  readonly world:
+    Pick<WorldGraph, 'byId' | 'item' | 'spellById' | 'everyRoom' | 'itemSources'> | undefined;
   readonly errands: Pick<
     Errands,
     | 'planFromHere'
+    | 'legForState'
+    | 'stopRoom'
     | 'legWithin'
     | 'planTo'
     | 'routeBetween'
@@ -266,6 +271,7 @@ export interface TravelParts {
     | 'stop'
     | 'forgetWay'
     | 'walking'
+    | 'remaining'
     | 'holding'
     | 'waitsOnMember'
     | 'progress'
@@ -295,6 +301,8 @@ export interface TravelParts {
     | 'avoided'
     | 'strayedFrom'
     | 'place'
+    | 'lapRun'
+    | 'joining'
   >;
   readonly combat: Pick<AutoCombat, 'willFight' | 'alsoFight' | 'stopFighting'>;
   readonly supplies: Pick<Supplies, 'current' | 'considerBeforeRoute' | 'abandon' | 'fetch'>;
@@ -334,6 +342,8 @@ export interface TravelParts {
   /** The heal a run for health waits for. See `HealFirst`. */
   readonly heal: HealFirstParts['heal'];
   readonly castRound: HealFirstParts['round'];
+  /** What a raft is kept for, and where a long way is planned without one (`RaftDrop`). */
+  readonly raft: Pick<RaftDropWiring, 'quests' | 'worker'>;
 }
 
 /** What the session that built this answers for it. */
@@ -646,6 +656,8 @@ export class Travel implements SessionModule {
   private readonly outfit: StopperOutfit;
   /** Everyone walking a way carries what its `Item:` exits ask for, or the player chooses. See `PartyKeys`. */
   private readonly partyKeys: PartyKeys;
+  /** A raft nothing ahead needs is dropped, to sneak or as a loop starts. See `RaftDrop`. */
+  private readonly raft: RaftDrop;
   /** A fare the purse is short for, drawn at a bank before the walk. See `FareCash`. */
   private readonly fareCash: FareCash;
   /** A route asked for with a move unanswered, asked again where the move ends. See `PressOwed`. */
@@ -844,6 +856,19 @@ export class Travel implements SessionModule {
         this.session.decided(decision);
       }
     });
+    this.raft = raftDropFor({
+      ...{ tracker: this.tracker, world: this.world, errands: this.errands, queue: this.queue },
+      ...{ walker: this.walker, loops: this.loops, hazards: this.roomHazards, ...parts.raft },
+      config: () => this.automationConfig,
+      movement: () => this.session.movement(),
+      taken: () =>
+        this.errandUnderWay() ||
+        this.legFetch.busy ||
+        this.escaping ||
+        this.partyHolds() ||
+        this.errandOwes !== null,
+      notice: (message, decision) => this.session.notice(message, decision)
+    });
     this.chosen = new ChosenRoute({
       nearestAhead: (ahead, shut) => this.errands.nearestAhead(ahead, shut),
       refused: () => this.errands.refusedWays(),
@@ -956,6 +981,7 @@ export class Travel implements SessionModule {
     this.fareCash.onCharacter(state);
     this.retry.onCharacter(state);
     this.legFetch.onCharacter();
+    this.raft.onCharacter(state);
   }
 
   /** Whether auto-combat is paused here, where the session only moves (`CombatWhileHeld.pauses`). */
@@ -975,6 +1001,7 @@ export class Travel implements SessionModule {
   beforeWalkBlock(block: Block): void {
     this.outfit.onBlock(block);
     this.fareCash.onBlock(block);
+    this.raft.onBlock(block);
     this.partyWait.onBlock(block);
     this.aimedHold.onBlock(block, this.tracker.current);
     const leader = block.type === 'party-joined' ? block.groups['leader'] : undefined;
@@ -1068,6 +1095,7 @@ export class Travel implements SessionModule {
     this.outfit.reset();
     this.legFetch.reset();
     this.fareCash.reset();
+    this.raft.reset();
     this.pressOwed.letGo(t('session.walk.stoppedConnectionClosed'));
     this.leaveHarm.reset();
     this.returnToMember.forget();
@@ -1174,9 +1202,9 @@ export class Travel implements SessionModule {
    * itself: the party's wait, a held trip, a walk back or the route it owes,
    * a route an errand, the keys or the fare goes first for, a route carried
    * over a lost connection, a lap that stopped on failed legs and is tried
-   * again, a trip working a room between two walks (`HostTrips.stoppable`).
-   * The transport keeps Stop for it (`WalkProgress.pickUpOwed`);
-   * `stopMoving` ends each one.
+   * again, one whose start waits for a raft to be dropped, a trip working a
+   * room between two walks (`HostTrips.stoppable`). The transport keeps Stop
+   * for it (`WalkProgress.pickUpOwed`); `stopMoving` ends each one.
    */
   get picksUp(): boolean {
     return (
@@ -1188,6 +1216,7 @@ export class Travel implements SessionModule {
       this.errandOwes !== null ||
       this.keyBuying.holding ||
       this.partyKeys.holding ||
+      this.raft.holding ||
       this.fareCash.busy ||
       this.journey !== null ||
       this.retry.pending
@@ -1593,6 +1622,7 @@ export class Travel implements SessionModule {
     this.comeBack.cancel(null);
     this.returnToMember.forget();
     this.partyRemoval.forget();
+    this.raft.dispose();
     this.retry.dispose();
   }
 
@@ -2924,6 +2954,7 @@ export class Travel implements SessionModule {
     const portals = this.portalsRefused(route, 'person');
     if (portals !== null) return portals;
     this.dropLegFetch(t('session.loop.stoppedForRoute'));
+    this.raft.letGo(t('session.loop.stoppedForRoute'));
     this.outfit.abandon(t('session.loop.stoppedForRoute'));
     // The way on the card is the way chosen: the walk after the fetch joins it (issue 26).
     return this.choosing(
@@ -3458,6 +3489,7 @@ export class Travel implements SessionModule {
     this.errandOwes = null;
     // And the party being bought for the last walk: its hold would take this one (issue 27).
     this.dropLegFetch(t('session.loop.stoppedForRoute'));
+    this.raft.letGo(t('session.loop.stoppedForRoute'));
     this.outfit.abandon(t('session.loop.stoppedForRoute'));
     const owed = carriedRoute(route, run);
     const drawing = fareDrawn ? null : this.drawFareFirst(route, run);
@@ -3746,6 +3778,7 @@ export class Travel implements SessionModule {
    */
   endLap(reason: string): void {
     this.partyKeys.letGo();
+    this.raft.letGo(reason);
     this.outfit.abandon(reason);
     if (this.partyHolds()) this.partyWait.stopByPerson(reason);
     this.retry.cancel(reason);
@@ -3770,6 +3803,7 @@ export class Travel implements SessionModule {
     this.pressOwed.letGo(reason);
     // The members' answers, or the player's choice, were for the walk now stopped.
     this.partyKeys.letGo();
+    this.raft.letGo(reason);
     this.round.clear();
     this.fareCash.reset();
     this.journey = null;
@@ -3856,7 +3890,7 @@ export class Travel implements SessionModule {
     // A name that is not the lap already stopped is a different lap, and
     // starting one is not resuming anything: it chooses its own nearest stop.
     const chosen = anotherLoop(reading, loopName);
-    if (chosen !== undefined) return this.startLoop(chosen);
+    if (chosen !== undefined) return this.startAskedLoop(chosen);
 
     /*
      * Which of the two is picked back up is `movementOf`'s to say and not this
@@ -3870,7 +3904,32 @@ export class Travel implements SessionModule {
   }
 
   /**
-   * A lap the player asked for, from the palette, the shelf or the card.
+   * A lap the player asked for, once a raft it does without is dropped
+   * (`RaftDrop`). A trip's own lap (a hunt, an item) goes to `startLoop`:
+   * the way it is for may want the raft after.
+   */
+  startAskedLoop(loop: Loop): MovementStart {
+    const start = (): void => {
+      // Whatever set off while the raft was dropped keeps the character (one movement at a time).
+      const next = this.session.movement().moving
+        ? { refused: t('automation.drop.raftLoopPassed', { loopName: loop.name }) }
+        : this.startLoop(loop);
+      if ('refused' in next) this.session.notice(next.refused, 'loop-advance');
+    };
+    const ahead = lapAhead(this.errands, loop, this.loops.joining(loop).stop);
+    if (!this.raft.beforeLap(loop.name, ahead, start)) return this.startLoop(loop);
+    // The lap before its leg, whose ending a running one counts as a stop it could not reach.
+    const why = t('session.loop.stoppedForLoop');
+    if (this.loops.progress.status === 'running') this.loops.stop(why);
+    this.walker.stop(why);
+    // And what would walk on by itself meanwhile: an older lap's next try, a walk held for its keys.
+    this.retry.cancel(why);
+    this.keyBuying.drop();
+    return { started: true };
+  }
+
+  /**
+   * A lap from the player (`startAskedLoop`) or a trip.
    *
    * **One movement at a time**: a lap starting takes the character off
    * whatever route it was walking, said out loud rather than superseded
@@ -3977,6 +4036,8 @@ export class Travel implements SessionModule {
         }
       }
     }
+    // The lap picked back up takes the place of one whose start waits on a raft.
+    if (this.raft.holding) this.raft.letGo(t('session.loop.stoppedForLoop'));
     const refused = this.autoRest.around('loop', () => this.loops.resume(state, by));
     if (refused !== null) return { refused };
     this.leaveTheBackSteps();
@@ -4165,6 +4226,7 @@ export class Travel implements SessionModule {
     this.supplies.abandon(t('session.supplies.abandonedDied'));
     // And the party's outfitting: the counter and the members are elsewhere now.
     this.outfit.abandon(t('automation.stoppers.abandonedDied'));
+    this.raft.letGo(t('automation.stoppers.abandonedDied'));
     // And the walk to a trainer, on exactly the same terms (todo 21).
     this.trainLevel.abandon(t('automation.train.abandonedDied'));
     // And the walk to the ganghouse or a counter with outgrown gear (todo 12).

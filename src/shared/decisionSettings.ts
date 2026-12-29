@@ -398,6 +398,7 @@ export const DECISION_SETTINGS = {
   ],
   'drop-worthless': ['automation.drop.worthless', 'automation.drop.enabled'],
   'drop-quest-keep': ['automation.drop.keepQuestItems'],
+  'drop-raft': ['automation.drop.raftToSneak', 'automation.drop.raftBeforeLoop'],
   'sell-listed': ['automation.sell.items'],
   'outgrown-pick': ['automation.outgrown.enabled', 'automation.loot.gearWeights'],
   'outgrown-kept': ['automation.supplies.items', 'automation.gear.sets'],
