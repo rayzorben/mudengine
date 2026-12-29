@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
+import { WORKERS } from './scripts/lib/vitest-workers.mjs';
 import { yamlPlugin } from './scripts/lib/yaml-module.mjs';
 
 /**
@@ -28,6 +29,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    ...WORKERS,
     include: ['src/**/*.realm.test.ts'],
     exclude: ['**/node_modules/**']
   }

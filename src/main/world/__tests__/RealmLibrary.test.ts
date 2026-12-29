@@ -369,7 +369,7 @@ describe('a world asked for only if it is in memory', () => {
  * identity-keyed cache and the pruning — is in `RealmLibrary.*.realm.test.ts`.
  * Converting 57,511 rooms takes about three seconds and seven of those
  * conversions ran here, which made this one file the wall-clock of the whole
- * unit suite. `npm run test:realm` and the pre-commit gate run them.
+ * unit suite. `npm run test:realm` and the gate run them.
  */
 describe('what a failed conversion leaves behind', () => {
   it('writes nothing at all', () => {

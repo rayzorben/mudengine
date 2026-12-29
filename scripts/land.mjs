@@ -10,11 +10,9 @@
  *
  * Exit 1 is a branch that did not land, 3 one that landed and was not pushed.
  */
-import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 
 import { git, mustGit, worktrees } from './lib/git.mjs';
@@ -40,6 +38,17 @@ const now = () => new Date().toISOString();
 const paths = landingPaths(here);
 const primary = worktrees(here)[0].dir;
 const flag = (name) => process.argv.includes(name);
+
+/*
+ * The main checkout's copy runs, whichever checkout this was started from, so
+ * the session that queues and the train that answers agree on where the queue
+ * is, and a branch that changes the train is landed by the version already on
+ * main. It ends the process itself.
+ */
+const self = fs.realpathSync(fileURLToPath(import.meta.url));
+const landed = path.join(primary, 'scripts/land.mjs');
+if (fs.existsSync(landed) && fs.realpathSync(landed) !== self)
+  await import(pathToFileURL(landed).href);
 
 if (flag('--status')) {
   const owner = liveOwner(paths.lock);
@@ -71,17 +80,6 @@ if (flag('--train')) {
       process.exit(1);
     });
 
-  /*
-   * Outside the clone: its `.git` is in Dropbox, and a second working tree in
-   * there would be synced file by file on every train.
-   */
-  const trainDir = path.join(
-    os.homedir(),
-    '.cache',
-    'mudengine-landing',
-    crypto.createHash('sha1').update(paths.root).digest('hex').slice(0, 10)
-  );
-
   const prepare = (dir) => {
     for (const name of SHARED) {
       const from = path.join(primary, name);
@@ -105,14 +103,8 @@ if (flag('--train')) {
     fs.mkdirSync(paths.logs, { recursive: true });
     const file = path.join(paths.logs, `${now().replace(/[:.]/g, '-')}.log`);
     const out = fs.openSync(file, 'w');
-    /*
-     * Without the corpus replay: its baseline is `captures/baseline.json`, an
-     * untracked file each checkout keeps for itself, so the reading a branch
-     * accepted never reaches this checkout. The replay stays a check of the
-     * change, in the session's `verify`.
-     */
     return new Promise((resolve) => {
-      gating = spawn(process.execPath, ['scripts/gate.mjs', '--without=corpus'], {
+      gating = spawn(process.execPath, ['scripts/gate.mjs', '--landing'], {
         cwd: dir,
         detached: true,
         stdio: ['ignore', out, out]
@@ -151,7 +143,7 @@ if (flag('--train')) {
   };
 
   pruneLogs(paths, Date.now());
-  await runTrain({ repo: primary, paths, trainDir, prepare, gate, push, now });
+  await runTrain({ repo: primary, paths, prepare, gate, push, now });
   process.exit(0);
 }
 
@@ -197,12 +189,8 @@ function startTrain() {
   fs.mkdirSync(paths.root, { recursive: true });
   const out = fs.openSync(path.join(paths.root, 'train.out'), 'a');
   // In its own process group and from the main checkout, so neither the end of
-  // this session nor the removal of this worktree takes the train with it. The
-  // train is main's own once main has one: a branch that changes the train
-  // is landed by the version already gated.
-  const landed = path.join(primary, 'scripts/land.mjs');
-  const script = fs.existsSync(landed) ? landed : fileURLToPath(import.meta.url);
-  spawn(process.execPath, [script, '--train'], {
+  // this session nor the removal of this worktree takes the train with it.
+  spawn(process.execPath, [self, '--train'], {
     cwd: primary,
     detached: true,
     stdio: ['ignore', out, out]

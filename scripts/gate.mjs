@@ -2,7 +2,8 @@
  * The gate (`mudengine-verify` § The gate is chosen by path).
  *
  *   npm run verify     per todo: the test files within two imports of the diff
- *   npm run gate       once after the last todo, whole suites and the smokes
+ *   gate.mjs --landing the landing train's: the same tests, formatting and the build
+ *   npm run gate       before a release, whole suites and the smokes
  *   npm run gate:all   everything, ignoring the ledger
  *
  * A step runs when no step has passed at the hash of the files it reads. The
@@ -29,7 +30,9 @@ const value = (name) => {
   const i = args.indexOf(name);
   return i === -1 ? null : (args[i + 1] ?? null);
 };
-const NARROW = flag('--narrow');
+const LANDING = flag('--landing');
+/** The tests near the diff rather than the whole suites; no smoke. */
+const NARROW = flag('--narrow') || LANDING;
 const ALL = flag('--all');
 const DRY = flag('--dry-run');
 const VERBOSE = flag('--verbose');
@@ -384,6 +387,7 @@ const CONFIGS = [
   'vitest.realm.config.ts',
   // What a `.yaml` import becomes, in the build and in every test run.
   'scripts/lib/yaml-module.mjs',
+  'scripts/lib/vitest-workers.mjs',
   '.prettierrc',
   '.prettierrc.json',
   '.prettierrc.yaml',
@@ -437,8 +441,8 @@ function gated(name, key, cmd, inputs) {
  *
  * A test file's entry is over what it reaches within `NEAR` imports: itself,
  * what it imports, and what those import. The whole closure is the gate's
- * `unit tests` step, run before a commit. Measured 2026-11-30 over 715 test
- * files: an edit to `src/shared/internal.ts` is in the whole closure of 630
+ * `unit tests` step: CI's on every push to main, and run here before a release.
+ * Measured 2026-11-30 over 715 test files: an edit to `src/shared/internal.ts` is in the whole closure of 630
  * and within two imports of 151; `src/shared/types.ts`, 614 and 246;
  * `LoginLearner.ts`, 10 and 9. The whole closure made every `verify` after a
  * shared-module edit the full suite.
@@ -465,21 +469,7 @@ const corpus = () =>
     inputsOf(CORPUS_ENTRIES, [...CORPUS_PATHS, 'scripts/lib'])
   );
 
-const plan = [];
-if (NARROW) {
-  plan.push(typecheck());
-  plan.push({
-    name: 'unit tests',
-    cmd: [npx, 'vitest', 'run', ...staleTests],
-    run: staleTests.length > 0,
-    because: ALL ? 'everything' : (named(staleTests)[0] ?? 'never run'),
-    skipped: `all ${UNIT_TESTS.length} green`,
-    inputs: staleTests.flatMap(nearInputsOf),
-    record: () => testEntries(staleTests)
-  });
-  plan.push(corpus());
-} else {
-  plan.push(typecheck());
+function formatting() {
   /*
    * Narrowing is sound only for the files this step's own map covers: the
    * fingerprint also holds `.prettierrc` and the lockfile, so a config bump
@@ -498,7 +488,7 @@ if (NARROW) {
   const formatted =
     ledger.checks.format?.config === formatConfig ? ledger.checks.format : undefined;
   const staleFormat = FORMATTABLE.filter((f) => formatted?.files?.[f] !== digestOf(f));
-  const formatting =
+  const targets =
     ALL || !formatted || staleFormat.length === 0 ? ['src/**/*.{ts,tsx,css}'] : staleFormat;
   const format = gated(
     'format',
@@ -506,7 +496,7 @@ if (NARROW) {
     [npx, 'prettier', '--check'],
     [...FORMATTABLE, ...CONFIGS]
   );
-  format.cmd = [npx, 'prettier', '--check', ...formatting];
+  format.cmd = [npx, 'prettier', '--check', ...targets];
   const formatRecord = format.record;
   format.record = () => ({
     format: {
@@ -515,7 +505,49 @@ if (NARROW) {
       files: Object.fromEntries(FORMATTABLE.map((f) => [f, digestOf(f)]))
     }
   });
-  plan.push(format);
+  return format;
+}
+
+// A test file is typechecked and formatted but never bundled: the build's
+// entries reach the app, not `__tests__`.
+const build = () =>
+  gated(
+    'build',
+    'build',
+    [npx, 'electron-vite', 'build'],
+    [
+      ...SRC.filter((c) => !isTest(c)),
+      ...expand(['locales', 'resources/config', 'resources/servers']),
+      'scripts/lib/bundle-size.mjs',
+      ...CONFIGS
+    ]
+  );
+
+const plan = [];
+if (NARROW) {
+  plan.push(typecheck());
+  plan.push({
+    name: 'unit tests',
+    cmd: [npx, 'vitest', 'run', ...staleTests],
+    run: staleTests.length > 0,
+    because: ALL ? 'everything' : (named(staleTests)[0] ?? 'never run'),
+    skipped: `all ${UNIT_TESTS.length} green`,
+    inputs: staleTests.flatMap(nearInputsOf),
+    record: () => testEntries(staleTests)
+  });
+  /*
+   * A landing runs no corpus replay: its baseline is `captures/baseline.json`,
+   * an untracked file each checkout keeps for itself, so the reading a branch
+   * accepted never reaches the train's checkout. The whole suites are CI's, on
+   * the push that follows, and the smokes are run before a release: over 72
+   * landing gates the whole unit suite turned down no wrong behaviour, and the
+   * desktop smoke set the time of each (measured 2026-12-29).
+   */
+  if (LANDING) plan.push(formatting(), build());
+  else plan.push(corpus());
+} else {
+  plan.push(typecheck());
+  plan.push(formatting());
 
   const unit = gated('unit tests', 'unit', [npx, 'vitest', 'run'], inputsOf(UNIT_TESTS));
   const unitRecord = unit.record;
@@ -530,21 +562,7 @@ if (NARROW) {
       inputsOf(REALM_TESTS, REALM_PATHS)
     )
   );
-  plan.push(
-    // A test file is typechecked and formatted but never bundled: the build's
-    // entries reach the app, not `__tests__`.
-    gated(
-      'build',
-      'build',
-      [npx, 'electron-vite', 'build'],
-      [
-        ...SRC.filter((c) => !isTest(c)),
-        ...expand(['locales', 'resources/config', 'resources/servers']),
-        'scripts/lib/bundle-size.mjs',
-        ...CONFIGS
-      ]
-    )
-  );
+  plan.push(build());
   plan.push(corpus());
   // Both smokes drive the build in `out/`, so they start once it has passed.
   plan.push({
@@ -596,7 +614,7 @@ const unclaimed = [...changed].filter((c) => !claimed.has(c));
 
 // ------------------------------------------------------------ say it, do it
 
-const mode = NARROW ? 'verify' : 'gate';
+const mode = LANDING ? 'landing gate' : NARROW ? 'verify' : 'gate';
 const clock = (at) => (at ? new Date(at).toTimeString().slice(0, 5) : 'never');
 console.log(
   `${mode} ${ALL ? 'of everything' : `against ${SINCE}`}: ${changed.size} file${changed.size === 1 ? '' : 's'} changed\n`

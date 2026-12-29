@@ -25,7 +25,6 @@ interface Verdict {
 
 let root: string;
 let repo: string;
-let trainDir: string;
 let clock = 0;
 
 function git(cwd: string, ...argv: string[]): string {
@@ -33,6 +32,8 @@ function git(cwd: string, ...argv: string[]): string {
   if (r.status !== 0) throw new Error(`git ${argv.join(' ')}: ${r.stderr}`);
   return r.stdout.trim();
 }
+/** The train's files, in this test's own folder rather than the machine's. */
+const paths = () => landingPaths(repo, path.join(root, 'machine'));
 const write = (dir: string, file: string, text: string): void =>
   fs.writeFileSync(path.join(dir, file), text);
 
@@ -45,7 +46,7 @@ function branch(name: string, files: Record<string, string>): string {
   git(dir, 'commit', '--quiet', '-m', name);
   const sha = git(dir, 'rev-parse', 'HEAD');
   clock += 1;
-  queueBranch(landingPaths(repo), { branch: name, sha, at: `2026-12-25T00:00:0${clock}Z` });
+  queueBranch(paths(), { branch: name, sha, at: `2026-12-25T00:00:0${clock}Z` });
   return sha;
 }
 
@@ -67,8 +68,7 @@ function train(whileGating: (run: number) => void = () => undefined): Train {
     run: () =>
       runTrain({
         repo,
-        paths: landingPaths(repo),
-        trainDir,
+        paths: paths(),
         prepare: () => {
           t.readied += 1;
         },
@@ -87,12 +87,11 @@ function train(whileGating: (run: number) => void = () => undefined): Train {
   return t;
 }
 const verdict = (name: string, sha: string): Verdict | null =>
-  verdictOf(landingPaths(repo), name, sha) as Verdict | null;
+  verdictOf(paths(), name, sha) as Verdict | null;
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-'));
   repo = path.join(root, 'repo');
-  trainDir = path.join(root, 'train');
   clock = 0;
   fs.mkdirSync(repo);
   git(repo, 'init', '--quiet', '-b', 'main');
@@ -105,6 +104,18 @@ beforeEach(() => {
 });
 afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+describe('where the train keeps its files', () => {
+  it('is one place for every checkout of a clone, and never inside it', () => {
+    const dir = path.join(root, 'wt-other');
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'other', dir, 'start');
+    // The machine's own default: a synced clone must not carry a pid to another machine.
+    const from = landingPaths(repo);
+    expect(landingPaths(dir)).toEqual(from);
+    for (const place of Object.values<string>(from))
+      expect(path.relative(repo, place).startsWith('..')).toBe(true);
+  });
 });
 
 describe('the landing train', () => {
@@ -131,7 +142,7 @@ describe('the landing train', () => {
       expect(verdict(name, sha)).toMatchObject({ verdict: 'landed', main: tip });
     // Replayed in turn, so main stays one line of commits.
     expect(git(repo, 'log', '--format=%s', 'main')).toBe('c\nb\na\nstart');
-    expect(readQueue(landingPaths(repo))).toEqual([]);
+    expect(readQueue(paths())).toEqual([]);
   });
 
   it('lands the good branches and names the one that fails the gate', async () => {
@@ -196,7 +207,7 @@ describe('the landing train', () => {
     git(dir, 'mv', 'shared.txt', 'renamed.txt');
     git(dir, 'commit', '--quiet', '-m', 'mover');
     const sha = git(dir, 'rev-parse', 'HEAD');
-    queueBranch(landingPaths(repo), { branch: 'mover', sha, at: '2026-12-25T00:00:01Z' });
+    queueBranch(paths(), { branch: 'mover', sha, at: '2026-12-25T00:00:01Z' });
     await train().run();
 
     expect(verdict('mover', sha)?.reason).toContain('uncommitted edits to shared.txt');
@@ -230,7 +241,7 @@ describe('the landing train', () => {
       git(dir, 'add', '.');
       git(dir, 'commit', '--quiet', '-m', 'more');
       second = git(dir, 'rev-parse', 'HEAD');
-      queueBranch(landingPaths(repo), { branch: 'a', sha: second, at: '2026-12-25T00:00:09Z' });
+      queueBranch(paths(), { branch: 'a', sha: second, at: '2026-12-25T00:00:09Z' });
     });
     await t.run();
 
@@ -242,7 +253,7 @@ describe('the landing train', () => {
 
   it('runs a failed gate once more before turning anything down', async () => {
     const a = branch('a', { 'a.txt': 'a\n' });
-    const flake = path.join(trainDir, 'broken.txt');
+    const flake = path.join(paths().trainDir, 'broken.txt');
     const t = train((run) => {
       if (run === 1) fs.writeFileSync(flake, 'x\n');
       else fs.rmSync(flake, { force: true });
@@ -263,14 +274,14 @@ describe('the landing train', () => {
       verdict: 'rejected',
       reason: 'the train failed: no such file'
     });
-    expect(readQueue(landingPaths(repo))).toEqual([]);
+    expect(readQueue(paths())).toEqual([]);
   });
 
   it('readies its checkout before every gate, and makes it again when it is gone', async () => {
     branch('a', { 'a.txt': 'a\n' });
     const t = train();
     await t.run();
-    fs.rmSync(trainDir, { recursive: true, force: true });
+    fs.rmSync(paths().trainDir, { recursive: true, force: true });
     const b = branch('b', { 'b.txt': 'b\n' });
     await t.run();
 

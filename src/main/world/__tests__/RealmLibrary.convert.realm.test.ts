@@ -7,8 +7,8 @@
  * file set the wall-clock of the whole suite. They are **not** optional — the
  * whole point of this path is reading a real database, and a fixture would
  * prove the caching and nothing about the thing being cached — so they run in
- * `npm run test:realm` and in the pre-commit gate, and are excluded from the
- * iteration loop only. What the files share is `realmLibraryHome.ts`.
+ * `npm run test:realm` and in the gate and in CI, and are left out of
+ * `verify` and of a landing. What the files share is `realmLibraryHome.ts`.
  */
 import { expect, it } from 'vitest';
 import path from 'node:path';

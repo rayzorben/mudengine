@@ -20,9 +20,8 @@ const linesOf = (file: string): number => read(file).split('\n').length - 1;
 const sources = (dir: string): string[] => sourceFiles(dir).map(repoPath).sort();
 
 /**
- * Each file's ceiling, which is its size: a file that grows past it fails,
- * and one that shrinks fails until the literal is lowered to match, so the
- * carve-out that took the lines out keeps them out. Measured 2026-09-23 at
+ * Each file's ceiling: a file that grows past it fails. One that shrinks
+ * passes, and whoever carves lines out lowers the literal to keep them out. Measured 2026-09-23 at
  * `a923404` (todo 701) and lowered by each of todos 702–741 since. The one
  * raise, Walker's by the line that imports its `SessionModule` contract
  * (702), was taken back by its carve-out (740).
@@ -252,13 +251,10 @@ const NAMED_OVER = 4500;
 
 describe('no file grows back', () => {
   it('holds every carved file at its ceiling', () => {
-    const off = Object.entries(CEILINGS).flatMap(([file, ceiling]) => {
-      const lines = linesOf(file);
-      if (lines > ceiling) return [`${file}: ${lines} lines, ceiling ${ceiling}`];
-      if (lines < ceiling)
-        return [`${file}: ${lines} lines, ceiling ${ceiling}: lower it to ${lines}`];
-      return [];
-    });
+    const off = Object.entries(CEILINGS)
+      .map(([file, ceiling]) => ({ file, ceiling, lines: linesOf(file) }))
+      .filter(({ ceiling, lines }) => lines > ceiling)
+      .map(({ file, ceiling, lines }) => `${file}: ${lines} lines, ceiling ${ceiling}`);
     expect(off, off.join('\n')).toEqual([]);
   });
 

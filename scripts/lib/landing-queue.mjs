@@ -1,10 +1,11 @@
 /**
  * The landing train's files: the queue of branches waiting to land and the
- * verdict on each, under `<git common dir>/land` so every worktree of the
- * clone reads the same ones. `landing.mjs` is the train that works through
- * them.
+ * verdict on each, in one directory per clone so every worktree of the clone
+ * reads the same ones. `landing.mjs` is the train that works through them.
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { mustGit } from './git.mjs';
@@ -12,11 +13,25 @@ import { mustGit } from './git.mjs';
 /** A log of a gate the train ran is removed this long after it was written. */
 const KEEP_LOGS_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** Where the train keeps its files for the clone `dir` is a checkout of. */
-export function landingPaths(dir) {
-  const root = path.join(path.resolve(dir, mustGit(dir, 'rev-parse', '--git-common-dir')), 'land');
+const MACHINE_HOME = path.join(os.homedir(), '.cache', 'mudengine-landing');
+
+/**
+ * Where the train keeps its files for the clone `dir` is a checkout of.
+ *
+ * Outside the clone, whose `.git` is in Dropbox. The lock names a pid, which
+ * means nothing on another machine: with the lock under `.git`, two machines
+ * each read the other's as left behind and took it, and one `land` started
+ * five trains side by side (2026-12-29). `trainDir` is out here too, or every
+ * train would be synced file by file.
+ */
+export function landingPaths(dir, machineHome = MACHINE_HOME) {
+  // The `land` keeps the key, and so the checkout, the train had while its files were in there.
+  const clone = path.join(path.resolve(dir, mustGit(dir, 'rev-parse', '--git-common-dir')), 'land');
+  const key = crypto.createHash('sha1').update(clone).digest('hex').slice(0, 10);
+  const root = path.join(machineHome, `${key}.land`);
   return {
     root,
+    trainDir: path.join(machineHome, key),
     queue: path.join(root, 'queue'),
     done: path.join(root, 'done'),
     logs: path.join(root, 'logs'),

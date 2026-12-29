@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
+import { WORKERS } from './scripts/lib/vitest-workers.mjs';
 import { yamlPlugin } from './scripts/lib/yaml-module.mjs';
 
 /**
@@ -10,8 +11,8 @@ import { yamlPlugin } from './scripts/lib/yaml-module.mjs';
  * `RealmLibrary.*.realm.test.ts` do about twenty seconds of genuine work —
  * seven conversions of a 57,511-room realm — which is more than the other
  * seventy-five files put together, and they set the wall-clock of every run.
- * `vitest.realm.config.ts` runs it; `npm run test:full` runs both, and the
- * pre-commit gate runs that.
+ * `vitest.realm.config.ts` runs it; `npm run test:full` runs both, as
+ * CI does on every push to main.
  */
 export default defineConfig({
   // A `.yaml` import is its parsed value, as the app builds it.
@@ -28,6 +29,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    ...WORKERS,
     include: ['src/**/*.test.ts'],
     exclude: ['**/node_modules/**', 'src/**/*.realm.test.ts']
   }

@@ -23,12 +23,13 @@ const MOVED_RETRIES = 3;
 /**
  * Runs trains until the queue is empty. The caller holds the train's lock.
  *
- * `repo` is any checkout of the clone, `trainDir` the checkout the train
+ * `repo` is any checkout of the clone, `paths.trainDir` the checkout the train
  * assembles and gates in (made here when absent; `prepare` is given it before
  * every batch). `gate(trainDir)` answers `{ ok, log }`; `push()` answers
  * `{ pushed, why }`.
  */
-export async function runTrain({ repo, paths, trainDir, prepare, gate, push, now }) {
+export async function runTrain({ repo, paths, prepare, gate, push, now }) {
+  const { trainDir } = paths;
   const record = (text) => {
     recordLine(paths, now(), text);
     console.log(`train: ${text}`);
@@ -94,9 +95,9 @@ export async function runTrain({ repo, paths, trainDir, prepare, gate, push, now
     let result = await gate(trainDir);
     if (!result.ok) {
       /*
-       * Once more before anything is turned down: about one desktop smoke in
-       * five failed a check that passed on the next run (measured 2026-12-25),
-       * and a failure that is not the batch's would halve it for nothing. The
+       * Once more before anything is turned down: a test that waits on a
+       * clock can fail on a busy machine and pass on the next run, and a
+       * failure that is not the batch's would halve it for nothing. The
        * ledger keeps the steps that passed, so only the failed ones run. What
        * failed the first time is recorded, so the check can be mended.
        */

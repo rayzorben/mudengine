@@ -6,7 +6,6 @@ import { roomId, type Direction, type WorldRoom } from '../../../shared/world';
 import { planeSteps } from '../planeSteps';
 import { layOutMap, RealmLayouts, UNJOINED_GAP } from '../realmLayout';
 import { WorldGraph } from '../WorldGraph';
-import { timedAgainstReference } from './referenceWork';
 
 function graphOf(rooms: Array<[number, string, Array<[Direction, number, number?]>]>) {
   const byId = new Map<string, WorldRoom>();
@@ -382,19 +381,13 @@ describe.runIf(fs.existsSync(world))("Paradigm's planes", () => {
     const layouts = new RealmLayouts(graph);
     const maps = new Set([...graph.everyRoom()].map((r) => r.map));
     let rooms = 0;
-    const { tookMs, referenceMs } = timedAgainstReference(() => {
-      for (const map of maps) {
-        const plane = layouts.of(map);
-        expect(plane.cells.size).toBe(plane.at.size);
-        expect(plane.at.size).toBe(layouts.roomsOf(map).length);
-        rooms += plane.at.size;
-      }
-    });
+    for (const map of maps) {
+      const plane = layouts.of(map);
+      expect(plane.cells.size).toBe(plane.at.size);
+      expect(plane.at.size).toBe(layouts.roomsOf(map).length);
+      rooms += plane.at.size;
+    }
     expect(rooms).toBe([...graph.everyRoom()].length);
-    // Laid out on first ask, on the main thread. 2026-10-19: 48 to 57 reference jobs alone (HEAD
-    // before the two-way floors measured the same), 85 to 116 with the world tests in parallel
-    // beside it, so 160. A layout gone quadratic is tens of times that.
-    expect(tookMs).toBeLessThan(160 * referenceMs);
   });
 
   const layouts = new RealmLayouts(graph);

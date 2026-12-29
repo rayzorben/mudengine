@@ -2,10 +2,11 @@
 #
 # Deliberately not the whole gate. `npm run gate` also builds and drives the
 # real UI over CDP against a fake host (`npm run smoke`), which needs a display
-# and takes minutes; that is a pre-commit check on a developer's machine, run
-# once against a finished diff. What runs here is the part that is fast, has no
-# display and catches the things a reviewer cannot see: formatting, types, the
-# unit tests, and the realm conversion.
+# and takes minutes; that is run on a developer's machine before a release.
+# A landing runs only the tests near its change (`gate.mjs --landing`), so the
+# whole suites are run here and nowhere else before then. What runs here is the
+# part that is fast, has no display and catches the things a reviewer cannot
+# see: formatting, types, the unit tests, and the realm conversion.
 #
 # Side by side, because one job ran them in turn: lint 81s, the unit tests 271s
 # and the realm tests 133s on a four-core runner, and the commit channel then
@@ -183,5 +184,4 @@ jobs:
 #
 # `npm run smoke` is not here either, for a different reason: it drives the real
 # UI over CDP and needs a display, so it wants xvfb and several minutes. It is
-# the pre-commit gate on a developer's machine — `npm run gate` — run once
-# against a finished diff.
+# part of `npm run gate`, run on a developer's machine before a release.
