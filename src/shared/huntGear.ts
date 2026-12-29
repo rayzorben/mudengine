@@ -24,8 +24,8 @@ import {
   type HuntItem,
   type HuntLair
 } from './huntData';
-import { mobDamage } from './huntFoe';
-import { lairResult, optsFor } from './huntLair';
+import { mobDamage, type HuntFoeSims } from './huntFoe';
+import { lairResult, optsFor, type HuntUnrisked } from './huntLair';
 import { memberOf, partyLairResult, type HuntMemberSpec } from './huntParty';
 import { buildSheet } from './huntSheet';
 
@@ -139,8 +139,11 @@ export function candidates(
   return bySlot;
 }
 
-/** What a gear set is worth; larger is better. */
-export type HuntScore = (gear: HuntGear) => number;
+/**
+ * What a gear set is worth; larger is better. Given `over`, a set worth no more than it may be answered with
+ * any figure that is no more than it either, which spares the score its slow part.
+ */
+export type HuntScore = (gear: HuntGear, over?: number) => number;
 
 /** The slot's item worn in the other wrist or finger, which the same piece cannot also fill. */
 const pairedWith = (gear: HuntGear, id: HuntSlotId): number | undefined => {
@@ -185,9 +188,10 @@ export function* optimising(
       for (const n of [0, ...bySlot[slot.id].map((i) => i.n)]) {
         if (n === worn) continue;
         if (n && pairedWith(gear, slot.id) === n) continue;
-        const sc = score(wearing(gear, slot.id, n, ix.item.get(n)));
+        const over = best * 1.0005;
+        const sc = score(wearing(gear, slot.id, n, ix.item.get(n)), over);
         evals++;
-        if (sc > best * 1.0005) {
+        if (sc > over) {
           best = sc;
           pick = n;
         }
@@ -245,17 +249,20 @@ export function lairScore(
   D: HuntData,
   members: readonly [HuntMemberSpec, ...HuntMemberSpec[]],
   lair: HuntLair,
-  rounds: number
+  rounds: number,
+  sims: HuntFoeSims = new Map()
 ): HuntScore {
   const [lead, ...others] = members;
-  const mates = others.map((mate) => memberOf(D, mate, rounds));
-  return (gear) => {
-    const self = memberOf(D, { ...lead, gear }, rounds);
+  const mates = others.map((mate) => memberOf(D, mate, rounds, sims));
+  const worthOf = (r: HuntUnrisked): number => r.expPerHour + r.dmgOut * 0.01 - r.avgDmg * 0.01;
+  return (gear, over) => {
+    const self = memberOf(D, { ...lead, gear }, rounds, sims);
+    const worth = over === undefined ? undefined : (most: HuntUnrisked) => worthOf(most) > over;
     const r =
       mates.length > 0
-        ? partyLairResult(D, [self, ...mates], lair)
-        : lairResult(D, self.sheet, lair, self.opts);
-    return r ? r.expPerHour + r.dmgOut * 0.01 - r.avgDmg * 0.01 : 0;
+        ? partyLairResult(D, [self, ...mates], lair, worth)
+        : lairResult(D, self.sheet, lair, self.opts, self.cache, worth);
+    return r ? worthOf(r) : 0;
   };
 }
 
@@ -281,6 +288,7 @@ export function* searchingLair(
 ): Generator<void, HuntOptimised> {
   const { char, gear: start } = members[0];
   const seeds: HuntGear[] = [];
+  const sims: HuntFoeSims = new Map();
   if (!quick) {
     const ix = index(D);
     const mobs = lair.mobs.flatMap((n) => ix.mob.get(n) ?? []);
@@ -294,14 +302,17 @@ export function* searchingLair(
     };
     const safe: HuntScore = (gear) => {
       const sheet = buildSheet(D, char, gear);
-      const taken = mobs.reduce((sum, mob) => sum + mobDamage(D, sheet, mob, QUICK_ROUNDS).avg, 0);
+      const taken = mobs.reduce(
+        (sum, mob) => sum + mobDamage(D, sheet, mob, QUICK_ROUNDS, sims).avg,
+        0
+      );
       return -taken + hurt(gear) * 0.001;
     };
     seeds.push((yield* optimising(D, start, bySlot, hurt, undefined, SEED_PASSES)).gear);
     seeds.push((yield* optimising(D, start, bySlot, safe, undefined, SEED_PASSES)).gear);
     seeds.push({});
   }
-  const score = lairScore(D, members, lair, quick ? QUICK_ROUNDS : FULL_ROUNDS);
+  const score = lairScore(D, members, lair, quick ? QUICK_ROUNDS : FULL_ROUNDS, sims);
   const passes = quick ? QUICK_PASSES : FULL_PASSES;
   let best = yield* optimising(D, start, bySlot, score, undefined, passes);
   for (const seed of seeds) {

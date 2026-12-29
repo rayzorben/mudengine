@@ -263,15 +263,20 @@ function endTick(run: Running): number {
   return dmg;
 }
 
+/** One setup's runs, by everything about the defence and the run that its rolls read. */
+type SimRuns = Map<string, HuntFoeDamage>;
+
 /**
  * Average damage a round over `rounds` simulated ones. The random stream is
- * seeded by the caller, so two gear sets face the same rolls.
+ * seeded by the caller, so two gear sets face the same rolls, and two that
+ * meet them alike share the run in `runs`.
  */
 export function runSim(
   setup: HuntFoeSetup,
   def: HuntDefence,
   rounds: number,
-  seed: number
+  seed: number,
+  runs?: SimRuns
 ): HuntFoeDamage {
   const rnd = mulberry32(seed);
   const roll = (lo: number, hi: number): number => fix((hi - lo + 1) * rnd() + lo);
@@ -353,6 +358,23 @@ export function runSim(
     b: btw[x],
     bRun: idle()
   }));
+  // Every figure of the defence the rounds below read.
+  const key = [
+    seed,
+    rounds,
+    stock,
+    anti,
+    def.dr,
+    mrIn,
+    res.col,
+    res.fir,
+    res.sto,
+    res.lit,
+    res.wat,
+    ...slots.flatMap((s) => [s.adj, s.dodge])
+  ].join();
+  const had = runs?.get(key);
+  if (had) return had;
 
   let total = 0;
   let totalPhys = 0;
@@ -511,13 +533,37 @@ export function runSim(
     if (roundDmg > maxRound) maxRound = roundDmg;
     per[round - 1] = Math.min(65535, Math.round(roundDmg));
   }
-  return {
+  const made: HuntFoeDamage = {
     avg: total / rounds,
     phys: totalPhys / rounds,
     spell: totalSpell / rounds,
     max: maxRound,
     per
   };
+  runs?.set(key, made);
+  return made;
+}
+
+/**
+ * Monsters set up and simulated, for whoever scores many gear sets against the same ones: most changes of
+ * gear leave most monsters hitting as they did. Belongs to one realm's data and is dropped with the search.
+ */
+export type HuntFoeSims = Map<string, { readonly setup: HuntFoeSetup; readonly runs: SimRuns }>;
+
+/** The monster set up against what the wearer keeps off, made once for each mix of its spells kept off. */
+function setupIn(
+  sims: HuntFoeSims,
+  D: HuntData,
+  mob: HuntMonster,
+  ward: HuntWard
+): { readonly setup: HuntFoeSetup; readonly runs: SimRuns } {
+  const cast = [...mob.att.flatMap((a) => (a ? [a.acc, a.hs] : [])), ...mob.mid.map((m) => m?.s)];
+  const key = [mob.n, ward.poisonImmune, ...cast.filter((n) => n && ward.neg.has(n))].join();
+  const had = sims.get(key);
+  if (had) return had;
+  const made = { setup: mobSetup(D, mob, ward), runs: new Map<string, HuntFoeDamage>() };
+  sims.set(key, made);
+  return made;
 }
 
 /** What one monster does to this sheet a round. */
@@ -525,7 +571,8 @@ export function mobDamage(
   D: HuntData,
   sheet: HuntSheet,
   mob: HuntMonster,
-  rounds: number
+  rounds: number,
+  sims: HuntFoeSims = new Map()
 ): HuntFoeDamage {
   // DEVIATION: Explorer adds Prot. Evil to AC against every monster; the game applies it against evil ones.
   const def: HuntDefence = {
@@ -539,5 +586,6 @@ export function mobDamage(
     antiMagic: false,
     stock: isStock(D)
   };
-  return runSim(mobSetup(D, mob, sheet), def, rounds, 0x9e3779b9 ^ (mob.n * 2654435761));
+  const { setup, runs } = setupIn(sims, D, mob, sheet);
+  return runSim(setup, def, rounds, 0x9e3779b9 ^ (mob.n * 2654435761), runs);
 }

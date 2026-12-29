@@ -85,6 +85,9 @@ export function fightDeaths(
   return dead / trials;
 }
 
+/** Walk-in fights already replayed, by the monster's simulated rounds: dropped when those are. */
+const walkIns = new WeakMap<Uint16Array, Map<string, number>>();
+
 /** The chance a fight with one monster that walked in kills. `seedText` names the monster, so it meets the same rolls for every gear set. */
 export function walkInDeaths(
   seedText: string,
@@ -94,8 +97,16 @@ export function walkInDeaths(
   pTarget: number,
   fleeAt: number
 ): number {
+  const { per, rtk, fol } = fighter;
+  if (!per) return 0;
+  let kept = walkIns.get(per);
+  if (!kept) walkIns.set(per, (kept = new Map()));
+  // A lone monster is met for whole rounds, so only their count is read.
+  const key = [seedText, Math.ceil(rtk), fol, hp0, heal, pTarget, fleeAt].join('|');
+  const had = kept.get(key);
+  if (had !== undefined) return had;
   const alone = [fighter];
-  return fightDeaths(
+  const p = fightDeaths(
     seedOf(seedText),
     WANDER_TRIALS,
     () => alone,
@@ -105,6 +116,8 @@ export function walkInDeaths(
     false,
     fleeAt
   );
+  kept.set(key, p);
+  return p;
 }
 
 /** A monster of a neighbouring lair group that kills often enough to name. */

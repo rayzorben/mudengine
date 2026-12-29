@@ -22,7 +22,7 @@ import {
   type HuntMonster,
   REFILL_CREDIT_MINUTES
 } from './huntData';
-import { mobDamage, type HuntFoeDamage } from './huntFoe';
+import { mobDamage, type HuntFoeDamage, type HuntFoeSims } from './huntFoe';
 import { finish, vbRound } from './huntMath';
 import {
   calcCombatRounds,
@@ -66,12 +66,19 @@ export interface HuntFoeEntry {
   readonly exp: number;
   readonly outs: Map<HuntMethod, HuntDamageOut>;
   surprise: number | null;
-  /** The chance a fight with it alone kills, by method, starting hits and flee setting. */
-  readonly soloP: Map<string, number>;
 }
 
 /** Monster number to its entry. A cache belongs to one sheet and one count of rounds. */
-export type HuntFoeCache = Map<number, HuntFoeEntry>;
+export interface HuntFoeCache {
+  readonly entries: Map<number, HuntFoeEntry>;
+  /** The simulated rounds the entries are made from, which many sheets may share. */
+  readonly sims: HuntFoeSims;
+}
+
+export const foeCache = (sims: HuntFoeSims = new Map()): HuntFoeCache => ({
+  entries: new Map(),
+  sims
+});
 
 export function foeEntry(
   cache: HuntFoeCache,
@@ -80,17 +87,16 @@ export function foeEntry(
   mob: HuntMonster,
   rounds: number
 ): HuntFoeEntry {
-  const had = cache.get(mob.n);
+  const had = cache.entries.get(mob.n);
   if (had) return had;
   const made: HuntFoeEntry = {
     mob,
-    dmg: mobDamage(D, sheet, mob, rounds),
+    dmg: mobDamage(D, sheet, mob, rounds, cache.sims),
     exp: mob.exp * (mob.xm || 1),
     outs: new Map(),
-    surprise: null,
-    soloP: new Map()
+    surprise: null
   };
-  cache.set(mob.n, made);
+  cache.entries.set(mob.n, made);
   return made;
 }
 
@@ -268,6 +274,46 @@ function better(a: HuntLairResult, b: HuntLairResult): boolean {
   return 'cycle' in a && 'cycle' in b && a.cycle < b.cycle;
 }
 
+/** A price before the lair's risk is taken off it. */
+export type HuntUnrisked = Pick<HuntLairUnpaced, 'expPerHour' | 'dmgOut' | 'avgDmg'>;
+
+/**
+ * Whether a price is worth taking the risk off. The risk replays hundreds of fights and only ever refuses a
+ * lair, so a caller the price already fails is given the price as it stands.
+ */
+export type HuntWorthRisk = (most: HuntUnrisked) => boolean;
+
+/** What one method makes of a lair; `risked` takes the risk off, absent once it is off or where nothing is paid. */
+interface MethodPrice {
+  readonly res: HuntLairResult;
+  readonly risked?: () => HuntLairResult;
+}
+
+/**
+ * The method that pays most once its risk is off. A refusal only lowers a price, so a best that stands its own
+ * risk is the best of all, and the others' fights are never replayed.
+ */
+function bestMethod(
+  tried: readonly MethodPrice[],
+  worth: HuntWorthRisk | undefined
+): HuntLairResult | null {
+  const prices = [...tried];
+  for (;;) {
+    let at = 0;
+    prices.forEach((price, i) => {
+      const best = prices[at];
+      if (best && better(price.res, best.res)) at = i;
+    });
+    const best = prices[at];
+    if (!best) return null;
+    if (!best.risked) return best.res;
+    // The most any method could come to: this exp, with the most damage out of them all.
+    const dmgOut = Math.max(...prices.map((price) => price.res.dmgOut));
+    if (worth && !worth({ ...best.res, dmgOut })) return best.res;
+    prices[at] = { res: best.risked() };
+  }
+}
+
 /** `found` is how many monsters a room holds when it is entered; 0 takes the room's maximum. */
 function lairResultAt(
   D: HuntData,
@@ -275,7 +321,8 @@ function lairResultAt(
   lair: HuntLair,
   opts: HuntOpts,
   cache: HuntFoeCache,
-  found: number
+  found: number,
+  worth?: HuntWorthRisk
 ): HuntLairResult | null {
   const ix = index(D);
   const stock = isStock(D);
@@ -322,7 +369,7 @@ function lairResultAt(
     hpPerLair
   };
 
-  let best: HuntLairResult | null = null;
+  const tried: MethodPrice[] = [];
   for (const method of methods) {
     const spell = isSpellMethod(method);
     const rows: HuntLairRow[] = live.map((l) => {
@@ -441,12 +488,19 @@ function lairResultAt(
       reason,
       ...common
     };
-    let res: HuntLairResult = unpaced;
-    if (paced) {
-      const priced: HuntLairPaced = { ...unpaced, ...paced };
-      res = priced;
-      if (priced.expPerHour > 0) {
-        const pulled = paced.drag;
+    if (!paced) {
+      tried.push({ res: unpaced });
+      continue;
+    }
+    const priced: HuntLairPaced = { ...unpaced, ...paced };
+    if (!(priced.expPerHour > 0)) {
+      tried.push({ res: priced });
+      continue;
+    }
+    const pulled = paced.drag;
+    tried.push({
+      res: priced,
+      risked: () => {
         const hp0 = Math.max(1, sheet.restFrom * sheet.hp - (pulled ? pulled.walkLoss : 0));
         const heal = sheet.heal || 0;
         const fleeAt = (opts.flee || 0) * sheet.hp;
@@ -463,32 +517,26 @@ function lairResultAt(
             const mob = ix.mob.get(n);
             if (!mob) return null;
             const c = foeEntry(cache, D, sheet, mob, rounds);
-            const key = method + '|' + Math.round(hp0) + '|' + (opts.flee || 0);
-            let p = c.soloP.get(key);
-            if (p === undefined) {
-              const out = outFor(c, D, sheet, method);
-              const rk =
-                out.immune || out.avg <= 0
-                  ? NO_KILL_ROUNDS
-                  : calcCombatRounds(out.avg, mob.hp, mob.hpr, out.first, 0, stock);
-              const alone = { per: c.dmg.per, rtk: rk, fol: followChance(mob) };
-              p = walkInDeaths('w' + n, alone, hp0, heal, 1, fleeAt);
-              c.soloP.set(key, p);
-            }
-            return { name: mob.name, p };
+            const out = outFor(c, D, sheet, method);
+            const rk =
+              out.immune || out.avg <= 0
+                ? NO_KILL_ROUNDS
+                : calcCombatRounds(out.avg, mob.hp, mob.hpr, out.first, 0, stock);
+            const alone = { per: c.dmg.per, rtk: rk, fol: followChance(mob) };
+            return { name: mob.name, p: walkInDeaths('w' + n, alone, hp0, heal, 1, fleeAt) };
           }
         });
-        res = { ...priced, ...refuseDeadly(priced.expPerHour, risk, opts.maxDeaths) };
+        return { ...priced, ...refuseDeadly(priced.expPerHour, risk, opts.maxDeaths) };
       }
-    }
-    if (!best || better(res, best)) best = res;
+    });
   }
-  return best;
+  return bestMethod(tried, worth);
 }
 
 /**
  * One lair group for one sheet, by the method that pays the most exp an hour there. `cache` is the sheet's own;
  * without one each monster is simulated afresh.
+ * `worth` is asked on GreaterMUD rules alone: a stock lair's risk settles how full its rooms are found.
  * DEVIATION: Explorer prices a group from its average AC, DR, dodge and health; this prices each monster on its
  * list and averages the rounds to kill, so a mixed group is not read as its average monster.
  */
@@ -497,11 +545,13 @@ export function lairResult(
   sheet: HuntSheet,
   lair: HuntLair,
   opts: HuntOpts,
-  cache?: HuntFoeCache
+  cache?: HuntFoeCache,
+  worth?: HuntWorthRisk
 ): HuntLairResult | null {
+  if (!isStock(D)) return lairResultAt(D, sheet, lair, opts, cache ?? foeCache(), 0, worth);
+  const own = cache ?? foeCache();
   const at = (found: number): HuntLairResult | null =>
-    lairResultAt(D, sheet, lair, opts, cache ?? new Map(), found);
-  if (!isStock(D)) return at(0);
+    lairResultAt(D, sheet, lair, opts, own, found);
   // DEVIATION: Explorer fills every room to its maximum. On a stock server a room gets one monster back each
   // time its delay runs out, so a room that is hunted round and round holds one. Yang, 2026-11-22 and 23: of
   // 1,490 room listings in rooms the database gives a maximum of 3, 1,478 named one monster; the fuller ones
@@ -541,7 +591,7 @@ export function* evaluating(
 ): Generator<void, HuntEvaluation<HuntLairResult>> {
   const sheet = buildSheet(D, char, gear);
   const o = optsFor(D, char, sheet, opts);
-  const cache: HuntFoeCache = new Map();
+  const cache = foeCache();
   const out: HuntLairResult[] = [];
   for (const lair of D.lairs) {
     if (lairFilter && !lairFilter(lair)) continue;

@@ -14,7 +14,9 @@ import {
   type HuntLair,
   type HuntMonster
 } from './huntData';
+import type { HuntFoeSims } from './huntFoe';
 import {
+  foeCache,
   foeEntry,
   lairResult,
   optsFor,
@@ -25,7 +27,8 @@ import {
   type HuntFoeCache,
   type HuntFoeEntry,
   type HuntLairShape,
-  type HuntOpts
+  type HuntOpts,
+  type HuntWorthRisk
 } from './huntLair';
 import { roundUpHalf, vbRound } from './huntMath';
 import {
@@ -62,10 +65,15 @@ export interface HuntMemberSpec {
 }
 
 /** A member ready to fight: its sheet in that gear, and the ways it attacks over `rounds`. */
-export function memberOf(D: HuntData, spec: HuntMemberSpec, rounds: number): HuntMember {
+export function memberOf(
+  D: HuntData,
+  spec: HuntMemberSpec,
+  rounds: number,
+  sims?: HuntFoeSims
+): HuntMember {
   const sheet = buildSheet(D, spec.char, spec.gear);
   const opts = optsFor(D, spec.char, sheet, { rounds });
-  return { name: spec.name, char: spec.char, sheet, opts, cache: new Map() };
+  return { name: spec.name, char: spec.char, sheet, opts, cache: foeCache(sims) };
 }
 
 /** A party, the first being the character whose share of the exp is shown. */
@@ -171,11 +179,13 @@ const opens = (m: HuntMember): boolean => m.opts.backstab || m.char.seenBackstab
 export function partyLairResult(
   D: HuntData,
   members: HuntParty,
-  lair: HuntLair
+  lair: HuntLair,
+  worth?: HuntWorthRisk
 ): HuntPartyResult | null {
   const lead = members[0];
   const stock = isStock(D);
-  const shape = lairResult(D, lead.sheet, lair, lead.opts, lead.cache);
+  // Only the lair's shape and its monsters are read, which the lead's own risk does not change.
+  const shape = lairResult(D, lead.sheet, lair, lead.opts, lead.cache, () => false);
   if (!shape) return null;
   const front = members.filter((m) => !m.char.backRank);
   const F = Math.max(1, front.length);
@@ -351,6 +361,23 @@ export function partyLairResult(
   const pace = limit.d;
   // The open character's share of the exp is shown, with what the lair costs that character.
   const own = paceOf(mine) || pace;
+  const done: HuntPartyPaced = {
+    ...base,
+    ...pace,
+    expPerHour: pace.expPerHour / members.length,
+    partyExpPerHour: pace.expPerHour,
+    limitedBy: limit.p.m.name,
+    hpLost: own.hpLost,
+    mpSpent: own.mpSpent,
+    methods: per.map(
+      (p) =>
+        p.m.name +
+        ': ' +
+        (opens(p.m) ? 'backstab, then ' : '') +
+        (p.method === 'seen' ? 'damage seen in play' : methodName(D, p.method || 'attack'))
+    )
+  };
+  if (worth && !worth(done)) return done;
   // Each member's chance of dying: a monster picks one of the front rank a round.
   const ix = index(D);
   const partyOut = (mob: HuntMonster): { out: number; first: number } => {
@@ -410,22 +437,6 @@ export function partyLairResult(
       };
     }
   }
-  const done: HuntPartyPaced = {
-    ...base,
-    ...pace,
-    expPerHour: pace.expPerHour / members.length,
-    partyExpPerHour: pace.expPerHour,
-    limitedBy: limit.p.m.name,
-    hpLost: own.hpLost,
-    mpSpent: own.mpSpent,
-    methods: per.map(
-      (p) =>
-        p.m.name +
-        ': ' +
-        (opens(p.m) ? 'backstab, then ' : '') +
-        (p.method === 'seen' ? 'damage seen in play' : methodName(D, p.method || 'attack'))
-    )
-  };
   return risk ? { ...done, ...refuseDeadly(done.expPerHour, risk, lead.opts.maxDeaths) } : done;
 }
 
