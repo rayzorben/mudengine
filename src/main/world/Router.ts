@@ -650,8 +650,11 @@ function forcedDoorCost(requirement: Requirement, traveller: Traveller): number 
   // the wall, still walkable when nothing else leads there, never a price the
   // plan pays on the strength of a command nobody will send.
   const { pick, bash } = traveller.forcing ?? FORCING_ALL;
+  // `any picklocks` still asks for some: the server fails every pick at 0
+  // (`canPick`), so a stated 0 is graded as 1. Any strength does open a door
+  // that says `any`.
   if (pickDifficulty !== undefined)
-    costs.push(gradedCost(pick ? traveller.pickSkill : null, pickDifficulty));
+    costs.push(gradedCost(pick ? traveller.pickSkill : null, Math.max(1, pickDifficulty)));
   if (bashDifficulty !== undefined)
     costs.push(gradedCost(bash ? traveller.strength : null, bashDifficulty));
   return Math.min(...costs);

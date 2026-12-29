@@ -31,7 +31,7 @@ const COLLECT_AFTER_KEY = 'collect:after';
 /** The modules, read when the errand asks: several are built after it. */
 export interface ItemPlannerModules {
   tracker: Pick<CharacterTracker, 'current'>;
-  errands: Pick<Errands, 'itemSources' | 'plannedSources' | 'stepOutOf'>;
+  errands: Pick<Errands, 'itemSources' | 'plannedSources' | 'stepOutOf' | 'roamedFrom'>;
   supplies: Pick<Supplies, 'fetch' | 'current' | 'abandon'>;
   loops: Pick<LoopRunner, 'progress'>;
   travel: Pick<
@@ -82,6 +82,7 @@ export function itemPlanner(parts: ItemPlannerParts): ItemPlanner {
       return 'refused' in answer ? answer.refused : null;
     },
     stepOut: (room, mob) => m().errands.stepOutOf(room, mob),
+    roamed: (room, mob) => m().errands.roamedFrom(room, mob),
     looping: () => m().loops.progress.status === 'running',
     laps: () => m().loops.progress.laps,
     partyHolds: () => m().travel.partyHolds(),

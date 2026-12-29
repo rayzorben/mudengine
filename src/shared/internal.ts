@@ -1789,6 +1789,16 @@ const TUNING_DEFAULTS = {
      */
     stepOutTries: 8,
     /**
+     * How far from its room a hunt looks for a resident that can walk off, in
+     * moves, and in how many rooms at most, nearest first. The werewolf of
+     * 7/19 was killed two and three moves out and the slave-master of 7/11 one
+     * move out, behind a door (Soul and Yang, 2026-12-28 and 29).
+     */
+    roamSteps: 3,
+    roamRooms: 12,
+    /** How many of those rooms are put in the best order exactly; more start nearest first. */
+    roamExactStops: 8,
+    /**
      * How late a script's `giveitem` can land after its phrase, which bounds
      * how long a handover's own listing is asked again for (todo 765): the
      * longest `adddelay` before a `giveitem` in GreaterMUD's official

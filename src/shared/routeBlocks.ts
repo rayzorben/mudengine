@@ -290,6 +290,11 @@ export const ROUTE_BLOCK_KINDS = [
   'unreachable'
 ] as const;
 
+/** The skill a lock asks for as the realm words it: `any` where the figure is 0. */
+export function lockFigure(difficulty: number): number | string {
+  return difficulty === 0 ? 'any' : difficulty;
+}
+
 /**
  * Whether a block stands only because a fact is unread: the level, a door's
  * skill, the purse against a fare, or the statline's health a room spell is
@@ -490,8 +495,10 @@ export function describeBlock(block: RouteBlock): string {
       const opens: string[] = [];
       if (block.itemName !== undefined) opens.push(block.itemName);
       else if (block.keyId !== undefined) opens.push(`key ${block.keyId}`);
-      if (block.pickDifficulty !== undefined) opens.push(`${block.pickDifficulty} picklocks`);
-      if (block.bashDifficulty !== undefined) opens.push(`${block.bashDifficulty} strength`);
+      if (block.pickDifficulty !== undefined)
+        opens.push(`${lockFigure(block.pickDifficulty)} picklocks`);
+      if (block.bashDifficulty !== undefined)
+        opens.push(`${lockFigure(block.bashDifficulty)} strength`);
       const have: string[] = [];
       const unread: string[] = [];
       if (block.pickDifficulty !== undefined) {

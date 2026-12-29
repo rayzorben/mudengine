@@ -1148,6 +1148,9 @@ export function counterIn(
  */
 export type NextDoor = Pick<DropPlace, 'id' | 'name'> & { way: string };
 
+/** A room near a resident's own that it can have walked off to. `world/navigation/roaming.ts`. */
+export type RoamedRoom = Pick<DropPlace, 'id' | 'name'>;
+
 /** One stop of the ring to go and kill in for an item — `WorldGraph.droppingPlaces`. */
 export interface DropPlace {
   id: RoomId;

@@ -9239,6 +9239,8 @@ automation:
     campingHere: 'Looking for {item}: {mob} drops it, and {room} is the only room in reach where it spawns, so the loop waits here for it.'
     huntingNextDoor: 'Looking for {item}: {mob} drops it, starting next door in {room}.'
     steppingOut: 'Looking for {item}: {mob} drops it and lives in {room}, and it comes back when someone walks in, so the loop steps out {way} to {out} and back in until you have {item}.'
+    lookingAround: 'Looking for {item}: {mob} drops it and lives in {room}, and it can walk off, so the loop also goes through the {rooms} rooms around it until you have {item}.'
+    lookingAgain: '{item} is not in your inventory yet: going through {room} and the rooms around it for {mob} again, try {tries} of {most}.'
     steppingBackIn: '{item} is not in your inventory yet: walking back in to {room} for {mob}, try {tries} of {most}.'
     loopName: 'Collect: {item}'
     refusalBusy: Something is already being collected.
@@ -9249,6 +9251,7 @@ automation:
     replacingLap: Stopping {loopName} to go and get it; it will not restart on its own.
     refusalLapStopped: The hunt for {item} stopped before you had one.
     refusalTriesSpent: 'Gave up on {item}: walked back in to {room} for {mob} {tries} times and never got it.'
+    refusalNotAround: 'Gave up on {item}: went through {room} and the rooms around it for {mob} {tries} times and never got it.'
     refusalNoSource: The world data names nowhere this comes from.
     refusalDropperUnplaced: Dropped only by {mobs}, which the game summons instead of placing
       anywhere.
@@ -11223,6 +11226,7 @@ automation:
     barrierOpensItself: The {barrier} is closed. The doors here open by themselves, so the walk waits here and tries it again until it opens.
     barrierNotAllowed: Door locked (forcing/picking disabled).
     barrierTooHard: Requires {wanted}; this character has {picklocks} picklocks and {strength} strength.
+    barrierAnyPicklocks: Requires its key, or a character with picklocks above 0.
     barrierTooHurt: Too hurt to spend a bash on it.
     barrierUnknownSkill: unknown
     restHolding: Waiting for the rest to land before stepping.

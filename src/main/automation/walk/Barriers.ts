@@ -35,7 +35,13 @@ import { asSpokenDirection, type RouteStep } from '../../../shared/world';
 import type { Block } from '../../../shared/blocks';
 import { shutBarrier, standingHere, type CharacterState } from '../../../shared/character';
 import type { AutomationConfig } from '../../../shared/config';
-import { barrierStated, canPick, meetsBarrier, tooHurtToBash } from '../../../shared/walk';
+import {
+  barrierStated,
+  canPick,
+  holdsPicklocks,
+  meetsBarrier,
+  tooHurtToBash
+} from '../../../shared/walk';
 import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import type { CommandQueue } from '../CommandQueue';
@@ -1260,6 +1266,14 @@ export class Barriers {
     const need = step.requirement;
     const wanted = need?.pickDifficulty ?? need?.bashDifficulty;
     if (wanted === undefined) return t('automation.walk.barrierNotAllowed');
+    // `[or any picklocks]`: the figure is 0, and 0 picklocks open nothing.
+    if (
+      wanted === 0 &&
+      need?.bashDifficulty === undefined &&
+      holdsPicklocks(this.picklocks) !== true
+    ) {
+      return t('automation.walk.barrierAnyPicklocks');
+    }
     return t('automation.walk.barrierTooHard', {
       wanted,
       picklocks: this.picklocks ?? t('automation.walk.barrierUnknownSkill'),

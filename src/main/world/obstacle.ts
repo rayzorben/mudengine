@@ -12,6 +12,7 @@
  * Three lengths per obstacle; see `MapObstacle` for what each is for.
  */
 import { gateWords, gatesWords } from '../../shared/gateWords';
+import { lockFigure } from '../../shared/routeBlocks';
 import {
   openableHere,
   roomId,
@@ -62,8 +63,8 @@ function forcing(requirement: Requirement): string | null {
   const { pickDifficulty, bashDifficulty } = requirement;
   if (pickDifficulty === undefined) return null;
   return bashDifficulty === undefined
-    ? t('map.obstacle.pickOnly', { difficulty: pickDifficulty })
-    : t('map.obstacle.pickOrBash', { difficulty: pickDifficulty });
+    ? t('map.obstacle.pickOnly', { difficulty: lockFigure(pickDifficulty) })
+    : t('map.obstacle.pickOrBash', { difficulty: lockFigure(pickDifficulty) });
 }
 
 /** The level window, as the realm states it — one end, the other, or both. */

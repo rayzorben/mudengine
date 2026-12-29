@@ -1122,6 +1122,40 @@ describe.skipIf(stock === null)('the Bank of Godfrey from the Shadow Fist Temple
 });
 
 /*
+ * Soul and Yang, 2026-12-28 and 29, both with 0 picklocks: `Key: 475 [or any
+ * picklocks]` read as a door they could pick, so the way to Thrag fetched the
+ * werewolf's key alone and stood at the first door (`The door is locked.`).
+ */
+describe('the way to Thrag and the guardian golem', () => {
+  const file = path.resolve('resources/world/paradigm.jsonl.gz');
+  const world = WorldGraph.load(file);
+  const killed = (to: string, pickSkill: number): unknown[] => {
+    const yang: Traveller = {
+      level: 60,
+      strength: 115,
+      pickSkill,
+      own: { picklocks: pickSkill, strength: 115 },
+      keys: [],
+      packKnown: true
+    };
+    const made = plan(planRealmOf(world), odds(WON), '1/2189', to, yang);
+    return made.kind === 'plan'
+      ? made.steps.flatMap((s) => (s.kind === 'kill' ? [s.item?.name] : []))
+      : [made];
+  };
+
+  it("fetches the slave-master's key and the werewolf's with no picklocks", () => {
+    const keys = ['green metal key', 'large iron key'];
+    expect(killed('1/1810', 0).sort()).toEqual(keys);
+    expect(killed('1/1797', 0).sort()).toEqual(keys);
+  });
+
+  it("fetches the werewolf's alone for a character that picks locks", () => {
+    expect(killed('1/1810', 1)).toEqual(['large iron key']);
+  });
+});
+
+/*
  * Ray, 2026-12-01: Yang (level 24 Mystic) in the Mystical Chambers at
  * PhoenixQuest rank 7, holding the rod. The golden egg is the necromancer's
  * in the Amethyst Cave, and the plan said the hunt had no way there.

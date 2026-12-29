@@ -34,6 +34,7 @@ import type {
   DropSources,
   ItemAsk,
   NextDoor,
+  RoamedRoom,
   RoomId,
   Route
 } from '../../shared/world';
@@ -98,6 +99,11 @@ export interface ItemPlanner {
    * `room`'s own resident: walking in is what brings it back. Null otherwise.
    */
   stepOut(room: RoomId, mob: string): NextDoor | null;
+  /**
+   * The rooms round `room` its resident `mob` can have walked off to, in
+   * walking order. Empty where `mob` stays put or is not the resident.
+   */
+  roamed(room: RoomId, mob: string): readonly RoamedRoom[];
   /** Run a loop filed nowhere, as the hunt does. */
   runLoop(loop: Loop): string | null;
   looping(): boolean;
@@ -203,10 +209,11 @@ type Phase =
       owes: Route | null;
       run: boolean;
       /**
-       * A resident's room, stepped out of and walked back into: each time the
-       * lap comes round (`laps` seen so far) is one pass that did not get it.
+       * A resident's room, walked back into from next door or from the rooms
+       * around it: each time the lap comes round (`laps` seen so far) is one
+       * pass that did not get it.
        */
-      stepOut: ResidentHunt | null;
+      resident: ResidentHunt | null;
     }
   /**
    * Going to say something for it (todo 806): walking to `place`, then —
@@ -240,8 +247,9 @@ type Phase =
   | { kind: 'delivering'; item: Wanted; owes: Route; run: boolean; until: number };
 
 /**
- * The hunt at a resident's room: the room next door, the passes left, and the
- * laps seen since the camp was first reached. Counted only from there: a hunt
+ * The hunt at a resident's room: whether it goes round the rooms the resident
+ * walks off to or only steps out next door, the passes left, and the laps seen
+ * since the camp was first reached. Counted only from there: a hunt
  * started next door joins the lap at the step-out room, and its first walk in
  * comes round the list before anything has been fought.
  */
@@ -249,7 +257,7 @@ interface ResidentHunt {
   mob: string;
   camp: RoomId;
   room: string;
-  out: NextDoor;
+  roams: boolean;
   /** The lap count when the camp was first reached; null until then. */
   laps: number | null;
   /** Copies in the pack at the last pass: one more, and the tries start over. */
@@ -516,29 +524,35 @@ export class ItemErrand implements SessionModule {
      * it comes round is a pass that did not get the item (the floating key's
      * golden lion key, the user, 2026-12-12).
      */
-    const out =
-      sources.lairs.length === 1 && lair.via === undefined
-        ? this.planner.stepOut(lair.id, lair.mob)
-        : null;
-    if (out !== null) stops.push({ room: `${out.name} ${out.id}` });
+    const lone = sources.lairs.length === 1 && lair.via === undefined;
+    /*
+     * And one that can walk off is looked for in the rooms around its own:
+     * the werewolf with the large iron key stood two and three moves from
+     * Dark Chamber while the lap stepped in and out of it (Soul and Yang,
+     * 2026-12-28 and 29).
+     */
+    const roamed = lone ? this.planner.roamed(lair.id, lair.mob) : [];
+    const out = lone && roamed.length === 0 ? this.planner.stepOut(lair.id, lair.mob) : null;
+    for (const room of out === null ? roamed : [out])
+      stops.push({ room: `${room.name} ${room.id}` });
     const loop: Loop = { name: t('automation.collect.loopName', { item: item.name }), stops };
     // Picked up while the errand runs, and only while it runs.
     this.planner.alsoTake(item.name);
-    const stepOut =
-      out === null
+    const resident =
+      out === null && roamed.length === 0
         ? null
         : {
             mob: lair.mob,
             camp: lair.id,
             room: lair.name,
-            out,
+            roams: out === null,
             laps: null,
             had: 0,
             tries: new Retries(tuning().walk.stepOutTries)
           };
     // Running before the lap starts, so what a starting lap sets off (a light
     // bought for its rooms, `LightAhead.beforeLap`) sees this trip under way.
-    this.phase = { kind: 'hunting', item, rest, owes, run, stepOut };
+    this.phase = { kind: 'hunting', item, rest, owes, run, resident };
     this.fightPlanned(item, [lair.via, lair.mob]);
     const refused = this.planner.runLoop(loop);
     if (refused !== null) {
@@ -557,6 +571,12 @@ export class ItemErrand implements SessionModule {
     if (out !== null) {
       this.events.notice?.(
         t('automation.collect.steppingOut', { ...where, out: out.name, way: out.way })
+      );
+      return null;
+    }
+    if (roamed.length > 0) {
+      this.events.notice?.(
+        t('automation.collect.lookingAround', { ...where, rooms: roamed.length })
       );
       return null;
     }
@@ -661,38 +681,40 @@ export class ItemErrand implements SessionModule {
    * Whether it ended.
    */
   private passMissed(item: Wanted, state: CharacterState): boolean {
-    if (this.phase.kind !== 'hunting' || this.phase.stepOut === null) return false;
-    const stepOut = this.phase.stepOut;
+    if (this.phase.kind !== 'hunting' || this.phase.resident === null) return false;
+    const resident = this.phase.resident;
     const laps = this.planner.laps();
-    if (stepOut.laps === null) {
-      if (this.planner.here() === stepOut.camp) {
-        stepOut.laps = laps;
-        stepOut.had = carriedCount(state, item.name);
+    if (resident.laps === null) {
+      if (this.planner.here() === resident.camp) {
+        resident.laps = laps;
+        resident.had = carriedCount(state, item.name);
       }
       return false;
     }
-    if (laps <= stepOut.laps) return false;
-    stepOut.laps = laps;
+    if (laps <= resident.laps) return false;
+    resident.laps = laps;
     const have = carriedCount(state, item.name);
-    if (have > stepOut.had) {
-      stepOut.had = have;
-      stepOut.tries = new Retries(tuning().walk.stepOutTries);
+    if (have > resident.had) {
+      resident.had = have;
+      resident.tries = new Retries(tuning().walk.stepOutTries);
       return false;
     }
-    const words = { item: item.name, mob: stepOut.mob, room: stepOut.room };
-    if (stepOut.tries.fail() === 'again') {
+    const words = { item: item.name, mob: resident.mob, room: resident.room };
+    if (resident.tries.fail() === 'again') {
+      const { failed: tries, most } = resident.tries;
       this.events.notice?.(
-        t('automation.collect.steppingBackIn', {
-          ...words,
-          tries: stepOut.tries.failed,
-          most: stepOut.tries.most
-        })
+        resident.roams
+          ? t('automation.collect.lookingAgain', { ...words, tries, most })
+          : t('automation.collect.steppingBackIn', { ...words, tries, most })
       );
       return false;
     }
     this.give();
     this.phase = { kind: 'idle' };
-    const why = t('automation.collect.refusalTriesSpent', { ...words, tries: stepOut.tries.most });
+    const spent = { ...words, tries: resident.tries.most };
+    const why = resident.roams
+      ? t('automation.collect.refusalNotAround', spent)
+      : t('automation.collect.refusalTriesSpent', spent);
     this.planner.stopLoop(why);
     this.refuse(item, why);
     return true;

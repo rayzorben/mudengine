@@ -1428,6 +1428,16 @@ tuning:
     # key can be gone before it is picked up. Past this the hunt stops and says so.
     stepOutTries: 8
 
+    # How far from its room a hunt looks for a room resident that can walk off,
+    # in moves, and in how many rooms at most, nearest first. The werewolf of
+    # Dark Chamber was killed two and three moves out, and the slave-master of
+    # the Throne Room one move out, behind a door.
+    roamSteps: 3
+    roamRooms: 12
+    # How many of those rooms are put in the best order exactly; more start
+    # nearest first.
+    roamExactStops: 8
+
     # How late a script's giveitem can land after its phrase, and so how long a
     # handover's pack listing is asked again for: the longest adddelay before a
     # giveitem in GreaterMUD's own scripts (mine, ten seconds; five others wait

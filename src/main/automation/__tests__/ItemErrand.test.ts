@@ -80,6 +80,7 @@ function errand(over: Partial<ItemPlanner> = {}, now?: () => number): ItemErrand
       stoppedBuying.push(reason);
     },
     stepOut: () => null,
+    roamed: () => [],
     laps: () => laps,
     runLoop: (loop) => {
       loops.push(loop);
@@ -987,6 +988,43 @@ describe("hunting a room resident's drop", () => {
     laps = most + 2;
     auto.onCharacter(carrying(LION.name));
     expect(notices).toContain(t('automation.collect.steppingBackIn', { ...words, tries: 1, most }));
+  });
+
+  /*
+   * Soul and Yang, 2026-12-28 and 29: the werewolf stood two and three moves
+   * from Dark Chamber while the lap stepped in and out of it.
+   */
+  it('goes round the rooms near its own for a resident that can walk off', () => {
+    here = '7/19';
+    sources = {
+      shops: [],
+      ...dropped([{ id: '7/19', name: 'Dark Chamber', mob: 'werewolf', steps: 9 }])
+    };
+    const auto = errand({
+      here: () => here,
+      stepOut: () => ({ id: '7/17', name: 'Dark Tunnel', way: 'w' }),
+      roamed: () => [
+        { id: '7/17', name: 'Dark Tunnel' },
+        { id: '7/15', name: 'Dark Tunnel, Fork' }
+      ]
+    });
+    auto.collect([KEY], OWED, ready());
+    expect(loops[0]!.stops).toEqual([
+      { room: 'Dark Chamber 7/19' },
+      { room: 'Dark Tunnel 7/17' },
+      { room: 'Dark Tunnel, Fork 7/15' }
+    ]);
+    const where = { item: KEY.name, mob: 'werewolf', room: 'Dark Chamber' };
+    expect(notices).toContain(t('automation.collect.lookingAround', { ...where, rooms: 2 }));
+
+    auto.onCharacter(ready());
+    const most = tuning().walk.stepOutTries;
+    laps = 1;
+    auto.onCharacter(ready());
+    expect(notices).toContain(t('automation.collect.lookingAgain', { ...where, tries: 1, most }));
+    for (laps = 2; laps <= most + 1; laps += 1) auto.onCharacter(ready());
+    expect(auto.running).toBe(false);
+    expect(notices).toContain(t('automation.collect.refusalNotAround', { ...where, tries: most }));
   });
 
   it('camps as before where the room has no resident to walk back in on', () => {

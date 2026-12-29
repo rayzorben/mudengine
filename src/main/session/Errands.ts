@@ -151,6 +151,7 @@ import { trainingCost, type StatLimits, type TrainedAttribute } from '../../shar
 import { keptByParts } from '../../shared/keptByParts';
 import { shutPortals } from '../world/navigation/portalRound';
 import { counterLine, priceAt, purseOf } from '../world/navigation/purse';
+import { roamedFrom } from '../world/navigation/roaming';
 import { stepOutOf } from '../world/navigation/stepOut';
 import { lapFunctions, plainTraveller, type FightAsked, type LapLegsAsk } from '../world/lapLegs';
 import {
@@ -176,6 +177,7 @@ import {
   type DropSources,
   type FightOdds,
   type NextDoor,
+  type RoamedRoom,
   type RoomId,
   type RoomReference,
   type Route,
@@ -2155,9 +2157,25 @@ export class Errands implements SessionModule {
 
   /** The room next door a hunt for `mob`'s drop steps out to and back from (`stepOut.ts`). */
   stepOutOf(room: RoomId, mob: string): NextDoor | null {
-    const leg = (from: RoomId, to: RoomId): Route | string => this.routeBetween(from, to, 'lap');
-    return stepOutOf({ world: this.world, leg }, room, mob);
+    return stepOutOf({ world: this.world, leg: this.lapLeg }, room, mob);
   }
+
+  /** The rooms round `room` its resident `mob` can have walked off to, in walking order (`roaming.ts`). */
+  roamedFrom(room: RoomId, mob: string): RoamedRoom[] {
+    const traveller = this.travellerFor('lap', this.tracker.current);
+    const odds = this.navigation.weighing();
+    // A win nobody could weigh is not known to be one, as for an area search.
+    const risky = (id: RoomId): boolean =>
+      this.monstersIn(id).some((name) => {
+        const fight = odds?.fight(name, id);
+        return fight?.kind !== 'win' || fight.survives === null;
+      });
+    return roamedFrom({ world: this.world, leg: this.lapLeg, traveller, risky }, room, mob);
+  }
+
+  /** A lap's leg between two rooms, or why there is none. */
+  private readonly lapLeg = (from: RoomId, to: RoomId): Route | string =>
+    this.routeBetween(from, to, 'lap');
 
   /**
    * The one source the navigation engine chose for an item, in the shape the
