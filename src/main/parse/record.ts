@@ -6,7 +6,7 @@
  * `CharacterTracker` whole as the death piles came (2026-12-01).
  */
 import type { BelongingsSink } from '../../shared/belongings';
-import type { CharacterState } from '../../shared/character';
+import { carriedNames, type CharacterState } from '../../shared/character';
 import { tuning } from '../app/tuning';
 import { corpsesAfterTaking, withCorpsesLeft } from '../../shared/corpses';
 import { withPackListed, withPileTaken, type Carried } from '../../shared/deathPile';
@@ -47,7 +47,7 @@ export function withLeftBehind(
 /** What the inventory holds as a death pile lists it: each name a copy, keys included, and the purse. */
 export function carried(inventory: CharacterState['inventory']): Carried {
   return {
-    names: [...inventory.items.map((item) => item.name), ...inventory.keys],
+    names: carriedNames(inventory),
     coins: inventory.coins
   };
 }

@@ -849,6 +849,14 @@ export interface Inventory {
 }
 
 /**
+ * Every name `i` lists, a copy each: the carried items, then the keys, which
+ * the server prints on a line of their own.
+ */
+export function carriedNames(inventory: Pick<Inventory, 'items' | 'keys'>): string[] {
+  return [...inventory.items.map((item) => item.name), ...inventory.keys];
+}
+
+/**
  * The realm rows a **listed** pack holds, or null where nobody has listed it.
  *
  * The one place `Inventory.rows` and `Inventory.listedAt` are read together,

@@ -303,6 +303,19 @@ describe('answering the questions MegaMUD 2.1 was seen to answer', () => {
     expect(sent).toEqual(['/Rand {no}']);
   });
 
+  /*
+   * `i` lists keys on their own line. Rayzor answered `{no}` for a dragon key
+   * the last `i` listings had shown (OCI, 2026-12-28).
+   */
+  it('answers @have for a key on the key line, each copy counted', () => {
+    const keys = ['dragon key', 'black star key', 'gate keys', 'gate keys'];
+    const inventory = { ...EMPTY_CHARACTER.inventory, items: [wireItem('log raft')], keys };
+    asked('@have dragon key', who({ inventory }));
+    asked('@have gate key', who({ inventory }));
+    asked('@have star key', who({ inventory }));
+    expect(sent).toEqual(['/Rand {yes: 1}', '/Rand {yes: 2}', '/Rand {no}']);
+  });
+
   /* Todo 20261021-1200-01: which of the rows asked the listed pack holds, in the asker's order. */
   it('answers @stoppers with the first row carried, {no} for none, and says so for an unlisted pack', () => {
     const listed = { ...EMPTY_CHARACTER.inventory, listedAt: 1, rows: [5, 1181] };

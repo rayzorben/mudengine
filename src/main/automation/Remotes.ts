@@ -51,6 +51,7 @@ import type { WalkerProgress } from '../../shared/walk';
 import type { Block } from '../../shared/blocks';
 import { commandOf } from '../../shared/commands';
 import {
+  carriedNames,
   follows,
   joinedMember,
   packRows,
@@ -1681,10 +1682,11 @@ export class Remotes implements SessionModule {
         return;
       case 'have': {
         if (command.argument === null) return;
-        // Resolved the way the server resolves a name: the bare name, by prefix.
+        // The bare name, by prefix. `carriedCount` also matches a later word, and
+        // `@have ring` is answered `{no}` for a copper ring (captures/217).
         const wanted = bareName(command.argument);
-        const count = state.inventory.items.filter((item) =>
-          bareName(item.name).startsWith(wanted)
+        const count = carriedNames(state.inventory).filter((name) =>
+          bareName(name).startsWith(wanted)
         ).length;
         this.reply(from, formatHave(count), prefix);
         return;
