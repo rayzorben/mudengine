@@ -130,7 +130,7 @@ import {
 import { freshSighting } from '../../shared/partyEngaged';
 import type { MobEntity } from '../../shared/entities';
 import { sameItem } from '../../shared/items';
-import { heldWeapon } from '../../shared/gear';
+import { heldWeapon } from '../../shared/hands';
 import { needsItsWeapon, REACH_UNKNOWN, type WeaponReach } from '../../shared/reach';
 import { guardsFirst, inTheFight, protects } from '../../shared/guards';
 import { weighRoom, type HazardKind, type Menace, type MenacePlayer } from '../../shared/menace';

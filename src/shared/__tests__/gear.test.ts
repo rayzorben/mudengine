@@ -14,10 +14,10 @@ import {
   equipAllPlan,
   equipBlock,
   equipVerdict,
-  heldWeapon,
   GEAR_ACTIONS,
   isWearable,
   learnLoadout,
+  NO_GEAR_PLAN,
   restorePlan,
   unequip,
   UNKNOWN_WEARER,
@@ -30,6 +30,7 @@ import {
   type TakenOff,
   type Wearer
 } from '../gear';
+import { heldWeapon } from '../hands';
 import { OFF_HAND, WEAPON_HAND } from '../items';
 import type { CarriedItem } from '../character';
 import { wireItem } from '../entities';
@@ -208,7 +209,7 @@ describe('putting back what was on', () => {
 
   it('does nothing at all when everything is already on', () => {
     const plan = restorePlan(loadout, [worn('padded helm', 'Head'), worn('padded vest', 'Torso')]);
-    expect(plan).toEqual({ commands: [], missing: [], overflow: 0 });
+    expect(plan).toEqual(NO_GEAR_PLAN);
   });
 
   /* Cretin's fifteen were cut to ten and five stayed in the pack (2026-11-19). */
@@ -315,7 +316,7 @@ describe('putting the pack on the floor', () => {
   });
 
   it('does nothing with an empty pack', () => {
-    expect(dropAllPlan([], 10)).toEqual({ commands: [], missing: [], overflow: 0 });
+    expect(dropAllPlan([], 10)).toEqual(NO_GEAR_PLAN);
   });
 });
 
@@ -1102,8 +1103,8 @@ describe('putting on what was just bought', () => {
           { name: 'greataxe', replaces: null, hands: 2 }
         ],
         pack
-      )
-    ).toEqual(['remove brass ring', 'wear silver ring', 'remove round shield', 'wear greataxe']);
+      ).commands
+    ).toEqual(['remove round shield', 'wear greataxe', 'remove brass ring', 'wear silver ring']);
   });
 
   it('asks nothing for an item the pack lacks or already wears', () => {
@@ -1115,7 +1116,7 @@ describe('putting on what was just bought', () => {
           { name: 'iron helm', replaces: null, hands: null }
         ],
         pack
-      )
+      ).commands
     ).toEqual([]);
   });
 });

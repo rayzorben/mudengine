@@ -1935,6 +1935,41 @@ describe('what the listing calls a worn slot, learned per Worn code', () => {
   });
 
   /*
+   * MajorMUD says nothing of the weapon a `wear` replaces, both ways round.
+   * Read as still worn, Soul's dagger was left out of the put-back and the
+   * shield was refused three times (OCI, 2026-12-29 15:13:05 to 15:13:40 UTC).
+   */
+  it('takes the old weapon off on the line for the new one', () => {
+    const lore = slotLore();
+    lore.observeSlot(1, 'Two handed', 1);
+    lore.observeSlot(1, 'Weapon Hand', 1);
+    const swapped = [
+      '[HP=34]:',
+      'You are carrying aegis shield (Off-Hand), ethereal dagger (Weapon Hand), wicked bone scythe',
+      ...LISTING.slice(2),
+      'You have removed aegis shield.',
+      'You are now holding wicked bone scythe.'
+    ];
+    const slots = (lines: string[]): Array<[string, string | null, boolean]> =>
+      play(lines, bootsRealm(), lore).current.inventory.items.map((i) => [
+        i.name,
+        i.slot,
+        i.equipped
+      ]);
+    expect(slots(swapped)).toEqual([
+      ['aegis shield', null, false],
+      ['ethereal dagger', null, false],
+      ['wicked bone scythe', 'Two handed', true]
+    ]);
+    const back = ['You are now holding ethereal dagger.', 'You are now wearing aegis shield.'];
+    expect(slots([...swapped, ...back])).toEqual([
+      ['aegis shield', 'Off-Hand', true],
+      ['ethereal dagger', 'Weapon Hand', true],
+      ['wicked bone scythe', null, false]
+    ]);
+  });
+
+  /*
    * The case the third rung exists for: a character that bought and wore its
    * first kit, with nothing listed and nothing taught. The realm file has said
    * `Worn: 5` the whole time, and the card read `in use` until an `i` — the

@@ -28,7 +28,8 @@
 import type { CarriedItem, CharacterState, Coins, Denomination } from '../../shared/character';
 import { DENOMINATIONS } from '../../shared/character';
 import { wireItem, type CurrencyEntity, type ItemEntity } from '../../shared/entities';
-import { bareName, countedName, sameItem } from '../../shared/items';
+import { wornAllIn } from '../../shared/hands';
+import { bareName, countedName, sameItem, sameSlot, WEAPON_HAND } from '../../shared/items';
 import { addCoins, coinPile } from '../../shared/coins';
 
 /**
@@ -296,6 +297,11 @@ export function withoutEvery(state: CharacterState, item: string): CharacterStat
  * **One instance.** With a spare pair of gloves beside the worn pair, `You are
  * now wearing padded gloves.` puts the spare on and leaves the worn pair as it
  * was; marking every row by name would have shown two pairs on two hands.
+ *
+ * **One weapon in hand.** MajorMUD answers a weapon worn over another with `You
+ * are now holding wicked bone scythe.` alone, where Paradigm prints `You have
+ * removed …` ahead of it. Left worn, Soul's ethereal dagger read as in hand
+ * beside the scythe and was never wielded again (OCI, 2026-12-29 15:13:25 UTC).
  */
 export function withEquipped(
   state: CharacterState,
@@ -313,11 +319,18 @@ export function withEquipped(
   // carries no key at all and two states built from the same facts compare
   // equal.
   const source = equipped && slot !== null && slotSource !== undefined ? { slotSource } : {};
-  const items = state.inventory.items;
+  const items =
+    equipped && slot !== null && sameSlot(slot, WEAPON_HAND)
+      ? weaponsPutAway(state.inventory.items, item)
+      : state.inventory.items;
   const at = items.findIndex((held) => sameItem(held.name, item) && held.equipped !== equipped);
   if (at === -1) {
     // Every instance is already in the asked-for state, or there is none.
-    if (!equipped || items.some((held) => sameItem(held.name, item))) return state;
+    if (!equipped || items.some((held) => sameItem(held.name, item))) {
+      return items === state.inventory.items
+        ? state
+        : { ...state, inventory: { ...state.inventory, items } };
+    }
     return {
       ...state,
       inventory: {
@@ -328,23 +341,29 @@ export function withEquipped(
   }
   const changed = items.map((held, index) => {
     if (index !== at) return held;
-    // The slot goes away with the item coming off: the listing would not print
-    // one, and a removed boot still labelled `Feet` reads as worn. The source
-    // goes with it — there is no word left for it to describe — which is why
-    // the row is rebuilt from its fields rather than spread over.
-    const kept: CarriedItem = {
-      ...held,
-      slot: equipped ? slot : null,
-      slotSource: undefined,
-      equipped,
-      charges: held.charges
-    };
-    // `slotSource` is deleted rather than left undefined so a row that never
-    // had one is `toEqual` a row that lost one — the two are the same fact.
-    delete kept.slotSource;
-    return equipped ? { ...kept, ...source } : kept;
+    const off = putAway(held);
+    return equipped ? { ...off, slot, equipped, ...source } : off;
   });
   return { ...state, inventory: { ...state.inventory, items: changed } };
+}
+
+/**
+ * One worn item off, still carried. The slot goes with it: the listing would
+ * not print one, and a removed boot still labelled `Feet` reads as worn.
+ */
+function putAway(held: CarriedItem): CarriedItem {
+  const kept: CarriedItem = { ...held, slot: null, equipped: false };
+  // Deleted rather than left undefined, so a row that never had a source is
+  // `toEqual` a row that lost one: the two are the same fact.
+  delete kept.slotSource;
+  return kept;
+}
+
+/** The pack with every weapon in hand but `held` put away; the same array where there is none. */
+function weaponsPutAway(items: CarriedItem[], held: string): CarriedItem[] {
+  const replaced = wornAllIn(items, WEAPON_HAND).filter((item) => !sameItem(item.name, held));
+  if (replaced.length === 0) return items;
+  return items.map((item) => (replaced.includes(item) ? putAway(item) : item));
 }
 
 /**

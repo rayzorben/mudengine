@@ -116,8 +116,12 @@ const planner = (over: Partial<GearTripPlanner> = {}): GearTripPlanner => ({
     return true;
   },
   combatOnAfterRun: (arrived) => void log.push(arrived ? 'combat on' : 'combat on, short'),
-  wearCommands: (bought) =>
-    bought.filter((buy) => !buy.name.startsWith('scroll')).map((buy) => `wear ${buy.name}`),
+  wearing: (bought) => ({
+    commands: bought
+      .filter((buy) => !buy.name.startsWith('scroll'))
+      .map((buy) => `wear ${buy.name}`),
+    clashes: []
+  }),
   scrolls: (bought) => bought.filter((buy) => buy.name.startsWith('scroll')).map((buy) => buy.name),
   ...over
 });

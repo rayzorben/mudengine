@@ -337,6 +337,34 @@ describe('standing where it died', () => {
     );
   });
 
+  it('says which item stays off for a two-hander in hand', () => {
+    const auto = make();
+    auto.onCharacter(stripped());
+    here = '8/915';
+    const saved = { slot: 'Off-Hand', item: 'aegis shield', at: 0, locked: null };
+    const there = atTheStable();
+    auto.onWalkEnded(true, null, there);
+    drain();
+    auto.onCharacter({
+      ...there,
+      loadout: [...there.loadout, saved],
+      inventory: {
+        ...there.inventory,
+        items: [
+          ...there.inventory.items,
+          wireItem('ice crystal falchion', { slot: 'Two handed', equipped: true }),
+          wireItem('crimson cloak'),
+          wireItem('aegis shield')
+        ]
+      }
+    });
+    drain();
+    expect(sent.filter((c) => c.startsWith('wear'))).toEqual(['wear crimson cloak']);
+    expect(notices).toContain(
+      t('automation.gear.handsClash', { items: 'aegis shield', holds: 'ice crystal falchion' })
+    );
+  });
+
   it('refuses out loud when nothing of the kit is on the floor', () => {
     const auto = make();
     auto.onCharacter(stripped());

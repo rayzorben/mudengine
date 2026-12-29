@@ -95,11 +95,12 @@ import type { WornBeside } from '../shared/wornBeside';
 import type { EquipBlock } from '../shared/gear';
 import {
   dropAllPlan,
-  equip,
   equipAllPlan,
+  equipOnePlan,
   GEAR_ACTIONS,
   equipBlock,
   isWearable,
+  NO_GEAR_PLAN,
   unequip,
   type GearAction,
   type GearPlan,
@@ -3427,17 +3428,15 @@ function registerIpc(): void {
          */
         case 'equip':
         case 'remove': {
-          if (typeof item !== 'string') return { commands: [], missing: [], overflow: 0 };
+          if (typeof item !== 'string') return NO_GEAR_PLAN;
           const wanted = asked === 'equip';
           const matching = items.filter((carried) => nameAnswersTo(carried.name, item));
-          if (matching.length === 0) return { commands: [], missing: [item], overflow: 0 };
+          if (matching.length === 0) return { ...NO_GEAR_PLAN, missing: [item] };
           const held = matching.find((carried) => carried.equipped !== wanted);
-          if (!held) return { commands: [], missing: [], overflow: 0 };
-          return {
-            commands: [wanted ? equip(held.name) : unequip(held.name)],
-            missing: [],
-            overflow: 0
-          };
+          if (!held) return NO_GEAR_PLAN;
+          return wanted
+            ? equipOnePlan(held.name, items)
+            : { ...NO_GEAR_PLAN, commands: [unequip(held.name)] };
         }
       }
     })();

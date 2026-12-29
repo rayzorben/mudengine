@@ -7,7 +7,7 @@
  * knowing. Reads the pack's worn items only; `AutoInvoke` arms it.
  */
 import type { CharacterState } from '../../shared/character';
-import { heldWeapon } from '../../shared/gear';
+import { heldWeapon } from '../../shared/hands';
 import { sameItem } from '../../shared/items';
 import type { HandUse } from '../../shared/wornForUse';
 import { t } from '../app/i18n';

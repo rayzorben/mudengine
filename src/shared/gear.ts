@@ -26,7 +26,17 @@ import type { CarriedItem } from './character';
 import { wornCopy, type ItemEntity, type ItemUseRules } from './entities';
 import type { TradePart } from './gearWeighing';
 import type { UiLookup } from './i18n';
-import { keptByParts } from './keptByParts';
+import {
+  handsOrder,
+  heldWeapon,
+  otherHandInTheWay,
+  packHandsOf,
+  wornAllIn,
+  type HandsClash,
+  type HandsGive,
+  type HandsRow,
+  type HandsOf
+} from './hands';
 import {
   ARMOUR_TYPE,
   OFF_HAND,
@@ -168,9 +178,12 @@ export interface GearPlan {
   missing: string[];
   /** How many more there were than the cap allowed. */
   overflow: number;
+  /** Items left in the pack because the other hand's stays on (`handsOrder`). */
+  clashes: readonly HandsClash[];
 }
 
-const NOTHING: GearPlan = { commands: [], missing: [], overflow: 0 };
+/** A plan with nothing to do. */
+export const NO_GEAR_PLAN: GearPlan = { commands: [], missing: [], overflow: 0, clashes: [] };
 
 /**
  * Put back what was on, from the remembered loadout.
@@ -186,7 +199,9 @@ const NOTHING: GearPlan = { commands: [], missing: [], overflow: 0 };
  *
  * Never capped: the saved gear is one item a worn place, and Cretin's fifteen
  * were cut to ten with the rest left in the pack (2026-11-19). A spare ring
- * worn since comes off first where both fingers are full (`roomFor`).
+ * worn since comes off first where both fingers are full (`roomFor`), and the
+ * weapon goes on ahead of the off-hand item (`handsOrder`). Saved gear can name
+ * a two-hander and the shield worn before it: whichever is on stays.
  */
 export function restorePlan(loadout: Loadout, items: readonly CarriedItem[]): GearPlan {
   const wanted: WornSlot[] = [];
@@ -211,8 +226,12 @@ export function restorePlan(loadout: Loadout, items: readonly CarriedItem[]): Ge
   }
 
   const room = roomFor(kit, items);
-  const commands = wanted.flatMap((worn) => wearInto(room, worn.slot.toLowerCase(), worn.item));
-  return capped(commands, missing, Number.POSITIVE_INFINITY);
+  const { steps, clashes } = handsOrder(wanted, items, packHandsOf(items), 'none');
+  const commands = steps.flatMap(({ row, off }) => [
+    ...takenOff(off),
+    ...wearInto(room, row.slot.toLowerCase(), row.item)
+  ]);
+  return capped(commands, missing, Number.POSITIVE_INFINITY, clashes);
 }
 
 /**
@@ -227,7 +246,8 @@ export function restorePlan(loadout: Loadout, items: readonly CarriedItem[]): Ge
  * rather-than-guess rule: a private realm's own item is exactly the case where
  * the client knows nothing, and a broadcast `wear` is what a wrong guess costs.
  * Nor is a spare of an item already on (`wornCopy`): a second copper ring
- * earns `You are already wearing copper ring!`.
+ * earns `You are already wearing copper ring!`. Nothing comes off for it, so a
+ * two-hander beside a worn shield stays in the pack (`handsOrder`).
  */
 export function equipAllPlan(
   items: readonly CarriedItem[],
@@ -235,10 +255,38 @@ export function equipAllPlan(
   max: number
 ): GearPlan {
   const on = items.filter((item) => item.equipped);
-  const wanted = items
-    .filter((item) => !item.equipped && wearable(item.name) && wornCopy(on, item) === undefined)
-    .map((item) => item.name);
-  return capped(dedupe(wanted).map(equip), [], max);
+  const wanted = items.filter(
+    (item) => !item.equipped && wearable(item.name) && wornCopy(on, item) === undefined
+  );
+  const rows = dedupe(wanted.map((item) => item.name)).map((item) => rowFor(item, items));
+  const { steps, clashes } = handsOrder(rows, items, packHandsOf(items), 'none');
+  return capped(
+    steps.map(({ row }) => equip(row.item)),
+    [],
+    max,
+    clashes
+  );
+}
+
+/** One item. Asked for by the player, what the other hand holds comes off first, a weapon too. */
+export function equipOnePlan(
+  item: string,
+  items: readonly CarriedItem[],
+  gives: HandsGive = 'either'
+): GearPlan {
+  const { steps, clashes } = handsOrder([rowFor(item, items)], items, packHandsOf(items), gives);
+  const commands = steps.flatMap(({ row, off }) => [...takenOff(off), equip(row.item)]);
+  return { ...NO_GEAR_PLAN, commands, clashes };
+}
+
+/** A carried item and the slot the realm or the listing puts it in, '' where neither says. */
+function rowFor(item: string, items: readonly CarriedItem[]): HandsRow {
+  return { slot: gearSlotOf(items, item, null) ?? '', item };
+}
+
+/** The `remove` for what comes off first, or nothing. */
+function takenOff(off: string | null): string[] {
+  return off === null ? [] : [unequip(off)];
 }
 
 /**
@@ -372,12 +420,18 @@ function dedupe(names: readonly string[]): string[] {
   return seen;
 }
 
-function capped(commands: string[], missing: string[], max: number): GearPlan {
-  if (commands.length === 0 && missing.length === 0) return NOTHING;
+function capped(
+  commands: string[],
+  missing: string[],
+  max: number,
+  clashes: readonly HandsClash[] = []
+): GearPlan {
+  if (commands.length === 0 && missing.length === 0 && clashes.length === 0) return NO_GEAR_PLAN;
   return {
     commands: commands.slice(0, Math.max(0, max)),
     missing,
-    overflow: Math.max(0, commands.length - Math.max(0, max))
+    overflow: Math.max(0, commands.length - Math.max(0, max)),
+    clashes
   };
 }
 
@@ -811,8 +865,8 @@ export interface EquipVerdict {
   state: 'worn' | 'wearable' | 'blocked' | 'none';
   /** The tooltip: what pressing does, or why nothing can be pressed. */
   label: string;
-  /** The realm's own verb, or null where there is nothing to send. */
-  command: string | null;
+  /** The realm's own verbs in the order they go, or none where there is nothing to send. */
+  commands: readonly string[];
 }
 
 /** What the realm says of a carried item, or of one of its name's rows, that `equipBlock` reads. */
@@ -829,25 +883,31 @@ export function restrictionsOf(item: ItemUseRules): EquipRestrictions {
   };
 }
 
-export function equipVerdict(item: ItemEntity, wearer: Wearer, t: UiLookup): EquipVerdict {
+/** `items` is the pack the item is in, for what the other hand holds (`equipOnePlan`). */
+export function equipVerdict(
+  item: ItemEntity,
+  wearer: Wearer,
+  t: UiLookup,
+  items: readonly CarriedItem[] = []
+): EquipVerdict {
   if (item.equipped) {
     return {
       state: 'worn',
       label: t('cards.inventory.removeTooltip', { item: item.name }),
-      command: unequip(item.name)
+      commands: [unequip(item.name)]
     };
   }
   const realm = restrictionsOf(item);
   // A realm row with no slot is not kit; a row the realm lacks keeps its
   // control, which is the refuse-rather-than-guess rule pointing the other way.
   if (item.id !== undefined && !isWearable(realm))
-    return { state: 'none', label: '', command: null };
+    return { state: 'none', label: '', commands: [] };
   const blocked = equipBlock(realm, wearer);
   if (blocked !== null) {
     return {
       state: 'blocked',
       label: blockReason(blocked, wearer.classNames, wearer.raceNames, t),
-      command: null
+      commands: []
     };
   }
   const heavy = weaponHeavy(realm, wearer);
@@ -861,7 +921,7 @@ export function equipVerdict(item: ItemEntity, wearer: Wearer, t: UiLookup): Equ
             needed: heavy.needs,
             have: heavy.has
           }),
-    command: equip(item.name)
+    commands: equipOnePlan(item.name, items).commands
   };
 }
 
@@ -1223,17 +1283,11 @@ export function wornBefore(
 /**
  * What to send to get into a kit, in the order it has to be sent.
  *
- * Three rungs, and the middle one is the whole reason this is not a list of
- * `wear`s:
- *
- * 1. **The off-hand comes off first**, where a two-handed weapon is going on
- *    over something held. `Items.WeaponType` carries handedness as its own
- *    axis (`src/shared/items.ts`), so this is the realm's answer and not a
- *    guess from the name.
- * 2. **Then the weapon hand**, so that coming back the other way — a
- *    one-handed weapon replacing the two-hander — frees the off-hand before
- *    the shield is asked for. One ordering serves both directions.
- * 3. **Then everything else**, in the kit's own order.
+ * The weapon hand goes first with the off-hand item off ahead of a two-hander,
+ * then everything else in the kit's own order (`handsOrder`). Of a kit naming a
+ * two-hander and an off-hand item, whichever is on stays on (a shield the room
+ * holds on, a two-hander the server might refuse) and the other is listed in
+ * `clashes`; with neither on, the two-hander goes on.
  *
  * An item the pack does not hold is reported rather than asked for, as
  * `restorePlan` reports it: the difference between *put it on* and *it is
@@ -1248,8 +1302,9 @@ export function swapPlan(
   kit: ReadonlyMap<string, string>,
   items: readonly CarriedItem[],
   max: number,
-  handsOf: (name: string) => 1 | 2 | null,
-  ofSets: readonly string[] = []
+  handsOf: HandsOf,
+  ofSets: readonly string[] = [],
+  gives: HandsGive = 'off-hand'
 ): GearPlan {
   const missing: string[] = [];
   const wanted: Array<{ slot: string; item: string }> = [];
@@ -1264,27 +1319,15 @@ export function swapPlan(
     wanted.push({ slot, item: name });
   }
 
-  const weapon = wanted.find((row) => row.slot === WEAPON_KEY);
-  /*
-   * The off-hand item to take off first: only where a two-hander is going on,
-   * only where something is actually in that hand, and only where the kit is
-   * not asking for that very thing to stay — a kit naming both is a kit the
-   * server will refuse, and saying so is the form's job, not this one's.
-   */
-  const removals: string[] = [];
-  if (weapon !== undefined && handsOf(weapon.item) === 2) {
-    const held = inOffHand(items);
-    if (held !== undefined && !kit.has(OFF_HAND_KEY)) removals.push(unequip(held.name));
-  }
-
-  const rest = wanted.filter((row) => row !== weapon);
   const room = roomFor(kit, items, ofSets);
-  const commands = [
-    ...removals,
-    ...(weapon === undefined ? [] : [equip(weapon.item)]),
-    ...rest.flatMap((row) => wearInto(room, slotOfKey(row.slot), row.item))
-  ];
-  return capped(commands, missing, max);
+  const rows = wanted.map((row) => ({ ...row, slot: slotOfKey(row.slot) }));
+  const may = gives === 'off-hand' && kit.has(OFF_HAND_KEY) ? 'none' : gives;
+  const { steps, clashes } = handsOrder(rows, items, handsOf, may);
+  const commands = steps.flatMap(({ row, off }) => [
+    ...takenOff(off),
+    ...wearInto(room, row.slot, row.item)
+  ]);
+  return capped(commands, missing, max, clashes);
 }
 
 /** One item put on, what `roomFor` says must come off for it first. */
@@ -1335,37 +1378,6 @@ function roomFor(
   };
 }
 
-/**
- * Everything worn in a slot, two rings on the fingers. Compared by `Worn`
- * code: the listing prints a two-hander as `(Two handed)`, and Soul's trident
- * read as a bare hand (2026-11-28).
- */
-function wornAllIn(items: readonly CarriedItem[], slot: string): CarriedItem[] {
-  return items.filter((item) => item.equipped && item.slot !== null && sameSlot(item.slot, slot));
-}
-
-/** The first item worn in a slot (`sameSlot`). */
-function wornIn(items: readonly CarriedItem[], slot: string): CarriedItem | undefined {
-  return wornAllIn(items, slot)[0];
-}
-
-/** What is worn in the off-hand, which a two-handed weapon needs taken off first. */
-export function inOffHand(items: readonly CarriedItem[]): CarriedItem | undefined {
-  return wornIn(items, OFF_HAND);
-}
-
-/** What is in the weapon hand, or undefined while nothing listed says. */
-export function heldWeapon(items: readonly CarriedItem[]): CarriedItem | undefined {
-  return weaponOf(items);
-}
-
-/**
- * `heldWeapon` kept by the list it was asked of: the attack choice, the kit
- * and the reach each ask on every update, and the pack moves on few of them.
- * A list for each character the client runs, and the kits it tries on.
- */
-const weaponOf = keptByParts(16, (items: readonly CarriedItem[]) => wornIn(items, WEAPON_HAND));
-
 /** A bought item to put on: what it must replace where its kind is full, and its hands. */
 export interface WearWanted {
   name: string;
@@ -1380,21 +1392,31 @@ export interface WearWanted {
 }
 
 /**
- * Bought items put on: a full kind's weakest off first, the off-hand off
- * before a two-handed weapon (`swapPlan`'s ordering), an item the pack does
- * not hold or already wears left alone.
+ * Bought items put on: a full kind's weakest off first, the hands in the
+ * server's order (`handsOrder`), an item the pack does not hold or already
+ * wears left alone.
  */
-export function wearPlan(wanted: readonly WearWanted[], items: readonly CarriedItem[]): string[] {
-  const commands: string[] = [];
-  for (const want of wanted) {
-    const held = items.filter((item) => sameItem(item.name, want.name));
-    if (held.length === 0 || held.some((item) => item.equipped)) continue;
-    if (want.replaces !== null) commands.push(unequip(want.replaces));
-    const offHand = want.hands === 2 ? inOffHand(items) : undefined;
-    if (offHand !== undefined) commands.push(unequip(offHand.name));
-    commands.push(equip(want.name));
-  }
-  return commands;
+export function wearPlan(wanted: readonly WearWanted[], items: readonly CarriedItem[]): GearPlan {
+  const rows = wanted
+    .filter((want) => {
+      const held = items.filter((item) => sameItem(item.name, want.name));
+      return held.length > 0 && !held.some((item) => item.equipped);
+    })
+    // Only a weapon has hands.
+    .map((want) => ({
+      ...want,
+      ...(want.hands === null ? rowFor(want.name, items) : { slot: WEAPON_HAND, item: want.name })
+    }));
+  const inPack = packHandsOf(items);
+  const handsOf: HandsOf = (name) =>
+    rows.find((row) => sameItem(row.item, name))?.hands ?? inPack(name);
+  const { steps, clashes } = handsOrder(rows, items, handsOf, 'off-hand');
+  const commands = steps.flatMap(({ row, off }) => [
+    ...takenOff(row.replaces),
+    ...takenOff(off),
+    equip(row.item)
+  ]);
+  return { ...NO_GEAR_PLAN, commands, clashes };
 }
 
 /**
@@ -1436,9 +1458,6 @@ export interface OffRoundSteps {
   kept: string[];
 }
 
-/** One hand or two, as the pack or the realm says; null unknown. */
-export type HandsOf = (name: string) => 1 | 2 | null;
-
 /** The realm's rows for item names, as much of `WorldGraph.itemsNamed` as a slot needs. */
 export interface SlotRealm {
   itemsNamed(names: readonly string[]): Record<string, { slot?: string }>;
@@ -1476,12 +1495,14 @@ export function offRoundSteps(
   if (inHand !== undefined && sameItem(inHand.name, item))
     return { commands: [use], useAt: 0, putBack: null, kept: [] };
 
-  const offHand = handsOf(spear.name) === 2 ? inOffHand(items) : undefined;
-  const off = offHand === undefined ? [] : [unequip(offHand.name)];
+  const offHand = otherHandInTheWay(WEAPON_HAND, handsOf(spear.name), items, handsOf);
+  const off = takenOff(offHand);
   // Back the way it was, weapon first so the hand is free for the off-hand.
-  const back = [inHand, offHand].flatMap((each) => (each === undefined ? [] : [each.name]));
+  const back = [inHand?.name, offHand].flatMap((each) => each ?? []);
+  // Bare-handed before: nothing replaces the two-hander, so it comes off for the off-hand item.
+  const freed = takenOff(inHand === undefined && offHand !== null ? spear.name : null);
   return {
-    commands: [...off, equip(spear.name), use, ...back.map(equip)],
+    commands: [...off, equip(spear.name), use, ...freed, ...back.map(equip)],
     useAt: off.length + 1,
     putBack: back[0] ?? null,
     kept: back

@@ -7,10 +7,10 @@
  */
 import type { CharacterState } from '../../shared/character';
 import { entityNumber, wornCopy, type ItemEntity } from '../../shared/entities';
-import { inOffHand } from '../../shared/gear';
 import { lockedSlots } from '../../shared/gearLocks';
 import { gearTrade } from '../../shared/gearWeighing';
-import { OFF_HAND_WORN, placesIn, sameItem, WEAPON_WORN, wornOfWord } from '../../shared/items';
+import { otherHandInTheWay } from '../../shared/hands';
+import { placesIn, sameItem, WORN_SLOT, wornOfWord } from '../../shared/items';
 import type { FloorGear, FloorRefusal } from '../../shared/upgrades';
 import { nameAnswersTo, type WorldItem } from '../../shared/world';
 import { carriedUnworn, versusWorn, WEAR_SLOTS, weakestWorn, wornBySlot } from './gearUpgrades';
@@ -37,15 +37,13 @@ export function handsInTheWay(
   state: CharacterState,
   realm: FloorRealm
 ): string | null {
-  const offHand = inOffHand(state.inventory.items);
-  if (code === WEAPON_WORN && row.weapon?.hands === 2 && offHand !== undefined) {
-    return offHand.name;
-  }
-  const weapon = (wornBySlot(state).get(WEAPON_WORN) ?? [])[0];
-  if (code === OFF_HAND_WORN && weapon !== undefined && rowOf(weapon, realm)?.weapon?.hands === 2) {
-    return weapon.name;
-  }
-  return null;
+  const slot = WORN_SLOT[code];
+  if (slot === undefined) return null;
+  const { items } = state.inventory;
+  return otherHandInTheWay(slot, row.weapon?.hands ?? null, items, (name) => {
+    const worn = items.find((item) => item.equipped && sameItem(item.name, name));
+    return worn === undefined ? null : (rowOf(worn, realm)?.weapon?.hands ?? null);
+  });
 }
 
 /**

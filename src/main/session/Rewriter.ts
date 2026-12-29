@@ -262,8 +262,8 @@ export class Rewriter {
           carrying && !/^nothing!?$/i.test(carrying.trim())
             ? foldInstances(itemList(carrying).flatMap((entry) => parseCarriedEntries(entry)))
             : [];
-        const items: InventoryRow[] = listed.map((carried) => {
-          const item = context.world
+        const held = listed.map((carried) =>
+          context.world
             ? context.world.buildItemEntity(carried.name, {
                 slot: carried.slot,
                 equipped: carried.equipped,
@@ -271,14 +271,14 @@ export class Rewriter {
                 ...(carried.count === undefined ? {} : { count: carried.count }),
                 ...(carried.rawText === undefined ? {} : { rawText: carried.rawText })
               })
-            : carried;
-          return {
-            item,
-            verdict: equipVerdict(item, context.wearer, t),
-            effects: this.effectsOf(item, context),
-            autoDrop: dropListNames(this.dropList, item.name)
-          };
-        });
+            : carried
+        );
+        const items: InventoryRow[] = held.map((item) => ({
+          item,
+          verdict: equipVerdict(item, context.wearer, t, held),
+          effects: this.effectsOf(item, context),
+          autoDrop: dropListNames(this.dropList, item.name)
+        }));
         const coins: Partial<Record<Denomination, number>> = {};
         for (const entry of itemList(carrying)) {
           const coin = parseCoinEntry(entry);

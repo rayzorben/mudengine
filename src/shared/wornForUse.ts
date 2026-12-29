@@ -8,15 +8,8 @@
  * chosen, and pays the spell's mana*.
  */
 import type { CarriedItem } from './character';
-import {
-  equip,
-  heldWeapon,
-  OFF_HAND_KEY,
-  offRoundSteps,
-  unequip,
-  type HandsOf,
-  type OffRoundSteps
-} from './gear';
+import { equip, offRoundSteps, unequip, type OffRoundSteps } from './gear';
+import { otherHandInTheWay, type HandsOf } from './hands';
 import { placesOf, sameItem } from './items';
 
 /** What the plan needs to know of an item: its hands and the slot it is worn in. */
@@ -92,9 +85,8 @@ function wornForUseSteps(
     useAt: 2,
     putBack: old
   });
-  const held = slot === OFF_HAND_KEY ? heldWeapon(items) : undefined;
-  if (held !== undefined && reads.handsOf(held.name) === 2)
-    return { ...inPlaceOf(held.name), kept: [held.name], hand: 'empties' };
+  const held = otherHandInTheWay(slot, reads.handsOf(carried.name), items, reads.handsOf);
+  if (held !== null) return { ...inPlaceOf(held), kept: [held], hand: 'empties' };
 
   const inSlot = worn.filter((_, index) => slots[index] === slot);
   if (inSlot.length < placesOf(slot))

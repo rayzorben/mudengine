@@ -7,7 +7,7 @@ import { tuning } from '../../app/tuning';
 import { EMPTY_CHARACTER, type CarriedItem, type CharacterState } from '../../../shared/character';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import { wireItem } from '../../../shared/entities';
-import type { SpellHazard, WorldItem, WorldSpell } from '../../../shared/world';
+import type { Corridor, SpellHazard, WorldItem, WorldSpell } from '../../../shared/world';
 import { noticeLog, type NoticeLog } from './noticeLog';
 import { recordOffers, type Offered } from './offered';
 
@@ -73,6 +73,58 @@ afterEach(() => {
 });
 
 describe('wearing what stops the room ahead’s spell', () => {
+  /* Paradigm's weapons that stop a room's spell include two-handers, refused over a worn shield. */
+  it('takes the off-hand item off ahead of a two-handed weapon', () => {
+    const wear = new StopperWear(queue, { ...sources(), slotOf: () => 'Weapon Hand' }, log.notice);
+    const weapon: CarriedItem = {
+      ...wristband(),
+      realmSlot: 'Weapon Hand',
+      weapon: { min: 1, max: 2, hands: 2 }
+    };
+    const shield = wireItem('round shield', { slot: 'Off-Hand', equipped: true });
+    expect(wear.beforeStep('12/985', state([weapon, shield]))).toBe(true);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['remove round shield', 'wear sunstone wristband']);
+  });
+
+  /* Nobody asked for it by name, so it never costs the character the weapon in hand. */
+  it('leaves an off-hand item off under a two-handed weapon, and says so once', () => {
+    const wear = new StopperWear(queue, { ...sources(), slotOf: () => 'Off-Hand' }, log.notice);
+    const ward: CarriedItem = { ...wristband(), realmSlot: 'Off-Hand' };
+    const axe = wireItem('greataxe', { slot: 'Two handed', equipped: true });
+    const carrying = state([ward, axe]);
+    expect(wear.beforeStep('12/985', carrying)).toBe(false);
+    expect(wear.beforeStep('12/985', carrying)).toBe(false);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual([]);
+    const said = t('automation.gear.handsClash', {
+      items: 'sunstone wristband',
+      holds: 'greataxe'
+    });
+    expect(log.notices.filter((each) => each === said)).toHaveLength(1);
+    expect(wear.owed('12/985', carrying)).toBe(false);
+
+    // The one-hander back in hand: it goes on at the next step.
+    const dagger = wireItem('dagger', { slot: 'Weapon Hand', equipped: true });
+    expect(wear.beforeStep('12/985', state([ward, dagger]))).toBe(true);
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['wear sunstone wristband']);
+  });
+
+  it('does not wait at a passage for an item a two-handed weapon keeps off', () => {
+    const corridor = {
+      name: 'underwater',
+      stoppers: [{ id: 1180, name: 'sunstone wristband' }]
+    } as unknown as Corridor;
+    const passage = { ...sources(), slotOf: () => 'Off-Hand', passage: () => corridor };
+    const wear = new StopperWear(queue, passage, log.notice);
+    const ward: CarriedItem = { ...wristband(), realmSlot: 'Off-Hand' };
+    const axe = wireItem('greataxe', { slot: 'Two handed', equipped: true });
+    const item = 'sunstone wristband';
+    expect(wear.standing('12/985', state([ward]))).toEqual({ kind: 'coming', item });
+    expect(wear.standing('12/985', state([ward, axe]))).toEqual({ kind: 'left', item });
+  });
+
   it('wears a carried, unworn stopper before the move in, in the move’s band', () => {
     const wear = make();
     const carrying = state([wristband()]);

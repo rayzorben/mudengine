@@ -16,6 +16,7 @@ import { tradeWords } from '../../shared/gearWeighing';
 import { sameItem } from '../../shared/items';
 import type { FloorGear, FloorGearReader } from '../../shared/upgrades';
 import { offerEach, type CommandQueue } from './CommandQueue';
+import { clashNotices } from './gearNotices';
 
 type Better = Extract<FloorGear, { kind: 'better' }>;
 
@@ -104,7 +105,9 @@ export class FoundGear {
       const wanted = [{ name: held.name, replaces: gear.replaces, hands: gear.hands }];
       const reason = t('automation.loot.reasonWear', { item: held.name, slot: gear.slot });
       const expiresAt = Date.now() + tuning().loot.expiresMs;
-      const unsent = offerEach(this.queue, wearPlan(wanted, state.inventory.items), (command) => ({
+      const plan = wearPlan(wanted, state.inventory.items);
+      for (const said of clashNotices(plan.clashes)) this.notice(said, GEAR);
+      const unsent = offerEach(this.queue, plan.commands, (command) => ({
         command,
         priority: 'probe',
         coalesceKey: `loot:wear:${command}`,

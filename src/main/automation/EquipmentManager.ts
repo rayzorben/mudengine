@@ -36,8 +36,6 @@ import {
   defaultSet,
   displacedBy,
   equip,
-  heldWeapon,
-  inOffHand,
   kitFor,
   OFF_HAND_KEY,
   WEAPON_KEY,
@@ -45,6 +43,7 @@ import {
   overlayFor,
   setItems,
   swapPlan,
+  unequip,
   wornBefore,
   wearsOver,
   wornOnceOn,
@@ -57,9 +56,11 @@ import {
   type Wearer,
   placeKey
 } from '../../shared/gear';
-import { sameItem } from '../../shared/items';
+import { heldWeapon, otherHandInTheWay, type HandsClash, type HandsGive } from '../../shared/hands';
+import { sameItem, WEAPON_HAND } from '../../shared/items';
 import type { WieldReason } from '../../shared/reach';
 import { GearAsks } from './GearAsks';
+import { clashNotices } from './gearNotices';
 import { HandsBack, owedNames, type BackStep, type OwedBack } from './HandsBack';
 import type { SessionModule } from './Module';
 import {
@@ -143,6 +144,8 @@ export class EquipmentManager implements SessionModule {
   private readonly asks = new GearAsks();
   /** Items said to be missing, once each, until the pack holds them again. */
   private readonly saidMissing = new Set<string>();
+  /** Items said to be left off for what the other hand holds, once each a session. */
+  private readonly saidClash = new Set<string>();
   /** When the off-round invocation last went out. */
   private invokedAt = 0;
   /** Rounds seen since the last invocation, so `everyRounds` counts rounds and not seconds. */
@@ -215,6 +218,7 @@ export class EquipmentManager implements SessionModule {
   reset(): void {
     this.asks.clear();
     this.saidMissing.clear();
+    this.saidClash.clear();
     this.invokedAt = 0;
     this.roundsSince = 0;
     this.reached = null;
@@ -481,7 +485,8 @@ export class EquipmentManager implements SessionModule {
     if (!this.enabled || state.inventory.listedAt === null) return;
     const items = state.inventory.items;
     // Read before the swap goes: the plan takes the off-hand item off for a two-hander.
-    const shield = this.sources.handsOf(weapon) === 2 ? (inOffHand(items)?.name ?? null) : null;
+    const handsOf = (item: string): 1 | 2 | null => this.sources.handsOf(item);
+    const shield = otherHandInTheWay(WEAPON_HAND, handsOf(weapon), items, handsOf);
     const { kind, says } = WIELDS[why];
     if (!this.wieldInHand(state, new Map([[WEAPON_KEY, weapon]]), 'combat', kind)) return;
     // A bless weapon's swap mid-way: the weapon it would put back is the one to come home.
@@ -576,15 +581,17 @@ export class EquipmentManager implements SessionModule {
 
   /**
    * The weapon first, then the off-hand item: a one-hander frees the hand a
-   * two-hander held (`swapPlan`). With a monster here the next attack waits on
-   * it, so it goes ahead of the rest of the queue. Whether anything went.
+   * two-hander held (`swapPlan`). A character that was bare-handed gives up the
+   * two-hander for the off-hand item. With a monster here the next attack waits
+   * on it, so it goes ahead of the rest of the queue. Whether anything went.
    */
   private sendBack(state: CharacterState, owed: OwedBack): boolean {
     const back = new Map<string, string>();
     if (owed.weapon !== null) back.set(WEAPON_KEY, owed.weapon);
     if (owed.item !== null) back.set(OFF_HAND_KEY, owed.item);
     const band: Priority = monstersListed(state.room) ? 'combat' : 'probe';
-    return this.wieldInHand(state, back, band, WIELDS[owed.why].kind);
+    const gives = owed.weapon === null ? 'either' : 'off-hand';
+    return this.wieldInHand(state, back, band, WIELDS[owed.why].kind, gives);
   }
 
   /**
@@ -606,7 +613,11 @@ export class EquipmentManager implements SessionModule {
       case 'again': {
         if (!this.enabled || holding) return;
         // The retry floor would hold the same `wear` back for a bless item's while.
-        this.asks.forget(step.off.map(equip));
+        const held = heldWeapon(state.inventory.items);
+        this.asks.forget([
+          ...step.off.map(equip),
+          ...(held === undefined ? [] : [unequip(held.name)])
+        ]);
         if (!this.sendBack(state, step.owed)) {
           // Nothing to send (gone from the pack, the gear cap): waited on, it would hold every fight.
           this.handsBack.reset();
@@ -641,14 +652,25 @@ export class EquipmentManager implements SessionModule {
     state: CharacterState,
     hands: ReadonlyMap<string, string>,
     band: Priority,
-    decision?: DecisionKind
+    decision?: DecisionKind,
+    gives: HandsGive = 'off-hand'
   ): boolean {
-    const plan = swapPlan(hands, state.inventory.items, tuning().spending.maxGear, (item) =>
-      this.sources.handsOf(item)
-    );
-    if (plan.commands.length === 0) return false;
+    const { items } = state.inventory;
+    const handsOf = (item: string): 1 | 2 | null => this.sources.handsOf(item);
+    const plan = swapPlan(hands, items, tuning().spending.maxGear, handsOf, [], gives);
+    if (plan.commands.length === 0) {
+      this.sayClashes(plan.clashes, decision);
+      return false;
+    }
     this.send(plan, band, null, decision);
     return true;
+  }
+
+  /** What a plan left off for the other hand's item, said once each. */
+  private sayClashes(clashes: readonly HandsClash[], decision?: DecisionKind): void {
+    const fresh = clashes.filter(({ item, holds }) => !this.saidClash.has(`${item}|${holds}`));
+    for (const { item, holds } of fresh) this.saidClash.add(`${item}|${holds}`);
+    for (const said of clashNotices(fresh)) this.events.notice?.(said, decision);
   }
 
   /** Said once each time the place layer changes what it wants on, and only for what is not on yet. */
@@ -870,6 +892,8 @@ export class EquipmentManager implements SessionModule {
       this.saidMissing.add(item);
       this.events.notice?.(t('automation.gear.missingFromSet', { item }), decision);
     }
+    // A kit planned while the hands are on their way back reads the lent weapon as staying.
+    if (!ofKit || this.handsBack.owed === null) this.sayClashes(plan.clashes, decision);
     if (plan.overflow > 0) {
       this.events.notice?.(
         t('automation.gear.capped', { max: tuning().spending.maxGear, more: plan.overflow }),

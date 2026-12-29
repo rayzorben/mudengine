@@ -20,6 +20,7 @@ import { tuning } from '../app/tuning';
 import type { Priority } from '../../shared/automation';
 import type { CharacterState } from '../../shared/character';
 import type { NoticeSink } from '../../shared/decisionSettings';
+import { equip, equipOnePlan, type GearPlan } from '../../shared/gear';
 import { bareName, sameItem } from '../../shared/items';
 import {
   hazardFor,
@@ -30,6 +31,7 @@ import {
   type WorldItem
 } from '../../shared/world';
 import { stopperWorn } from '../world/navigation/passages';
+import { clashNotices } from './gearNotices';
 import type { SessionModule } from './Module';
 import type { WardSources } from './Wards';
 
@@ -69,11 +71,18 @@ interface Unworn {
 export type StopperStanding =
   { kind: 'on' | 'none' | 'unlisted' } | { kind: 'coming' | 'left'; item: string };
 
+/** What puts a stopper on as the hands are now: no weapon comes off for one. */
+function wearing(name: string, state: CharacterState): Pick<GearPlan, 'commands' | 'clashes'> {
+  return equipOnePlan(name, state.inventory.items, 'off-hand');
+}
+
 export class StopperWear implements SessionModule {
   /** The one `wear` that went out for each item, by realm row. */
   private readonly asked = new Map<number, Asked>();
   /** Items said to be left unworn after their one `wear`, once each. */
   private readonly saidLeft = new Set<number>();
+  /** The lines said of an item kept off by the other hand's, once each. */
+  private readonly saidClash = new Set<string>();
 
   constructor(
     private readonly queue: CommandQueue,
@@ -85,6 +94,7 @@ export class StopperWear implements SessionModule {
   reset(): void {
     this.asked.clear();
     this.saidLeft.clear();
+    this.saidClash.clear();
   }
 
   /**
@@ -127,7 +137,8 @@ export class StopperWear implements SessionModule {
   /** Whether `beforeStep` into `to` would wear something now. Queues and says nothing. */
   owed(to: RoomId, state: CharacterState): boolean {
     const found = this.unworn(to, state);
-    return found !== null && found.askedAt === undefined;
+    if (found === null || found.askedAt !== undefined) return false;
+    return wearing(found.name, state).clashes.length === 0;
   }
 
   /** Where the stopper of the passage at `to` stands. */
@@ -137,7 +148,8 @@ export class StopperWear implements SessionModule {
     if (state.inventory.listedAt === null) return { kind: 'unlisted' };
     const found = this.unworn(to, state);
     if (found?.passage !== true) return { kind: 'none' };
-    return { kind: this.waited(found.askedAt) ? 'left' : 'coming', item: found.name };
+    const left = this.waited(found.askedAt) || wearing(found.name, state).clashes.length > 0;
+    return { kind: left ? 'left' : 'coming', item: found.name };
   }
 
   /** Whether a `wear` asked then has had the retry floor to show in the pack. */
@@ -162,13 +174,32 @@ export class StopperWear implements SessionModule {
       );
       return false;
     }
+    const expiresAt = this.now() + tuning().spells.buffExpiresMs;
+    const reason = t('automation.wards.wearReason', { item: name, hazard });
+    // Weighed at each step, so a stopper goes on once the hand is free.
+    const { commands, clashes } = wearing(name, state);
+    if (clashes.length > 0) {
+      const fresh = clashNotices(clashes).filter((said) => !this.saidClash.has(said));
+      for (const said of fresh) {
+        this.saidClash.add(said);
+        this.notice(said, 'ward-use');
+      }
+      return false;
+    }
+    for (const command of commands.filter((each) => each !== equip(name))) {
+      const coalesceKey = `stopper-wear:${command}`;
+      this.queue.enqueue({
+        ...{ command, priority: band, coalesceKey, expiresAt, reason },
+        decision: 'ward-use'
+      });
+    }
     const queued = this.queue.enqueue({
-      command: `wear ${name}`,
+      command: equip(name),
       priority: band,
       coalesceKey: `stopper-wear:${id}`,
       decision: 'ward-use',
-      expiresAt: this.now() + tuning().spells.buffExpiresMs,
-      reason: t('automation.wards.wearReason', { item: name, hazard }),
+      expiresAt,
+      reason,
       // Counted at the send: one the queue dropped is asked for again.
       onSent: () => this.asked.set(id, { name, at: this.now(), passage: passage === true })
     });

@@ -8,7 +8,8 @@
  * out: Festus, level 47, was handed Darkbane (`MinLevel` 50) every round.
  */
 import type { CarriedItem, CharacterState } from '../../shared/character';
-import { equipBlock, heldWeapon, restrictionsOf } from '../../shared/gear';
+import { equipBlock, restrictionsOf } from '../../shared/gear';
+import { heldWeapon } from '../../shared/hands';
 import { keptByFields } from '../../shared/keptByParts';
 import { sameItem } from '../../shared/items';
 import {

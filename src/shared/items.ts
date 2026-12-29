@@ -216,8 +216,12 @@ export function sameSlot(a: string, b: string): boolean {
 export function learnedSlot(words: readonly string[], hands: 1 | 2 | null): string | null {
   const [first] = words;
   if (first === undefined || !words.every((word) => sameSlot(word, first))) return null;
-  const twoHanded = (word: string): boolean => word.trim().toLowerCase() === TWO_HANDED;
-  return words.find((word) => twoHanded(word) === (hands === 2)) ?? first;
+  return words.find((word) => isTwoHandedWord(word) === (hands === 2)) ?? first;
+}
+
+/** Whether the listing's slot word is MajorMUD's for a two-handed weapon. */
+export function isTwoHandedWord(word: string): boolean {
+  return word.trim().toLowerCase() === TWO_HANDED;
 }
 
 /** Every word the listing prints for a slot, lower-cased: what the console makes a control. */

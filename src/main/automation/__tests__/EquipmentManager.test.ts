@@ -1190,6 +1190,44 @@ describe('the weapon that can hurt the monster', () => {
     expect(sent.slice(2)).toEqual(['wear club', 'wear golden chalice']);
   });
 
+  /* The server refuses the off-hand item under a two-hander, so with no weapon to go back it comes off. */
+  it('takes the two-hander off for the off-hand item where the hand was bare before', () => {
+    const manager = make(off, { handsOf: (name) => (name === 'nexus spear' ? 2 : 1) });
+    const before = [worn('golden chalice', OFF_HAND), carried('nexus spear')];
+    manager.wieldFor(standing(before, golem), 'nexus spear', 'stone golem', 'row');
+    vi.advanceTimersByTime(500);
+    const holding = [carried('golden chalice'), worn('nexus spear', WEAPON_HAND)];
+    manager.onCharacter(standing(holding), false);
+    vi.advanceTimersByTime(500);
+    expect(sent.slice(2)).toEqual(['remove nexus spear', 'wear golden chalice']);
+
+    // Unanswered, both go again.
+    clock += tuning().combat.putBackRetryMs;
+    manager.onCharacter(standing(holding), false);
+    vi.advanceTimersByTime(500);
+    expect(sent.slice(4)).toEqual(['remove nexus spear', 'wear golden chalice']);
+  });
+
+  /* The old weapon is gone, so the two-hander stays in hand and the refused `wear` is not sent. */
+  it('leaves the off-hand item off, and says so, where the old weapon is no longer carried', () => {
+    const manager = make(off, { handsOf: (name) => (name === 'nexus spear' ? 2 : 1) });
+    const before = [
+      worn('club', WEAPON_HAND),
+      worn('golden chalice', OFF_HAND),
+      carried('nexus spear')
+    ];
+    manager.wieldFor(standing(before, golem), 'nexus spear', 'stone golem', 'row');
+    vi.advanceTimersByTime(500);
+    const holding = [carried('golden chalice'), worn('nexus spear', WEAPON_HAND)];
+    manager.onCharacter(standing(holding), false);
+    vi.advanceTimersByTime(500);
+    expect(notices).toContain(
+      t('automation.gear.handsClash', { items: 'golden chalice', holds: 'nexus spear' })
+    );
+    expect(sent).toEqual(['remove golden chalice', 'wear nexus spear']);
+    expect(manager.owedBack(standing(holding))).toBeNull();
+  });
+
   /*
    * The user, 2026-12-28: the usual weapon whenever Soul is not fighting the
    * row's monster. Soul's put-back went with the next `aa` and the server

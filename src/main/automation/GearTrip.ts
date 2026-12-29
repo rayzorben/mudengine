@@ -16,6 +16,7 @@ import { Handover, type HandoverEnd } from './Handover';
 import type { SessionModule } from './Module';
 import { tripRefusal, type TripPlanner } from './askedTrip';
 import { walkLeg } from './errandLeg';
+import { clashNotices } from './gearNotices';
 import { stoppedByPerson } from './personStop';
 import { ScrollReading, type ScrollReadingEnd } from './ScrollReading';
 import { Withdrawal, type WithdrawalEnd } from './Withdrawal';
@@ -24,6 +25,7 @@ import { tuning } from '../app/tuning';
 import type { SafetyDecision } from '../../shared/automation';
 import type { Block } from '../../shared/blocks';
 import { fightIsRunning, type CharacterState } from '../../shared/character';
+import type { GearPlan } from '../../shared/gear';
 import {
   planBuys,
   type GearBuy,
@@ -50,8 +52,11 @@ export interface GearTripPlanner extends TripPlanner {
   combatOffForRun(): boolean;
   /** The run's way is over, done or stopped short: auto-combat back on, said. */
   combatOnAfterRun(arrived: boolean): void;
-  /** The commands that put the bought items on, the slot's weakest taken off first where it must be. */
-  wearCommands(bought: readonly GearBuy[], state: CharacterState): string[];
+  /** What puts the bought items on, the slot's weakest taken off first where it must be. */
+  wearing(
+    bought: readonly GearBuy[],
+    state: CharacterState
+  ): Pick<GearPlan, 'commands' | 'clashes'>;
   /** The bought items that are scrolls teaching a spell, by name. */
   scrolls(bought: readonly GearBuy[]): string[];
 }
@@ -413,7 +418,9 @@ export class GearTrip implements SessionModule {
     trip.stage = 'wearing';
     const expiresAt = this.now() + tuning().supplies.expiresMs;
     const bought = planBuys(trip.plan).filter((buy) => trip.bought.includes(buy.name));
-    const unsent = offerEach(this.queue, this.planner.wearCommands(bought, state), (command) => ({
+    const plan = this.planner.wearing(bought, state);
+    for (const said of clashNotices(plan.clashes)) this.say(said, said);
+    const unsent = offerEach(this.queue, plan.commands, (command) => ({
       command,
       priority: 'probe',
       coalesceKey: `gear:wear:${command}`,

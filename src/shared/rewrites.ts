@@ -817,9 +817,9 @@ function actionGlyph(verdict: EquipVerdict): Glyph | null {
       const icon = verdict.state === 'worn' ? 'worn' : 'wear';
       // No command, no button: a blank would go out as a bare Enter, which
       // is the client's own room re-read.
-      return verdict.command === null
+      return verdict.commands.length === 0
         ? { icon, label: verdict.label }
-        : { icon, label: verdict.label, commands: [verdict.command] };
+        : { icon, label: verdict.label, commands: [...verdict.commands] };
     }
     case 'blocked':
       return { icon: 'blocked', label: verdict.label };

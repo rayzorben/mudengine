@@ -10291,6 +10291,8 @@ automation:
     betterBackstabWeapon: '{item} would backstab harder than {hand}. Turn on Auto-Gear to
       wear it for the backstab.'
     missingFromSet: '{item} is in an equipment set but not in your inventory.'
+    handsClash: 'Not wearing {items}: a two-handed weapon and an off-hand item cannot be worn
+      together, and {holds} stays on.'
     offRound: 'Using {item} on {target} between rounds.'
     offRoundMissing: '{item} is set to be used between rounds but is not in your inventory.'
     reachWield: 'Wielding {weapon}: the weapon in hand has no effect against {target}.'

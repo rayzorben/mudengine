@@ -23,6 +23,7 @@ import { restorePlan } from '../../shared/gear';
 import { sameItem } from '../../shared/items';
 import { atLivesFloor } from '../../shared/lives';
 import { roomId } from '../../shared/world';
+import { clashNotices } from './gearNotices';
 import type { SessionModule } from './Module';
 
 export interface RecoveryPlanner extends CollectPlanner {
@@ -302,6 +303,7 @@ export class GearRecovery implements SessionModule {
       }),
       TAKE
     );
+    for (const said of clashNotices(plan.clashes)) this.events.notice?.(said, TAKE);
     this.events.decided?.({
       at: this.now(),
       action: ACTION,

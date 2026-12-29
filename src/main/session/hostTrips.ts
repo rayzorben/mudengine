@@ -252,7 +252,7 @@ export function hostTrips(
       release: parts.release,
       combatOffForRun: () => parts.modules().travel.combatOffForRun(),
       combatOnAfterRun: (arrived) => parts.modules().travel.combatOnAfterRun(arrived),
-      wearCommands: (bought, state) => {
+      wearing: (bought, state) => {
         const { world } = parts.modules();
         const wanted = bought
           .filter((buy) => !reading(buy))
