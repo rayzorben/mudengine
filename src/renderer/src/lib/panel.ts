@@ -15,9 +15,6 @@
  * the same panel in the same place on both. Clamped on the way in and on the
  * way out, so a value from an older build or a resized window can always be
  * dragged back.
- *
- * Pure, and tested as such: the arithmetic of a drag is the half that goes
- * wrong, and it cannot be reached through a pointer in a unit test.
  */
 import { clamp, inWorkspace, type WorkspaceBox } from './workspaceBox';
 
