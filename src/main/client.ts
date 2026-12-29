@@ -670,11 +670,11 @@ function realmAt(id: SessionId, target: ConnectionTarget): Realm {
  * what makes `MUDENGINE_CONFIG` relocate it with everything else, and what keeps
  * a test run from writing into somebody's real record.
  *
- * Kept open for the life of the session and closed on quit, so the deferred
+ * Kept open for the life of the session, closed with its tab or on quit, so the deferred
  * write has somewhere to land. Built lazily rather than per call: a store
  * constructed on every block would re-read the file on every block.
  */
-const memories = new Map<SessionId, WorldMemory>();
+const memories = new OpenRecords<WorldMemory>('memory');
 /**
  * The realm-wide half of each character's memory, one store per realm.
  *
@@ -833,23 +833,20 @@ function keptPerPlayed<T>(
 }
 
 function memoryFor(id: SessionId): WorldMemory | undefined {
-  const existing = memories.get(id);
-  if (existing) return existing;
-
   const world = worldFor(id);
   /*
    * Keyed by realm, because an edge learned on the shipped realm says nothing
    * about a private one — the room numbers do not even mean the same places.
    * With no realm data at all there is nothing to be wrong about and nothing
-   * to learn against, so nothing is kept.
+   * to learn against, so nothing is kept. A tab reopened on another world
+   * closes the record for the one it had.
    */
   const realm = world?.info.source;
   if (realm === undefined) return undefined;
 
   const say = (message: string): void => announce('memory', message, 'warn', id);
-  const store = new WorldMemory(home.record('memory', id), realm, say, say);
-  memories.set(id, store);
-  return store;
+  const file = home.record('memory', id);
+  return memories.at(id, realm, () => new WorldMemory(file, realm, say, say));
 }
 
 /**
@@ -1980,6 +1977,7 @@ function createHost(): SessionHost {
       saneDefaults().forget(id);
       // A tab closed while connected gets no socket close (`OpenRecords`).
       belongings.release(id);
+      memories.release(id);
     },
     peerSheets: (id) => peers?.sheetsFor(id) ?? [],
     characterSeen: (id, state) => {
@@ -4320,8 +4318,7 @@ function teardown(): void {
   // Same reason, same moment: a discovery made in the last two seconds of a
   // session is written on a deferred timer, and quitting is when that timer has
   // not fired.
-  for (const [id, memory] of memories) settle(`memory ${id}`, () => memory.close());
-  memories.clear();
+  memories.releaseAll(settle);
   // The realm-wide half, on the same deferred timer and for the same reason.
   for (const [realm, memory] of realmMemories) {
     settle(`memory realm ${realm}`, () => memory.close());

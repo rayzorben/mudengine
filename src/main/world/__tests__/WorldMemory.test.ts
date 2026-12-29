@@ -96,6 +96,42 @@ describe('what a character remembers about its realm', () => {
     expect(new WorldMemory(file, 'somebody-elses-realm').all).toEqual([]);
   });
 
+  /*
+   * 2026-12-29: the first exit learned on the second world replaced the file,
+   * and everything learned on the first went with it.
+   */
+  it("keeps each realm's record when a character plays on another and comes back", () => {
+    const onFirst = discovery();
+    const onSecond = discovery({ from: '2/7', command: 'enter hole' });
+    const play = (realm: string, learned: Discovery): readonly Discovery[] => {
+      const memory = new WorldMemory(file, realm);
+      const before = [...memory.all];
+      memory.learn(learned);
+      memory.close();
+      return before;
+    };
+    expect(play('paradigm', onFirst)).toEqual([]);
+    expect(play('majormud', onSecond)).toEqual([]);
+    expect(play('paradigm', onFirst)).toEqual([onFirst]);
+    expect(play('majormud', onSecond)).toEqual([onSecond]);
+
+    // The startup rename of an old archive's name can leave two parts for one realm.
+    const { others, ...last } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ ...last, realm: 'paradigm', others }), 'utf8');
+    expect(play('paradigm', onFirst)).toEqual([onSecond, onFirst]);
+    expect(play('paradigm', onFirst)).toEqual([onSecond, onFirst]);
+  });
+
+  it('drops a damaged part for another realm alone, keeping the file aside', () => {
+    const memory = new WorldMemory(file, 'test-realm');
+    memory.learn(discovery());
+    memory.close();
+    const whole = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ ...whole, others: [{ realm: 7 }] }), 'utf8');
+    expect(new WorldMemory(file, 'test-realm').all).toEqual([discovery()]);
+    expect(fs.existsSync(`${file}.bak`)).toBe(true);
+  });
+
   it('keeps a record it cannot read rather than overwriting it', () => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, 'this is not json', 'utf8');

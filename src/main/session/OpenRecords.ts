@@ -1,9 +1,9 @@
 /**
- * Each character's open record (`Belongings`), one per session, for the realm
- * it is playing. Every way a record stops being used goes through `release`:
- * a dial to another realm, a tab closed, and quitting. Closing is what writes
- * the deferred totals and settles a running online clock, so a record dropped
- * any other way books the time after it as time online.
+ * Each character's open record of one kind (`Belongings`, `WorldMemory`), one
+ * per session, for the realm it is for. Every way a record stops being used
+ * goes through `release`: another realm asked for, a tab closed, and quitting.
+ * Closing is what writes what is deferred and settles a running online clock,
+ * so a record dropped any other way books the time after it as time online.
  *
  * A tab closed while connected gets no socket close, so the session's own
  * leaving never settles the clock (2026-11-03); `mudengine-session` › the

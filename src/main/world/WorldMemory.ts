@@ -10,16 +10,17 @@ import { runRepairs, type RepairDocument } from './fileRepairs';
 import { MEMORY_REPAIRS } from './memoryRepairs';
 import { keepDamaged, keepUnparsed } from './recordFile';
 
-interface MemoryFile {
-  version: 1;
+/** What was learned against one realm. */
+interface RealmPart {
   /**
    * The realm these were learned against.
    *
    * A realm that changes its `database` is a different map, and an
    * edge learned on the shipped realm says nothing about a private one — the
-   * room numbers do not even mean the same places. The file is kept and
-   * ignored rather than deleted: somebody who switches back gets it back, and
-   * throwing away a record because a setting changed is not this client's call.
+   * room numbers do not even mean the same places. Another realm's part is
+   * carried along unread (`MemoryFile.others`): somebody who switches back
+   * gets it back, and throwing away a record because a setting changed is not
+   * this client's call.
    */
   realm: string;
   /**
@@ -28,8 +29,14 @@ interface MemoryFile {
    * written as `Discovery[]`, which is what `write` puts here.
    */
   discoveries: unknown[];
-  /** The `memoryRepairs` ids already run on this file, so none runs twice (todo 151). */
+  /** The `memoryRepairs` ids already run on this part, so none runs twice (todo 151). */
   repaired?: string[];
+}
+
+/** The part for the realm last written, and beside it every other realm's. */
+interface MemoryFile extends RealmPart {
+  version: 1;
+  others?: RealmPart[];
 }
 
 /**
@@ -53,8 +60,10 @@ export class WorldMemory {
   private readonly seen = new Set<string>();
   private timer: NodeJS.Timeout | null = null;
   private dirty = false;
-  /** The repairs this file has had; a file written from nothing has nothing to repair. */
+  /** The repairs this realm's part has had; one written from nothing has nothing to repair. */
   private repaired: Set<string>;
+  /** What the file holds for other realms, written back as it was read. */
+  private others: RealmPart[] = [];
 
   /**
    * @param file Where this character's memory lives.
@@ -66,7 +75,7 @@ export class WorldMemory {
    */
   constructor(
     private readonly file: string,
-    private readonly realm: string,
+    readonly realm: string,
     private readonly onError?: (message: string) => void,
     private readonly notify?: (message: string) => void
   ) {
@@ -154,15 +163,21 @@ export class WorldMemory {
         keepDamaged(this.file, this.onError);
         return;
       }
-      if (parsed.realm !== this.realm) return;
-      const { file, repaired, ran } = runRepairs(
-        parsed as unknown as RepairDocument,
-        MEMORY_REPAIRS,
-        this.notify
-      );
-      this.repaired = repaired;
-      if (ran) this.schedule();
-      const discoveries = (file as unknown as MemoryFile).discoveries;
+      const { version: _version, others = [], ...last } = parsed;
+      const readable = others.filter(isRealmPart);
+      // Another realm's part alone is left out, and this realm's still loads.
+      if (readable.length < others.length) keepDamaged(this.file, this.onError);
+      const parts: RealmPart[] = [last, ...readable];
+      this.others = parts.filter((part) => part.realm !== this.realm);
+      // Every part for this realm: a startup migration can rename one realm to
+      // a name another part already has (`rekeyMemory`), and both are kept.
+      const own = parts
+        .filter((part) => part.realm === this.realm)
+        .map((part) => runRepairs(part as unknown as RepairDocument, MEMORY_REPAIRS, this.notify));
+      if (own.length === 0) return;
+      this.repaired = new Set(own.flatMap((part) => [...part.repaired]));
+      if (own.some((part) => part.ran)) this.schedule();
+      const discoveries = own.flatMap((part) => (part.file as unknown as RealmPart).discoveries);
 
       /*
        * Two different failures, and they want opposite answers.
@@ -232,7 +247,8 @@ export class WorldMemory {
       version: 1,
       realm: this.realm,
       discoveries: this.discoveries,
-      repaired: [...this.repaired]
+      repaired: [...this.repaired],
+      ...(this.others.length > 0 ? { others: this.others } : {})
     };
     this.dirty = false;
     this.writes.write(`${JSON.stringify(payload, null, 2)}\n`);
@@ -265,10 +281,15 @@ export class WorldMemory {
  * happened to `unknown-stock`. Neither is a reason to erase what is beside it.
  */
 function isMemoryFile(value: unknown): value is MemoryFile {
+  if (!isRealmPart(value)) return false;
+  const { version, others } = value as Partial<MemoryFile>;
+  return version === 1 && (others === undefined || Array.isArray(others));
+}
+
+function isRealmPart(value: unknown): value is RealmPart {
   if (typeof value !== 'object' || value === null) return false;
-  const file = value as Partial<MemoryFile>;
-  if (file.version !== 1 || typeof file.realm !== 'string') return false;
-  return Array.isArray(file.discoveries);
+  const part = value as Partial<RealmPart>;
+  return typeof part.realm === 'string' && Array.isArray(part.discoveries);
 }
 
 /**
