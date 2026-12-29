@@ -244,12 +244,18 @@ html[data-style='16-bit'] {
     padding: 0;
     text-transform: none;
   }
+  & .card {
+    --card-side-width: 42px;
+  }
   & .card-side {
     background: var(--rule-line);
+    border: 0;
+    bottom: auto;
     gap: 0;
-    padding: 3px 5px;
-    right: 14px;
-    top: 10px;
+    min-width: 0;
+    padding: 3px 2px;
+    right: 12px;
+    top: 12px;
     & .card-key {
       background: none;
       border: 0;

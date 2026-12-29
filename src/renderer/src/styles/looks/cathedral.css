@@ -187,6 +187,11 @@ html[data-style='cathedral'] {
       text-shadow: 0 1px 4px color-mix(in srgb, var(--ink-card) 80%, transparent);
       text-transform: none;
     }
+    /* Clear of the lead line at the left, and light enough for the glass. */
+    & > .card-grip {
+      background-image: radial-gradient(circle, var(--text-hi) 1.1px, transparent 1.2px);
+      margin-left: 8px;
+    }
     & h2:has(.crumb + .crumb) {
       font-size: 21px;
     }
@@ -230,13 +235,12 @@ html[data-style='cathedral'] {
   & :is(.badge, .badge .chip):not(.warn, .bad, .on) {
     color: var(--text-hi);
   }
+  /* A strip of lead, its first key under the curve of the arch. */
   & .card-side {
     background: var(--lead);
-    border-radius: 999px;
+    border: 0;
     gap: 2px;
-    padding: 2px 9px;
-    right: 12px;
-    top: 9px;
+    padding: 16px 5px 4px;
     & .card-key {
       background: none;
       border: 0;

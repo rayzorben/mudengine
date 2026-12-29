@@ -71,8 +71,9 @@ html[data-style='codex'] {
     }
   }
   & :is(.rail-cell, .float, .card-window) > .card > header {
+    gap: 4px;
     justify-content: safe center;
-    margin: 0 18px;
+    margin: 0 0 0 18px;
     padding: 11px 0 5px;
     position: relative;
     background: linear-gradient(90deg, transparent, var(--rule-ink) 20% 80%, transparent) bottom /
@@ -118,12 +119,18 @@ html[data-style='codex'] {
     padding: 0;
     text-transform: none;
   }
+  & .card {
+    --card-side-width: 36px;
+  }
   & .card-side {
-    background: none;
+    background: var(--ink-card);
+    border: 0;
+    bottom: auto;
     gap: 3px;
+    min-width: 0;
     padding: 0;
-    right: 16px;
-    top: 9px;
+    right: 12px;
+    top: 12px;
     & .card-key {
       background: var(--ink-card);
       border-color: var(--rule-ink);

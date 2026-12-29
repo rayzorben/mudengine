@@ -45,7 +45,7 @@ html[data-style='flight-deck'] {
     border: 0;
   }
 
-  /* A panel: two corners cut off, one thin wire round it, its keys down the left. */
+  /* A panel: two corners cut off, one thin wire round it, its keys down the right. */
   & :is(.rail-cell, .float, .card-window, .dock) > .card {
     background: var(--wire);
     clip-path: var(--hull);
@@ -71,30 +71,20 @@ html[data-style='flight-deck'] {
       z-index: -1;
     }
   }
-  & .rail-cell > .card:has(> .card-side:not(:empty)),
-  & .float > .card:has(> .card-side:not(:empty)) {
-    padding-left: 30px;
-    padding-right: 0;
-  }
   & :is(.rail-cell, .float, .card-window) > .card > .card-side {
     background: color-mix(in srgb, var(--accent) 7%, var(--ink-card));
     border: 0;
-    border-right: 1px solid var(--wire);
-    bottom: calc(var(--cut) + 1px);
+    border-left: 1px solid var(--wire);
+    bottom: 1px;
     gap: 0;
-    left: 1px;
-    min-width: 29px;
-    padding: 30px 3px 0;
-    right: auto;
+    /* Close is under the corner that is cut off. */
+    padding: var(--cut) 4px 0;
+    right: 1px;
     top: 1px;
     & .card-key {
       background: none;
       border: 0;
       color: color-mix(in srgb, var(--accent) 70%, var(--text-lo));
-    }
-    & .card-action {
-      flex-direction: row-reverse;
-      justify-content: flex-end;
     }
     &:is(:hover, :focus-within) {
       background: var(--ink-raised);

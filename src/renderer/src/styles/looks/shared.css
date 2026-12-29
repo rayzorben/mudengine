@@ -243,10 +243,18 @@ html[data-style] {
    * smaller type has them all fit.
    */
   & .card > header {
+    /* The grab bar: what the title and the state leave of the heading, and never nothing. */
     & .card-grip {
-      display: none;
+      flex: 1 1000 16px;
+      opacity: 0.8;
+      margin: 0 4px;
+      min-width: 8px;
+      order: 1;
     }
-    /* The title is cut after the state and before a Stop, which the keys would lie over. */
+    & > :is(.badge, .card-heading-actions, .card-alpha, .card-roll) {
+      order: 2;
+    }
+    /* The title is cut after the state and before a Stop. */
     & h2 {
       flex: 0 1 auto;
       min-width: 0;
@@ -269,16 +277,14 @@ html[data-style] {
       white-space: nowrap;
     }
   }
-  /* The toolbar's own keys end its row, always out: it has no heading for them to lie over. */
+  /* The toolbar's own keys end its row. */
   & .toolbar-card > .card-side {
     background: none;
     border: 0;
     box-shadow: none;
     flex: none;
     flex-direction: row;
-    opacity: 1;
     padding: 0 4px 0 6px;
-    pointer-events: auto;
     position: static;
   }
   & .toolbar-card:has(> .card-side:not(:empty)) {
@@ -291,120 +297,72 @@ html[data-style] {
   }
 }
 
+/* The settings heading's strip of pages keeps the space after it, so Close is at the right end. */
+html[data-style] .settings-head h2 {
+  margin-right: auto;
+}
+
 /* A title in the middle: an empty half before it, giving way before the state after it does. */
 html:is([data-style='codex'], [data-style='cathedral']) .card > header {
   &:has(> :is(.badge, .card-heading-actions)):not(:has(.crumb + .crumb))::before {
     content: '';
-    flex: 1 100000 40%;
+    flex: 1 10000000 40%;
   }
   & > :is(.badge, .card-heading-actions) {
     display: flex;
-    flex: 1 1000 40%;
+    flex: 1 100000 40%;
     justify-content: safe flex-end;
     margin: 0;
   }
   & > .card-heading-actions {
     min-width: max-content;
   }
+  /* The grab bar is before the title here, or it would push the title off the middle. */
+  & > .card-grip {
+    flex: 0 1000 16px;
+    margin: 0 4px 0 0;
+    order: -1;
+  }
 }
 
 /*
- * A card's keys, in the styles that keep them in the heading and out only
- * while the card is pointed at. The heading gives them their room for as long
- * as they are out, so none lies over a Stop, a slider or a face: `--keys` is
- * how many there are, and past `--keys-most` of the width they wrap.
+ * A card's keys go down its right edge in every style, Close at the top, and
+ * keep that width for themselves (Ray, 2026-12-29). In the heading they took
+ * more than half of it from the faces, and Close stood left of the rest.
  */
+html[data-style] {
+  & .card:not(.toolbar-card):has(> .card-side:not(:empty)) {
+    padding-right: var(--card-side-width);
+    & > header {
+      padding-right: 2px;
+    }
+    & > .body {
+      padding-right: 6px;
+    }
+  }
+}
+
+/* A style places a card where it is drawn, which must not hold an enlarged one in its cell. */
+html[data-style] .card.card.card[data-card-enlarged] {
+  position: fixed;
+}
+
+/* Under Close they are quiet until the card is pointed at. */
 html:is(
   [data-style='text-mode'],
   [data-style='codex'],
   [data-style='cathedral'],
   [data-style='16-bit']
 ) {
-  & .card {
-    --keys: 1;
-    --key-step: 25px;
-    --keys-most: 62%;
-  }
-  & .card:has(> .card-side > :nth-child(2)) {
-    --keys: 2;
-  }
-  & .card:has(> .card-side > :nth-child(3)) {
-    --keys: 3;
-  }
-  & .card:has(> .card-side > :nth-child(4)) {
-    --keys: 4;
-  }
-  & .card:has(> .card-side > :nth-child(5)) {
-    --keys: 5;
-  }
-  & .card:has(> .card-side > :nth-child(6)) {
-    --keys: 6;
-  }
-  & .card:has(> .card-side > :nth-child(7)) {
-    --keys: 7;
-  }
-  & .card:has(> .card-side > :nth-child(8)) {
-    --keys: 8;
-  }
-  & .card:has(> .card-side:not(:empty)) {
-    padding-right: 0;
-  }
-  & .card:not(.toolbar-card) > .card-side {
-    background: var(--ink-card);
-    border: 0;
-    bottom: auto;
-    flex-flow: row wrap;
-    justify-content: flex-end;
-    max-width: calc(var(--keys-most) - 16px);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--dur-tint) linear;
-    z-index: 5;
-  }
-  & .card:not(.toolbar-card):is(:hover, :focus-within) {
-    & > .card-side {
-      opacity: 1;
-      pointer-events: auto;
-    }
-    & > header {
-      padding-right: min(calc(var(--keys) * var(--key-step) + 24px), var(--keys-most));
-    }
-  }
-  & .card-side:is(:hover, :focus-within) .card-action-name {
-    margin-inline: 0;
-    max-width: 0;
-    opacity: 0;
-  }
-  & .card-side .card-action {
-    padding: 0;
-  }
-  /* The keys are at the heading's right end, so the roll-up key is at its left. */
-  & .card > header[data-grab] {
-    position: relative;
-  }
-  & .card > header .card-roll {
-    left: 0;
-    position: absolute;
-    top: 50%;
-    translate: 0 -50%;
+  & .card:not(.toolbar-card, :hover, :focus-within) .card-side .card-action:not(.card-close) {
+    opacity: 0.45;
   }
 }
 
-/* A finger has no hover, so what waits for the pointer is always out, with its room kept. */
+/* A finger has no hover, so the keys are at full strength and the shown tab's own keys are out. */
 @media (hover: none) {
-  html[data-style] .card.card:not(.toolbar-card) > .card-side {
+  html[data-style] .card.card .card-side .card-action.card-action {
     opacity: 1;
-    pointer-events: auto;
-  }
-  html:is(
-      [data-style='text-mode'],
-      [data-style='codex'],
-      [data-style='cathedral'],
-      [data-style='16-bit']
-    )
-    .card.card:not(.toolbar-card)
-    > header {
-    padding-right: min(calc(var(--keys) * var(--key-step) + 24px), var(--keys-most));
   }
   html[data-style] .tab-rail .tab.tab.tab[data-active='true'] :is(.edit, .place, .close) {
     display: grid;

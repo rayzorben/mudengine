@@ -106,9 +106,16 @@ html[data-style='text-mode'] {
   & :is(.rail-cell, .float, .card-window) > .card > .body {
     padding: 6px 16px 14px;
   }
+  & .card {
+    --card-side-width: 34px;
+  }
   & .card-side {
-    padding: 0 4px;
-    right: 14px;
+    background: var(--ink-card);
+    border: 0;
+    bottom: auto;
+    min-width: 0;
+    padding: 0 0 0 2px;
+    right: 8px;
     top: 0;
     gap: 0;
     & .card-key {
