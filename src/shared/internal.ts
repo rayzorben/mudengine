@@ -1145,6 +1145,12 @@ const TUNING_DEFAULTS = {
      */
     echoMs: 4000,
     /**
+     * How long after `train stats` is echoed a prompt is not yet the server
+     * refusing it. The form started within 70ms of the echo in every OCI
+     * capture of December 2026, and is read 700ms after that.
+     */
+    screenMs: 2000,
+    /**
      * Once every trainer was out of reach, how long before the routes are
      * planned again — and only from a different room. A lap changes room
      * every three seconds and six routes per room is main-thread work spent

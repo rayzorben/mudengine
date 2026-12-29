@@ -959,6 +959,9 @@ tuning:
   # passed.
   train:
     echoMs: 4000
+    # How long after `train stats` is echoed a prompt is not yet the server
+    # refusing it: a party leader is sent prompts before the form is drawn.
+    screenMs: 2000
     # Once every trainer was out of reach, how long before the routes are
     # planned again, and only from a different room (todo 103).
     reaskMs: 60000

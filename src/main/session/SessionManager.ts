@@ -1576,6 +1576,7 @@ export class SessionManager {
       { module: this.ahead },
       { module: this.gear, configure: (a) => this.gear.configure(a.gear, a.enabled) },
       { module: this.stealth, configure: (a) => this.stealth.configure(a, a.enabled) },
+      { module: this.statHold },
       { module: this.sneakGiveUp },
       {
         module: this.recoverGear,
@@ -2422,8 +2423,7 @@ export class SessionManager {
 
     // The stat screen's hold, ahead of every module: none may propose while it is up.
     this.statHold.onBlock(block, Date.now());
-    // The one thing that reads the screen, fed every block: the dump, each
-    // keystroke's echo, and the sentence the server prints on SAVE alone.
+    // The one thing that reads the screen: the dump, each echo, SAVE's own sentence.
     this.statScreen.onBlock(block);
 
     // Ahead of the login script, which answers the realm prompt inside its own

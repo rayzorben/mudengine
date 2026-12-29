@@ -31,6 +31,7 @@ import {
   type TrainedAttribute
 } from '../../shared/training';
 import type { SessionModule } from './Module';
+import { StatScreenRefusal } from './StatScreenRefusal';
 
 export interface StatScreenPlanner {
   /** Whether the room the character stands in is a trainer's. */
@@ -232,7 +233,7 @@ type Phase =
 
 /**
  * Whether the server has echoed a `train stats`: it has reached the ask, so the
- * next prompt answers it. One sent behind other commands is preceded by their
+ * form or a refusal comes next (`StatScreenRefusal`). One sent behind other commands is preceded by their
  * prompts, which say nothing about the screen (todos 116 and 02b).
  */
 export function echoesStatScreenAsk(block: Pick<Block, 'type' | 'text'>): boolean {
@@ -252,6 +253,7 @@ export class StatScreen implements SessionModule {
   /** The figures this visit aims at: `train.wanted`, or what `byExp` chose for it. */
   private aimed: Record<TrainedAttribute, number> | null = null;
   private timer: NodeJS.Timeout | null = null;
+  private readonly refusal = new StatScreenRefusal(() => this.askRefused());
 
   constructor(
     private config: TrainConfig,
@@ -449,8 +451,12 @@ export class StatScreen implements SessionModule {
           this.arm();
           this.tryRead();
         } else if (echoesStatScreenAsk(block)) {
-          // The server has reached the ask; the next prompt is its answer.
+          // The server has reached the ask: the form or a refusal comes next.
           this.phase.echoed = true;
+          this.arm();
+          this.refusal.start();
+        } else if (this.refusal.waiting) {
+          this.refusal.read(block);
         } else if (isPrompt(block.type) && this.phase.echoed) {
           /*
            * Answered with a prompt and no screen: the realm refused the word.
@@ -459,8 +465,7 @@ export class StatScreen implements SessionModule {
            * `sys go`, a step — arrived here and was read as the refusal, so the
            * form that followed was nobody's and stood open for three minutes.
            */
-          this.disarm();
-          this.phase = { kind: 'idle' };
+          this.askRefused();
         }
         return;
       case 'reading':
@@ -484,6 +489,11 @@ export class StatScreen implements SessionModule {
         return unreachable;
       }
     }
+  }
+
+  private askRefused(): void {
+    this.disarm();
+    this.phase = { kind: 'idle' };
   }
 
   private tryRead(): void {
@@ -725,6 +735,7 @@ export class StatScreen implements SessionModule {
   private disarm(): void {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
+    this.refusal.cancel();
   }
 
   private decide(acted: boolean, because: string, cp: number | null): void {

@@ -290,8 +290,24 @@ describe('deciding to open the screen', () => {
     auto.noteSent('train stats', 'automation');
     auto.onBlock(block('command-echo', 'train stats'));
     auto.onBlock(block('status-line', '[HP=452/MA=504]:'));
+    vi.advanceTimersByTime(tuning().train.screenMs);
     auto.onBlock(block('user-stats-screen', DUMP));
     expect(wrote).toEqual([]);
+  });
+
+  /* A leader's party is disbanded, with a prompt, between the echo and the form (yin, 2026-12-29). */
+  it("drives the form that follows the prompts of a leader's party disbanding", () => {
+    const auto = make();
+    auto.onCharacter(atTheTrainer());
+    drain();
+    auto.noteSent('train stats', 'automation');
+    auto.onBlock(block('command-echo', 'train stats'));
+    auto.onBlock(block('status-line', '[HP=452/MA=504]:'));
+    auto.onBlock(block('unknown', 'Your party has been disbanded.'));
+    vi.advanceTimersByTime(760);
+    auto.onBlock(block('user-stats-screen', DUMP));
+    expect(wrote.length).toBeGreaterThan(0);
+    expect(notices).toContain(SPENDING);
   });
 
   it('lets an unanswered ask go quietly and asks again', () => {
