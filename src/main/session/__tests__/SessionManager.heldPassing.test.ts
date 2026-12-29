@@ -55,6 +55,8 @@ describe('held in a room the lap walks past', () => {
     await session.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
     const socket = await client();
     const sent = wire(socket);
+    // MajorMUD echoes each line as it reads it, and the queue sends nothing more until then.
+    socket.on('data', (line: Buffer) => socket.write(line));
     const say = (...lines: string[]): void =>
       void socket.write(`${REPAINT}${lines.map((line) => `${line}\r\n`).join('')}${BAR}`);
     socket.write('[MAJORMUD]: ');
