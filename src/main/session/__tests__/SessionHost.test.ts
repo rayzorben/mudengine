@@ -15,6 +15,7 @@ import path from 'node:path';
 import { SessionHost } from '../SessionHost';
 import { ACTIVITY_SUFFIX } from '../filename';
 import { UnreadTally } from '../UnreadTally';
+import { worldOf } from '../../world/__tests__/realmFile';
 import { DeadSocket } from '../../net/__tests__/deadSocket';
 import { setTuning } from '../../app/tuning';
 import { t } from '../../app/i18n';
@@ -958,5 +959,28 @@ describe('the files a dial opens', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+/*
+ * 2026-12-29: a realm said at its menu that it runs the other bundled world,
+ * and the next thing to ask for an open character's world loaded that one,
+ * holding every socket about 230 ms, while the session walked the first.
+ */
+describe("a character's world", () => {
+  it('is the one its session was built on until its tab is reopened', () => {
+    const [first, second] = [worldOf([]), worldOf([])];
+    let named = first;
+    host = new SessionHost({ ...options, worldFor: () => named });
+    host.ensure('thorn');
+
+    named = second;
+    expect(host.worldFor('thorn')).toBe(first);
+    // A character with no session is still answered with what its realm names now.
+    expect(host.worldFor('rayzor')).toBe(second);
+
+    host.remove('thorn');
+    host.ensure('thorn');
+    expect(host.worldFor('thorn')).toBe(second);
   });
 });

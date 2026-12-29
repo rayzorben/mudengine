@@ -236,10 +236,10 @@ describe('a database that is the archive a bundled world was built from', () => 
   });
 
   /*
-   * `load` runs on every world query, not once per session, so that an edited
-   * realm takes effect on the next session rather than the next restart. The
-   * verdict therefore has to be reached once: it re-read and re-hashed the
-   * archive on main's thread for every room lookup, and said so each time.
+   * `load` runs for each session built, and for each ask about a character
+   * with none. The verdict therefore has to be reached once: while every world
+   * query came here, it re-read and re-hashed the archive on main's thread for
+   * every room lookup, and said so each time.
    */
   it('weighs the archive once, however many times the world is asked for', () => {
     const archive = path.join(dir, 'pmud.zip');

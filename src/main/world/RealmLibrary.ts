@@ -107,9 +107,9 @@ export class RealmLibrary {
   /**
    * Which bundled world a named database turned out to **be**, by the same
    * identity key the conversions use, so the verdict is reached — and said —
-   * once. `load` runs on every world query, so every repeat path here is
-   * obliged to be quiet and cheap; see "The world knowledge base" in the
-   * skill. A negative verdict is kept too, so a private realm that merely
+   * once. `load` runs for each session built, and for each ask about a
+   * character with none, so every repeat path here is obliged to be quiet and
+   * cheap; see "The world knowledge base" in the skill. A negative verdict is kept too, so a private realm that merely
    * matches an archive's size pays for the hash once.
    */
   private readonly bundledWorlds = new Map<string, ShippedWorld | null>();

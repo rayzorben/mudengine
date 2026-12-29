@@ -106,6 +106,8 @@ import type { PartyUpdate } from '../../shared/partyUpdate';
 export interface SessionSlot {
   readonly id: SessionId;
   readonly manager: SessionManager;
+  /** The realm data the session was built on, kept until the character's tab closes. */
+  readonly world: WorldGraph | undefined;
   /** What a terminal needs to catch up when it attaches. See `Backscroll`. */
   readonly backscroll: Backscroll;
   /** What each marked line in the backscroll is marked with now (todo 143). See `MarkBook`. */
@@ -168,13 +170,13 @@ export interface SessionSlot {
 
 export interface SessionHostOptions {
   /**
-   * The realm *this character* plays against.
+   * The realm *this character* plays against, loaded if it has to be.
    *
-   * Read through rather than captured, and per session rather than global: the
-   * client ships one realm and anybody on a derivative has their own, so two
-   * characters on two realms is the ordinary case this exists for. A route
-   * planned against the wrong realm sends a character somewhere that does not
-   * exist.
+   * Asked as a session is built and kept with it (`SessionHost.worldFor`), and
+   * per session rather than global: the client ships one realm and anybody on a
+   * derivative has their own, so two characters on two realms is the ordinary
+   * case this exists for. A route planned against the wrong realm sends a
+   * character somewhere that does not exist.
    */
   worldFor(id: SessionId): WorldGraph | undefined;
   /** Set one automation switch, live and then in the character's file; whether it was written. */
@@ -485,6 +487,15 @@ export class SessionHost {
     return this.slots.get(id);
   }
 
+  /**
+   * The realm data a character is played on: an open one's own, whatever its
+   * realm has said or its settings name since, and the loaded one before that.
+   */
+  worldFor(id: SessionId): WorldGraph | undefined {
+    const slot = this.slots.get(id);
+    return slot === undefined ? this.options.worldFor(id) : slot.world;
+  }
+
   /** What a window needs to draw its tab rail. */
   get summaries(): SessionSummary[] {
     return [...this.slots.values()].map((slot) => {
@@ -507,6 +518,7 @@ export class SessionHost {
     if (existing) return existing;
 
     const config = this.options.configFor(id);
+    const world = this.options.worldFor(id);
 
     /*
      * Built before the manager, because the sink below closes over it. It needs
@@ -778,7 +790,7 @@ export class SessionHost {
         }
       },
       {
-        world: this.options.worldFor(id),
+        world,
         automation: config.automation,
         login: config.connection.login,
         learnedLogin: this.options.learnedLoginFor?.(id),
@@ -831,6 +843,7 @@ export class SessionHost {
     const slot: SessionSlot = {
       id,
       manager,
+      world,
       backscroll: new Backscroll({
         lines: config.terminal.scrollback,
         dir: this.options.backscrollFor(id),

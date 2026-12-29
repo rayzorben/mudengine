@@ -504,16 +504,17 @@ function createRealms(): RealmLibrary {
  * named at its menu on an earlier connection (`WorldBook`), and the default
  * one, announced, until it has.
  *
- * Read through `profileFor` rather than captured, so an edited realm takes
- * effect on the next session rather than on the next restart. A session with no
- * profile — one whose file went while it was connected — gets the default
- * world, which is the honest answer when there is nothing left to ask.
+ * An open character keeps the world its session was built on, so an edited
+ * realm, or one that says at its menu it runs the other bundled world, takes
+ * effect when the tab is reopened. Asked afresh each time, the menu's word
+ * loaded the second world mid-play (about 230 ms with every socket waiting)
+ * and the cards read one world while the session walked the other (2026-12-29).
  */
 function worldFor(id: SessionId): WorldGraph | undefined {
-  return realms?.load(...realmAskedFor(id)).graph;
+  return host?.worldFor(id);
 }
 
-/** What `worldFor` asks the library: the server's database and the realm's own word. */
+/** What the library is asked for a session's world: the server's database and the realm's own word. */
 function realmAskedFor(id: SessionId): [string, ShippedWorld | null] {
   const profile = profileFor(id);
   const learned = profile ? (worldBook?.at(realmName(realmAt(id, profile.target))) ?? null) : null;
@@ -1894,7 +1895,7 @@ function recordAction(session: string, tag: string, text: string): void {
 
 function createHost(): SessionHost {
   return new SessionHost({
-    worldFor,
+    worldFor: (id) => realms?.load(...realmAskedFor(id)).graph,
     // The same write the toolbar's press makes, so the toggle shows it.
     flipSwitch: (id, name, on) => settingsEditor().setAutomationSwitch(id, name, on).ok,
     // A supplies row done once found, off the list in effect, as the Self card's trash does.
@@ -3558,7 +3559,9 @@ function registerIpc(): void {
       );
       if (book === null) return { spellbook: null, cureGates: null };
       // Asked for every character on each open, so a world not in memory reads as unknown.
-      const world = realms?.held(...realmAskedFor(id as SessionId)) ?? undefined;
+      const session = id as SessionId;
+      const world =
+        host?.get(session)?.world ?? realms?.held(...realmAskedFor(session)) ?? undefined;
       return {
         /*
          * The listing knows what this character can cast; only the realm table
