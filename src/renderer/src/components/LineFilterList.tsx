@@ -63,7 +63,6 @@ export default function LineFilterList({ rows, onChange, namePrefix }: LineFilte
                 <div className="blessing-line blessing-detail">
                   <input
                     aria-label={t('settings.filters.lineAria', { number })}
-                    className="answer"
                     name={`${name}-line`}
                     onChange={(event) => update(index, { line: event.target.value })}
                     placeholder={t('settings.filters.linePlaceholder')}
@@ -72,7 +71,6 @@ export default function LineFilterList({ rows, onChange, namePrefix }: LineFilte
                   />
                   <input
                     aria-label={t('settings.filters.aboveAria', { number })}
-                    className="answer"
                     name={`${name}-above`}
                     onChange={(event) => update(index, { above: event.target.value })}
                     placeholder={t('settings.filters.abovePlaceholder')}

@@ -14056,8 +14056,12 @@ button.shelf-tile:hover {
   flex: 0 0 5ch;
 }
 
-/* The line filters: the switch and name on one line, the two patterns on the next. */
-.settings-line-filters .blessing-line {
+/*
+ * The line filters: the switch and name on one line, then each pattern on a
+ * line of its own, since a regular expression for a whole line is long.
+ */
+.settings-line-filters .blessing-line,
+.settings-line-filters .blessing-detail input {
   flex: 1 0 100%;
 }
 
