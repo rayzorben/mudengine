@@ -85,6 +85,23 @@ describe('an answer kept for each spelling', () => {
   });
 });
 
+describe('a size read as it goes', () => {
+  it('works out each of two asked by turns once, and trims to a size that shrank', () => {
+    let size = 3;
+    const compute = vi.fn((text: string) => text.toUpperCase());
+    const kept = keptByParts(() => size, compute);
+    for (let turn = 0; turn < 5; turn += 1) for (const text of ['a', 'b']) kept(text);
+    expect(compute).toHaveBeenCalledTimes(2);
+    kept('c');
+    size = 1;
+    kept('d');
+    kept('d');
+    expect(compute).toHaveBeenCalledTimes(4);
+    kept('c');
+    expect(compute).toHaveBeenCalledTimes(5);
+  });
+});
+
 describe('a part stated again', () => {
   it('is the object it was where no field moved, and the new one where any did', () => {
     const was = { hp: 10, mana: 5, table: [1, 2] };

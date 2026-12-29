@@ -10134,6 +10134,8 @@ function theTuningBlockGainedKeys(
     addKey('hunting', 'speedSlack', DEFAULT_INTERNAL.tuning.hunting.speedSlack);
     // The sweeps of what is within reach kept for the hunting survey (2026-10-06).
     addKey('world', 'keptSweeps', DEFAULT_INTERNAL.tuning.world.keptSweeps);
+    // How many realms each route worker keeps read (2026-12-29).
+    addKey('world', 'routeWorkerRealms', DEFAULT_INTERNAL.tuning.world.routeWorkerRealms);
     // The worker threads that run the odds book's and the blessing choice's fights (2026-10-06).
     addKey('menace', 'simulatorThreads', DEFAULT_INTERNAL.tuning.menace.simulatorThreads);
     addKey('hunting', 'speedShare', DEFAULT_INTERNAL.tuning.hunting.speedShare);

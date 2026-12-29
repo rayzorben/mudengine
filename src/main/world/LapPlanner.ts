@@ -6,7 +6,7 @@
  * thread that reads every socket; on main, a leg a turn, for a realm with no
  * file, or for every batch once the worker failed (said once). The worker
  * exits after `world.routeWorkerIdleMs` with nothing to plan, handing back
- * its copy of the realm. One planner is one worker: the client keeps a second
+ * its copies of the realms. One planner is one worker: the client keeps a second
  * for route reads, so a read never waits behind a lap index. A walk's rooms
  * (`arrivalRead.ts`) are weighed on the worker or not at all. See
  * `mudengine-world` › *The lap index is planned on the route worker*.
@@ -231,7 +231,7 @@ export class LapPlanner
     return worker;
   }
 
-  /** Lets the worker go after a quiet spell, with its copy of the realm. */
+  /** Lets the worker go after a quiet spell, with its copies of the realms. */
   private restAfter(worker: Worker): void {
     this.idle = setTimeout(() => {
       this.idle = null;

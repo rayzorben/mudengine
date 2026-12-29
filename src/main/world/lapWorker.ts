@@ -3,11 +3,12 @@
  * quest reach's rooms, and a route read that takes long, over its own copy
  * of the realm, read from the file main loaded it from, with the tuning main
  * sent, so not one leg holds the thread that reads every socket. Keeps the
- * last realm it read; a batch for another file reads that one instead.
+ * last few realms it read (`world.routeWorkerRealms`).
  */
 import { parentPort } from 'node:worker_threads';
 
-import { setTuning } from '../app/tuning';
+import { setTuning, tuning } from '../app/tuning';
+import { keptByParts } from '../../shared/keptByParts';
 import { errorMessage } from '../../shared/values';
 import type { TuningConfig } from '../../shared/internal';
 import { planLapLegs, type LapLegsAnswer, type LapLegsAsk } from './lapLegs';
@@ -37,7 +38,16 @@ export type RouteAnswer =
 /** What comes back for one batch. */
 export type LapWorkDone = ({ id: number } & RouteAnswer) | { id: number; error: string };
 
-let held: { file: string; graph: WorldGraph } | null = null;
+/**
+ * The realm read from a file, the last few kept. Characters on two realms ask
+ * by turns, and a worker that held one realm read a whole one at every turn:
+ * on the hosted client about 15,000 reads in ten hours, nearly half of all the
+ * CPU it used (2026-12-29).
+ */
+const realmOf = keptByParts(
+  () => Math.max(1, tuning().world.routeWorkerRealms),
+  (file: string) => WorldGraph.load(file)
+);
 
 function answerOf(graph: WorldGraph, job: RouteJob): RouteAnswer {
   switch (job.kind) {
@@ -60,8 +70,8 @@ parentPort?.on('message', (work: LapWork) => {
   let done: LapWorkDone;
   try {
     setTuning(work.tuning);
-    if (held?.file !== work.file) held = { file: work.file, graph: WorldGraph.load(work.file) };
-    done = { id: work.id, ...answerOf(held.graph, work) };
+    const graph = realmOf(work.file);
+    done = { id: work.id, ...answerOf(graph, work) };
   } catch (error) {
     done = { id: work.id, error: errorMessage(error) };
   }

@@ -2733,10 +2733,17 @@ const TUNING_DEFAULTS = {
   world: {
     /**
      * How long the route worker stays with nothing to plan before it exits,
-     * handing back its copy of the realm (`LapPlanner`): the next Loops window
+     * handing back its copies of the realms (`LapPlanner`): the next Loops window
      * loads it again, about 0.7 s on Paradigm off main's thread.
      */
     routeWorkerIdleMs: 120_000,
+    /**
+     * How many realms a route worker keeps read (`lapWorker.ts`), the last
+     * asked for first: characters on two realms ask by turns, and a realm it
+     * has let go is read whole again. Paradigm is 51 MB read, 87 after a
+     * route, and there are two workers, each with its own.
+     */
+    routeWorkerRealms: 3,
     /**
      * How long a route read for the route panel may hold main's thread before
      * it is planned on the route worker instead (`routeReadHandlers`). Most

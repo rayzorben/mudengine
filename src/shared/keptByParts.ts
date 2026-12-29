@@ -5,10 +5,11 @@
  * a figure read from the inventory and the buffs is computed again only when
  * one of them moved, not on every status line (2026-11-04, the per-line
  * profile on the hosted client). Kept `size` deep so the characters a client
- * runs side by side do not push each other's answers out.
+ * runs side by side do not push each other's answers out; read at each new
+ * answer where it is a function (a tuning number).
  */
 export function keptByParts<Parts extends readonly unknown[], Answer>(
-  size: number,
+  size: number | (() => number),
   compute: (...parts: Parts) => Answer
 ): (...parts: Parts) => Answer {
   const kept: Array<{ parts: Parts; answer: Answer }> = [];
@@ -22,7 +23,8 @@ export function keptByParts<Parts extends readonly unknown[], Answer>(
     }
     const answer = compute(...parts);
     kept.unshift({ parts, answer });
-    if (kept.length > size) kept.pop();
+    const most = typeof size === 'number' ? size : size();
+    while (kept.length > most) kept.pop();
     return answer;
   };
 }
