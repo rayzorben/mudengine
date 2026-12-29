@@ -942,6 +942,8 @@ describe('@abil answered off the list it asked for', () => {
   it('asks a MajorMUD board, and answers with the total it prints over its sources', async () => {
     const socket = await allowing();
     const written = wire(socket);
+    // MajorMUD echoes each line as it reads it, and the queue waits for that.
+    socket.on('data', (sent: Buffer) => socket.write(sent));
     socket.write('[MAJORMUD]: ');
     socket.write('\r\n[HP=313/KAI=18]:' + PROMPT_REPAINT);
     await until(() => manager!.character.phase === 'in-game');
@@ -949,8 +951,7 @@ describe('@abil answered off the list it asked for', () => {
     socket.write('Soul telepaths: @abil 126\r\n');
     await until(() => /(^|\n)abil 126\r/.test(written()));
     socket.write(
-      'abil 126\r\n' +
-        PROMPT_REPAINT +
+      PROMPT_REPAINT +
         [
           'GoodQuest (126)    Total: 13',
           '  Race:           0',
@@ -970,8 +971,7 @@ describe('@abil answered off the list it asked for', () => {
     socket.write('\r\nSoul telepaths: @abil 200\r\n');
     await until(() => /(^|\n)abil 200\r/.test(written()));
     socket.write(
-      'abil 200\r\n' +
-        PROMPT_REPAINT +
+      PROMPT_REPAINT +
         'Coin Handling (200)    Total: 99\r\n  Spell Effects:  0\r\n  Granted:        99\r\n' +
         PROMPT_REPAINT +
         '[HP=313/KAI=18]:'

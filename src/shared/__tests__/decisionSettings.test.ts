@@ -81,6 +81,11 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
     expect(isPrinted('arrival-reread-held')).toBe(false);
   });
 
+  it('keeps an Enter answered by the one already sent, one a kill on MajorMUD, out of the console', () => {
+    expect(isPrinted('reread-shared')).toBe(false);
+    expect(isPrinted('unread-lapsed')).toBe(false);
+  });
+
   it("keeps a refusal heard while the walk's own step waits, and a rest step back not taken, out of the console", () => {
     expect(isPrinted('walk-refusal-unsent')).toBe(false);
     expect(isPrinted('rest-away-back-dropped')).toBe(false);
@@ -123,7 +128,9 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
       'line-filtered',
       'gear-swap-row',
       'gear-habit',
-      'arrival-reread-held'
+      'arrival-reread-held',
+      'reread-shared',
+      'unread-lapsed'
     ]);
   });
 });

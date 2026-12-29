@@ -33,10 +33,12 @@ import {
   type QueueSnapshot
 } from '../../shared/automation';
 import type { AutomationConfig } from '../../shared/config';
-import { swallowsTypeAhead } from '../../shared/commands';
+import type { Block } from '../../shared/blocks';
+import { REREAD_ROOM, swallowsTypeAhead } from '../../shared/commands';
 import type { DecisionKind } from '../../shared/decisionSettings';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
+import { UnreadLines } from './UnreadLines';
 
 export { PRIORITY, type Priority, type QueueSnapshot };
 
@@ -257,7 +259,7 @@ export interface QueueEvents {
   /** Send this on the wire. */
   send(command: string, intent: Queued): void;
   /** Something worth telling the player. */
-  notice?(message: string): void;
+  notice?(message: string, decision?: DecisionKind): void;
   /** An intent the queue refused, and why: said by nobody else, since nothing is sent. */
   refused?(intent: Intent, refusal: QueueRefusal): void;
   /**
@@ -322,6 +324,13 @@ export interface QueueEvents {
    * read is read in one call, so this costs no time on the wire.
    */
   afterRead?(then: () => void): boolean;
+  /**
+   * Whether this server leaves what is sent unread while a move or an `sn` is
+   * being worked off, as MajorMUD does (`UnreadLines`). Asked in the realm
+   * only (`inRealm`), since a menu's echo is not one this reads. False or
+   * absent sends by the window alone.
+   */
+  readsInTurn?(): boolean;
 }
 
 export class CommandQueue {
@@ -392,6 +401,8 @@ export class CommandQueue {
    * that never comes.
    */
   private alone: { command: string; owed: number; since: number } | null = null;
+  /** What the server has not read yet, the player's own lines included; kept where `readsInTurn` says so. */
+  private readonly unread = new UnreadLines();
   /**
    * Sent in the socket read under way (`Intent.opensFight`). The read's later
    * prompts were written before the server had them, so they credit none.
@@ -705,6 +716,7 @@ export class CommandQueue {
     this.sentInRead = 0;
     this.outstanding = [];
     this.alone = null;
+    this.unread.clear();
     this.typingHeld = false;
     // Nothing is in flight any more, so there is nothing a fumble could be
     // about — and replaying a command from before a disconnect is the one
@@ -770,12 +782,19 @@ export class CommandQueue {
     this.pump();
   }
 
+  /** A block came in: an echo says the server has read a line, and the next may go (`waitsUnread`). */
+  noteBlock(block: Pick<Block, 'type' | 'text' | 'terminator'>): void {
+    if (this.unread.onBlock(block, Date.now())) this.pump();
+  }
+
   /**
-   * The player's own line went out. A talk-box line the queue sends arrives
+   * The player's own line went out, a bare Enter included. A talk-box line the queue sends arrives
    * here inside `drain`, which has counted it already.
    */
   notePlayerLine(command: string): void {
-    if (this.pumping || !swallowsTypeAhead(command)) return;
+    if (this.pumping) return;
+    if (this.readsInTurn) this.unread.sent(command, Date.now(), true);
+    if (!swallowsTypeAhead(command)) return;
     this.standAlone(command, (this.alone?.owed ?? this.inFlight) + 1, Date.now());
   }
 
@@ -828,6 +847,9 @@ export class CommandQueue {
     if (this.typingHeld && Date.now() >= this.typingHeldUntil) this.typingHeld = false;
     this.expire();
     this.dropUnwanted();
+    // Before the share: a look must not be answered by an Enter whose echo never came.
+    this.lapseUnread();
+    this.shareReread();
     this.reclaimStalled();
 
     if (this.pending.length === 0) return;
@@ -838,7 +860,10 @@ export class CommandQueue {
 
     // One send a pass, and another pass while the next may go at once (`blockedFor`),
     // each asked `stillWanted` behind the send before it.
-    while (this.sendNext(midRead)) this.dropUnwanted();
+    while (this.sendNext(midRead)) {
+      this.dropUnwanted();
+      this.shareReread();
+    }
   }
 
   /**
@@ -902,6 +927,8 @@ export class CommandQueue {
     this.inFlight += 1;
     if (midRead) this.sentInRead += 1;
     this.outstanding.push({ at: now, key: next.coalesceKey ?? null });
+    // The key for a pause is eaten, so no echo comes back for it.
+    if (this.readsInTurn && next.decision !== 'output-pause') this.unread.sent(next.command, now);
     this.lastSentAt = now;
     /*
      * Trimmed **on the way in**, which is what makes the bound real: the only
@@ -975,6 +1002,9 @@ export class CommandQueue {
     // Behind the command just sent, the window not asked (`Intent.rightBehind`).
     if (next?.rightBehind === true) return 0;
 
+    const unread = this.waitsUnread(now, next);
+    if (unread > 0) return unread;
+
     if (this.inFlight >= this.config.pacing.window) {
       // Waiting on an acknowledgement. The stall reclaim below is what stops
       // this becoming a deadlock when a command produces no prompt.
@@ -999,6 +1029,61 @@ export class CommandQueue {
 
     const sinceLast = now - this.lastSentAt;
     return sinceLast >= this.config.pacing.minGapMs ? 0 : this.config.pacing.minGapMs - sinceLast;
+  }
+
+  private get readsInTurn(): boolean {
+    return this.events.readsInTurn?.() === true && this.events.inRealm?.() !== false;
+  }
+
+  /**
+   * How long `next` waits because the server has a line it has not read, 0 to
+   * send. Behind that line it would be read no sooner for being on the wire,
+   * and a line the player types meanwhile would be read after it. A fight's
+   * command and an escape go at once, as they skip the gap. The echo releases
+   * it (`noteBlock`), or the acknowledgement timeout where none is recognised.
+   */
+  private waitsUnread(now: number, next: Queued | null): number {
+    if (!this.readsInTurn) return 0;
+    if (next !== null && PRIORITY[next.priority] >= PRIORITY.combat) return 0;
+    return this.unread.heldFor(now, this.config.pacing.ackTimeoutMs);
+  }
+
+  /** Writes off the lines whose echo is overdue, recorded without the line: one typed may be anything. */
+  private lapseUnread(): void {
+    const limit = this.config.pacing.ackTimeoutMs;
+    while (this.unread.lapse(Date.now(), limit)) {
+      this.events.notice?.(
+        t('automation.queue.unreadLapsed', { seconds: Math.round(limit / 1000) }),
+        'unread-lapsed'
+      );
+    }
+  }
+
+  /**
+   * A bare Enter the server has not read prints the room as it stands when it
+   * is read, so a second one waiting here has its answer coming and is not
+   * sent. Its proposer is told as if it had gone, since the claim it reads
+   * (`RereadClaims.lastReread`) is that Enter's. After a kill the fight's look
+   * and the floor's each sent one, and MajorMUD took them half a second apart
+   * (Yang, OCI, 2026-12-28: 951 pairs in six hours). The pause's Enter
+   * (`keepsLink`) is a key and not a look, so it always goes.
+   */
+  private shareReread(): void {
+    if (!this.readsInTurn || !this.unread.reread) return;
+    const shared = this.pending.filter(
+      (intent) =>
+        intent.command === REREAD_ROOM && intent.resolve === undefined && !intent.keepsLink
+    );
+    for (const intent of shared) {
+      const at = this.pending.indexOf(intent);
+      if (at < 0) continue; // Taken back by the `onSent` of the one before it.
+      this.pending.splice(at, 1);
+      this.events.notice?.(
+        t('automation.queue.rereadShared', { reason: intent.reason ?? intent.priority }),
+        'reread-shared'
+      );
+      intent.onSent?.();
+    }
   }
 
   private isSuppressed(): boolean {

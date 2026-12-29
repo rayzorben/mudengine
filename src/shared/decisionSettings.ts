@@ -773,6 +773,14 @@ export const DECISION_SETTINGS = {
     exempt: 'the server runs the step first, so the Enter would print the next room a second time',
     since: '2026-12-12'
   },
+  'reread-shared': {
+    exempt: 'the Enter already sent prints the same room, so a second one only holds the server up',
+    since: '2026-12-28'
+  },
+  'unread-lapsed': {
+    exempt: 'an echo the client did not recognise must not hold every command for good',
+    since: '2026-12-28'
+  },
   'look-at-player': ['automation.talk.lookAtPlayers'],
   'keep-alive': [
     'automation.idle.enabled',
@@ -853,6 +861,8 @@ const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'gear-swap-row',
   'gear-habit',
   'arrival-reread-held',
+  'reread-shared',
+  'unread-lapsed',
   'loop-refill-leg',
   'loop-refill-empty',
   'bless-waits-rest',

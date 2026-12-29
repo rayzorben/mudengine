@@ -777,7 +777,8 @@ export class SessionManager {
       unavailable: (command) => this.vocabulary.wordUnavailable(command),
       connected: () => this.client.connected,
       inRealm: () => this.tracker.current.phase === 'in-game',
-      afterRead: (then) => this.chunk.afterRead(then)
+      afterRead: (then) => this.chunk.afterRead(then),
+      readsInTurn: () => this.vocabulary.family === 'majormud'
     });
     const stunSpell = (name: string): boolean => stuns(world?.spellNamed(name));
     this.fumbles = new Fumbles(this.queue, {
@@ -2030,10 +2031,10 @@ export class SessionManager {
         this.questWatch.noteSaid(command);
         this.remotes.noteTyped(command);
       } else {
-        // The player pressing Return on an empty line reprints the room just
-        // as the walker's nudge does, and the block it produces has to be
-        // attributed to it for the same reason. Same gate, same door.
+        // Return on an empty line reprints the room as the walker's nudge does,
+        // and the block it produces has to be attributed to it as well.
         this.tracker.observeReread();
+        this.queue.notePlayerLine(command);
       }
       this.sink.command?.(this.publisher.reportable(command), 'user');
       if (command.length > 0) {
@@ -2624,10 +2625,8 @@ export class SessionManager {
 
     /*
      * A prompt is an acknowledgement: the server has finished with the last
-     * command and is waiting for input. Acking only on the *in-game* status
-     * line meant the login sequence had nothing to ack it at all, so after
-     * `window` answers the queue sat on the 3s timeout — the whole reason
-     * logging in took four and a half seconds.
+     * command and is waiting for input. The login's prompts count too, or the
+     * queue sits on the 3s timeout after `window` answers.
      *
      * **A prompt, not the whole `session` domain** (todo 07). The domain also
      * holds `command-echo`, which is the server repeating a command it has
@@ -2638,6 +2637,7 @@ export class SessionManager {
      * shows. See `acknowledges`: on the way in a BBS prompt counts too.
      */
     if (acknowledges(block, this.tracker.current.phase === 'in-game')) this.queue.notePrompt();
+    this.queue.noteBlock(block);
     /*
      * Which command the next answer is about: the realm's own echo
      * (`answeringAfter`). Read here because the refusal is a fact about the

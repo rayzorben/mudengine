@@ -10820,6 +10820,12 @@ automation:
     typeAheadHeld: Holding commands until "{command}" has finished. The game throws away anything
       sent before its prompt.
     typeAheadLapsed: '"{command}" had not finished after {seconds}s, so the client is sending again.'
+    # A second look at the room while the first Enter is still unread (MajorMUD). Recorded, not printed.
+    rereadShared:
+      'No second Enter was sent ({reason}): the game has yet to read the last one, and its
+      answer prints the room.'
+    # MajorMUD echoes each line as it reads it. Recorded, not printed.
+    unreadLapsed: No echo was read for the last line in {seconds}s, so the client is sending again.
     # Why a proposal sent nothing, said by the peer controls and the Automations card.
     refused:
       held: the stat screen is open, so nothing is sent

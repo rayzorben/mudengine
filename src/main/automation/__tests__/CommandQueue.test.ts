@@ -1198,3 +1198,193 @@ describe('what the queue reports refusing', () => {
     expect(refused).toEqual(['n switched-off']);
   });
 });
+
+describe('a server that reads one line at a time (MajorMUD)', () => {
+  let recorded: Array<string | undefined>;
+  let mud: CommandQueue;
+
+  const echo = (text: string): void =>
+    mud.noteBlock({ type: 'command-echo', text, terminator: 'newline' });
+  const enterRead = (): void => mud.noteBlock({ type: 'unknown', text: '', terminator: 'newline' });
+
+  function majormud(readsInTurn = true): void {
+    sent = [];
+    recorded = [];
+    mud = new CommandQueue(base, {
+      send: (command) => sent.push(command),
+      notice: (_message, decision) => recorded.push(decision),
+      readsInTurn: () => readsInTurn
+    });
+  }
+
+  beforeEach(() => majormud());
+  afterEach(() => mud.dispose());
+
+  it('sends nothing behind a line it has not read, so a typed line is read next', () => {
+    mud.enqueue({ command: 'sn', priority: 'movement' });
+    mud.enqueue({ command: 'rest', priority: 'probe' });
+    vi.advanceTimersByTime(900);
+    expect(sent).toEqual(['sn']);
+
+    // The player types while the `sn` is worked off: the `rest` stays behind it.
+    mud.notePlayerLine('l n');
+    echo('sn');
+    vi.advanceTimersByTime(900);
+    expect(sent).toEqual(['sn']);
+
+    echo('l n');
+    vi.advanceTimersByTime(100);
+    expect(sent).toEqual(['sn', 'rest']);
+  });
+
+  it('is not released by a prompt repainted for something else', () => {
+    mud.enqueue({ command: 'sn', priority: 'movement' });
+    mud.enqueue({ command: 'rest', priority: 'probe' });
+    mud.notePrompt();
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['sn']);
+  });
+
+  it('reads the echo glued onto a prompt', () => {
+    mud.enqueue({ command: 'sn', priority: 'movement' });
+    mud.enqueue({ command: 'rest', priority: 'probe' });
+    mud.noteBlock({ type: 'status-line', text: '[HP=328/KAI=11]:sn', terminator: 'newline' });
+    vi.advanceTimersByTime(100);
+    expect(sent).toEqual(['sn', 'rest']);
+  });
+
+  it('sends a fight’s command and an escape at once', () => {
+    mud.enqueue({ command: 'sn', priority: 'movement' });
+    mud.enqueue({ command: 'aa orc', priority: 'combat' });
+    expect(sent).toEqual(['sn', 'aa orc']);
+  });
+
+  it('writes off a line whose echo never comes', () => {
+    mud.enqueue({ command: 'sn', priority: 'movement' });
+    mud.enqueue({ command: 'rest', priority: 'probe' });
+    vi.advanceTimersByTime(900);
+    expect(sent).toEqual(['sn']);
+    vi.advanceTimersByTime(200);
+    expect(sent).toEqual(['sn', 'rest']);
+    expect(recorded).toEqual(['unread-lapsed']);
+  });
+
+  it('answers a second look at the room with the Enter not yet read', () => {
+    const told: string[] = [];
+    mud.enqueue({ command: '', priority: 'probe', coalesceKey: 'loot:floor' });
+    mud.enqueue({
+      command: '',
+      priority: 'probe',
+      coalesceKey: 'combat-refresh',
+      onSent: () => told.push('look')
+    });
+    expect(sent).toEqual(['']);
+    expect(told).toEqual(['look']);
+    expect(recorded).toEqual(['reread-shared']);
+
+    // Read, the first says nothing of what happens next: another look is sent.
+    enterRead();
+    mud.notePrompt();
+    mud.enqueue({ command: '', priority: 'probe', coalesceKey: 'combat-refresh' });
+    expect(sent).toEqual(['', '']);
+  });
+
+  it('does not take an Enter whose echo never came for the answer to a later look', () => {
+    mud.enqueue({ command: '', priority: 'probe' });
+    mud.notePlayerLine('');
+    vi.advanceTimersByTime(60_000);
+    mud.enqueue({ command: '', priority: 'probe' });
+    expect(sent).toEqual(['', '']);
+    expect(recorded).toEqual(['unread-lapsed', 'unread-lapsed']);
+  });
+
+  it('sends one Enter for two looks asked for in the same socket read', () => {
+    let readOver: (() => void) | null = null;
+    let reading = true;
+    sent = [];
+    const q = new CommandQueue(base, {
+      send: (command) => sent.push(command),
+      readsInTurn: () => true,
+      afterRead: (then) => {
+        if (reading) readOver = then;
+        return reading;
+      }
+    });
+    q.enqueue({ command: '', priority: 'probe', coalesceKey: 'loot:floor' });
+    q.enqueue({ command: '', priority: 'probe', coalesceKey: 'combat-refresh' });
+    expect(sent).toEqual([]);
+    reading = false;
+    readOver!();
+    q.noteBlock({ type: 'unknown', text: '', terminator: 'newline' });
+    vi.advanceTimersByTime(900);
+    expect(sent).toEqual(['']);
+    q.dispose();
+  });
+
+  it('answers a login or a menu as before, since no echo is read there', () => {
+    let inRealm = false;
+    sent = [];
+    const q = new CommandQueue(base, {
+      send: (command) => sent.push(command),
+      readsInTurn: () => true,
+      inRealm: () => inRealm
+    });
+    q.enqueue({ command: 'yang', priority: 'user' });
+    q.notePrompt();
+    q.enqueue({ command: 'e', priority: 'user' });
+    expect(sent).toEqual(['yang', 'e']);
+
+    inRealm = true;
+    q.notePrompt();
+    q.enqueue({ command: 'st', priority: 'probe' });
+    q.enqueue({ command: 'i', priority: 'probe' });
+    vi.advanceTimersByTime(900);
+    expect(sent).toEqual(['yang', 'e', 'st']);
+    q.dispose();
+  });
+
+  it('reads a line typed key by key off its Enter alone', () => {
+    mud.notePlayerLine('sn');
+    mud.enqueue({ command: 'rest', priority: 'probe' });
+    expect(sent).toEqual([]);
+    enterRead();
+    expect(sent).toEqual(['rest']);
+  });
+
+  it('always sends the Enter a pause waits for', () => {
+    mud.enqueue({ command: '', priority: 'probe' });
+    mud.enqueue({ command: '', priority: 'emergency', keepsLink: true, decision: 'output-pause' });
+    expect(sent).toEqual(['', '']);
+  });
+
+  it('takes one empty line for every Enter typed ahead', () => {
+    mud.notePlayerLine('');
+    mud.notePlayerLine('');
+    mud.enqueue({ command: 'rest', priority: 'probe' });
+    expect(sent).toEqual([]);
+    enterRead();
+    expect(sent).toEqual(['rest']);
+  });
+
+  it('does not take the server’s own empty line for an Enter behind another command', () => {
+    mud.enqueue({ command: 'i', priority: 'probe' });
+    mud.notePlayerLine('');
+    mud.enqueue({ command: 'rest', priority: 'probe' });
+    enterRead();
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual(['i']);
+    echo('i');
+    enterRead();
+    vi.advanceTimersByTime(100);
+    expect(sent).toEqual(['i', 'rest']);
+  });
+
+  it('paces by the window alone on GreaterMUD, which reads as it receives', () => {
+    majormud(false);
+    mud.enqueue({ command: '', priority: 'movement' });
+    mud.enqueue({ command: '', priority: 'probe' });
+    vi.advanceTimersByTime(100);
+    expect(sent).toEqual(['', '']);
+    expect(recorded).toEqual([]);
+  });
+});
