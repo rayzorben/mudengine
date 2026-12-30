@@ -1,29 +1,31 @@
 /*
- * The character tabs down a side (`SideTab`, `TabGroup`; Ray, 2026-12-28,
- * roomy mockup B): a tile a character, two lines in it. The picture is in a
- * cell at the window's edge, as wide as the hidden rail's column leaves it, and
- * the hidden rail is the same tab clipped to that cell, so a picture is at one
- * place hidden, open and chosen. Nothing here may change a height by the rail's
- * state, the pointer or the character shown (`mudengine-ui` ›
- * `parts/cards.md` › *The character tabs down a side*).
+ * The character tabs down a side (`SideTab`, `TabGroup`; Ray, 2026-12-29,
+ * mockup C): a tile a character, its picture as tall as the tile at the
+ * window's edge and two lines beside it. The hidden rail is the same tab
+ * clipped to the picture, so a picture is at one place hidden, open and chosen.
+ * Nothing here may change a height by the rail's state, the pointer or the
+ * character shown (`mudengine-ui` › `parts/cards.md` › *The character tabs
+ * down a side*).
  */
 .tab-rail {
   --face-w: calc(var(--tab-column-w) - var(--gap));
-  /* From the rail's content edge to a circle: the rest of the cell is the level's. */
-  --column-inset: 6px;
-  --face-top: 5px;
-  --side-tab-h: max(var(--badge-d) + 2 * var(--face-top), 2 * var(--font-ui) + 18px);
+  --side-tab-h: max(var(--side-badge-d), 2 * var(--font-ui) + 18px);
   --side-small: calc(var(--font-ui) - 1px);
-  /* What the closed column's words keep from the tile's edge. */
+  /* The closed column is one width whatever the type's size, so its words stop growing here. */
+  --column-font: min(var(--font-micro), 11px);
+  /* What the levels keep from the tile's edge. */
   --tile-inset: 3px;
-  --tile-gap: 5px;
-  --group-gap: 12px;
+  --tile-gap: 6px;
+  --group-gap: 14px;
   /* The row's inner end, which the grip takes. */
   --grip-room: 18px;
 }
 
 .tab-rail:is([data-side='left'], [data-side='right']) {
   --badge-d: var(--side-badge-d);
+  & .rail-head {
+    --badge-d: var(--side-mark-d);
+  }
 }
 
 .tab-rail:is([data-side='left'], [data-side='right']) .tabs {
@@ -63,30 +65,56 @@
   --tile: color-mix(in srgb, var(--tab-accent) var(--tone-strong), transparent);
 }
 
-/* Near death the whole tile says so, on the hidden column too. */
+/* Near death the whole tile says so; closed, over the picture that covers it. */
 :root:not([data-style]) .tab.side-tab:has(.hp[data-level='critical']) {
   --tile: color-mix(in srgb, var(--danger) calc(2 * var(--tone)), transparent);
 }
 
-:root:not([data-style]) .tab.side-tab::before {
+.tab.side-tab:has(.hp[data-level='critical']) .tab-face::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--danger) calc(2 * var(--tone)), transparent);
+  box-shadow: inset 0 0 0 2px var(--danger);
+  opacity: calc(1 - var(--rail-open));
+  pointer-events: none;
+}
+
+/* The character shown has a rim as well, over its picture: red while closed and near death. */
+.tab.side-tab {
+  --rim: var(--tab-accent);
+}
+
+.tab.side-tab:has(.hp[data-level='critical']) {
+  --rim: color-mix(in srgb, var(--tab-accent) calc(100% * var(--rail-open)), var(--danger));
+}
+
+:root:not([data-style]) .tab.side-tab::before,
+:root:not([data-style]) .tab.side-tab[data-active='true']::after {
   content: '';
   position: absolute;
   inset: 0;
   right: calc((100% - var(--face-w)) * (1 - var(--rail-open)));
   border-radius: var(--r-control);
-  background: var(--tile);
   pointer-events: none;
-  transition: background var(--dur-tint) var(--ease-out);
 }
 
-:root:not([data-style]) .tab-rail[data-side='right'] .tab.side-tab::before {
+:root:not([data-style]) .tab-rail[data-side='right'] .tab.side-tab::before,
+:root:not([data-style]) .tab-rail[data-side='right'] .tab.side-tab[data-active='true']::after {
   right: 0;
   left: calc((100% - var(--face-w)) * (1 - var(--rail-open)));
 }
 
-/* The character shown has a rim as well. */
-:root:not([data-style]) .tab.side-tab[data-active='true']::before {
-  box-shadow: inset 0 0 0 1.5px var(--tab-accent);
+:root:not([data-style]) .tab.side-tab::before {
+  background: var(--tile);
+  transition: background var(--dur-tint) var(--ease-out);
+}
+
+:root:not([data-style]) .tab.side-tab[data-active='true']::after {
+  z-index: 2;
+  box-shadow: inset 0 0 0 2px var(--rim);
 }
 
 /* The dots stop short of the tile's round corners; the grip itself does not. */
@@ -112,27 +140,23 @@
 
 .tab-face > .char-badge {
   position: absolute;
-  top: var(--face-top);
-  left: var(--column-inset);
-}
-
-.tab-rail[data-side='right'] .tab-face > .char-badge {
-  right: var(--column-inset);
-  left: auto;
+  inset: 0;
+  height: auto;
+  border-radius: var(--r-control);
 }
 
 .tab.side-tab:is([data-phase='closed'], [data-phase='idle']) .char-badge {
   opacity: 0.55;
 }
 
-/* The update pill grows inward from the mark, which is at the window's edge. */
+/* The update pill grows inward from the column's edge, under the mark. */
 .tab-rail[data-side='left'] .app-mark > .update-pill {
-  left: calc(-1 * var(--column-inset));
+  left: calc((var(--side-mark-d) - var(--face-w)) / 2);
   transform: none;
 }
 
 .tab-rail[data-side='right'] .app-mark > .update-pill {
-  right: calc(-1 * var(--column-inset));
+  right: calc((var(--side-mark-d) - var(--face-w)) / 2);
   left: auto;
   transform: none;
 }
@@ -154,107 +178,102 @@
 }
 
 .tab-face .level-tag,
-.tab-face .alert-count,
-.tab-face .column-name {
+.tab-face .column-name,
+.tab-rail .tab-face .exp-pill {
   position: absolute;
+  z-index: 1;
   font-family: var(--font-mono);
-  font-size: var(--font-micro);
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
   white-space: nowrap;
 }
 
-/*
- * Over the picture's lower edge, on a ground of its own to be read there. As
- * wide as the picture at least; a longer name grows inward from its outer edge.
- */
+/* The hidden column's type. Text Mode sets 16px on every element, which these selectors outrank. */
+.tab-rail:is([data-side='left'], [data-side='right']) {
+  & .tab-face :is(.level-tag, .level-next, .column-name, .exp-pill) {
+    font-size: calc(var(--column-font) - 1px);
+    letter-spacing: -0.02em;
+    line-height: 13px;
+  }
+  & .tab-face .level-tag {
+    font-size: var(--column-font);
+  }
+  & .tab-face .column-name {
+    line-height: 15px;
+  }
+  & .tab-face .exp-pill {
+    font-size: calc(var(--column-font) - 2px);
+    line-height: 12px;
+  }
+  & .tab-group .tab-group-short > span {
+    font-size: calc(var(--column-font) - 1px);
+    letter-spacing: -0.05em;
+    line-height: 12px;
+  }
+}
+
+/* The picture fades out under the name. */
 .tab-face .column-name {
-  bottom: var(--tile-inset);
-  left: var(--column-inset);
-  min-width: var(--badge-d);
-  max-width: calc(var(--face-w) - var(--column-inset) - var(--tile-inset));
-  padding: 0 3px;
+  inset: auto 0 0;
+  padding-top: 14px;
   overflow: hidden;
-  border-radius: var(--r-chip);
-  background: color-mix(in srgb, var(--ink-void) 82%, transparent);
+  border-radius: 0 0 var(--r-control) var(--r-control);
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--ink-void) 88%, transparent) 55%
+  );
   color: var(--text);
-  font-size: calc(var(--font-micro) - 1px);
   text-align: center;
   text-overflow: ellipsis;
 }
 
-.tab-rail[data-side='right'] .tab-face .column-name {
-  right: var(--column-inset);
-  left: auto;
-}
-
-/* Beside the picture, inward: the level, and under it the one it can train to. */
+/* The level at the picture's top left, the one it can train to at its top right. */
 .tab-face .level-tag {
-  top: var(--face-top);
-  right: var(--column-inset);
-  display: grid;
-  justify-items: end;
+  inset: var(--tile-inset) var(--tile-inset) auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   color: var(--group-hue, var(--text-lo-normal));
   font-weight: 700;
-}
-
-.tab-rail[data-side='right'] .tab-face .level-tag {
-  right: auto;
-  left: var(--column-inset);
-  justify-items: start;
+  text-shadow:
+    0 0 1px var(--ink-void),
+    0 0 2px var(--ink-void),
+    0 0 2px var(--ink-void),
+    0 0 4px var(--ink-void),
+    0 0 6px var(--ink-void);
 }
 
 .tab-face .level-next {
   display: inline-flex;
   align-items: center;
-  padding-right: 2px;
+  padding: 0 3px 0 1px;
   border-radius: var(--r-chip);
   background: var(--pending);
   color: var(--on-accent);
-  font-size: calc(var(--font-micro) - 1px);
+  text-shadow: none;
 }
 
 .tab-face .level-next > .icon {
-  width: 1em;
-  height: 1em;
+  width: 0.9em;
+  height: 0.9em;
   stroke-width: 3;
 }
 
-.tab-face .alert-count {
-  top: calc(var(--tile-inset) - 1px);
-  left: var(--tile-inset);
-  min-width: 1.4em;
-  padding: 0 3px;
-  border-radius: var(--r-pill);
+/* Behind its usual pace, or offline: quiet words over the name. */
+.tab-rail .tab-face .exp-pill {
+  inset: auto 0 14px;
+  width: max-content;
+  margin-inline: auto;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-chip);
+  background: color-mix(in srgb, var(--ink-void) 86%, transparent);
+  color: var(--danger);
+}
+
+/* No exp at all is solid, as in the row. */
+.tab-rail .tab-face .exp-pill[data-pace='none'] {
   background: var(--danger);
   color: var(--on-accent);
-  font-weight: 700;
-  text-align: center;
-}
-
-.tab-rail[data-side='right'] .tab-face .alert-count {
-  right: var(--tile-inset);
-  left: auto;
-}
-
-.tab-face .alert-count[data-level='warn'] {
-  background: var(--pending);
-}
-
-/* Behind its usual pace, or offline: across the picture, clear of the name. */
-.tab-rail .tab-face .exp-pill {
-  position: absolute;
-  top: calc(var(--face-top) + var(--badge-d) / 2);
-  left: var(--tile-inset);
-  padding: 0 2px;
-  font-size: calc(var(--font-micro) - 1px);
-  line-height: 1.1;
-  translate: 0 -50%;
-}
-
-.tab-rail[data-side='right'] .tab-face .exp-pill {
-  right: var(--tile-inset);
-  left: auto;
 }
 
 /* The word alone fits the column. */
@@ -262,12 +281,8 @@
   display: none;
 }
 
-/*
- * Two lines, which keep their heights with nothing on them. Open, the row runs
- * on over the hidden column's level, up to the picture.
- */
+/* Two lines, which keep their heights with nothing on them. */
 .side-text {
-  --over: calc(var(--face-w) - var(--column-inset) - var(--badge-d) - 10px);
   position: relative;
   display: grid;
   gap: 1px;
@@ -275,12 +290,12 @@
 }
 
 .tab-rail[data-side='left'] .side-text {
-  margin-left: calc(-1 * var(--over));
+  margin-left: 10px;
   padding-right: var(--grip-room);
 }
 
 .tab-rail[data-side='right'] .side-text {
-  margin-right: calc(-1 * var(--over));
+  margin-right: 10px;
   padding-left: var(--grip-room);
 }
 
@@ -454,18 +469,6 @@
   }
 }
 
-.tab.side-tab .mark[data-kind='alert'] {
-  flex: none;
-  padding-block: 0;
-  border-radius: var(--r-pill);
-  font-weight: 700;
-}
-
-.tab.side-tab .mark[data-kind='alert'][data-level='critical'] {
-  background: var(--danger);
-  color: var(--on-accent);
-}
-
 /*
  * The keys take the place of the words after the name on the tab under the
  * pointer or the caret, so no row grows for them (Ray, 2026-12-27). Left out
@@ -585,18 +588,23 @@
   }
 }
 
-/* The other styles draw a tab their own way and mark the picture with a ring. */
-:root[data-style] .tab.side-tab[data-active='true'] .char-badge {
-  box-shadow:
-    0 0 0 2px var(--tab-accent),
-    0 0 12px 2px color-mix(in srgb, var(--tab-accent) 55%, transparent);
+/* The other styles draw a tab their own way and mark the picture with a rim. */
+:root[data-style] .tab.side-tab[data-active='true'] .tab-face::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border-radius: var(--r-control);
+  box-shadow: inset 0 0 0 2px var(--rim);
+  pointer-events: none;
 }
 
 /*
  * A run of tabs under a line that names it (`TabGroup`): a heading on the
  * rail's own ground, with no box round the run (Ray, 2026-12-28), since each
  * tab under it is a tile of its hue. Closed to the column the line fades out
- * and the name is over the pictures in two short lines.
+ * and the name is over the pictures in two short lines. Both are in one cell,
+ * so the heading is as tall as the taller and does not change with the rail.
  */
 .tab-rail .tab-group {
   display: flex;
@@ -609,42 +617,10 @@
   margin-top: calc(var(--group-gap) - var(--tile-gap));
 }
 
-.tab-rail .tab-group-short {
-  display: grid;
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-  width: var(--face-w);
-  align-content: center;
-  padding: 0 var(--tile-inset);
-  font-size: calc(var(--font-micro) - 1px);
-  letter-spacing: -0.04em;
-  line-height: 1.15;
-  text-align: center;
-  text-wrap: balance;
-  white-space: normal;
-}
-
-.tab-rail .tab-group-short > span {
-  display: -webkit-box;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.tab-rail[data-side='right'] .tab-group-short {
-  right: 0;
-  left: auto;
-}
-
 .tab-rail .tab-group-head {
-  display: flex;
-  position: relative;
+  display: grid;
   align-items: center;
-  gap: 6px;
-  min-height: calc(var(--font-ui) + 13px);
-  padding: 0 8px;
+  padding: 4px 0 2px;
   color: var(--group-hue);
   font-size: var(--side-small);
   font-weight: 700;
@@ -652,7 +628,37 @@
   white-space: nowrap;
 }
 
-.tab-rail .tab-group-head > :not(.tab-group-short) {
+.tab-rail .tab-group-head > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.tab-rail .tab-group-short {
+  justify-self: start;
+  width: var(--face-w);
+  color: var(--group-hue);
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+
+.tab-rail[data-side='right'] .tab-group-short {
+  justify-self: end;
+}
+
+.tab-rail .tab-group-short > span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tab-rail .tab-group-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
   opacity: var(--rail-open);
 }
 
@@ -669,10 +675,10 @@
 }
 
 /* Words, not a count: at the line's far end, or on a second line of a narrow rail. */
-.tab-rail .tab-group-head:has(> .icon + .tab-group-note) {
+.tab-rail .tab-group-line:has(> .icon + .tab-group-note) {
   flex-wrap: wrap;
 }
 
-.tab-rail .tab-group-head > .icon + .tab-group-note {
+.tab-rail .tab-group-line > .icon + .tab-group-note {
   margin-left: auto;
 }

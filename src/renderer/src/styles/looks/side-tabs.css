@@ -18,7 +18,7 @@ html[data-style] .tab-rail:is([data-side='left'], [data-side='right']) {
     color: var(--text-lo);
     font-size: var(--font-micro);
     height: auto;
-    padding: 2px 6px 0;
+    padding: 4px 0 2px;
   }
   & .tab {
     align-self: stretch;
@@ -30,20 +30,12 @@ html[data-style] .tab-rail:is([data-side='left'], [data-side='right']) {
       display: none;
     }
   }
-  /* In the hidden column's cell, whatever the style's type: a level is beside the picture and the name on its edge. */
-  & .tab-face .column-only {
-    --font-micro: 11px;
-  }
-  /* The BBS over the pictures: twelve letters across the column whatever the style's type. */
+  /* The BBS over the pictures is in the hidden column's own type, whatever the style's. */
   & .tab-group-short {
     font-family: var(--font-mono);
-    font-size: 9px;
     font-style: normal;
-  }
-  /* A style's words have no ground; an alert keeps its own. */
-  & .tab:not([data-active='true']) .mark[data-kind='alert'][data-level='critical'] {
-    background: var(--danger) !important;
-    padding-inline: 5px;
+    font-weight: 700;
+    text-shadow: none;
   }
   /* The health bar is the height of the figures in it, and faint enough to read them on. */
   & .tab .track {
@@ -97,7 +89,7 @@ html[data-style] .workspace[data-tabs-hide] > .tab-rail {
     color-mix(in srgb, var(--text-hi) calc(30% * var(--rail-open)), transparent);
 }
 
-/* Put away, only the circles show, so a tab's own box is not drawn cut in half behind them. */
+/* Put away, only the pictures show, so a tab's own box is not drawn cut in half behind them. */
 html[data-style]
   .workspace[data-tabs-hide]
   > .tab-rail:not(:hover, :focus-within, [data-held], :has([aria-expanded='true']))
@@ -128,24 +120,22 @@ html[data-style] .workspace[data-tabs-hide] > .tab-rail[data-side='right'] .tab 
 }
 
 html[data-style='text-mode'] .tab-rail:is([data-side='left'], [data-side='right']) {
-  /* Every letter is 16px: the name goes under the picture, and a BBS's two lines take two. */
-  --side-tab-h: calc(var(--face-top) + var(--badge-d) + 16px + var(--tile-inset));
-  & .tab-group-head {
-    min-height: 34px;
+  /* The hidden column's words are at their stated sizes, not fitted to the 8px cell. */
+  & :is(.tab-face .column-only, .tab-group-short) {
+    font-size-adjust: none;
   }
-  & .tab-group-short {
-    padding: 0;
+  & .tabs {
+    gap: var(--tile-gap);
   }
-  & .tab-face .level-next > .icon {
-    width: 8px;
-  }
+  /* The line round a row is drawn inside it, so the picture fills its end. */
   & .tab {
-    border: 1px solid var(--rule-line);
+    border: 0;
+    box-shadow: inset 0 0 0 1px var(--rule-line);
     height: auto;
-    padding: 2px 9px !important;
+    padding: 0 !important;
   }
   & .tab[data-active='true'] {
-    border-color: var(--tab-accent);
+    box-shadow: inset 0 0 0 1px var(--tab-accent);
   }
   & .char-badge {
     background: var(--ink-raised);
@@ -168,13 +158,9 @@ html[data-style='text-mode'] .tab-rail:is([data-side='left'], [data-side='right'
         color-mix(in srgb, var(--rule-line) calc(100% * var(--rail-open)), transparent) 0 0
       )
       center / 100% 1px no-repeat;
-    padding: 0 8px;
-    & > :not(.tab-group-short) {
+    & > .tab-group-line > * {
       background: var(--ink-void);
       padding: 0 6px;
-    }
-    & > .tab-group-short > span {
-      background: var(--ink-void);
     }
   }
 }
@@ -211,11 +197,10 @@ html[data-style='text-mode'] .workspace[data-tabs-hide] > .tab-rail {
     pointer-events: none;
     position: absolute;
   }
-  & .tab-group-head > :not(.tab-group-short),
-  & .tab-group-short > span {
+  & .tab-group-line > * {
     background: var(--rail-ground);
   }
-  & :is(.tab-group-head, .tab-group-note) {
+  & :is(.tab-group-line, .tab-group-note) {
     color: var(--text-hi);
   }
 }
@@ -270,14 +255,8 @@ html[data-style='codex'] .tab-rail:is([data-side='left'], [data-side='right']) {
 }
 
 /* Its type is drawn small for its size. */
-html[data-style='16-bit']
-  .tab-rail:is([data-side='left'], [data-side='right'])
-  .tab-face
-  .column-only {
-  --font-micro: 15px;
-}
-html[data-style='16-bit'] .tab-rail:is([data-side='left'], [data-side='right']) .tab-group-short {
-  font-size: 12px;
+html[data-style='16-bit'] .tab-rail:is([data-side='left'], [data-side='right']) {
+  --column-font: 15px;
 }
 
 /* On the right the pictures are at the window's edge, so the ribbon's end and its room are inward. */

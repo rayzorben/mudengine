@@ -471,7 +471,7 @@ export interface UiConfig {
    */
   tabs: TabsPreference;
   /**
-   * Put the tab rail down a side away behind a strip of character circles,
+   * Put the tab rail down a side away behind a strip of character pictures,
    * and slide it out beside the strip over the console while the pointer is
    * on either. No effect on `top`.
    */

@@ -515,12 +515,13 @@
   /* A character's circle and the client's mark; then the space beside the mark. */
   --badge-d: 32px;
   --badge-gap: 8px;
-  /* The same circle down a side of the window. */
-  --side-badge-d: 34px;
-  /* The hidden rail's column: a circle at the window's edge, and room inward of
-     it for the level and the `^ 42` it can train to. At 76px a BBS's name and
-     that badge ran onto the column's edges (Ray, 2026-12-28). */
-  --tab-column-w: calc(var(--side-badge-d) + 62px);
+  /* A character's picture down a side of the window, and the client's mark over
+     the pictures. 56px holds nine letters of a name under it, and `40` beside
+     `^ 41` over it (Ray, 2026-12-29, mockup C). */
+  --side-badge-d: 56px;
+  --side-mark-d: 34px;
+  /* The hidden rail's column: the pictures and the rail's own padding. */
+  --tab-column-w: calc(var(--side-badge-d) + var(--gap));
   /* The rail flown out over the console. Seen at this width 2026-12-28: "Level
      45 ^46 Half-Ogre Paladin" and its health fit the line whole. */
   --tab-flyout-w: 408px;

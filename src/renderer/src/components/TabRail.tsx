@@ -420,7 +420,6 @@ function TabRail({
                   {stacked ? (
                     <>
                       <SideTabFace
-                        alerts={view?.unseen}
                         character={character}
                         pace={(behind || connectionDown(phase)) && pill(connectionDown(phase))}
                       >

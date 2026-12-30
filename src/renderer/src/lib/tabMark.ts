@@ -33,17 +33,13 @@ export interface TabMark {
   /** The mark's tooltip, where the label is not the whole of it. */
   detail?: string;
   /** What it is a mark of, for the picture a side row draws beside it. */
-  kind?: 'alert' | 'connection' | DoingKind;
-  /** The alerts counted, on an alert's mark. */
-  count?: number;
+  kind?: 'connection' | DoingKind;
 }
 
 function alertMark(level: 'critical' | 'warn', count: number, latest: string | null): TabMark {
   return {
     level,
     label: count === 1 ? t('tabs.tab.alertSingular') : t('tabs.tab.alertPlural', { count }),
-    kind: 'alert',
-    count,
     ...(latest !== null ? { detail: latest } : {})
   };
 }
@@ -217,24 +213,12 @@ function stepsWord(view: Pick<MarkedView, 'walk'> | undefined): string | null {
 }
 
 /**
- * A side row's marks: what the character is doing (`standingMark`) and its
- * alerts beside it, so an alert never hides the other (Ray, 2026-12-27).
+ * A side row's marks: the standing one, a walk's with its steps, and that the
+ * character is dialing or offline, for one nobody has connected yet too. A lap
+ * held for the connection is said by either. Its alerts are not among them
+ * (Ray, 2026-12-29); the tab across the top still counts them.
  */
 export function sideMarks(
-  standing: TabMark | null,
-  view: Pick<MarkedView, 'state' | 'walk' | 'unseen'> | undefined
-): TabMark[] {
-  const alert = view === undefined ? null : unseenMark(view.unseen);
-  const marks = doingMarks(standing, view);
-  return alert === null ? marks : [...marks, alert];
-}
-
-/**
- * The standing mark, a walk's with its steps, and that the character is
- * dialing or offline, for one nobody has connected yet too. A lap held for the
- * connection is said by either.
- */
-function doingMarks(
   mark: TabMark | null,
   view: Pick<MarkedView, 'state' | 'walk'> | undefined
 ): TabMark[] {

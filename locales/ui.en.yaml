@@ -673,7 +673,7 @@ notices:
     partyRecapStated: '"ui.partyRecap" was added to {file}, turned on. After a fight two or more
       of your party struck, the console shows each member''s damage.'
     tabsAutoHideStated: '"ui.tabsAutoHide" was added to {file}, turned off. Turn it on to put the
-      character tabs away behind a strip of their circles.'
+      character tabs away behind a strip of their pictures.'
     cardsSideStated: '"ui.cards" was added to {file}, set to right. The cards no longer follow the
       character tabs to the other side of the console; set it to left to put them there.'
     routeViewStated: '"ui.routeView" was added to {file}, set to legs. The route panel lists the

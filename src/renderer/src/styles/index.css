@@ -10727,10 +10727,10 @@ button.left-remove:hover {
 }
 
 /*
- * Hidden down to its circle column (`ui.tabsAutoHide`): the rail lies over the
+ * Hidden down to its picture column (`ui.tabsAutoHide`): the rail lies over the
  * console at its flown-out width, clipped to the track's width at the window's
- * edge, where only the mark and each tab's circle show. The pointer or a key
- * in the column opens the clip over the console. The circles are the tabs'
+ * edge, where only the mark and each tab's picture show. The pointer or a key
+ * in the column opens the clip over the console. The pictures are the tabs'
  * own, so each is level with its tab and scrolls with it. `clip-path` also
  * clips the pointer, so the clipped part takes no press. Over the float
  * layer, since it is brought out on purpose and goes again on its own.
@@ -10781,9 +10781,9 @@ button.left-remove:hover {
   pointer-events: none;
 }
 
-/* The mark stands over the circles. */
+/* The mark stands over the middle of the pictures. */
 .workspace[data-tabs-hide] > .tab-rail .rail-head > .app-mark {
-  margin-inline: var(--column-inset);
+  margin-inline: calc((var(--face-w) - var(--side-mark-d)) / 2);
 }
 
 .workspace[data-tabs-hide] > .tab-rail[data-side='right'] .rail-head > .app-mark {

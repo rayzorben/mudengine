@@ -677,8 +677,8 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
     check(
       inColumn(closed.mark) &&
         closed.mark.top + closed.mark.height <= closed.tabs[0].circle.top &&
-        Math.abs(closed.mark.width - closed.tabs[0].circle.width) <= 1,
-      'with the mark above them, the size of a circle',
+        closed.mark.width <= closed.tabs[0].circle.width,
+      'with the mark above them, no wider than a picture',
       JSON.stringify(closed)
     );
     check(

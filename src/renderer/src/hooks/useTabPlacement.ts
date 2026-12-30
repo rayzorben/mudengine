@@ -13,7 +13,7 @@ export interface TabPlacement {
   /** Which side of the console the card rail takes (`ui.cards`). */
   railSide: CardsSide;
   setRailSide(side: CardsSide): void;
-  /** Whether a side tab rail is put away behind its strip of circles (`ui.tabsAutoHide`). */
+  /** Whether a side tab rail is put away behind its strip of pictures (`ui.tabsAutoHide`). */
   tabsAutoHide: Switch;
   setTabsAutoHide(next: Switch): void;
   /** Hidden down its edge behind the strip; across the top, or with no tabs, it stays. */
