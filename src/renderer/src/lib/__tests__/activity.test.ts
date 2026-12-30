@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { EMPTY_CHARACTER } from '@shared/character';
 import { NO_LOOP, type LoopProgress } from '@shared/loops';
+import { NO_PARTY_HOLD, type PartyHold } from '@shared/partyHold';
 import { IDLE_WALK, type WalkProgress } from '@shared/walk';
 import { activityOf, type ActivityFacts } from '../activity';
 import { t } from '../i18n';
@@ -13,6 +14,7 @@ const facts = (over: Partial<ActivityFacts> = {}): ActivityFacts => ({
   target: null,
   walk: IDLE_WALK,
   loop: NO_LOOP,
+  party: NO_PARTY_HOLD,
   ...over
 });
 
@@ -103,6 +105,67 @@ describe('what the activity bar says', () => {
     expect(forHp.count).toBe('512/883');
     const forMana = activityOf(facts({ vitals, walk: walking({ hold: 'mana' }) }));
     expect(forMana.count).toBe('96/171');
+  });
+
+  /* Vesuvius, 2026-12-30: a run at 8% mana, then three minutes under
+     `Recovering 44/44` while the lap waited for 90% mana. */
+  it('names the mana a lap waits for after a run, never the full health', () => {
+    const vitals: ActivityFacts['vitals'] = {
+      ...EMPTY_CHARACTER.vitals,
+      hp: 44,
+      hpMax: 44,
+      mana: 25,
+      manaMax: 36,
+      manaType: 'MA'
+    };
+    const loop: LoopProgress = {
+      ...grimRoad,
+      hold: 'retreated',
+      need: { why: 'mana', to: 0.9 }
+    };
+    const activity = activityOf(facts({ vitals, loop }));
+    expect(activity.label).toBe('Waiting for mana');
+    expect(activity.trail.at(-1)).toBe('until 90%');
+    expect(activity.count).toBe('25/36');
+    const resting = activityOf(facts({ vitals: { ...vitals, resting: true }, loop }));
+    expect(resting.label).toBe('Resting for mana');
+    expect(resting.count).toBe('25/36');
+  });
+
+  it('names the member the party waits for and why, resting or not', () => {
+    const party: PartyHold = {
+      ...NO_PARTY_HOLD,
+      stoppedAt: 1,
+      waiting: [
+        {
+          who: 'Jeroboam',
+          why: 'low',
+          said: null,
+          hungUp: false,
+          at: 1,
+          until: { hp: null, mana: 0.9 }
+        }
+      ]
+    };
+    const loop: LoopProgress = { ...grimRoad, status: 'stopped', reason: 'the party waits' };
+    const why = t('cards.party.wait.mana', { percent: 90 });
+    const activity = activityOf(facts({ loop, party }));
+    expect(activity.label).toBe('Waiting for Jeroboam');
+    expect(activity.tone).toBe('wait');
+    expect(activity.trail).toEqual(['Grim Road', why]);
+    const full = { ...EMPTY_CHARACTER.vitals, resting: true, hp: 44, hpMax: 44 };
+    const resting = activityOf(facts({ loop, party, vitals: full }));
+    expect(resting.label).toBe(t('activityBar.label.resting'));
+    expect(resting.trail).toEqual(['Grim Road', 'Waiting for Jeroboam', why]);
+  });
+
+  it('names the condition waited out in the label, and beside a rest', () => {
+    const loop: LoopProgress = { ...grimRoad, hold: 'poisoned' };
+    expect(activityOf(facts({ loop })).label).toBe('Waiting: poisoned');
+    const vitals = { ...EMPTY_CHARACTER.vitals, resting: true, hp: 10, hpMax: 44 };
+    const resting = activityOf(facts({ loop, vitals }));
+    expect(resting.label).toBe('Resting for HP');
+    expect(resting.trail.at(-1)).toBe('poisoned');
   });
 
   it('shows a figure with an unknown maximum alone, and an unknown figure not at all', () => {

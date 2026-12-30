@@ -4,16 +4,31 @@
  * character is doing; this adds the connection above it and the words, the
  * trail and the steps left beside it. Pure, so it is tested without a window.
  */
-import type { CharacterState, Vitals } from '@shared/character';
-import { doingOf, type Doing, type DoingKind } from '@shared/doing';
+import { percentText } from '@shared/automation';
+import { ratio, type CharacterState, type Vitals } from '@shared/character';
+import {
+  afflictionOf,
+  doingOf,
+  needOf,
+  runsHome,
+  type Doing,
+  type DoingKind,
+  type Need
+} from '@shared/doing';
 import type { LoopProgress } from '@shared/loops';
 import { movementOf, navigationFace, type MovementKind } from '@shared/movement';
+import { waitByMember, type PartyHold } from '@shared/partyHold';
 import type { ConnectionPhase } from '@shared/types';
 import type { AfflictionHold, WalkProgress } from '@shared/walk';
 import { t } from './i18n';
+import { waitWords } from './partyRows';
+import { hasPool } from './phone';
 
 /** `doingOf`'s kinds, the connection's three above them, and a lap being walked. */
-export type ActivityKind = DoingKind | 'disconnected' | 'connecting' | 'error' | 'lap';
+export type ActivityKind = DoingKind | Beside;
+type Beside = 'disconnected' | 'connecting' | 'error' | 'lap';
+/** What the label is read from: the kind, with what `doingOf` said of it. */
+type Shown = Doing | { kind: Beside };
 
 /** What colour says: moving, waiting, resting, fighting, wants a person, or nothing running. */
 export type ActivityTone = 'move' | 'wait' | 'rest' | 'fight' | 'danger' | 'idle';
@@ -44,6 +59,8 @@ export interface ActivityFacts {
   target: string | null;
   walk: WalkProgress;
   loop: LoopProgress;
+  /** Whom the party is stopped for. */
+  party: PartyHold;
 }
 
 const TONES: Record<ActivityKind, ActivityTone> = {
@@ -55,6 +72,8 @@ const TONES: Record<ActivityKind, ActivityTone> = {
   resting: 'rest',
   meditating: 'rest',
   recovering: 'rest',
+  regen: 'wait',
+  unread: 'wait',
   shopping: 'move',
   offline: 'wait',
   blocked: 'wait',
@@ -98,16 +117,83 @@ export function afflictionWord(hold: AfflictionHold): string {
   }
 }
 
-/** Whether the rest in hand is for mana: the walk or the lap holds for it. */
-function restsForMana({ walk, loop }: Pick<ActivityFacts, 'walk' | 'loop'>): boolean {
-  return (
-    (walk.status === 'walking' && walk.hold === 'mana') ||
-    (loop.status === 'running' && loop.hold === 'mana')
-  );
+type Pool = 'health' | 'mana';
+
+/**
+ * The pool being won back: the one the hold names, else the one further from
+ * full. Null with neither short, or where an unread figure leaves it undecided.
+ */
+function poolOf(need: Need | null, vitals: Vitals): Pool | null {
+  if (need?.why === 'mana') return 'mana';
+  if (need?.why === 'health' || need?.why === 'trap') return 'health';
+  const hp = ratio(vitals.hp, vitals.hpMax);
+  const mana = hasPool(vitals) ? ratio(vitals.mana, vitals.manaMax) : 1;
+  if (hp === null || mana === null) return null;
+  if (mana < hp) return 'mana';
+  return hp < 1 ? 'health' : null;
 }
 
-function labelOf(kind: ActivityKind, facts: ActivityFacts): string {
-  switch (kind) {
+function poolWord(pool: Pool, { manaType }: Vitals): string {
+  if (pool === 'health') return t('activityBar.pool.hp');
+  // An unread pool is not guessed at.
+  if (manaType === null) return t('activityBar.pool.unread');
+  return manaType === 'KAI' ? t('activityBar.pool.kai') : t('activityBar.pool.mana');
+}
+
+/** What a character on its feet waits for, as the bar and the tab both say it. */
+export function needWords(need: Need, vitals: Vitals): string {
+  if (need.why === 'settle') return t('activityBar.need.settle');
+  if (need.why === 'player') return t('activityBar.need.player');
+  const pool = poolOf(need, vitals);
+  return pool === null
+    ? t('activityBar.need.unstated')
+    : t('activityBar.need.pool', { what: poolWord(pool, vitals) });
+}
+
+/** Whom the party waits for: the one member by name, or the party. */
+export function partyWords(party: PartyHold): string {
+  const waits = [...waitByMember(party).values()];
+  return waits.length === 1
+    ? t('activityBar.party.member', { who: waits[0]!.who })
+    : t('activityBar.party.several');
+}
+
+/** Why each member is waited for; the names only where the label has none. */
+function partyReasons(party: PartyHold): string | null {
+  const waits = [...waitByMember(party).values()];
+  if (waits.length === 0) return null;
+  if (waits.length === 1) return waitWords(waits[0]!).text;
+  return waits
+    .map((wait) => t('activityBar.party.reason', { who: wait.who, why: waitWords(wait).text }))
+    .join(', ');
+}
+
+/** What a resting character also waits for, which the rest alone does not say. */
+function besideTheRest({ walk, loop, party, vitals }: ActivityFacts): string[] {
+  const affliction = afflictionOf(walk, loop);
+  const need = needOf(walk, loop);
+  const held = affliction === null ? [] : [afflictionWord(affliction)];
+  if (need?.why === 'player' || need?.why === 'settle') held.push(needWords(need, vitals));
+  if (party.stoppedAt === null) return held;
+  return [...held, partyWords(party), partyReasons(party) ?? ''];
+}
+
+/** The share a hold goes on at, or what it is before. */
+function untilWords(need: Need | null): string | null {
+  if (need === null) return null;
+  if (need.why === 'trap') return t('activityBar.trail.beforeTrap');
+  return 'to' in need ? t('activityBar.trail.until', { percent: percentText(need.to) }) : null;
+}
+
+function restingWords({ walk, loop, vitals }: ActivityFacts): string {
+  const pool = poolOf(needOf(walk, loop), vitals);
+  return pool === null
+    ? t('activityBar.label.resting')
+    : t('activityBar.label.restingFor', { what: poolWord(pool, vitals) });
+}
+
+function labelOf(shown: Shown, facts: ActivityFacts): string {
+  switch (shown.kind) {
     case 'disconnected':
       return t('activityBar.label.disconnected');
     case 'connecting':
@@ -119,15 +205,15 @@ function labelOf(kind: ActivityKind, facts: ActivityFacts): string {
     case 'partyFighting':
       return t('activityBar.label.partyFighting');
     case 'resting':
-      if (!restsForMana(facts)) return t('activityBar.label.restingFor', { what: 'HP' });
-      // MA or KAI as the statline names it; an unread pool is not guessed at.
-      return facts.vitals.manaType === null
-        ? t('activityBar.label.resting')
-        : t('activityBar.label.restingFor', { what: facts.vitals.manaType });
+      return restingWords(facts);
     case 'meditating':
       return t('activityBar.label.meditating');
     case 'recovering':
-      return t('activityBar.label.recovering');
+      return needWords(shown.need, facts.vitals);
+    case 'regen':
+      return t('activityBar.label.regen');
+    case 'unread':
+      return t('activityBar.label.unread');
     case 'shopping':
       return t('activityBar.label.shopping');
     case 'offline':
@@ -139,13 +225,13 @@ function labelOf(kind: ActivityKind, facts: ActivityFacts): string {
     case 'lighting':
       return t('activityBar.label.lighting');
     case 'regrouping':
-      return t('activityBar.label.regrouping');
+      return partyWords(facts.party);
     case 'passage':
       return t('activityBar.label.passage');
     case 'roomSpell':
       return t('activityBar.label.roomSpell');
     case 'afflicted':
-      return t('activityBar.label.afflicted');
+      return t('activityBar.label.afflicted', { what: afflictionWord(shown.hold) });
     case 'walking':
       return t('activityBar.label.walking');
     case 'running':
@@ -158,7 +244,7 @@ function labelOf(kind: ActivityKind, facts: ActivityFacts): string {
     case 'idle':
       return t('activityBar.label.idle');
     default: {
-      const unreachable: never = kind;
+      const unreachable: never = shown;
       return unreachable;
     }
   }
@@ -175,11 +261,12 @@ function stoppedKind({ walk, loop }: Pick<ActivityFacts, 'walk' | 'loop'>): Move
 
 /** Where the character is going or was: the lap and its stop, or the route's end. */
 function goingTo(doing: Doing, facts: ActivityFacts): (string | null)[] {
-  const { walk, loop } = facts;
+  const { walk, loop, party } = facts;
+  if (runsHome(walk, loop)) return [walk.destination];
   if (loop.status === 'running') {
     return [loop.name, t('activityBar.trail.lap', { lap: loop.laps + 1 }), loop.stopName];
   }
-  if (doing.kind === 'stopped') {
+  if (doing.kind === 'stopped' || (party.stoppedAt !== null && walk.status !== 'walking')) {
     return [stoppedKind(facts) === 'loop' ? loop.name : walk.destination];
   }
   return walk.status === 'walking' ? [walk.destination] : [];
@@ -195,13 +282,21 @@ function nextStop(walk: WalkProgress): string | null {
 }
 
 /** What this moment adds to the trail: the door, the passage, the target, the reason. */
-function momentOf(doing: Doing, facts: ActivityFacts): string | null {
+function momentOf(doing: Doing, facts: ActivityFacts): string | string[] | null {
   const { walk, loop } = facts;
   switch (doing.kind) {
     case 'fighting':
       return facts.target;
-    case 'afflicted':
-      return afflictionWord(doing.hold);
+    case 'resting':
+    case 'meditating':
+      return [untilWords(needOf(walk, loop)) ?? '', ...besideTheRest(facts)];
+    case 'recovering':
+      return untilWords(doing.need);
+    case 'regrouping':
+      return partyReasons(facts.party);
+    case 'regen':
+      // The stop waited for, where the lap's own crumb is not it already.
+      return loop.wait === null || loop.wait.stop === loop.stopName ? null : loop.wait.stop;
     case 'passage':
       return walk.step?.command ?? null;
     case 'blocked':
@@ -215,13 +310,11 @@ function momentOf(doing: Doing, facts: ActivityFacts): string | null {
     case 'running':
       return nextStop(walk);
     case 'partyFighting':
-    case 'resting':
-    case 'meditating':
-    case 'recovering':
+    case 'afflicted':
+    case 'unread':
     case 'shopping':
     case 'offline':
     case 'lighting':
-    case 'regrouping':
     case 'looping':
     case 'idle':
       return null;
@@ -244,19 +337,22 @@ function countOf(
   track: ActivityTrack | null
 ): string | null {
   const { vitals } = facts;
-  if (kind === 'meditating' || (kind === 'resting' && restsForMana(facts))) {
-    return outOf(vitals.mana, vitals.manaMax);
+  if (kind === 'meditating') return outOf(vitals.mana, vitals.manaMax);
+  if (kind === 'resting' || kind === 'recovering') {
+    const pool = poolOf(needOf(facts.walk, facts.loop), vitals);
+    // Neither short: nothing to count, unless the maximum is only unread.
+    if (pool === null && vitals.hpMax !== null) return null;
+    return pool === 'mana' ? outOf(vitals.mana, vitals.manaMax) : outOf(vitals.hp, vitals.hpMax);
   }
-  if (kind === 'resting' || kind === 'recovering') return outOf(vitals.hp, vitals.hpMax);
   return track === null ? null : t('activityBar.count.left', { count: track.total - track.done });
 }
 
 /** The one status the bar draws. */
 export function activityOf(facts: ActivityFacts): Activity {
-  const still = (kind: ActivityKind): Activity => ({
+  const still = (kind: Beside): Activity => ({
     kind,
     tone: TONES[kind],
-    label: labelOf(kind, facts),
+    label: labelOf({ kind }, facts),
     trail: [],
     count: null,
     track: null
@@ -266,19 +362,23 @@ export function activityOf(facts: ActivityFacts): Activity {
   if (facts.phase === 'connecting') return still('connecting');
   if (facts.phase !== 'connected') return still('disconnected');
 
-  const doing = doingOf(facts, facts.walk, facts.loop);
+  const doing = doingOf(facts, facts.walk, facts.loop, facts.party);
   // A lap's leg is the lap to the player: `Looping`, as the Navigation card draws it.
   const walked = doing.kind === 'walking' || doing.kind === 'running';
-  const kind: ActivityKind =
-    walked && navigationFace(facts.walk, facts.loop) === 'loop' ? 'lap' : doing.kind;
+  const lapLeg =
+    walked &&
+    !runsHome(facts.walk, facts.loop) &&
+    navigationFace(facts.walk, facts.loop) === 'loop';
+  const shown: Shown = lapLeg ? { kind: 'lap' } : doing;
+  const { kind } = shown;
   const track = trackOf(facts.walk);
   return {
     kind,
     tone: TONES[kind],
-    label: labelOf(kind, facts),
-    trail: [...goingTo(doing, facts), momentOf(doing, facts)].filter(
-      (crumb): crumb is string => crumb !== null && crumb !== ''
-    ),
+    label: labelOf(shown, facts),
+    trail: [...goingTo(doing, facts), momentOf(doing, facts)]
+      .flat()
+      .filter((crumb): crumb is string => crumb !== null && crumb !== ''),
     count: countOf(kind, facts, track),
     track
   };

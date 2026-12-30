@@ -16,6 +16,8 @@ const ICONS: Record<ActivityKind, IconName> = {
   resting: 'bed',
   meditating: 'moon',
   recovering: 'heart',
+  regen: 'stopwatch',
+  unread: 'stopwatch',
   shopping: 'bag',
   offline: 'login',
   blocked: 'door',
@@ -68,8 +70,8 @@ function Track({ track }: { track: ActivityTrack }) {
 export interface ActivityBarProps {
   /** Whose status this is, named when more than one console is on screen. */
   name: string | null;
-  /** The shown character's facts; the bar reads these four and nothing else of the view. */
-  view: Pick<SessionView, 'state' | 'character' | 'walk' | 'loop'>;
+  /** The shown character's facts; the bar reads these five and nothing else of the view. */
+  view: Pick<SessionView, 'state' | 'character' | 'walk' | 'loop' | 'partyHold'>;
 }
 
 /**
@@ -80,13 +82,13 @@ export interface ActivityBarProps {
  */
 function ActivityBar({ name, view }: ActivityBarProps) {
   const shown = useConfig().config.ui.activityBar;
-  const { walk, loop } = view;
+  const { walk, loop, partyHold: party } = view;
   const { phase } = view.state;
   const { inCombat, vitals } = view.character;
   const { target } = view.character.combat;
   const activity = useMemo(
-    () => activityOf({ phase, inCombat, vitals, target, walk, loop }),
-    [phase, inCombat, vitals, target, walk, loop]
+    () => activityOf({ phase, inCombat, vitals, target, walk, loop, party }),
+    [phase, inCombat, vitals, target, walk, loop, party]
   );
   if (!shown) return null;
   const { trail } = activity;

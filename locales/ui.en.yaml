@@ -2370,11 +2370,11 @@ tabs:
     markMeditating: meditating
     markOffline: offline
     markPvp: attacked! (PvP)
-    markRecovering: recovering
+    markRegen: waiting for regen
+    markUnread: waiting for stats
     markSearching: searching
     markBlocked: blocked
     markLighting: lighting
-    markRegrouping: waiting for party
     markBlind: blind
     markHeld: held
     markPoisoned: poisoned
@@ -2401,26 +2401,44 @@ activityBar:
     fighting: Fighting
     partyFighting: Party fighting
     resting: Resting
-    restingFor: Resting ({what})
+    restingFor: Resting for {what}
     meditating: Meditating
-    recovering: Recovering
+    # A lap waiting for a room's monsters, and one waiting for the stats asked on entry.
+    regen: Waiting for regen
+    unread: Waiting for stats
     # The tab's words for the same three states, in the bar's case: shopping, offline, blocked.
     shopping: Shopping
     offline: Offline
     blocked: Blocked
     searching: Searching
     lighting: Lighting
-    regrouping: Waiting for party
     passage: Waiting on passage
     roomSpell: Waiting for the room's spell
-    afflicted: Waiting out
+    afflicted: 'Waiting: {what}'
     walking: Walking to
     running: Running to
     looping: Looping
     stopped: Stopped
     idle: Idle
+  # Standing still for the character's own sake, on the bar and on the tab.
+  need:
+    pool: Waiting for {what}
+    settle: Waiting after running
+    player: Waiting after a player's attack
+    unstated: Waiting to rest
+  party:
+    member: Waiting for {who}
+    several: Waiting for party
+    reason: '{who}: {why}'
+  pool:
+    hp: HP
+    mana: mana
+    kai: kai
+    unread: mana or kai
   trail:
+    beforeTrap: before a trap
     lap: lap {lap}
+    until: until {percent}
     next:
       one: 'next: {what}, 1 step'
       many: 'next: {what}, {count} steps'

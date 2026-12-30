@@ -1303,6 +1303,13 @@ export function loopIsResting(hold: LoopHold): boolean {
   return hold === 'health' || hold === 'mana' || hold === 'resting';
 }
 
+/**
+ * What a held lap waits for: a pool, with the share it goes on at, the moment
+ * after a run (`settle`), or a player's PvP window (`player`).
+ */
+export type LoopNeed =
+  { readonly why: 'health' | 'mana'; readonly to: number } | { readonly why: 'settle' | 'player' };
+
 export interface LoopProgress {
   status: LoopStatus;
   /** Which loop, as the player named it. */
@@ -1355,6 +1362,8 @@ export interface LoopProgress {
    */
   gaveUp: boolean;
   hold: LoopHold;
+  /** What a `health`, `mana` or `retreated` hold waits for; null for every other. */
+  need: LoopNeed | null;
   /** When this run started, epoch ms; null while nothing has. */
   startedAt: number | null;
   /**
@@ -1434,6 +1443,7 @@ export const NO_LOOP: LoopProgress = {
   reason: null,
   gaveUp: false,
   hold: null,
+  need: null,
   startedAt: null,
   expAtStart: null,
   reached: false,

@@ -263,6 +263,7 @@ describe('holding after an escape', () => {
     runner.onWalkEnded(true, null, at(100));
     runner.noteEscaped();
     expect(runner.progress).toMatchObject({ status: 'running', hold: 'retreated', stop: 1 });
+    expect(runner.progress.need).toEqual({ why: 'settle' });
     // The dwell lapsing is not the hold lifting.
     vi.advanceTimersByTime(5_000);
     runner.onCharacter(at(100));
@@ -289,6 +290,7 @@ describe('holding after an escape', () => {
     runner.onCharacter(at(100));
     // Past the settle and the first window, still inside the second.
     expect(runner.progress.hold).toBe('retreated');
+    expect(runner.progress.need).toEqual({ why: 'player' });
     expect(walked).toEqual(['Arena']);
     vi.advanceTimersByTime(16_000);
     runner.onCharacter(at(100));
@@ -331,6 +333,7 @@ describe('holding after an escape', () => {
     runner.onCharacter(drained(40));
     runner.onCharacter(drained(50));
     expect(runner.progress.hold).toBe('retreated');
+    expect(runner.progress.need).toEqual({ why: 'mana', to: 0.55 });
     expect(walked).toEqual(['Arena']);
     const said = t('automation.loops.heldForManaAfterEscape', { percent: '40%', target: '55%' });
     expect(notices.filter((m) => m === said)).toHaveLength(1);
@@ -1030,6 +1033,21 @@ describe('waiting out a condition between legs', () => {
     runner.onCharacter(state());
     expect(runner.progress.hold).toBeNull();
     expect(notices).toContain(t('automation.loops.afflictionOver'));
+  });
+
+  /* The pools are not read while the condition lasts, so a figure kept from
+     before it would be reported long after the health was back. */
+  it('says the condition over the health it was already waiting for', () => {
+    const { planner: p } = planner();
+    const runner = new LoopRunner(p, {});
+    runner.configure({ ...DEFAULT_CONFIG.automation.health, restBelow: 0.5, restTo: 0.9 });
+    const low = { ...EMPTY_CHARACTER.vitals, hp: 20, hpMax: 100 };
+    runner.start(loop, state());
+    runner.onCharacter(state({ vitals: low }));
+    expect(runner.progress).toMatchObject({ hold: 'health', need: { why: 'health', to: 0.9 } });
+    const afflictions = { ...EMPTY_CHARACTER.afflictions, poisoned: 'yes' as const };
+    runner.onCharacter(state({ vitals: low, afflictions }));
+    expect(runner.progress).toMatchObject({ hold: 'poisoned', need: null });
   });
 
   /*

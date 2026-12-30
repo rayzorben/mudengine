@@ -26,6 +26,7 @@ const loop = (over: Partial<LoopProgress>): LoopProgress =>
     laps: 0,
     reason: null,
     hold: null,
+    need: null,
     wait: null,
     ...over
   }) as LoopProgress;
@@ -34,10 +35,12 @@ describe('what the activity record holds', () => {
   it('records a loop that starts, and then why it stands still', () => {
     debug.loop(loop({}));
     debug.loop(loop({}));
-    debug.loop(loop({ hold: 'mana' }));
+    debug.loop(loop({ hold: 'retreated', need: { why: 'settle' } }));
+    debug.loop(loop({ hold: 'retreated', need: { why: 'mana', to: 0.9 } }));
     expect(records.map((r) => `${r.tag}: ${r.text}`)).toEqual([
       'loop: running, black-caves, stop 1/4, to Cave, lap 0',
-      'loop: running, black-caves, stop 1/4, to Cave, hold mana, lap 0'
+      'loop: running, black-caves, stop 1/4, to Cave, hold retreated, for settle, lap 0',
+      'loop: running, black-caves, stop 1/4, to Cave, hold retreated, for mana until 90%, lap 0'
     ]);
   });
 

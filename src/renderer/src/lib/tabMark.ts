@@ -2,7 +2,7 @@
  * A character tab's one mark: trouble first, then what the character is doing.
  * Read by the tab across the top and the row down a side, so the two agree.
  */
-import { afflictionWord } from './activity';
+import { afflictionWord, needWords, partyWords } from './activity';
 import { connectionMark } from './connectionMark';
 import { t } from './i18n';
 import type { Unseen } from './unseen';
@@ -10,6 +10,7 @@ import type { Unseen } from './unseen';
 import { vitalLevel, type CharacterState, type VitalThresholds } from '@shared/character';
 import { doingOf, type Doing, type DoingKind } from '@shared/doing';
 import type { LoopProgress } from '@shared/loops';
+import type { PartyHold } from '@shared/partyHold';
 import { connectionDown, type ConnectionState } from '@shared/types';
 import type { WalkProgress } from '@shared/walk';
 
@@ -20,6 +21,7 @@ export interface MarkedView {
   walk: WalkProgress;
   /** The loop it is running, if any: the rail says `looping` off this. */
   loop: LoopProgress;
+  partyHold: PartyHold;
   /**
    * Alerts raised while nobody was looking at this character: with several
    * running, all but one are unattended, and the rail reports on those.
@@ -65,7 +67,7 @@ function underPlayerAttack(character: CharacterState): boolean {
  * The tab's one chip: trouble first, then what the character is doing.
  *
  * Deliberately one word (`offline`, `fighting`, `resting`, `meditating`,
- * `recovering`, `walking`, `looping`, `stopped`) plus the marks that want a
+ * `waiting for mana`, `walking`, `looping`, `stopped`) plus the marks that want a
  * person's eye — an alert raised while
  * nobody was looking, a vital in the red, a person attacking. Chat is not on
  * the list: a tab that lights up for every gossip line is a tab nobody reads.
@@ -125,10 +127,13 @@ export function standingMark(
   if (hp === 'critical') return { level: 'critical', label: t('tabs.tab.markHurt') };
 
   // What it is doing, below the trouble above (`doingOf` has the order).
-  const doing = doingOf(view.character, view.walk, view.loop);
-  const mark = doingMark(doing, restTo);
+  const doing = doingOf(view.character, view.walk, view.loop, view.partyHold);
+  const mark = doingMark(doing, restTo, view);
   return mark === null ? null : { ...mark, kind: doing.kind };
 }
+
+/** The bar's words in a tab's lower case; only the first letter, since a name may follow. */
+const inTab = (words: string): string => words.charAt(0).toLowerCase() + words.slice(1);
 
 type Mark = { level: 'warn' | 'info'; label: string };
 const info = (label: string): Mark => ({ level: 'info', label });
@@ -140,7 +145,11 @@ const warn = (label: string): Mark => ({ level: 'warn', label });
  * client at work. `warn` is a state somebody may want to come and look at: a
  * shut door nothing is working on, a condition to cure, a walk that stopped.
  */
-function doingMark(doing: Doing, restTo: number): Mark | null {
+function doingMark(
+  doing: Doing,
+  restTo: number,
+  { character, partyHold }: Pick<MarkedView, 'character' | 'partyHold'>
+): Mark | null {
   switch (doing.kind) {
     case 'fighting':
       return info(t('tabs.tab.markFighting'));
@@ -151,7 +160,11 @@ function doingMark(doing: Doing, restTo: number): Mark | null {
     case 'meditating':
       return info(t('tabs.tab.markMeditating'));
     case 'recovering':
-      return info(t('tabs.tab.markRecovering'));
+      return info(inTab(needWords(doing.need, character.vitals)));
+    case 'regen':
+      return info(t('tabs.tab.markRegen'));
+    case 'unread':
+      return info(t('tabs.tab.markUnread'));
     case 'shopping':
       return info(t('tabs.tab.markShopping'));
     case 'offline':
@@ -163,7 +176,7 @@ function doingMark(doing: Doing, restTo: number): Mark | null {
     case 'lighting':
       return info(t('tabs.tab.markLighting'));
     case 'regrouping':
-      return info(t('tabs.tab.markRegrouping'));
+      return info(inTab(partyWords(partyHold)));
     case 'passage':
       return info(t('tabs.tab.markPassage'));
     case 'roomSpell':

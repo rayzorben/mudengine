@@ -12,11 +12,11 @@ import {
   type DebugKind,
   type DebugRecord
 } from '../../shared/debug';
-import type { AutomationSnapshot } from '../../shared/automation';
+import { percentText, type AutomationSnapshot } from '../../shared/automation';
 import type { ExpPace } from '../../shared/expPace';
 import { changedPaths } from './changes';
 import { DebugRing } from './debugRing';
-import type { LoopProgress } from '../../shared/loops';
+import type { LoopNeed, LoopProgress } from '../../shared/loops';
 import type { PartyHold } from '../../shared/partyHold';
 import type { WalkProgress } from '../../shared/walk';
 import { NO_PLAYERS, type PlayerRegistry } from '../../shared/players';
@@ -327,6 +327,7 @@ export class SessionDebug {
       `stop ${progress.stop}/${progress.stops}`,
       progress.stopName === null ? '' : `to ${progress.stopName}`,
       progress.hold === null ? '' : `hold ${progress.hold}`,
+      progress.need === null ? '' : `for ${needText(progress.need)}`,
       // A lap standing on a clock: which wait, the stop it is for, and when it is up (UTC).
       progress.wait === null
         ? ''
@@ -374,4 +375,9 @@ export class SessionDebug {
     this.lastSeen[tag] = rows[0];
     for (const row of fresh.reverse()) this.push('event', tag, clip(describe(row)));
   }
+}
+
+/** What a held lap waits for, as the record writes it: `mana until 90%`. */
+function needText(need: LoopNeed): string {
+  return 'to' in need ? `${need.why} until ${percentText(need.to)}` : need.why;
 }

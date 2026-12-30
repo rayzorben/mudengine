@@ -19,6 +19,7 @@ import {
   type Loop,
   type LoopStop,
   type LoopExpected,
+  type LoopNeed,
   type LoopProgress,
   type LoopStatus,
   type ResumedBy
@@ -41,6 +42,7 @@ import {
   resumeAfterManaRun,
   resumeAfterTeleportMana,
   resumeAtHealth,
+  resumeAtMana,
   type HealthConfig,
   type MovementConfig,
   type WalkConfig
@@ -274,6 +276,8 @@ export class LoopRunner implements SessionModule {
   private readonly options = new StopOptions();
   /** At a `rest: full` stop, held until health and mana are at their Rest To lines (Rest Up Here). */
   private restingUp = false;
+  /** What a Rest Up Here stop or the wait after a run is short of (`LoopProgress.need`); null until a statline says. */
+  private waitsFor: LoopNeed | null = null;
   /** The leg under way stops a step short of a `stopBefore` stop. */
   private stoppingBefore = false;
   /** The stop the lap last stopped short of, so Resume walks into it rather than stopping again. */
@@ -590,12 +594,13 @@ export class LoopRunner implements SessionModule {
           ? 'offline'
           : this.fighting
             ? 'fight'
-            : this.hurt || this.restingUp
-              ? 'health'
-              : this.drained
-                ? 'mana'
-                : this.afflicted !== null
-                  ? this.afflicted
+            : // Over the pools, which are not read again until it is over.
+              this.afflicted !== null
+              ? this.afflicted
+              : this.hurt || this.restingUp
+                ? 'health'
+                : this.drained
+                  ? 'mana'
                   : this.escaped
                     ? 'retreated'
                     : this.errand
@@ -617,6 +622,7 @@ export class LoopRunner implements SessionModule {
                           ? 'unread'
                           : null
         : null,
+      need: running && !this.offline && !this.fighting ? this.needNow() : null,
       startedAt: this.startedAt,
       expAtStart: this.expAtStart,
       reached: this.lapBegunAt !== null,
@@ -628,6 +634,25 @@ export class LoopRunner implements SessionModule {
       legSteps: this.legs.steps,
       wait: running ? this.stay.current : null
     };
+  }
+
+  /** What the lap's hold waits for, in `progress.hold`'s order. */
+  private needNow(): LoopNeed | null {
+    if (this.afflicted !== null) return null;
+    if (this.hurt) return { why: 'health', to: this.resumeAt() };
+    if (this.restingUp) return this.waitsFor;
+    if (this.drained) {
+      const margin = tuning().loop.resumeMarginWhenUncapped;
+      return { why: 'mana', to: resumeAtMana(this.health, margin) };
+    }
+    return this.escaped ? this.waitsFor : null;
+  }
+
+  /** Publishes only a change: this runs on every status line of a wait. */
+  private waitFor(need: LoopNeed): void {
+    if (sameNeed(need, this.waitsFor)) return;
+    this.waitsFor = need;
+    this.publish();
   }
 
   /** The hunt's expectation for the run it started, shown with the run (todo 127). */
@@ -1192,6 +1217,9 @@ export class LoopRunner implements SessionModule {
     if (this.escaped) return this.notePvpWindow(until);
     this.escaped = true;
     this.escapedAt = this.now();
+    // A Rest Up Here hold outranks the run's, and its next statline says what is short.
+    const why = until > this.escapedAt ? 'player' : 'settle';
+    this.waitsFor = this.restingUp ? null : { why };
     this.knock.interrupted();
     this.escapedUntil = until;
     this.escapeManaFloor = runBelowMana;
@@ -1426,33 +1454,40 @@ export class LoopRunner implements SessionModule {
       state.vitals.hp !== null && state.vitals.hpMax ? state.vitals.hp / state.vitals.hpMax : null;
     if (this.holdForVitals(state)) return;
     if (this.restingUp) {
-      if (!restedUp(state, restUpTo(this.health))) return;
+      const short = shortOf(state, restUpTo(this.health));
+      if (short !== null) return this.waitFor(short);
       this.restingUp = false;
       this.events.notice?.(t('automation.loops.restedHere'), 'loop-vitals-hold');
       this.publish();
     }
     if (this.escaped) {
       /*
-       * Three facts, and every one of them is *the reason for running away is
-       * over*: the settle, the health the `health` hold would have asked for
-       * anyway, and no other walk running — a `safe-haven` retreat is walking
+       * Every one of these is *the reason for running away is over*: a
+       * player's PvP window, the health the `health` hold would have asked for
+       * anyway, the mana the run was for, the settle, and no other walk
+       * running. The settle is asked after the pools so that a pool that is
+       * short is what `need` reports. A `safe-haven` retreat is walking
        * this character home, and handing the walker a second route would
        * abandon that one silently. An unknown health fraction lets go, the
        * rule every threshold here follows: unknown is not low, and a lap that
        * waited for a number nobody sent would never walk again.
-       */
-      if (this.now() - this.escapedAt < tuning().loop.escapeSettleMs) return;
-      /*
+       *
        * A player's attack is over when the server stops counting it, not
        * when the room is quiet: the lap walking on inside the window is the
        * lap walking back towards the attacker, who can still swing and
        * whose blow still makes a hang-up unclean (`PVP_WINDOW_MS`).
        */
-      if (this.now() < this.escapedUntil) return;
-      const short =
-        (fraction !== null && fraction < this.resumeAt()) || this.shortOfManaAfterRun(state);
+      if (this.now() < this.escapedUntil) return this.waitFor({ why: 'player' });
+      const hurt: LoopNeed | null =
+        fraction !== null && fraction < this.resumeAt()
+          ? { why: 'health', to: this.resumeAt() }
+          : null;
+      const short = hurt ?? this.manaShortAfterRun(state);
       // Run into a room that takes health: neither comes back there (`holdForVital`).
-      if (short && this.hurtsHere(state) === null) return;
+      if (short !== null && this.hurtsHere(state) === null) return this.waitFor(short);
+      if (this.now() - this.escapedAt < tuning().loop.escapeSettleMs) {
+        return this.waitFor({ why: 'settle' });
+      }
       if (this.planner.walking()) return;
       this.escaped = false;
       this.events.notice?.(t('automation.loops.walkingOnAfterEscape'));
@@ -1844,6 +1879,7 @@ export class LoopRunner implements SessionModule {
     this.leftFrom = this.index;
     // Rest Up Here holds the dwell until rested; Recovery rests to it (`restUpWait`).
     this.restingUp = stop?.rest === 'full';
+    if (this.restingUp) this.waitsFor = null;
     if (stop !== undefined) this.events.arrivedAt?.(stop);
     const dwell =
       this.stay.arrive(
@@ -2013,20 +2049,20 @@ export class LoopRunner implements SessionModule {
   }
 
   /**
-   * Whether mana is still under the line a lap walks on at after a run, while
+   * The mana a lap still waits for after a run, or null at the line, while
    * mana is under the run's floor: the next fight's first cast would run
    * again. Let go on health alone, Rayzor ran six times in a minute at full
    * health, with `restBelowMana` at 0 resting nothing in between
    * (2026-11-12). Standing here, mana comes back on the tick. Unknown lets go.
    */
-  private shortOfManaAfterRun(state: CharacterState): boolean {
+  private manaShortAfterRun(state: CharacterState): LoopNeed | null {
     const margin = tuning().loop.resumeMarginWhenUncapped;
     const line = Math.max(
       resumeAfterManaRun(this.escapeManaFloor, this.health, margin),
       this.escapeToLimits ? resumeAfterTeleportMana(this.health, margin) : 0
     );
     const share = manaFraction(state);
-    if (line <= 0 || share === null || share >= line) return false;
+    if (line <= 0 || share === null || share >= line) return null;
     if (!this.manaWaitSaid) {
       this.manaWaitSaid = true;
       this.events.notice?.(
@@ -2036,7 +2072,7 @@ export class LoopRunner implements SessionModule {
         })
       );
     }
-    return true;
+    return { why: 'mana', to: line };
   }
 
   /**
@@ -2581,11 +2617,14 @@ function legHeldFor(vital: 'health' | 'mana'): string {
     : t('automation.loops.reasonDrained');
 }
 
-/** Health and mana both at the shares `to` names; an unknown figure counts as there, as unknown is not low. */
-function restedUp(state: CharacterState, to: MobWait): boolean {
+/** The pool still under the share `to` names, health first; an unknown figure counts as there, as unknown is not low. */
+function shortOf(state: CharacterState, to: MobWait): LoopNeed | null {
   const { hp, hpMax, mana, manaMax } = state.vitals;
-  return (
-    !holdsForVital(hp, hpMax, to.health, to.health, true) &&
-    !holdsForVital(mana, manaMax, to.mana, to.mana, true)
-  );
+  if (holdsForVital(hp, hpMax, to.health, to.health, true)) return { why: 'health', to: to.health };
+  if (holdsForVital(mana, manaMax, to.mana, to.mana, true)) return { why: 'mana', to: to.mana };
+  return null;
+}
+
+function sameNeed(a: LoopNeed, b: LoopNeed | null): boolean {
+  return b !== null && a.why === b.why && ('to' in a ? a.to : null) === ('to' in b ? b.to : null);
 }
