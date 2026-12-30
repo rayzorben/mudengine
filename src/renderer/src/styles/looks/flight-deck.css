@@ -47,6 +47,8 @@ html[data-style='flight-deck'] {
 
   /* A panel: two corners cut off, one thin wire round it, its keys down the right. */
   & :is(.rail-cell, .float, .card-window, .dock) > .card {
+    /* Clear of the corner that is cut off, not only of the wire. */
+    --card-frame: 6px;
     background: var(--wire);
     clip-path: var(--hull);
     position: relative;
@@ -142,7 +144,7 @@ html[data-style='flight-deck'] {
     font-weight: 700;
   }
   & :is(.rail-cell, .float, .card-window) > .card > .body {
-    padding: 8px 12px 10px 10px;
+    padding: 8px 12px 4px 10px;
   }
   & .chip {
     background: color-mix(in srgb, currentColor 14%, transparent);

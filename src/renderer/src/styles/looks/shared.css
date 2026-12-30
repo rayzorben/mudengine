@@ -342,6 +342,20 @@ html[data-style] {
   }
 }
 
+/*
+ * Text Mode, Codex, Flight Deck and 16-Bit draw a card's frame inside its box.
+ * A body's bottom padding scrolls with its rows, so a scrolled row was drawn
+ * over the bottom of the frame (Ray, 2026-12-30). The body now ends above it:
+ * `--card-frame` is the frame's depth and a little air. The docked toolbar
+ * does not scroll down and its keys are centered in the band, so it has none.
+ */
+html[data-style] :is(.rail-cell, .float, .card-window, .dock) > .card > .body {
+  margin-bottom: var(--card-frame, 0px);
+}
+html[data-style] .dock > .toolbar-card > .body {
+  margin-bottom: 0;
+}
+
 /* A style places a card where it is drawn, which must not hold an enlarged one in its cell. */
 html[data-style] .card.card.card[data-card-enlarged] {
   position: fixed;

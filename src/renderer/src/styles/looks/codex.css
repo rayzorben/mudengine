@@ -42,6 +42,7 @@ html[data-style='codex'] {
 
   /* A leaf: an inner rule with a lozenge at each corner, its title set in the middle. */
   & :is(.rail-cell, .float, .card-window) > .card {
+    --card-frame: 8px;
     position: relative;
     &::before {
       --z: color-mix(in srgb, var(--accent) 70%, var(--ink-card));
@@ -90,7 +91,7 @@ html[data-style='codex'] {
     }
   }
   & :is(.rail-cell, .float, .card-window) > .card > .body {
-    padding: 8px 16px 12px;
+    padding: 8px 16px 4px;
   }
   & .crumbs {
     gap: 0;
