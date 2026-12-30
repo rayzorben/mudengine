@@ -14,6 +14,7 @@ import type { BuffLeft } from '../parse/effects';
 import type { Block } from '../../shared/blocks';
 import type { CharacterState } from '../../shared/character';
 import { effectSeconds, scaledDuration, spellSlots } from '../../shared/menace';
+import { isRoomLine } from '../../shared/messages';
 import { effectKey, spellKey, type SpellLore } from '../../shared/spell-messages';
 import type { WorldMob } from '../../shared/world';
 
@@ -52,7 +53,7 @@ function landingOf(block: Block): Landing | null {
     case 'realm-message':
     case 'user-hits':
       // Role 2 is the target's own line; the room's is a spell on somebody else.
-      if (g['role'] !== '2') return null;
+      if (g['role'] !== '2' || isRoomLine(g)) return null;
       return {
         names: g['fills']?.split('|') ?? named(g['attacker']),
         ids: g['spells'] === undefined ? null : new Set(g['spells'].split('|').map(Number))

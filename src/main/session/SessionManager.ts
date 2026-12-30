@@ -1267,7 +1267,7 @@ export class SessionManager {
         realmSpell,
         gate: this.castRound,
         notice,
-        sheets: peerSheets
+        ...{ sheets: peerSheets, settings: () => this.automationConfig, realm: () => this.world }
       })
     );
     this.restSpell = new RestSpell(automation, this.queue, {
@@ -2520,11 +2520,11 @@ export class SessionManager {
     }
     for (const each of [this.corpse, this.owed, this.deaths]) each.onBlock(block);
     /*
-     * Before `tracker.apply`, deliberately: a wear-off is about to take the
-     * buff off the list, and the entry — with the caster's name on it — is
-     * the only record of whom to notify.
+     * Before `tracker.apply`: a wear-off is about to take the buff off the
+     * list, and its entry is the only record of whose cast it was.
      */
-    for (const each of [this.blessings, this.invoke]) each.onBlock(block, this.tracker.current);
+    for (const each of [this.blessings, this.invoke, this.cures])
+      each.onBlock(block, this.tracker.current);
     this.castRound.onBlock(block);
     /*
      * A party forming or breaking up is the moment its roster becomes worth

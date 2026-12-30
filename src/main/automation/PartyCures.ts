@@ -3,9 +3,11 @@
  * character: poison where the party list prints `P` in the member's row
  * (todo 80; captures 039, 136) or the member's shared sheet says so, and any
  * condition the sheet says. A joined member standing here who said MegaMUD's
- * `@held`, `@blind` or `@diseased`, or `@wait (poisoned)` or `(blinded)`, is
- * cast one cure on that word (issue 22), within `tuning.spells.partyHeldMs`
- * and short of their `@ok`. A sharer outside the party is cured the same way
+ * `@held`, `@blind` or `@diseased`, or this client's `@poisoned`, or `@wait
+ * (poisoned)` or `(blinded)`, is cast one cure on that word (issue 22), within
+ * `tuning.spells.partyHeldMs` and short of their `@ok`. A spell seen landing on
+ * a member asks for the same cure, or for the party list where it poisons
+ * (`MemberAilments`). A sharer outside the party is cured the same way
  * while the room shows them here (`PeerCare`, todo 20261031-1156-01).
  * `<word> <member>` with the cure box's spell where it reaches another
  * character, else the book's cheapest that does; a cure that changes nothing
@@ -16,8 +18,15 @@ import type { CommandQueue } from './CommandQueue';
 import { canPayFor, manaAtLeast } from './mana';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
-import { joinedMembers, standingHere, type CharacterState } from '../../shared/character';
-import { CURES, type Cure, type SpellsConfig } from '../../shared/config';
+import {
+  joinedMembers,
+  standingHere,
+  type CharacterState,
+  type PartyActivity,
+  type PartyMember
+} from '../../shared/character';
+import type { Block } from '../../shared/blocks';
+import { CURES, type AutomationConfig, type Cure, type SpellsConfig } from '../../shared/config';
 import type { SharedSheet } from '../../shared/peers';
 import { readWaitReason, type MemberWord } from '../../shared/remotes';
 import {
@@ -36,6 +45,8 @@ import {
 import type { WorldSpell } from '../../shared/world';
 import type { SessionModule } from './Module';
 import type { NoticeSink } from '../../shared/decisionSettings';
+import { ailmentLanded, poisonCuredOn, type RealmSpells } from './MemberAilments';
+import { partyListingIntent } from './PartyListing';
 import { curesFor, peerCareNeeds, type CureNeed } from './PeerCare';
 
 export interface PartyCureParts {
@@ -46,20 +57,36 @@ export interface PartyCureParts {
   now?: () => number;
   /** The fresh sheets other players share with this character (`Peers.sheetsFor`). */
   sheets?: () => readonly SharedSheet[];
+  /** The realm's spells by number, for a landing line whose row names them. */
+  realm: () => { spellById(id: number): WorldSpell | null } | null | undefined;
+  /** The word that asks for the party list (`partyListingIntent`). */
+  settings: () => Pick<AutomationConfig, 'onPartyChange'>;
 }
 
-/** A cure a member asked for by word; `saidAway` once their being out of the room was said. */
+/**
+ * A cure a member asked for by word, or a spell seen landing on them asked for
+ * (`landed`); `saidAway` once their being out of the room was said.
+ */
 interface AskedCure extends CureNeed {
   at: number;
   saidAway: boolean;
+  landed: boolean;
+}
+
+/** After a cast: when the next may go, the wait it follows, and what bought the cast. */
+interface Wait {
+  at: number;
+  wait: number;
+  word: boolean;
+  landed: boolean;
 }
 
 export class PartyCures implements SessionModule {
-  /**
-   * Per cure and member, lower-cased: when the next cast may go, the wait
-   * after it, and whether a member's word bought the cast it follows.
-   */
-  private readonly waits = new Map<string, { at: number; wait: number; word: boolean }>();
+  /** Per cure and member, lower-cased (`keyOf`). */
+  private readonly waits = new Map<string, Wait>();
+  /** Each `P` a poison cure has landed on since the party list printed it. */
+  private readonly cured = new WeakSet<PartyActivity>();
+  private readonly spells: RealmSpells;
   /** Per cure and member (`keyOf`): the cure a member's own word asked for, and when. */
   private readonly asked = new Map<string, AskedCure>();
   /** The cures no spell in reach answers, each said once a session. */
@@ -74,6 +101,10 @@ export class PartyCures implements SessionModule {
   ) {
     this.now = parts.now ?? (() => Date.now());
     this.gate = parts.gate ?? OPEN_CAST_GATE;
+    this.spells = {
+      named: parts.realmSpell,
+      byId: (id) => parts.realm()?.spellById(id) ?? null
+    };
   }
 
   configure(config: SpellsConfig, enabled: boolean): void {
@@ -111,12 +142,58 @@ export class PartyCures implements SessionModule {
       }
       return;
     }
-    this.asked.set(keyOf({ member: who, cure }), {
-      member: who,
-      cure,
-      at: this.now(),
-      saidAway: false
+    const need = { member: who, cure };
+    if (this.answersTheLanding(need)) {
+      this.parts.notice?.(t('automation.cure.partyJustCast', need), 'cure-party');
+      return;
+    }
+    this.askFor(need, false);
+  }
+
+  /**
+   * A line of the room, before the tracker folds it. A hold or a blinding seen
+   * landing on a member is cured as their word would be. A poisoning asks for
+   * the party list, whose `P` decides: a trap prints its line before its spell
+   * is tried, and Rayzor walked into the same darts with no poison
+   * (OmniverseBBS, 2026-12-29). A poison cure landing, whoever cast it, answers
+   * the member's word and the `P` that was listed, which the 15 s retry read
+   * again for a second, wasted cast.
+   */
+  onBlock(block: Block, state: CharacterState): void {
+    const eased = poisonCuredOn(block, state, this.spells);
+    if (eased !== null) {
+      this.asked.delete(keyOf({ member: eased.name, cure: 'poison' }));
+      if (eased.activity?.state === 'poisoned') this.cured.add(eased.activity);
+    }
+    // The master switch holds sends, never readings.
+    if (!this.enabled || !this.config.healParty) return;
+    const need = ailmentLanded(block, state, this.spells);
+    if (need === null || this.reaching(state, need.cure) === null) return;
+    if (need.cure !== 'poison') this.askFor(need, true);
+    else if (!this.needs(state).some((each) => keyOf(each) === keyOf(need))) this.askListing();
+  }
+
+  private askFor(need: CureNeed, landed: boolean): void {
+    this.asked.set(keyOf(need), { ...need, at: this.now(), saidAway: false, landed });
+  }
+
+  private askListing(): void {
+    this.parts.queue.enqueue({
+      ...partyListingIntent(this.parts.settings(), 'cure-party'),
+      reason: t('automation.cure.partyListing')
     });
+  }
+
+  /**
+   * Whether a word is about the hold or blinding a cure was just cast on: the
+   * line and the member's `@held` come in the same second (Brakkle, OCI,
+   * 2026-12-29), and the second would buy a second cast. They ask again while
+   * it lasts.
+   */
+  private answersTheLanding(need: CureNeed): boolean {
+    const wait = this.waits.get(keyOf(need));
+    if (wait === undefined || !wait.landed) return false;
+    return this.now() - (wait.at - wait.wait) < tuning().spells.onsetWindowMs;
   }
 
   onCharacter(state: CharacterState): void {
@@ -125,6 +202,11 @@ export class PartyCures implements SessionModule {
     const needs = this.needs(state);
     // A member no longer marked or held starts over at the shortest wait.
     const due = new Set(needs.map(keyOf));
+    // A `P` a cure has landed on is still on the list, and a new list may print it again.
+    for (const member of joinedMembers(state)) {
+      if (member.activity?.state === 'poisoned')
+        due.add(keyOf({ member: member.name, cure: 'poison' }));
+    }
     // A word is spent on its cast, so a member still asking is no longer due between words;
     // their wait is kept a wait past its end, and a word said again inside that doubles it.
     for (const [key, { at, wait, word }] of [...this.waits]) {
@@ -152,7 +234,8 @@ export class PartyCures implements SessionModule {
         ...gatedCast(this.gate, found.configured, () => {
           const wait = waited === undefined ? first : Math.min(waited.wait * 2, most);
           const word = this.asked.has(key);
-          const unstamp = stamped(this.waits, key, { at: this.now() + wait, wait, word });
+          const landed = this.asked.get(key)?.landed ?? false;
+          const unstamp = stamped(this.waits, key, { at: this.now() + wait, wait, word, landed });
           const unspend = spent(this.asked, key);
           return () => {
             unstamp();
@@ -180,13 +263,18 @@ export class PartyCures implements SessionModule {
       // The listing's P and a member's own word are said beside the sheet; any one counts.
       const wants = (cure: Cure): boolean =>
         sheet.includes(cure) ||
-        (cure === 'poison' && member.activity?.state === 'poisoned') ||
+        (cure === 'poison' && this.listedPoisoned(member)) ||
         this.askedHere(member.name, cure, here.has(key));
       return CURES.filter(wants)
         .filter((cure) => cure !== 'freedom' || here.has(key))
         .map((cure): CureNeed => ({ member: member.name, cure }));
     });
     return [...members, ...peerCareNeeds(state, this.parts.sheets?.() ?? [])];
+  }
+
+  /** Whether the party list prints `P` for a member, and no cure has landed on them since. */
+  private listedPoisoned({ activity }: PartyMember): boolean {
+    return activity?.state === 'poisoned' && !this.cured.has(activity);
   }
 
   /**
@@ -196,26 +284,43 @@ export class PartyCures implements SessionModule {
   private askedHere(member: string, cure: Cure, here: boolean): boolean {
     const word = this.asked.get(keyOf({ member, cure }));
     if (word === undefined || here) return word !== undefined;
-    if (!word.saidAway) {
+    if (!word.saidAway && !word.landed) {
       word.saidAway = true;
       this.parts.notice?.(t('automation.cure.partyAway', { member, cure }), 'cure-party');
     }
     return false;
   }
 
-  /** A word older than `partyHeldMs` with no `@ok` is let go, and said to be. */
+  /**
+   * A word older than `partyHeldMs` with no `@ok` is let go, and said to be; a
+   * landing after one retry's wait, since a hold is over by then.
+   */
   private expireAsked(): void {
     const at = this.now();
+    const { partyHeldMs, partyCureRetryMs } = tuning().spells;
     for (const [key, word] of this.asked) {
-      if (at - word.at <= tuning().spells.partyHeldMs) continue;
+      if (at - word.at <= (word.landed ? partyCureRetryMs : partyHeldMs)) continue;
       this.asked.delete(key);
       const { member, cure } = word;
-      this.parts.notice?.(t('automation.cure.partyLapsed', { member, cure }), 'cure-party');
+      const said = word.landed
+        ? t('automation.cure.partyLandedLapsed', { member, cure })
+        : t('automation.cure.partyLapsed', { member, cure });
+      this.parts.notice?.(said, 'cure-party');
     }
   }
 
+  /** `reaching`, and said once a session where nothing does. */
+  private spellFor(state: CharacterState, cure: Cure): string | null {
+    const best = this.reaching(state, cure);
+    if (best === null && !this.saidNone.has(cure)) {
+      this.saidNone.add(cure);
+      this.parts.notice?.(noneFor(cure), 'cure-party');
+    }
+    return best;
+  }
+
   /** The cure box's spell where it reaches another character, else the book's cheapest that does. */
-  private spellFor(state: CharacterState, cure: CureNeed['cure']): string | null {
+  private reaching(state: CharacterState, cure: Cure): string | null {
     const boxed = this.config.cures[cure].trim();
     const reaches = (name: string): boolean => {
       const realm = this.parts.realmSpell(name);
@@ -223,12 +328,7 @@ export class PartyCures implements SessionModule {
     };
     if (boxed.length > 0 && reaches(boxed)) return boxed;
     const book = state.spellbook ?? [];
-    const best = cheapestCure(book, this.parts.realmSpell, cure, castsOnOthers);
-    if (best === null && !this.saidNone.has(cure)) {
-      this.saidNone.add(cure);
-      this.parts.notice?.(noneFor(cure), 'cure-party');
-    }
-    return best;
+    return cheapestCure(book, this.parts.realmSpell, cure, castsOnOthers);
   }
 }
 

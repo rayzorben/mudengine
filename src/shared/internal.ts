@@ -2307,8 +2307,8 @@ const TUNING_DEFAULTS = {
      */
     healAskAgainMs: 15_000,
     /**
-     * How often a character still held, blind or diseased in a party says
-     * `@held`, `@blind` or `@diseased` again (`AskForAid`). A healer casts one
+     * How often a character still held, blind, diseased or poisoned in a party
+     * says `@held`, `@blind`, `@diseased` or `@poisoned` again (`AskForAid`). A healer casts one
      * cure a word (`PartyCures`), so this is how soon a cast that fumbled or
      * did not take is tried again: the party cure's own first retry,
      * `spells.partyCureRetryMs`. Chosen: MegaMUD says it once, so there is

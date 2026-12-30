@@ -689,7 +689,8 @@ export const DECISION_SETTINGS = {
   'party-ask-health': ['automation.party.askHealth'],
   'party-ask-heal': ['automation.party.askForHealBelow'],
   'party-ask-cure': {
-    exempt: 'MegaMUD says @held, @blind and @diseased in a party with no setting (issue 22)',
+    exempt:
+      'MegaMUD says @held, @blind and @diseased in a party with no setting (issue 22), and @poisoned goes with them',
     since: '2026-12-19'
   },
   'party-ask-light': ['automation.movement.provideLight'],

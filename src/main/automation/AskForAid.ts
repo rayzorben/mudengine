@@ -3,6 +3,9 @@
  * `@heal` below `party.askForHealBelow`, and `@held`, `@blind` or `@diseased`
  * while the character is held, blind or diseased, which any member running a
  * MegaMUD or this client answers with a cure if they can cast one (issue 22).
+ * `@poisoned` is this client's own word, said beside them: a follower's `@wait
+ * (poisoned)` reaches only its leader, and a poisoned leader has nobody to say
+ * that to (Soul on OmniverseBBS, 2026-12-29).
  * A request goes at most once per `healAskAgainMs` or `cureAskAgainMs`,
  * however often the need comes and goes; a healer casts once a request, so
  * the next one is the retry. Said in the room while the character is

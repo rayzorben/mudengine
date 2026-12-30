@@ -15,7 +15,8 @@
  * `spells` names the spells whose cast prints the row (`Spells.Cast MSG B`,
  * read from `Spells.sql` beside `Messages.sql`, since no `.mdb` carries the
  * column): *You suffer in the desert heat…* is spell 712 landing, and that is
- * how `Wards` knows the desert's spell got through.
+ * how `Wards` knows the desert's spell got through. A row a spell trap prints
+ * (`RoomExits.sql`, exit type 24) names the trap's spell the same way.
  *
  * `kind` is what the realm data says references the row — `spell` (a spell's
  * `DescMsg` 115, `StartMsg` 120 or `ConfuseMsg` 101), else what the row's own
@@ -24,6 +25,8 @@
  * `other`. `move` is a row only `Monsters.[Move Msg]` names, read from
  * `Monsters.sql` beside `Messages.sql`: line 1 the room sees the monster
  * enter, line 2 leave, line 3 follow (`Message.cs`, *Movement messages*).
+ * `trap` is a row a spell trap prints: line 1 whoever walked into it sees,
+ * line 2 the room (`SpellTrapExit.cs`).
  * `monsters` names the monsters whose movement row it is, for the lines that
  * print no `%s` (`As the Champion of Blood falls, …` is the greater hellion's).
  */
@@ -63,6 +66,24 @@ for (const m of fs.readFileSync(spellsSql, 'utf8').matchAll(spellRe)) {
   const message = Number(m[2]);
   if (message <= 0) continue;
   castBy.set(message, [...(castBy.get(message) ?? []), Number(m[1])]);
+}
+
+/*
+ * The spells a trapped exit fires, by each message it prints: `RoomExits.sql`'s
+ * type 24, whose Para1 is the spell and Para3 and Para4 the two rows. 2618 is
+ * the darts, on the wire with Para4; a plain trap (type 9) prints it too, so
+ * the row says which spell it may be and not that one landed.
+ */
+const SPELL_TRAP = 24;
+const trapBy = new Map();
+const exitsSql = path.join(path.dirname(sqlPath), 'RoomExits.sql');
+const exitRe = /VALUES \(\d+, -?\d+, -?\d+, -?\d+, (\d+), (\d+), -?\d+, (\d+), (\d+)\)/g;
+for (const m of fs.readFileSync(exitsSql, 'utf8').matchAll(exitRe)) {
+  if (Number(m[1]) !== SPELL_TRAP) continue;
+  for (const message of [Number(m[3]), Number(m[4])]) {
+    if (message <= 0) continue;
+    trapBy.set(message, (trapBy.get(message) ?? new Set()).add(Number(m[2])));
+  }
 }
 
 /*
@@ -119,6 +140,7 @@ try {
 const kindOf = ({ number, lines }) => {
   if (spellLinked.has(number)) return 'spell';
   if (moveOnly(number)) return 'move';
+  if (trapBy.has(number)) return 'trap';
   const [first] = lines;
   if (first.includes('|')) return 'verbs';
   if (/^[a-z][a-z ]*$/.test(first) && lines.every((l) => /^[a-z][a-z ]*$/.test(l) || l === '')) {
@@ -131,8 +153,10 @@ const kindOf = ({ number, lines }) => {
 const quote = (value) => `"${String(value).replace(/"/g, '""')}"`;
 const csv = ['number,kind,line1,line2,line3,spells,monsters'];
 for (const row of rows) {
-  const spells = (castBy.get(row.number) ?? []).join('|');
   const kind = kindOf(row);
+  const spells = (
+    kind === 'trap' ? [...trapBy.get(row.number)] : (castBy.get(row.number) ?? [])
+  ).join('|');
   const monsters = kind === 'move' ? quote((movers.get(row.number) ?? []).join('|')) : '';
   csv.push([row.number, kind, ...row.lines.map(quote), spells, monsters].join(','));
 }

@@ -45,6 +45,22 @@ describe('asking the party for a cure', () => {
     expect(sent).toEqual(['.@held', '.@blind', '.@diseased']);
   });
 
+  /*
+   * Soul led on OmniverseBBS, 2026-12-29: `@wait (poisoned)` goes to a leader
+   * alone, so a poisoned leader said nothing with a cleric beside him.
+   */
+  it('says @poisoned leading a party or following in one', () => {
+    const leading = inParty(afflicted('poisoned'), 'seen', 'Rayzor');
+    peers.onCharacter(leading);
+    drain();
+    expect(sent).toEqual(['.@poisoned']);
+    vi.advanceTimersByTime(tuning().remotes.cureAskAgainMs);
+    sent.length = 0;
+    peers.onCharacter({ ...leading, party: { ...leading.party, following: 'Rayzor' } });
+    drain();
+    expect(sent).toContain('.@poisoned');
+  });
+
   it('asks again after the interval while it lasts, however often it comes and goes', () => {
     const blind = inParty(afflicted('blind'), 'seen', 'Soul');
     const again = tuning().remotes.cureAskAgainMs;

@@ -31,7 +31,7 @@ export const PARTY_LISTING_KEY = 'probe:party';
  * listing is one: sharing a send unanswered from `since` on (0: any).
  */
 export function partyListingIntent(
-  config: AutomationConfig,
+  config: Pick<AutomationConfig, 'onPartyChange'>,
   decision: DecisionKind,
   since = 0
 ): Intent {

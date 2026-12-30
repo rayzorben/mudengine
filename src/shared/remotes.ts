@@ -111,6 +111,8 @@ export const REMOTE_NAMES = [
   'heal',
   'blind',
   'diseased',
+  // This client's word: MegaMUD has none for poison.
+  'poisoned',
   'held',
   'party',
   'kill',
@@ -484,6 +486,8 @@ export const REMOTES: Readonly<Record<RemoteName, RemoteSpec>> = {
    */
   blind: { name: 'blind', support: 'acted' },
   diseased: { name: 'diseased', support: 'acted' },
+  // Not MegaMUD's: a poisoned leader had nobody to tell (Soul on OmniverseBBS, 2026-12-29).
+  poisoned: { name: 'poisoned', support: 'acted' },
   // A `@wait` under another word, released by the same `@ok` (captures/038, 059, 142).
   held: { name: 'held', support: 'acted' },
   share: {
@@ -659,10 +663,16 @@ export type PacingWord = Extract<RemoteName, 'wait' | 'held' | 'ok'>;
 /**
  * MegaMUD's spoken requests for a cure (`idh_remotecontrol.htm`): a party
  * member who is held, blind or diseased says the word, and any member who can
- * cast the cure answers it (`AskForAid`, `PartyCures`). Each is the
- * condition's own name in `Afflictions`.
+ * cast the cure answers it (`AskForAid`, `PartyCures`). `@poisoned` is this
+ * client's own, since MegaMUD has no word for it. Each is the condition's own
+ * name in `Afflictions`.
  */
-export const CURE_ASKS = ['held', 'blind', 'diseased'] as const satisfies readonly RemoteName[];
+export const CURE_ASKS = [
+  'held',
+  'blind',
+  'diseased',
+  'poisoned'
+] as const satisfies readonly RemoteName[];
 export type CureAsk = (typeof CURE_ASKS)[number];
 
 /** A member's word a party healer acts on: pacing, or a request for a cure. */
@@ -2044,7 +2054,8 @@ export const PACING_REMOTES: readonly RemoteName[] = [
  * "backfill to allow all characters"). And the words a member's client sends
  * the party on its own that only pace, ask or answer (Ray, 2026-12-14: "@wait
  * should automatically be granted to the party"): a follower's `@wait`,
- * `@held` and `@ok`, a member's `@heal`, `@blind`, `@diseased` (issue 22)
+ * `@held` and `@ok`, a member's `@heal`, `@blind`, `@diseased` (issue 22),
+ * `@poisoned`
  * and `@bless-expired`, and the leader's questions on a join and before a
  * stopper is handed (`@health`,
  * `@version`, `@stats`, `@stoppers`, `@have`, `@wealth`). Off it: the door
@@ -2059,6 +2070,7 @@ export const PARTY_GRANTS: readonly RemoteName[] = [
   'heal',
   'blind',
   'diseased',
+  'poisoned',
   'bless-expired',
   'health',
   'version',

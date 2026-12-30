@@ -29,6 +29,7 @@
 import type { CommandQueue } from './CommandQueue';
 import { canPayFor, manaAtLeast } from './mana';
 import { t } from '../app/i18n';
+import type { Block } from '../../shared/blocks';
 import type { Affliction, CharacterState } from '../../shared/character';
 import { CURES, type Cure, type SpellsConfig } from '../../shared/config';
 import {
@@ -90,9 +91,14 @@ export class Cures implements SessionModule {
     this.party?.configure(config, enabled);
   }
 
-  /** A member's `@wait`, `@held`, `@blind`, `@diseased` or `@ok`, for the cure it asks for or ends (`PartyCures`). */
+  /** A member's `@wait`, `@held`, `@blind`, `@diseased`, `@poisoned` or `@ok`, for the cure it asks for or ends (`PartyCures`). */
   memberSaid(who: string, word: MemberWord, argument: string | null): void {
     this.party?.memberSaid(who, word, argument);
+  }
+
+  /** What the room shows landing on a party member (`PartyCures`). */
+  onBlock(block: Block, state: CharacterState): void {
+    this.party?.onBlock(block, state);
   }
 
   reset(): void {

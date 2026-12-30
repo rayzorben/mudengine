@@ -6,6 +6,7 @@
  */
 import type { Block } from '../../shared/blocks';
 import type { Afflictions } from '../../shared/character';
+import { isRoomLine } from '../../shared/messages';
 import { tuning } from '../app/tuning';
 
 /**
@@ -22,7 +23,7 @@ export class LandingLine {
    */
   read(groups: Block['groups'], at: number): void {
     const spells = groups['spells'];
-    if (spells !== undefined && groups['role'] === '2')
+    if (spells !== undefined && groups['role'] === '2' && !isRoomLine(groups))
       this.last = { spells: new Set(spells.split('|').map(Number)), at };
   }
 

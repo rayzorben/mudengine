@@ -45,6 +45,9 @@ function state(...members: PartyMember[]): CharacterState {
   };
 }
 
+/** No spells by number, and the party list's shipped word. */
+const NO_REALM = { realm: () => null, settings: () => automation };
+
 let sent: string[];
 /** The setting each sent command's decision files under, in send order. */
 let kinds: (DecisionKind | undefined)[];
@@ -65,7 +68,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const make = (): PartyCures => new PartyCures(spells, true, { queue, realmSpell: () => null });
+const make = (): PartyCures =>
+  new PartyCures(spells, true, { queue, realmSpell: () => null, ...NO_REALM });
 
 describe("curing a party member's poison (todo 80)", () => {
   it('casts the poison cure on a member the listing marks P, and on nobody else', () => {
@@ -136,7 +140,7 @@ describe('freeing a held party member', () => {
     };
   };
   const freer = (config: SpellsConfig = freeing): PartyCures =>
-    new PartyCures(config, true, { queue, realmSpell: () => null });
+    new PartyCures(config, true, { queue, realmSpell: () => null, ...NO_REALM });
 
   it('casts freedom on a member who said @held and stands here', () => {
     const cures = freer();
@@ -219,6 +223,7 @@ describe('freeing a held party member', () => {
     const cures = new PartyCures(freeing, true, {
       queue,
       realmSpell: () => null,
+      ...NO_REALM,
       notice: (message) => notices.push(message)
     });
     cures.memberSaid('Cretin', 'wait', '(poisoned)');
@@ -236,6 +241,7 @@ describe('freeing a held party member', () => {
     const cures = new PartyCures(freeing, true, {
       queue,
       realmSpell: () => null,
+      ...NO_REALM,
       notice: (message) => notices.push(message)
     });
     cures.memberSaid('Cretin', 'wait', '(poisoned)');
@@ -324,7 +330,8 @@ describe("answering a member's @blind and @diseased", () => {
       }
     };
   };
-  const healer = (): PartyCures => new PartyCures(curing, true, { queue, realmSpell: () => null });
+  const healer = (): PartyCures =>
+    new PartyCures(curing, true, { queue, realmSpell: () => null, ...NO_REALM });
 
   it('cures blindness on @blind and disease on @diseased, as a follower', () => {
     const cures = healer();
@@ -377,6 +384,7 @@ describe('curing from a shared sheet', () => {
     new PartyCures(config, true, {
       queue,
       realmSpell: () => null,
+      ...NO_REALM,
       sheets: () => sheets
     });
   const sick = (name: string, ...names: (keyof Afflictions)[]): PartyMember =>

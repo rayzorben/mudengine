@@ -341,9 +341,9 @@ export interface RemoteEvents
    */
   pace?(who: string, ready: boolean, left: boolean, said: SaidWaitReason | null): void;
   /**
-   * A member's `@wait`, `@held`, `@ok`, `@blind` or `@diseased` and what
+   * A member's `@wait`, `@held`, `@ok`, `@blind`, `@diseased` or `@poisoned` and what
    * followed it, for whoever can cure what it names (`@held`, `@blind`,
-   * `@diseased`, `@wait (poisoned)`).
+   * `@diseased`, `@poisoned`, `@wait (poisoned)`).
    */
   memberWord?(who: string, word: MemberWord, argument: string | null): void;
   /** A member left behind asked this character to walk back for it (`@comeback`). */
@@ -524,7 +524,7 @@ export class Remotes implements SessionModule {
   /** The player's own `@path`, `@loop`, `@goto` and switch remotes, whose answers are said here. */
   private readonly answers = new RemoteAnswers();
 
-  /** `@heal`, `@held`, `@blind` and `@diseased` asked of the party. See `AskForAid`. */
+  /** `@heal`, `@held`, `@blind`, `@diseased` and `@poisoned` asked of the party. See `AskForAid`. */
   private readonly aid: AskForAid;
   /** Answering an invitation as though `@join` had followed it. See `AutoJoin`. */
   private readonly autoJoin: AutoJoin;
@@ -2179,6 +2179,7 @@ export class Remotes implements SessionModule {
 
       case 'blind':
       case 'diseased':
+      case 'poisoned':
         // No reply, as for `@heal`: the cure landing on the sender is the answer.
         this.events.memberWord?.(from, command.name, command.argument);
         return;

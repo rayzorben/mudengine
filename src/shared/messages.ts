@@ -13,14 +13,17 @@
 import { parseCsv } from './spell-messages';
 import { escapeRegExp } from './regex';
 
-/** `move` is a row only a monster's `Move Msg` names (`build:messages`). */
-export type MessageKind = 'spell' | 'cast' | 'verbs' | 'commands' | 'move' | 'other';
+/**
+ * `move` is a row only a monster's `Move Msg` names, and `trap` one a trapped
+ * exit prints as it fires a spell (`build:messages`).
+ */
+export type MessageKind = 'spell' | 'cast' | 'verbs' | 'commands' | 'move' | 'trap' | 'other';
 
 export interface MessageRow {
   number: number;
   kind: MessageKind;
   lines: readonly [string, string, string];
-  /** The spells whose cast prints this row (`Spells.Cast MSG B`), empty for most. */
+  /** The spells whose cast prints this row (`Spells.Cast MSG B`), or whose trap does; empty for most. */
   spells: readonly number[];
   /** The monsters whose `Move Msg` this row is, by name; empty for every other kind. */
   monsters: readonly string[];
@@ -48,7 +51,25 @@ export function nameFills(hit: MessageHit): string[] {
   return hit.fills.filter((fill, index) => hit.numeric[index] !== true && fill.length > 0);
 }
 
-const KINDS: ReadonlySet<string> = new Set(['spell', 'cast', 'verbs', 'commands', 'move', 'other']);
+const KINDS: ReadonlySet<string> = new Set([
+  'spell',
+  'cast',
+  'verbs',
+  'commands',
+  'move',
+  'trap',
+  'other'
+]);
+
+/**
+ * Whether a `realm-message` block's groups are the line the room sees: line 3,
+ * except on a trap's row, whose line 1 goes to whoever walked into it and line
+ * 2 to the room (`SpellTrapExit.TryMoveThroughExit`; `A volley of blow darts
+ * sink into Soul!`, OmniverseBBS, 2026-12-29).
+ */
+export function isRoomLine(groups: Readonly<Record<string, string | undefined>>): boolean {
+  return groups['role'] === (groups['kind'] === 'trap' ? '2' : '3');
+}
 
 export function parseMessagesCsv(text: string): MessageRow[] {
   const records = parseCsv(text);

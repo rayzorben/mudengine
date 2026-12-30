@@ -188,7 +188,8 @@ export class Wards implements SessionModule {
      * and spent two skins 33 seconds apart, seven minutes into a thirty-minute
      * ward (Cretin, OCI, 2026-12-09).
      */
-    if (block.groups['role'] !== '1') return;
+    // Role 1 of a trap's row is the trap going off, not the room's spell.
+    if (block.groups['role'] !== '1' || block.groups['kind'] === 'trap') return;
     const landed = (block.groups['spells'] ?? '').split('|').map(Number);
     const hurts = landed.some((id) => {
       const spell = this.sources.spellById(id);

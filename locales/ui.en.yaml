@@ -9838,9 +9838,16 @@ automation:
     partyFreeReason: 'cure: freedom on {member}'
     partyFreeNone: A party member or a player sharing with you is held, and no spell in your book
       that frees a held character can be cast on another character.
-    # A member's @held, @blind, @diseased or @wait (poisoned) from another room, said once a word.
+    # A member's @held, @blind, @diseased, @poisoned or @wait (poisoned) from another room, said
+    # once a word.
     partyAway: '{member} asked for a cure ({cure}) from another room; it is cast when they stand
       here.'
+    # A spell that poisons was seen landing on a member; the list prints P if it took.
+    partyListing: party list, to see whether a member was poisoned
+    # A member's @held or @blind in the same moment as the spell a cure was just cast for.
+    partyJustCast: 'Not casting again for {member}: a cure ({cure}) was cast on them a moment ago.'
+    # A hold or blinding was seen landing on a member, and no cure could go in time.
+    partyLandedLapsed: 'No cure ({cure}) went to {member} in time after the spell that landed on them.'
     # The member neither asked again nor said @ok within the time a word is acted on.
     partyLapsed: '{member} asked for a cure ({cure}) and has not asked again or said @ok since;
       nothing more is cast on that word.'
