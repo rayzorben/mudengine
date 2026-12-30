@@ -17,6 +17,8 @@ export interface RoundTiming {
   offRoundMs: number | null;
   /** The usual step, send to arrival, ms; null while no step is measured (`StepTimes.usual`). */
   stepMs: number | null;
+  /** How long after each round a blessing is still cast, ms, counted from the beat (`castOffRoundMs`): the console's green cursor. */
+  castMs: number;
 }
 
 /** Whether a step with `leftMs` to the next round goes now rather than waiting for it. */
@@ -27,6 +29,11 @@ export function stepGoesNow(
   marginMs: number
 ): boolean {
   return leftMs > 2 * stepMs + marginMs || periodMs - leftMs <= marginMs;
+}
+
+/** The off-round a blessing goes in: the first `share` of a round. */
+export function castOffRoundMs(periodMs: number, share: number): number {
+  return periodMs * share;
 }
 
 /**
@@ -42,7 +49,7 @@ export function blessGoesNow(
   periodMs: number,
   share: number
 ): boolean {
-  const offRound = periodMs * share;
+  const offRound = castOffRoundMs(periodMs, share);
   if (sinceSeenMs <= offRound) return true;
   return sinceSeenMs >= periodMs + offRound && leftMs >= offRound;
 }

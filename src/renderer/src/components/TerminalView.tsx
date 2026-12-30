@@ -44,6 +44,7 @@ import { atLiveEdge, edgeOf, type ScrollEdge } from '../lib/pages';
 import { linesOf, placeAt, rowOf, rowsOf, type Place } from '../lib/readBack';
 import { whenIdle } from '../lib/idle';
 import { remeasureCell } from '../lib/consoleCell';
+import { consoleCursor, type ConsoleCursor } from '../lib/consoleCursor';
 
 /** A page of backscroll as a console writes it: its text and the marks of its lines. */
 export type MarkedText = Pick<BackscrollPage, 'text' | 'marks'>;
@@ -77,6 +78,8 @@ export interface TerminalHandle {
   reset(): void;
   /** Print an engine message inline, in the game's own visual language. */
   notice(message: string): void;
+  /** The cursor blinks green while on (`lib/consoleCursor.ts`). */
+  offRound(on: boolean): void;
   jumpToLatest(): void;
   focus(): void;
   /** Find in the backscroll. Empty query clears the highlight. */
@@ -356,6 +359,7 @@ export default function TerminalView({
   const reportRef = useRef(reportSize);
   /** Puts the console on its WebGL renderer, if it is not yet; null before mount. */
   const webglRef = useRef<(() => void) | null>(null);
+  const cursorRef = useRef<ConsoleCursor | null>(null);
 
   /**
    * Read at search time rather than captured at mount, so the overview-ruler
@@ -483,6 +487,8 @@ export default function TerminalView({
     // mode: xterm's answer would be typed into the game (todo 832).
     silenceQueries(term);
     stampsRef.current = drawStamps(term);
+    const cursor = consoleCursor(term, initial.current.palette);
+    cursorRef.current = cursor;
     const marks = drawMarks(term, {
       glyph: (icon) => MARK_GLYPH[icon],
       send: (command) => handlers.current.onInput?.(`${command}\r`),
@@ -785,6 +791,7 @@ export default function TerminalView({
           postNotice(t('terminal.webglLost'));
         });
         term.loadAddon(webgl);
+        cursor.drawnBy(webgl);
         context =
           mount.querySelector<HTMLCanvasElement>('.xterm-screen canvas')?.getContext('webgl2') ??
           null;
@@ -1139,6 +1146,7 @@ export default function TerminalView({
       atCapacity: () => term.buffer.active.baseY >= (term.options.scrollback ?? 0),
       reset: () => writer.settled(wipe),
       notice: postNotice,
+      offRound: cursor.offRound,
       jumpToLatest,
       place: () => {
         const buffer = term.buffer.active;
@@ -1212,10 +1220,12 @@ export default function TerminalView({
        * and the seventeenth takes the oldest, a live console's. After the
        * dispose, so the addon's own loss handler is gone and does not fire.
        */
+      cursor.dispose();
       term.dispose();
       context?.getExtension('WEBGL_lose_context')?.loseContext();
       termRef.current = null;
       stampsRef.current = null;
+      cursorRef.current = null;
       marksRef.current = null;
       fitRef.current = null;
       // The writer holds the disposed terminal; the font measurement resolves
@@ -1271,9 +1281,7 @@ export default function TerminalView({
    * scrollback edit. Colours do not touch cell metrics, so no refit follows.
    */
   useEffect(() => {
-    const term = termRef.current;
-    if (!term) return;
-    term.options.theme = palette;
+    cursorRef.current?.paint(palette);
   }, [palette]);
 
   /**

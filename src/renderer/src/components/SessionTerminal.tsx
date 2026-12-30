@@ -14,6 +14,7 @@ import { tuning } from '../lib/tuning';
 import { fillFrom } from '../hooks/useBackscrollPages';
 import { useReadBack } from '../hooks/useReadBack';
 import { useLocalEcho } from '../hooks/useLocalEcho';
+import { useOffRoundCursor } from '../hooks/useOffRoundCursor';
 import { useTypedLine } from '../hooks/useTypedLine';
 import type { AttachSnapshot, SessionId } from '@shared/ipc';
 import type { TerminalConfig } from '@shared/config';
@@ -153,6 +154,7 @@ function SessionTerminal({
   );
   // A line typed at the statline is kept until Enter; local echo sees only what is sent.
   const typed = useTypedLine(handleRef, settings.lineOnEnter, send);
+  useOffRoundCursor(api, session, handleRef, shown);
   const readBack = useReadBack(handleRef, typed.input);
   const { rewriting, close: closeReadBack, handOut, olderThanLive } = readBack;
 

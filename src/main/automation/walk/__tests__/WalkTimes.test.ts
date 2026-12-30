@@ -25,7 +25,8 @@ describe('what the window is told of the rounds', () => {
       periodMs: next.periodMs,
       nextInMs: next.at - now,
       offRoundMs: null,
-      stepMs: null
+      stepMs: null,
+      castMs: next.periodMs * DEFAULT_INTERNAL.tuning.spells.blessOffRoundShare
     });
   });
 

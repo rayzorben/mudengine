@@ -7,7 +7,7 @@
  * the room (`Publisher`), so the ring shows the off-round the run steps in.
  */
 import { tuning } from '../../app/tuning';
-import { offRoundMs, type RoundTiming } from '../../../shared/roundTiming';
+import { castOffRoundMs, offRoundMs, type RoundTiming } from '../../../shared/roundTiming';
 import { RoundClock } from '../RoundClock';
 import { StepTimes } from './StepTimes';
 import { ArrivalClock } from './ArrivalClock';
@@ -39,6 +39,7 @@ export function roundTimingAt(times: WalkTimesRead, now: number): RoundTiming | 
     nextInMs: next.at - now,
     offRoundMs:
       stepMs === null ? null : offRoundMs(next.periodMs, stepMs, tuning().walk.offRoundMarginMs),
-    stepMs
+    stepMs,
+    castMs: castOffRoundMs(next.periodMs, tuning().spells.blessOffRoundShare)
   };
 }

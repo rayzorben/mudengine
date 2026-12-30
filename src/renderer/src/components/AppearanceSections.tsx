@@ -387,6 +387,7 @@ export default function AppearanceSections({
           />
           <CheckField
             checked={terminal.cursorBlink}
+            hint={t('settings.client.appearance.cursorBlinkHint')}
             label={t('settings.client.appearance.cursorBlink')}
             name="global-cursor-blink"
             onChange={(value) => onTerminal({ cursorBlink: value })}
