@@ -118,6 +118,7 @@ describe('a decision recorded and not printed (the user, 2026-12-08)', () => {
       'sneak-followed',
       'walk-sneak-after-fight',
       'walk-teleport-hold',
+      'walk-step-overtaken',
       'walk-refusal-unsent',
       'lever-ahead',
       'loop-refill-empty',

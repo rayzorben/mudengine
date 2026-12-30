@@ -16,7 +16,7 @@
  * the tokenizer. Colour never appears in a test; see `Classifier` for how it is
  * used as a confidence signal instead.
  */
-import type { BlockType } from '../../shared/blocks';
+import { NO_EXIT, type BlockType } from '../../shared/blocks';
 import { ROOM_LIGHTS, type Afflictions } from '../../shared/character';
 import { DIRECTION_NAME } from '../../shared/world';
 import { escapeRegExp } from '../../shared/regex';
@@ -2132,7 +2132,7 @@ export const RULES: Rule[] = [
    * a refused move, a player's look at a shut door stopped a walk.
    */
   { type: 'peek-failed', pattern: /^The door is closed in that direction!/ },
-  { type: 'direction-failed', pattern: /^There is no exit in that direction!/ },
+  { type: 'direction-failed', pattern: NO_EXIT },
   /*
    * The barrier is captured because the two `direction-failed` shapes are not
    * the same fact. `There is no exit in that direction!` means the realm data

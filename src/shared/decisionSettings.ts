@@ -483,6 +483,10 @@ export const DECISION_SETTINGS = {
     exempt: 'stock MajorMUD refuses a teleport while the attack is on',
     since: '2026-12-20'
   },
+  'walk-step-overtaken': {
+    exempt: 'another move went out before the step did',
+    since: '2026-12-30'
+  },
   'walk-refusal-unsent': {
     exempt: 'the refusal answers a move this walk did not send',
     since: '2026-12-14'
@@ -864,6 +868,7 @@ const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'search-unseen',
   'walk-teleport-hold',
   'walk-refusal-unsent',
+  'walk-step-overtaken',
   'rest-away-back-dropped',
   'room-art-held',
   'line-filtered',

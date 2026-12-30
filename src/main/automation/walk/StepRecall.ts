@@ -9,10 +9,15 @@
  * step held there is no longer the one the room wants. See
  * `mudengine-automation` › parts/walking.md › *A monster coming in takes back
  * the step not yet sent*.
+ *
+ * And a step still in the queue when another move goes out is not sent behind
+ * it (`notOvertaken`).
  */
 import { monstersCounted, type CharacterState } from '../../../shared/character';
 import type { CommandQueue } from '../CommandQueue';
-import { isQueuedStep } from './ports';
+import { t } from '../../app/i18n';
+import type { WalkClock } from './clock';
+import { isQueuedStep, type WalkerEvents } from './ports';
 
 export class StepRecall {
   /** The arrival last seen, and how many in it were not players then. */
@@ -20,7 +25,29 @@ export class StepRecall {
   /** Whether the last state had one more of them than the state before it, in the same arrival. */
   private grew = false;
 
-  constructor(private readonly queue: Pick<CommandQueue, 'queued'>) {}
+  constructor(
+    private readonly queue: Pick<CommandQueue, 'queued'>,
+    private readonly events: Pick<WalkerEvents, 'pendingMoves' | 'notice'> = {},
+    private readonly clock: Pick<WalkClock, 'afterStep'> | null = null
+  ) {}
+
+  /**
+   * The step's `stillWanted`: false where another move went out while it
+   * waited its turn, since the step may be from a room being left. `again`
+   * then asks the holds, and `Holds.holdForOtherMove` waits for that move and
+   * plans from where it lands. Jeroboam's `sys go sil` went out ahead of a
+   * lap's queued `s`, and the `s` followed on the go's own prompt, out of the
+   * Halls of the Dead (`2026-12-30_09-16-05_jeroboam.mudcap.jsonl`, t=52093).
+   */
+  notOvertaken(command: string, again: () => void): () => boolean {
+    const owed = this.events.pendingMoves?.() ?? 0;
+    return () => {
+      if ((this.events.pendingMoves?.() ?? 0) <= owed) return true;
+      this.events.notice?.(t('automation.walk.stepOvertaken', { command }), 'walk-step-overtaken');
+      this.clock?.afterStep(0, again);
+      return false;
+    };
+  }
 
   /** Every state, walking or not, so the count is this arrival's own. An unknown occupant counts. */
   noteRoom(state: CharacterState): void {

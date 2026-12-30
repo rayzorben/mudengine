@@ -757,6 +757,8 @@ export const REREAD_ROOM = '';
  */
 export interface RereadClaim {
   owed(): boolean;
+  /** Whether a room block took it, rather than nothing. */
+  answered(): boolean;
 }
 
 /** Where the latest bare Enter's claim is read: null when it filed none, outside the realm. */

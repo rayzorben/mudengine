@@ -285,6 +285,30 @@ describe('a teleport', () => {
     expect(memory.takeTeleport()).toBeNull();
   });
 
+  /*
+   * Jeroboam's `s` behind a `sys go sil` (`2026-12-30_09-16-05_jeroboam.mudcap.jsonl`,
+   * t=51909 to 52262): the go had landed on its bare prompt, so the refusal is the step's.
+   */
+  it('keeps a go that landed when the step behind it is refused', () => {
+    for (const asked of [false, true]) {
+      const memory = new Expectations();
+      memory.observeCommand('sys go sil', inGame);
+      memory.heard({ type: 'command-echo', text: 'sys go sil' });
+      memory.heard({ type: 'status-line', text: '[HP=53/MA=2]:' });
+      expect(memory.landedUnseen).toBe('moved');
+      memory.observeCommand('s', inGame);
+      // Whether or not the Enter for its room has gone out.
+      if (asked) memory.noteReread(true);
+      expect(memory.shiftRefused()).toMatchObject({ direction: 's' });
+      expect(memory.count).toBe(1);
+      expect(memory.landedUnseen).toBe(asked ? null : 'moved');
+      // A refusal with only the landed go left answers nothing here.
+      expect(memory.shiftRefused()).toBeNull();
+      expect(memory.shiftHeldMove()).toBe(false);
+      expect(memory.count).toBe(1);
+    }
+  });
+
   // A town by name states no coordinates and is queued the same way.
   it('queues a go to a town by name', () => {
     const memory = new Expectations();
@@ -412,6 +436,17 @@ describe('a claim nothing ever answers', () => {
    * a move queued behind it a moment ago — whose room may be in the next
    * packet. Dropping that one too would turn one lost step into two.
    */
+  it('says a re-read written off was not answered, and one a room took was', () => {
+    const memory = new Expectations();
+    memory.noteReread(true);
+    const lost = memory.lastReread;
+    memory.expire(Date.now() + life);
+    expect([lost?.owed(), lost?.answered()]).toEqual([false, false]);
+    memory.noteReread(true);
+    memory.shift();
+    expect([memory.lastReread?.owed(), memory.lastReread?.answered()]).toEqual([false, true]);
+  });
+
   it('keeps a claim behind it that is still young', async () => {
     const memory = new Expectations();
     const at = Date.now();

@@ -85,7 +85,7 @@ import { nameAnswersTo } from '../../shared/world';
 import { wireItem, type ItemEntity } from '../../shared/entities';
 import type { FloorGearReader } from '../../shared/upgrades';
 import { tuning } from '../app/tuning';
-import type { FloorAfterKill } from './FloorAfterKill';
+import type { RoomReread } from './RoomReread';
 import { FoundGear } from './FoundGear';
 import { FoundSupplies } from './FoundSupplies';
 import type { SupplyListWriter } from '../../shared/supplies';
@@ -183,7 +183,7 @@ export interface AutoLootDeps {
    */
   readonly looking: () => boolean;
   /** The room read after a kill, shared with `DeathSummons` (todo 57); its `taking` is this module's. */
-  readonly floor: FloorAfterKill;
+  readonly floor: RoomReread;
   /**
    * What this realm speaks (`Vocabulary`): the word that picks a coin up
    * (todo 830; omitted, the denomination) and the server's family, which
@@ -246,7 +246,7 @@ export class AutoLoot implements SessionModule {
   private readonly coinWord: (coin: Denomination) => string;
   private readonly family: () => RealmFamily | null;
   /** The room read again after a kill, since items drop unannounced (todo 814). */
-  private readonly floor: FloorAfterKill;
+  private readonly floor: RoomReread;
   /** Gear better than what is worn: taken, then put on (todo 77). */
   private readonly found: FoundGear;
   /** Rows done once found, taken off the list at their maximum. See `FoundSupplies`. */
@@ -481,7 +481,7 @@ export class AutoLoot implements SessionModule {
 
     /*
      * Something this character was paid for died, and what it carried is on
-     * the floor unannounced (`FloorAfterKill`). The experience line rather
+     * the floor unannounced (`RoomReread`). The experience line rather
      * than the death sentence, which a realm's first kill of a kind leaves
      * unlearned; asked only while a listing could hold something taken here,
      * since coins announce themselves (todo 814).

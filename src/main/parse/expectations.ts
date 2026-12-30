@@ -125,7 +125,17 @@ export type Expectation = (
  * to invent a timestamp: the stamp is put on at `push`, which is the one place
  * a claim enters the queue. See `expire` for what it is for.
  */
-type Claim = Expectation & { at: number; probedAt?: number };
+type Claim = Expectation & {
+  at: number;
+  probedAt?: number;
+  /**
+   * A `sys` teleport the server ran and printed no room for (`moved`). Kept on
+   * the claim, since the Enter that asks for the room clears `unseen`.
+   */
+  landed?: true;
+  /** A room block took it off the queue (`RereadClaim.answered`). */
+  answered?: true;
+};
 
 /** Where a claim joins the queue: behind what is owed, or ahead of it (`pushFollow`). */
 type QueueEnd = 'ahead' | 'behind';
@@ -786,7 +796,10 @@ export class Expectations {
     // Owed while it is on the queue: whatever takes it off, a room or not, closes it.
     const filed = { claim };
     this.rereadFor = filed;
-    this.reread = { owed: () => this.pending.includes(filed.claim) };
+    this.reread = {
+      owed: () => this.pending.includes(filed.claim),
+      answered: () => filed.claim.answered === true
+    };
   }
 
   /** The claim the latest bare Enter filed; null when it filed none. See `reread`. */
@@ -1074,13 +1087,13 @@ export class Expectations {
    * happened. An *arrival* is the one case that must not do this: the first
    * block is the answer to the first claim and the second is still on its way.
    */
-  private dropLandingHalf(after: Expectation | null): void {
+  private dropLandingHalf(after: Expectation | null, at = 0): void {
     if (after?.kind !== 'move') return;
-    const next = this.pending[0];
+    const next = this.pending[at];
     if (next?.kind !== 'move') return;
     if (next.landing === undefined || next.direction !== null) return;
     if (next.command !== after.command) return;
-    this.pending.shift();
+    this.pending.splice(at, 1);
   }
 
   /** The command the next room block answers, left in place. */
@@ -1102,7 +1115,8 @@ export class Expectations {
    */
   dropRereads(): void {
     const next = this.pending.findIndex((claim) => claim.kind !== 'reread');
-    this.pending.splice(0, next < 0 ? this.pending.length : next);
+    const gone = this.pending.splice(0, next < 0 ? this.pending.length : next);
+    for (const claim of gone) claim.answered = true;
   }
 
   /** Whether `claim` is still waiting on the queue for its answer. */
@@ -1110,10 +1124,11 @@ export class Expectations {
     return this.pending.some((one) => one === claim);
   }
 
-  /** The command a room block, or a refused direction, has just answered. */
+  /** The command a room block has just answered. */
   shift(): Expectation | null {
     const answered = this.pending.shift() ?? null;
     if (answered !== null) {
+      answered.answered = true;
       const now = Date.now();
       // A room answering a move is the realm's move delay, from when the
       // server reached the claim; a refusal or a hold answers at once and has
@@ -1138,8 +1153,7 @@ export class Expectations {
    * one occurrence from taking a real move's answer with it.
    */
   shiftRefused(): Expectation | null {
-    let ahead = 0;
-    while (this.pending[ahead]?.kind === 'reread') ahead += 1;
+    const at = this.refusable();
     /*
      * Nothing behind them, so this refusal answered a command that queued
      * nothing — a barrier `open n`, a `bas n` on a wall. Taking a re-read for
@@ -1147,13 +1161,36 @@ export class Expectations {
      * same reasoning `refused()` makes by matching on the text; this sentence
      * names no command, so counting is all it can do.
      */
-    if (this.pending[ahead] === undefined) return null;
-    this.pending.splice(0, ahead);
-    const answered = this.pending.shift() ?? null;
-    this.answeredAt = Date.now();
-    this.spendPromise(answered ?? undefined);
-    this.dropLandingHalf(answered);
+    if (at < 0) return null;
+    const answered = this.takeRefused(at);
+    this.spendPromise(answered);
     return answered;
+  }
+
+  /**
+   * The first claim a refusal can answer, or -1. Not a re-read, which cannot
+   * be refused; nor a teleport that landed (`Claim.landed`), whose own prompt
+   * came before the refusal. Jeroboam's `s` behind a `sys go sil` was refused,
+   * the go's claim went in its place, and the Enter for the room it landed in
+   * with it, so the client read the Graveyard from the Halls of the Dead
+   * (`2026-12-30_09-16-05_jeroboam.mudcap.jsonl`, t=52262).
+   */
+  private refusable(): number {
+    return this.pending.findIndex((claim) => claim.kind !== 'reread' && claim.landed !== true);
+  }
+
+  /**
+   * The claim at `at` (`refusable`), refused: off the queue with the re-reads
+   * ahead of it, whose rooms never came, and its landing half behind it. A
+   * landed teleport ahead of it stays, its room still to be shown.
+   */
+  private takeRefused(at: number): Claim {
+    const refused = this.pending[at]!;
+    const kept = this.pending.slice(0, at).filter((claim) => claim.kind !== 'reread');
+    this.pending = [...kept, ...this.pending.slice(at + 1)];
+    this.answeredAt = Date.now();
+    this.dropLandingHalf(refused, kept.length);
+    return refused;
   }
 
   /**
@@ -1176,14 +1213,9 @@ export class Expectations {
    * effect landing mid-fight has refused nothing at all.
    */
   shiftHeldMove(): boolean {
-    let ahead = 0;
-    while (this.pending[ahead]?.kind === 'reread') ahead += 1;
-    if (this.pending[ahead]?.kind !== 'move') return false;
-    const held = this.pending[ahead]!;
-    this.spendPromise(held);
-    this.pending.splice(0, ahead + 1);
-    this.answeredAt = Date.now();
-    this.dropLandingHalf(held);
+    const at = this.refusable();
+    if (this.pending[at]?.kind !== 'move') return false;
+    this.spendPromise(this.takeRefused(at));
     return true;
   }
 
@@ -1263,17 +1295,12 @@ export class Expectations {
      * at all — `exits`, `time`, `gold` — and shifting for one of those would
      * take a re-read whose room *is* still coming.
      */
-    let ahead = 0;
-    while (this.pending[ahead]?.kind === 'reread') ahead += 1;
-    if (this.pending[ahead]?.command !== text) return false;
-    this.pending.splice(0, ahead);
-    const head = this.pending.shift();
-    this.answeredAt = Date.now();
+    const at = this.refusable();
+    if (this.pending[at]?.command !== text) return false;
     // A refused teleport command must disarm the coordinates it promised, or
     // the *next* named room would be resolved to somewhere nobody went — and
     // a refused cast exit takes the landing half of its pair with it.
-    this.spendPromise(head);
-    this.dropLandingHalf(head ?? null);
+    this.spendPromise(this.takeRefused(at));
     return true;
   }
 
@@ -1339,7 +1366,9 @@ export class Expectations {
    * and both spend the promise.
    */
   answerRereadBehind(): void {
-    if (this.pending[1]?.kind === 'reread') this.pending.splice(1, 1);
+    if (this.pending[1]?.kind !== 'reread') return;
+    this.pending[1].answered = true;
+    this.pending.splice(1, 1);
   }
 
   /**
@@ -1416,6 +1445,7 @@ export class Expectations {
     }
     this.unseen = head;
     this.unseenMoved = moved;
+    if (moved) head.landed = true;
   }
 
   /** The typed `sys go` whose claim is still on the queue, or null. */

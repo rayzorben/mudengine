@@ -41,7 +41,7 @@
  */
 import { taken, type CommandQueue, type Intent } from '../CommandQueue';
 import type { Block, BlockType } from '../../../shared/blocks';
-import { noStealth, type CharacterState } from '../../../shared/character';
+import { fightIsRunning, noStealth, type CharacterState } from '../../../shared/character';
 import { PRIORITY } from '../../../shared/automation';
 import { breaksStealth } from '../../../shared/commands';
 import type { MovementConfig } from '../../../shared/config';
@@ -300,4 +300,36 @@ export function isSneakAnswer(type: BlockType): type is SneakAnswer {
   return (
     type === 'user-sneak-initiate' || type === 'user-sneak-failed' || type === 'user-cant-sneak'
   );
+}
+
+/**
+ * Whether the server would refuse a `sn` sent from this room, so that none is
+ * sent.
+ *
+ * This is `SneakCommand`'s own condition transcribed, not a heuristic:
+ * everything it does sits inside `if (CurrentTarget == null &&
+ * Room.Mobs.Count == 0)`, and the `else` is the single line `You may not sneak
+ * right now!`. So a monster in the room or a fight in progress means the
+ * command cannot succeed, whatever the character's stealth skill is.
+ *
+ * **Players do not count, and that is the server's rule rather than a
+ * kindness**: `Room.Mobs` holds monsters only, and standing beside somebody is
+ * no bar to sneaking — the room's *players* are checked one rung further in,
+ * and only to refuse somebody who has this character targeted.
+ *
+ * Without this the walker spent one `sn` per step in every room holding a
+ * monster, each answered by a refusal, out of the budget the fight in that
+ * room is about to be fought with — and each one also **broke the character's
+ * rest**, since `SneakCommand` clears `Resting` before it gets as far as
+ * refusing.
+ *
+ * `unknown` occupants deliberately do not block. A capitalised stranger is as
+ * likely to be a person as a monster, refusing on one would stop sneaking in
+ * any room with a name the client cannot place, and the cost of being wrong is
+ * one refused command — the direction this file errs in everywhere else is the
+ * one where the mistake costs a character, and that is the other one.
+ */
+export function cannotSneakHere(state: CharacterState): boolean {
+  if (fightIsRunning(state)) return true;
+  return state.room.occupants.some((occupant) => occupant.kind === 'mob');
 }

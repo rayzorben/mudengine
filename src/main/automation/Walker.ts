@@ -79,7 +79,7 @@ import { isWalkCommand, type IntentFilter, type WalkerEvents } from './walk/port
 import type { WalkInFlight } from './walk/ports';
 import type { DecisionKind } from '../../shared/decisionSettings';
 import { Holds } from './walk/Holds';
-import { SneakBeforeStep } from './walk/Sneak';
+import { cannotSneakHere, SneakBeforeStep } from './walk/Sneak';
 import { DisarmBeforeStep } from './walk/Disarm';
 import { LightBlessing } from './walk/LightBlessing';
 import { TrapMembers } from './walk/TrapMembers';
@@ -92,6 +92,7 @@ import { RoomCommands } from './walk/RoomCommands';
 import { Landings, landsUnpromised, movesTwice } from './walk/Landings';
 import { TeleportBreak } from './walk/TeleportBreak';
 import { Lost } from './walk/Lost';
+import { RefusalLook } from './walk/RefusalLook';
 import type { ChanceWaysWalk } from './walk/ChanceWays';
 import type { StepTimes } from './walk/StepTimes';
 import type { ArrivalClock } from './walk/ArrivalClock';
@@ -216,6 +217,8 @@ export class Walker implements SessionModule {
   /** The one `rm` for a landing the client cannot place (`walk/Landings.ts`). */
   private readonly landings: Landings;
   private readonly lost: Lost; // the room asked for when the walk cannot tell it
+  private readonly recall: StepRecall; // the step still queued, taken back
+  private readonly refusalLook: RefusalLook; // the room read again after a refused direction
   private readonly teleportBreak: TeleportBreak; // `break` ahead of a teleport step in a fight
 
   private readonly events: WalkerEvents;
@@ -240,6 +243,7 @@ export class Walker implements SessionModule {
       destination: () => this.route?.steps.at(-1),
       detour: (route, state, ahead) => this.detour(route, state, ahead)
     };
+    this.recall = new StepRecall(queue, events, this.clock);
     this.sneak = new SneakBeforeStep(queue, events, cannotSneakHere, inFlight, this.clock);
     this.hands = new PartyHands(events, inFlight, this.clock);
     this.disarm = new DisarmBeforeStep(queue, events, inFlight, this.clock, this.hands);
@@ -260,7 +264,7 @@ export class Walker implements SessionModule {
       },
       this.clock,
       new SneakAfterFight(),
-      new StepRecall(queue),
+      this.recall,
       this.trapReads,
       new TrapMembers(events),
       new LightBlessing(events)
@@ -280,6 +284,7 @@ export class Walker implements SessionModule {
         onWire: (step) => this.onWire(step),
         nudgeAfter: () => this.nudgeAfter(),
         reprint: (reason, decision) => this.reprint(reason, decision),
+        lookFirst: (...refusal) => this.refusalLook.ask(...refusal),
         askWhere: () => this.lost.refused()
       },
       this.clock,
@@ -294,6 +299,12 @@ export class Walker implements SessionModule {
     this.roomCommands = new RoomCommands(queue, events, commands, this.clock);
     this.landings = new Landings(events, inFlight);
     this.teleportBreak = new TeleportBreak(queue, events, inFlight);
+    this.refusalLook = new RefusalLook(events, this.clock, {
+      ...commands,
+      unplaced: (state) => this.lost.unplaced(state),
+      recheck: (state) => this.onCharacter(state),
+      confirmed: (step, block) => this.barriers.refusedHere(step, block)
+    });
     this.lost = new Lost(events, this.clock, {
       ...commands,
       recheck: (state) => this.onCharacter(state),
@@ -613,6 +624,7 @@ export class Walker implements SessionModule {
     this.status = 'walking';
     this.kept.clear();
     this.lost.drop();
+    this.refusalLook.drop();
     // A fresh walk gets the whole patience: a confirmed step is all that clears
     // `quarryHolds` otherwise, and a leg ended mid-hold would spend the next one's.
     this.quarryHolds = 0;
@@ -857,6 +869,7 @@ export class Walker implements SessionModule {
       return;
     }
     if (this.lost.heard(block)) return; // waiting to be told the room: only `Location:` is read
+    if (this.refusalLook.active) return; // waiting for the room printed again
 
     /*
      * Every rung below answers the step in flight by **sending another
@@ -997,6 +1010,8 @@ export class Walker implements SessionModule {
      * character was chased into as the route having gone wrong.
      */
     if (this.holds.current === 'fight') return this.holds.resumeFromFight(state);
+    // After the fight's hold and an escape's, which plan again from the room themselves.
+    if (this.refusalLook.settle(state)) return;
     // A monster in during an off-round wait, or before the queued step went (`StepRecall`).
     if (this.offRounds.monsterCameIn(state) || this.holds.cameIn()) return this.carryOn(state);
 
@@ -1165,8 +1180,7 @@ export class Walker implements SessionModule {
    */
   private settleForFollowers(state: CharacterState): boolean {
     if (!this.followSettle.settles()) return false;
-    // The live room, which is the whole point of having waited, and the
-    // arrival's own state behind it, as every other hold's re-ask falls back.
+    // The live room, or the arrival's own state behind it, as every hold's re-ask falls back.
     this.retryAfter(tuning().walk.followSettleMs, state);
     return true;
   }
@@ -1406,6 +1420,7 @@ export class Walker implements SessionModule {
      * that wakes the walk again for a decision already made.
      */
     this.clock.clear();
+    this.refusalLook.drop(); // ahead of the holds, which may stand here for minutes
     this.holds.letGo();
     this.quarryHolds = 0;
     this.publish();
@@ -1494,9 +1509,15 @@ export class Walker implements SessionModule {
     decision?: DecisionKind
   ): void {
     this.stepSent = false;
+    this.refusalLook.drop(); // a refusal of the attempt before this one
     // Never coalesced: a second `n` is a different move, which is exactly the
     // distinction text-matching de-duplication cannot make.
-    const queued = this.queue.enqueue({ command, priority: 'movement', reason, onSent, decision });
+    const again = (): void => {
+      if (this.onStep(step)) this.retry(this.events.stateNow?.());
+    };
+    const stillWanted = this.recall.notOvertaken(command, again);
+    const how = { reason, onSent, decision, stillWanted };
+    const queued = this.queue.enqueue({ command, priority: 'movement', ...how });
     /*
      * The arbiter's answer, which this used to throw away.
      *
@@ -1513,16 +1534,20 @@ export class Walker implements SessionModule {
       return;
     }
 
-    // Only when it has not gone out inside `enqueue`: an idle queue sends at once.
-    if (!this.stepSent) this.waitForSend(command);
+    // Neither gone out inside `enqueue` nor dropped there, whose retry is on the clock (`again`).
+    if (this.queue.queued((it) => it.stillWanted === stillWanted)) this.waitForSend(command);
     this.publish();
+  }
+
+  /** Whether the walk is still at `step`. */
+  private onStep(step: RouteStep): boolean {
+    return this.status === 'walking' && this.route?.steps[this.index] === step;
   }
 
   /** The step is on the wire, so the wait becomes a wait on the server. */
   private noteStepSent(step: RouteStep, command: string): void {
     if (!this.onWire(step)) return;
-    // This attempt's own evidence, never the last one's — see
-    // `Holds.onsetAnsweredStep`.
+    // This attempt's own evidence (`Holds.onsetAnsweredStep`).
     this.holds.sent();
     this.waitForAnswer(command);
   }
@@ -1535,7 +1560,7 @@ export class Walker implements SessionModule {
    * any more.
    */
   private onWire(step: RouteStep): boolean {
-    if (this.status !== 'walking' || this.route?.steps[this.index] !== step) return false;
+    if (!this.onStep(step)) return false;
     this.stepSent = true;
     this.stepTimes.sent(Date.now());
     return true;
@@ -1743,36 +1768,4 @@ export class Walker implements SessionModule {
   private publish(): void {
     this.events.progress?.(this.progress);
   }
-}
-
-/**
- * Whether the server would refuse a `sn` sent from this room, so that none is
- * sent.
- *
- * This is `SneakCommand`'s own condition transcribed, not a heuristic:
- * everything it does sits inside `if (CurrentTarget == null &&
- * Room.Mobs.Count == 0)`, and the `else` is the single line `You may not sneak
- * right now!`. So a monster in the room or a fight in progress means the
- * command cannot succeed, whatever the character's stealth skill is.
- *
- * **Players do not count, and that is the server's rule rather than a
- * kindness**: `Room.Mobs` holds monsters only, and standing beside somebody is
- * no bar to sneaking — the room's *players* are checked one rung further in,
- * and only to refuse somebody who has this character targeted.
- *
- * Without this the walker spent one `sn` per step in every room holding a
- * monster, each answered by a refusal, out of the budget the fight in that
- * room is about to be fought with — and each one also **broke the character's
- * rest**, since `SneakCommand` clears `Resting` before it gets as far as
- * refusing.
- *
- * `unknown` occupants deliberately do not block. A capitalised stranger is as
- * likely to be a person as a monster, refusing on one would stop sneaking in
- * any room with a name the client cannot place, and the cost of being wrong is
- * one refused command — the direction this file errs in everywhere else is the
- * one where the mistake costs a character, and that is the other one.
- */
-export function cannotSneakHere(state: CharacterState): boolean {
-  if (fightIsRunning(state)) return true;
-  return state.room.occupants.some((occupant) => occupant.kind === 'mob');
 }

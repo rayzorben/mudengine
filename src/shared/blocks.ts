@@ -1437,6 +1437,14 @@ export function deathNamed(block: Block): string | null {
   return named.length > 0 ? named : null;
 }
 
+/** The refusal with no door, toll or hold in it: no such way out of the room stood in, as far as the server tells. */
+export const NO_EXIT = /^There is no exit in that direction!/;
+
+/** Whether this is that refusal, which says the room held may be the wrong one (`RefusalLook`). */
+export function saysNoExit(block: Pick<Block, 'type' | 'text'>): boolean {
+  return block.type === 'direction-failed' && NO_EXIT.test(block.text);
+}
+
 /** Whether this block is the server asking for the next command. See `PROMPTS`. */
 export function isPrompt(type: BlockType): boolean {
   return PROMPTS.has(type);

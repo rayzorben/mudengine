@@ -561,6 +561,43 @@ describe('typing while a route is being walked', () => {
     expect(manager!.walker.progress.status).toBe('walking');
   });
 
+  /*
+   * Jeroboam, MajorBBS, 2026-12-30: a step refused right behind a `sys go sil`
+   * that printed no room. The refusal took the go's claim, and the Enter for
+   * its room was never sent (`2026-12-30_09-16-05_jeroboam.mudcap.jsonl`, t=52092).
+   */
+  it('asks for a sys go’s room though a step behind it was refused', async () => {
+    const { socket, wire } = await atTheNorthEnd();
+    manager!.send('sys go sil\r');
+    manager!.send('e\r');
+    socket.write('sys go sil\r\n[HP=34]:' + PROMPT_REPAINT);
+    socket.write('e\r\nThere is no exit in that direction!\r\n[HP=34]:' + PROMPT_REPAINT);
+    await until(() => wire().endsWith('\r\n\r\n'));
+    socket.write('Middle Road\r\nObvious exits: south, north\r\n[HP=33]:' + PROMPT_REPAINT);
+    await until(() => manager!.character.room.number === 2);
+    await until(() => manager!.character.vitals.hp === 33);
+  });
+
+  /* A step refused in a room the client had wrong: Jeroboam lost three exits to it. */
+  it('reads the room again on a refusal, and plans from the one it prints', async () => {
+    const { socket, world, wire } = await atTheNorthEnd();
+    walkSouth(world);
+    await until(() => wire().endsWith('s\r\n'));
+    socket.write('There is no exit in that direction!\r\n[HP=34]:' + PROMPT_REPAINT);
+    await until(() => wire().endsWith('s\r\n\r\n'));
+    socket.write('Middle Road\r\nObvious exits: south, north\r\n[HP=34]:' + PROMPT_REPAINT);
+    await until(() => wire().endsWith('\r\n\r\ns\r\n'));
+    expect(manager!.walker.progress.status).toBe('walking');
+    expect(manager!.walker.progress.total).toBe(1);
+  });
+
+  it('reads the room again when the player walks into a wall', async () => {
+    const { socket, wire } = await atTheNorthEnd();
+    manager!.send('e\r');
+    socket.write('There is no exit in that direction!\r\n[HP=33]:' + PROMPT_REPAINT);
+    await until(() => wire().endsWith('e\r\n\r\n'));
+  });
+
   /* The one case that does stand it down: the move landed. */
   it('stops when the player’s own direction lands them somewhere else', async () => {
     const { socket, world } = await atTheNorthEnd();
@@ -1054,7 +1091,11 @@ describe('a corridor the server refused', () => {
     // The step is on the wire before the server refuses it.
     await until(() => written.join('').split('\r\n').includes(route.steps[0]!.command));
 
-    socket.write('There is no exit in that direction!\r\n');
+    socket.write('There is no exit in that direction!\r\n[HP=100/MA=50]:' + PROMPT_REPAINT);
+    // The room is asked for before the exit is blamed (2026-12-30), and it is this one.
+    await until(() => written.join('').endsWith('\r\n\r\n'));
+    expect(notices.some(composes('session.walk.exitShut'))).toBe(false);
+    socket.write('Stone Hallway\r\nObvious exits: south\r\n[HP=100/MA=50]:' + PROMPT_REPAINT);
     /*
      * **Shut, not invented.** The realm data records this exit as hidden, so
      * the refusal is the data being right; the other sentence would accuse it

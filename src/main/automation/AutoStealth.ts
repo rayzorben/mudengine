@@ -18,8 +18,7 @@
  * failed roll is one downgraded swing.
  */
 import type { CommandQueue } from './CommandQueue';
-import { cannotSneakHere } from './Walker';
-import { SNEAK_KEY } from './walk/Sneak';
+import { cannotSneakHere, SNEAK_KEY } from './walk/Sneak';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import {

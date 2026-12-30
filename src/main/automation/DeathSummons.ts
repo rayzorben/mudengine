@@ -5,7 +5,7 @@
  * `Room.TrySummon` adds the row with no entry line when a monster cast it
  * (GreaterMUD Room.cs:322), all before `Killed` prints `You gain N experience.`
  * (Mob.cs:1008, PlayerAttackType.cs:266). MajorMUD prints only the spell's own
- * text (captures/077). The read is `FloorAfterKill`'s, which the walk already
+ * text (captures/077). The read is `RoomReread`'s, which the walk already
  * waits on, so the next step goes only once the listing says what came.
  * See `mudengine-automation` › `parts/walking.md`.
  */
@@ -14,10 +14,10 @@ import type { CharacterState } from '../../shared/character';
 import { deathSummons } from '../../shared/summons';
 import { mobKey } from '../../shared/world';
 import { t } from '../app/i18n';
-import type { FloorAfterKill } from './FloorAfterKill';
+import type { RoomReread } from './RoomReread';
 
 export class DeathSummons {
-  constructor(private readonly floor: Pick<FloorAfterKill, 'ask'>) {}
+  constructor(private readonly floor: Pick<RoomReread, 'ask'>) {}
 
   /**
    * A death in `state`'s room, read before the tracker takes the dead monster

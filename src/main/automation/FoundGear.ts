@@ -1,6 +1,6 @@
 /**
  * Gear on the floor better than what is worn (todo 77): taken, then put on.
- * Owned by `AutoLoot`, as `FloorAfterKill` is. The weighing is
+ * Owned by `AutoLoot`, as `RoomReread` is. The weighing is
  * `world/floorGear.ts`; this says why on the loot line, says each refusal once,
  * and puts the item on once the pack holds it and no fight or rest is on.
  * What comes off is outgrown gear, and `OutgrownGear` stashes, sells or drops

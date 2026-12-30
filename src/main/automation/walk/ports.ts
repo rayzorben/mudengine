@@ -11,6 +11,7 @@ import type { CharacterState } from '../../../shared/character';
 import type { MobWaited } from '../../../shared/mobRules';
 import type { BarrierJob, HandAsk } from '../../../shared/barrierHands';
 import type { Intent } from '../CommandQueue';
+import type { RereadState } from '../RoomReread';
 import type { DecisionKind, NoticeSink } from '../../../shared/decisionSettings';
 import type {
   Direction,
@@ -247,6 +248,12 @@ export interface WalkerEvents {
     direction: Direction | 'portal',
     why: 'missing' | 'shut' | 'checked' | 'for-now'
   ): void;
+  /**
+   * What has become of the Enter sent after `There is no exit in that
+   * direction!`, which the session sends before the walk hears the refusal
+   * (`RefusalLook`). Absent, the refusal is acted on as it comes.
+   */
+  refusalLook?(): RereadState;
   /**
    * Whether a way refused `for-now` is still kept out of: the session's one
    * window (`Errands.noteRefused`), which a reconnect clears.

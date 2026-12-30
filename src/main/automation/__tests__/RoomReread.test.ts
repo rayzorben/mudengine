@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Intent } from '../CommandQueue';
-import { FloorAfterKill } from '../FloorAfterKill';
+import { RoomReread } from '../RoomReread';
 import type { RereadClaim } from '../../../shared/commands';
 
 /*
@@ -12,16 +12,23 @@ import type { RereadClaim } from '../../../shared/commands';
  */
 function rig() {
   const queued: Intent[] = [];
+  let now = 0;
   const claims = { lastReread: null as RereadClaim | null };
   const reread = () => {
-    const claim = { open: true, owed: () => claim.open };
+    const claim = {
+      open: true,
+      shown: true,
+      owed: () => claim.open,
+      answered: () => !claim.open && claim.shown
+    };
     claims.lastReread = claim;
     return claim;
   };
-  const floor = new FloorAfterKill(
-    { enqueue: (intent) => (queued.push(intent), true) },
+  const floor = new RoomReread(
+    { enqueue: (intent) => (queued.push(intent), true), queued: (match) => queued.some(match) },
     claims,
-    () => 0
+    undefined,
+    () => now
   );
   /** The read's turn comes: as `CommandQueue.drain`, asked first and sent only where still wanted. */
   const turn = (): boolean => {
@@ -31,7 +38,7 @@ function rig() {
     intent.onSent?.();
     return true;
   };
-  return { floor, reread, turn };
+  return { floor, reread, turn, wait: (ms: number) => (now += ms), drop: () => queued.splice(0) };
 }
 
 describe('the room read after a kill', () => {
@@ -43,6 +50,29 @@ describe('the room read after a kill', () => {
     expect(floor.inFlight).toBe(true);
     look.open = false;
     expect(floor.inFlight).toBe(false);
+  });
+
+  it('says whether the read was answered, or lapsed unanswered or unsent', () => {
+    const answered = rig();
+    expect(answered.floor.state).toBe('lapsed');
+    answered.floor.ask('a refusal');
+    expect(answered.floor.state).toBe('waiting');
+    const look = answered.reread();
+    answered.turn();
+    expect(answered.floor.state).toBe('waiting');
+    look.open = false;
+    expect(answered.floor.state).toBe('answered');
+    // Written off with no room: nothing was shown.
+    look.shown = false;
+    expect(answered.floor.state).toBe('lapsed');
+
+    const silent = rig();
+    silent.floor.ask('a refusal');
+    // Still queued behind a half-typed line, however long: not lapsed.
+    silent.wait(60_000);
+    expect(silent.floor.state).toBe('waiting');
+    silent.drop();
+    expect(silent.floor.state).toBe('lapsed');
   });
 
   it('is sent where the last look was before the kill', () => {

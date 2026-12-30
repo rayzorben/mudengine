@@ -11349,6 +11349,10 @@ automation:
     reasonAmbiguous: the client can no longer tell which room you are in
     refusalUnsent: The game refused a move while the step {command} was still waiting to be sent;
       the refusal is for another command's move, so the walk goes on.
+    stepOvertaken: Another move went out while the step {command} was waiting to be sent, so the walk
+      waits to see where it lands.
+    refusedElsewhere: The game refused {command} because you are in {roomName}, not where the client had
+      you. Walking on from here.
     reasonBarrier: '{barrier} blocked {command}. {detail}'
     reasonBashing: bashing the {barrier} to {stepName}
     reasonCombat: a fight started
@@ -11367,6 +11371,7 @@ automation:
     reasonNudge: forcing an answer after {command}
     reasonMemberLook: looking for {who} before the lock is picked or bashed
     reasonLanded: asking for the room a teleport landed in, which the realm did not print
+    reasonNoExit: looking at the room, since the game says there is no exit that way
     # A portal left from a pitch-black room is not nudged: nothing in a dark reprint
     # tells the Enter's answer from the landing (todo 808).
     noNudgeUnseen: 'No Enter after {command}: the room is too dark to tell its reprint from

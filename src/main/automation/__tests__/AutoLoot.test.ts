@@ -3,7 +3,7 @@ import type { RealmFamily } from '../../../shared/realm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AutoLoot, type LootRealm } from '../AutoLoot';
-import { FloorAfterKill } from '../FloorAfterKill';
+import { RoomReread } from '../RoomReread';
 import { CommandQueue } from '../CommandQueue';
 import { DEFAULT_CONFIG, type AutomationConfig, type LootConfig } from '../../../shared/config';
 import { DEFAULT_SUPPLIES, type SuppliesConfig } from '../../../shared/packConfig';
@@ -108,8 +108,8 @@ beforeEach(() => {
 });
 
 /** The read after a kill, built as the session builds it. */
-const floored = (build: (floor: FloorAfterKill) => AutoLoot): AutoLoot =>
-  build(new FloorAfterKill(queue, tracker));
+const floored = (build: (floor: RoomReread) => AutoLoot): AutoLoot =>
+  build(new RoomReread(queue, tracker));
 
 const make = (config: LootConfig, enabled = true, supplies = NO_SUPPLIES): AutoLoot => {
   notices = [];

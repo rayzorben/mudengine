@@ -32,7 +32,7 @@
  * `mudengine-automation` › `parts/walking.md`.
  */
 import { asSpokenDirection, type RouteStep } from '../../../shared/world';
-import type { Block } from '../../../shared/blocks';
+import { saysNoExit, type Block } from '../../../shared/blocks';
 import { shutBarrier, standingHere, type CharacterState } from '../../../shared/character';
 import type { AutomationConfig } from '../../../shared/config';
 import {
@@ -99,6 +99,8 @@ export interface BarriersWalk extends Pick<
   nudgeAfter(): number;
   /** One bare Enter on the nudge's own key: the room reprinted. */
   reprint(reason: string, decision: DecisionKind): void;
+  /** The room read again before a refusal is acted on (`RefusalLook.ask`); false when nobody reads it. */
+  lookFirst(step: RouteStep, block: Block, ours: boolean): boolean;
   /** The realm asked where the character is after a refusal nobody owns (`Lost.refused`); false when it cannot be. */
   askWhere(): boolean;
 }
@@ -412,7 +414,10 @@ export class Barriers {
        * its answer (`Lost`). Where nothing can be asked, or nothing answers,
        * it stops as *lost* and not as a refused route.
        */
-      if (!this.walk.askWhere()) this.walk.stop(t('automation.walk.reasonAmbiguous'));
+      if (this.walk.askWhere()) return;
+      if (step !== undefined && saysNoExit(block) && this.walk.lookFirst(step, block, false))
+        return;
+      this.walk.stop(t('automation.walk.reasonAmbiguous'));
       return;
     }
 
@@ -445,7 +450,14 @@ export class Barriers {
       return;
     }
 
-    if (step !== undefined && barrier === undefined) {
+    // The room may not be the one held, so it is printed again before the exit is searched for or blamed.
+    if (step !== undefined && saysNoExit(block) && this.walk.lookFirst(step, block, true)) return;
+    this.refusedHere(step, block);
+  }
+
+  /** A refusal with no door in it, true of the room the step leaves: a search, a lever, or the stop. */
+  refusedHere(step: RouteStep | undefined, block: Block): void {
+    if (step !== undefined) {
       /*
        * `There is no exit in that direction!`. One sentence, four causes
        * (docs/greatermud/movement.md) — a wrong map, a hidden exit nobody has
@@ -479,7 +491,7 @@ export class Barriers {
         this.events.refused?.(step.from, step.direction, shutRatherThanMissing(step));
       }
     }
-    this.stopRefused(step, barrier, block.groups['toll']);
+    this.stopRefused(step, undefined, block.groups['toll']);
   }
 
   /**

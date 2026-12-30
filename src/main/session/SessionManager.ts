@@ -7,7 +7,8 @@ import { CommandQueue } from '../automation/CommandQueue';
 import { Routines } from '../automation/Routines';
 import { LoginLearner } from '../automation/LoginLearner';
 import type { LearnedLoginRecord } from '../../shared/loginLearning';
-import { Walker, cannotSneakHere } from '../automation/Walker';
+import { Walker } from '../automation/Walker';
+import { cannotSneakHere } from '../automation/walk/Sneak';
 import { splitOntoChannel } from '../../shared/talk';
 import { CONFUSE_MESSAGE_ABILITY, poisonRefusesRest } from '../../shared/abilities';
 import type { AutomationSnapshot, SafetyDecision } from '../../shared/automation';
@@ -26,7 +27,7 @@ import { AutoSearch } from '../automation/AutoSearch';
 import { Tasks } from '../automation/Tasks';
 import { AutoLoot } from '../automation/AutoLoot';
 import { DeathSummons } from '../automation/DeathSummons';
-import { FloorAfterKill } from '../automation/FloorAfterKill';
+import { REFUSED, RoomReread } from '../automation/RoomReread';
 import { AutoLight } from '../automation/AutoLight';
 import { LightAhead } from '../automation/LightAhead';
 import { AutoStealth } from '../automation/AutoStealth';
@@ -97,7 +98,7 @@ import { actsOf, applyAct, readLine, type LineAct, type LineRead } from '../pars
 import { LineTokenizer, plainText } from '../net/LineTokenizer';
 import { DialCancelled, TelnetClient } from '../net/TelnetClient';
 import { LinkWatch } from './LinkWatch';
-import { acknowledges, type Block } from '../../shared/blocks';
+import { acknowledges, saysNoExit, type Block } from '../../shared/blocks';
 import { joinedMembers, type CharacterState, type SessionPhase } from '../../shared/character';
 import { wireItem } from '../../shared/entities';
 import type { WorldGraph } from '../world/WorldGraph';
@@ -399,6 +400,7 @@ export class SessionManager {
   private readonly recovery: Recovery;
   private readonly loot: AutoLoot;
   private readonly deathSummons: DeathSummons;
+  private readonly refusedLook: RoomReread; // the room again after `There is no exit …!`
   private readonly drop: AutoDrop;
   private readonly sell: AutoSell;
   /** Looking for what a room did not print. See `AutoSearch`. */
@@ -824,6 +826,7 @@ export class SessionManager {
       () => this.travel.walkOwed,
       sink
     );
+    this.refusedLook = new RoomReread(this.queue, this.tracker, REFUSED);
     this.walker = new Walker(automation, this.queue, {
       ...{ realmSpeed, combatOn, onTheGround, sneakGivenUp },
       ended: (arrived, reason) => {
@@ -844,6 +847,7 @@ export class SessionManager {
         if (this.travel.startingAskedWalk) this.sink.destination?.(room, name);
         this.travel.walkStarted();
       },
+      refusalLook: () => this.refusedLook.state,
       // The tracker's queue: the typed moves and leftover legs a route cannot see.
       pendingMoves: () => this.tracker.pendingMoves,
       // A rest, a floor read or a sale asked and unanswered is a move in flight (todo 14; 814).
@@ -963,7 +967,7 @@ export class SessionManager {
       idle: () => this.travel.standingStill()
     });
     // Rows read at use (`this.world` comes with `useRealm`); the kill's room read is shared (57).
-    const floor = new FloorAfterKill(this.queue, this.tracker);
+    const floor = new RoomReread(this.queue, this.tracker);
     this.loot = new AutoLoot(automation.loot, automation.supplies, automation.enabled, this.queue, {
       realmItem: (name) => this.world?.buildItemEntity(name) ?? wireItem(name),
       ...{ notice, onTheGround, moveOnly, floor, realm: this.vocabulary },
@@ -1564,6 +1568,7 @@ export class SessionManager {
       { module: this.combat },
       { module: this.recovery, configure: (a) => this.recovery.configure(a) },
       { module: this.restSpell, configure: (a) => this.restSpell.configure(a) },
+      { module: this.refusedLook },
       { module: this.loot, configure: (a) => this.loot.configure(a.loot, a.supplies, a.enabled) },
       { module: this.drop, configure: (a) => this.drop.configure(a.drop, a.enabled) },
       { module: this.sell, configure: (a) => this.sell.configure(a) },
@@ -2443,20 +2448,15 @@ export class SessionManager {
     this.vocabulary.noteFamily(block, this.answering);
 
     /*
-     * The player's own direction was refused, so nobody moved and nobody took
-     * the wheel. Disarmed before the walker sees the block, because the walker
-     * may be about to answer the same refusal with an `open` and a step of its
-     * own — and the room that follows *that* is the walk's, not the player's.
-     *
-     * Any `direction-failed` disarms it, even one that belongs to a walk step
-     * rather than to the typed move. Both are refusals of a direction with the
-     * player's own among the outstanding ones, and this cannot tell which
-     * (`Barriers.refusalIsOurs` is the same problem, answered the same
-     * conservative way). Being wrong here costs a walk that goes on running
-     * while somebody steers, which is the direction this whole change moves
-     * in; being wrong the other way ends a lap for a wall.
+     * The player's own direction was refused, so nobody took the wheel.
+     * Disarmed before the walker sees the block, since the room after its own
+     * `open` and step is the walk's. Any `direction-failed` disarms it, even a
+     * walk step's: this cannot tell which (`Barriers.refusalIsOurs`), and
+     * erring the other way would end a lap for a wall.
      */
     if (block.type === 'direction-failed') this.steering.cancel();
+    // Ahead of the walk, which waits on the answer (`RefusalLook`).
+    if (saysNoExit(block)) this.refusedLook.ask(t('automation.walk.reasonNoExit'), 'walk-nudge');
 
     /*
      * A death is a teleport, so everything that was on its way somewhere stops.
