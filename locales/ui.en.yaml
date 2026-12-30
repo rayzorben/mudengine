@@ -10535,6 +10535,8 @@ automation:
     notYourBank: 'Nothing was deposited: this is not the bank this character uses. Change the bank
       in settings, or set it to the bank you are at.'
     nothingToBank: 'Nothing was deposited: your inventory shows no cash.'
+    alreadyCounting: 'Nothing more was deposited: a larger deposit is already waiting for your
+      inventory.'
     reasonConfirm: 'banking: checking the balance'
     reasonCount: 'banking: checking cash on hand before spending it'
     reasonDeposit: 'banking: depositing {surplus} copper of your cash, keeping {keep}'
@@ -10915,6 +10917,22 @@ automation:
     dropAllCapped: '{from} sent @drop-all; dropped the first {max} of {total} carried.'
     dropAllEmpty: '{from} sent @drop-all and nothing is in the pack.'
     ranEquipAll: '{from} sent @equip-all; putting your gear back on.'
+    ranDepositAll: '{from} sent @deposit-all; checking your cash and depositing it.'
+    ranWithdrawAll: '{from} sent @withdraw-all; checking your balance at {bank} and withdrawing it.'
+    bankNotHere: '{from} sent @{raw}, but the world data does not list this room as a bank, so
+      nothing was sent.'
+    withdrew: 'Withdrew {amount} from {bank} for {from}.'
+    withdrawBusy: '{from} sent @withdraw-all while an earlier one is still being carried out; the
+      second was ignored.'
+    withdrawEmpty: '{from} sent @withdraw-all, but {bank} holds no cash of yours.'
+    withdrawLeft: '{from} sent @withdraw-all, but this character left {bank} before it was done.'
+    withdrawSilent: '{from} sent @withdraw-all, but {bank} did not answer.'
+    # What the sender is told, inside `{no: …}` on their screen: a few words each.
+    noNotAtBank: not at a bank
+    noDeposit: could not deposit
+    noWithdrawBusy: already withdrawing
+    noBalance: nothing in this bank
+    noBankAnswer: the bank did not answer
     getAllCapped: '{from} sent @get-all; took the first {max} of {total} listed.'
     getAllEmpty: '{from} sent @get-all and nothing is listed on the floor.'
     healthUnknown: "{from} asked @health, but this character's maximum health is not known yet, so
@@ -11087,6 +11105,7 @@ automation:
     whyRemote: '{from} sent @{raw}'
     reasonDropAll: '@drop-all from {from}'
     reasonEquipAll: '@equip-all from {from}'
+    reasonWithdrawAll: '@withdraw-all from {from}'
     reasonForget: '@forget from {from}'
     reasonGetAll: '@get-all from {from}'
     reasonInvite: '@invite from {from}'

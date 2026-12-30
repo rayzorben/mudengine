@@ -20,7 +20,7 @@ import { AutoDeposit } from '../automation/AutoDeposit';
 import { ChestOpening } from '../automation/ChestOpening';
 import type { AutoDrop } from '../automation/AutoDrop';
 import type { AutoSell } from '../automation/AutoSell';
-import { bankHere } from './counterHere';
+import { vaultHere } from './counterHere';
 import { packSheds } from './packSheds';
 import { AutoSearch } from '../automation/AutoSearch';
 import { Tasks } from '../automation/Tasks';
@@ -1199,10 +1199,8 @@ export class SessionManager {
       automation.banking,
       automation.enabled,
       this.queue,
-      (state) => bankHere(this.world, state),
-      // A press that banks nothing has to say why, or it is indistinguishable
-      // from a button that does not work — which is what it was.
-      { notice }
+      (state) => vaultHere(this.world, state)?.shop ?? null,
+      { notice } // A press that banks nothing says why.
     );
     this.chest = new ChestOpening(this.queue, { notice });
     // Whether anybody is at the keyboard: the telepath reply, the hang-up and the trace (todo 79).
@@ -1223,6 +1221,7 @@ export class SessionManager {
       ...{ partyUpdate: () => sink.partyUpdate?.() ?? null, standMs: this.passage.standMs },
       ...{ peer: (who) => recordOf(this.tracker.players, who), realmSpell },
       ...{ stats: this.statsBaseline, ...partyRemotes(() => this.travel) },
+      ...{ vaultHere: (state) => vaultHere(this.world, state), deposit: this.deposit },
       memberWord: (who, word, argument) => this.cures.memberSaid(who, word, argument),
       ...{ switchAutomation: (name, on) => this.switches.flip(name, on, switchNow) },
       ...{ heldSwitches: () => this.switches.snapshot, quests: () => this.world?.quests() ?? null },
@@ -2523,7 +2522,7 @@ export class SessionManager {
      * Before `tracker.apply`: a wear-off is about to take the buff off the
      * list, and its entry is the only record of whose cast it was.
      */
-    for (const each of [this.blessings, this.invoke, this.cures])
+    for (const each of [this.blessings, this.invoke, this.cures, this.deposit])
       each.onBlock(block, this.tracker.current);
     this.castRound.onBlock(block);
     /*

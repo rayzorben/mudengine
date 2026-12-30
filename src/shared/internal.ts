@@ -1527,7 +1527,7 @@ const TUNING_DEFAULTS = {
      */
     cooldownMs: 10_000,
     expiresMs: 10_000,
-    /** A vault silent this long refuses a fare's draw (`FareCash`). */
+    /** A vault silent this long refuses a fare's draw (`FareCash`) or an `@withdraw-all` (`BankRemotes`). */
     fareVaultMs: 8000,
     /** The legs to the fare's vault, a fight ending each, before it is given up. */
     fareLegs: 4

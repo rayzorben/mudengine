@@ -5,6 +5,7 @@ import { AutoDeposit } from '../AutoDeposit';
 import { CommandQueue } from '../CommandQueue';
 import { t } from '../../app/i18n';
 import { DEFAULT_CONFIG, type AutomationConfig, type BankingConfig } from '../../../shared/config';
+import type { Block } from '../../../shared/blocks';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 
 const automation: AutomationConfig = {
@@ -90,6 +91,22 @@ describe('banking the purse', () => {
     // `bank`.
     expect(sent).toEqual(['i', 'deposit 595000', 'bank']);
     expect(kinds).toEqual(['auto-deposit', 'auto-deposit', 'auto-deposit']);
+  });
+
+  it('leaves cash withdrawn at this bank alone until the character is out of it', () => {
+    let here: number | null = COUNTER;
+    const auto = new AutoDeposit(config(), true, queue, () => here);
+    auto.onBlock({ type: 'user-withdraws' } as Block, carrying(600_000));
+    auto.onCharacter(carrying(600_000));
+    drain();
+    expect(sent).toEqual([]);
+
+    here = null;
+    auto.onCharacter(carrying(600_000));
+    here = COUNTER;
+    auto.onCharacter(carrying(600_000));
+    drain();
+    expect(sent).toEqual(['i']);
   });
 
   /*
@@ -394,11 +411,21 @@ describe('the console’s Deposit All', () => {
   it('is one request however often it is pressed', () => {
     const auto = make();
     expect(pressed(auto, carrying(190_400))).toBe(true);
-    expect(pressed(auto, carrying(190_400))).toBe(false);
+    expect(pressed(auto, carrying(190_400))).toBe(true);
     drain();
     auto.onListing(carrying(190_400));
     drain();
     expect(sent).toEqual(['i', 'deposit 190400', 'bank']);
+  });
+
+  it('takes over the deposit the threshold is waiting on, keeping nothing back', () => {
+    const auto = make();
+    auto.onCharacter(carrying(600_000));
+    expect(pressed(auto, carrying(600_000))).toBe(true);
+    drain();
+    auto.onListing(carrying(600_000));
+    drain();
+    expect(sent).toEqual(['i', 'deposit 600000', 'bank']);
   });
 
   /*

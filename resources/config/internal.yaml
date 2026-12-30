@@ -1227,7 +1227,8 @@ tuning:
     expiresMs: 10000
     # A fare's cash drawn before the walk (`FareCash`): a vault silent for
     # `fareVaultMs` refuses the walk, and the bank is given up on after
-    # `fareLegs` legs, a fight ending each.
+    # `fareLegs` legs, a fight ending each. `@withdraw-all` (`BankRemotes`)
+    # waits `fareVaultMs` too, then says the bank did not answer.
     fareVaultMs: 8000
     fareLegs: 4
 

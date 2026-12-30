@@ -101,6 +101,7 @@ import {
   keptMovingThroughWait,
   readWaitReason,
   walksOnThroughWait,
+  noReply,
   OK_REPLY,
   REFUSED_REPLY,
   heardSwitchedOff,
@@ -156,6 +157,7 @@ import { partyListingIntent } from './PartyListing';
 import type { PartyCarrier } from '../../shared/underway';
 import { keepsMoving } from '../../shared/stillness';
 import { LeaderDoors } from './LeaderDoors';
+import { BankRemotes, type BankRemoteEvents } from './BankRemotes';
 import { BarrierRemotes } from './BarrierRemotes';
 import {
   jobCommand,
@@ -332,7 +334,11 @@ function waitSaid(name: PacingWord, argument: string | null): SaidWaitReason | n
 
 /** `hangUp`, `relog` and `panic` are `@hangup`, `@relog` and `@panic!` let through (`StandingRemotes`). */
 export interface RemoteEvents
-  extends StandingRemoteEvents, BlindAskEvents, Pick<PartyRegroupEvents, 'standMs'> {
+  extends
+    StandingRemoteEvents,
+    BankRemoteEvents,
+    BlindAskEvents,
+    Pick<PartyRegroupEvents, 'standMs'> {
   notice?: NoticeSink;
   /**
    * Somebody asked this character to stop and wait, or said they are ready;
@@ -550,6 +556,8 @@ export class Remotes implements SessionModule {
   private readonly leaderDoors: LeaderDoors;
   /** `@disarm`, `@pick` and `@bash` from a leader. See `BarrierRemotes`. */
   private readonly hands: BarrierRemotes;
+  /** `@deposit-all` and `@withdraw-all`. See `BankRemotes`. */
+  private readonly bank: BankRemotes;
   /** `@stats` sent on to a member when the sheet changes. See `SheetReports`. */
   private readonly sheets: SheetReports;
   /** `@kill` and `@hangup` acted on, and `@relog` and `@panic!` let through. See `StandingRemotes`. */
@@ -635,6 +643,7 @@ export class Remotes implements SessionModule {
       leaderSendsHands: (leader) => this.runsThisClient(leader)
     });
     this.hands = new BarrierRemotes(config, queue, { notice });
+    this.bank = new BankRemotes(queue, events);
     this.sheets = new SheetReports(queue, notice);
     this.standing = new StandingRemotes(queue, events);
     this.stoppers = new PartyStoppers({
@@ -866,6 +875,7 @@ export class Remotes implements SessionModule {
     this.invites.onBlock(block, state);
     this.leaderDoors.onBlock(block, state);
     this.hands.onBlock(block, state);
+    this.bank.onBlock(block);
     this.pacing.onBlock(block, state);
     // Its own switches: a rejoin is the party's, and goes with the master switch off.
     this.autoJoin.onBlock(block, state);
@@ -1231,6 +1241,7 @@ export class Remotes implements SessionModule {
     this.aid.onCharacter(state);
     this.pacing.onCharacter(state);
     this.hands.onCharacter(state);
+    this.bank.onCharacter(state);
     this.lightGiver.onCharacter(state);
     this.lightAsk.onCharacter(state);
     this.leaderUpdate.onCharacter(state);
@@ -1435,6 +1446,7 @@ export class Remotes implements SessionModule {
     this.invites.reset();
     this.leaderDoors.reset();
     this.hands.reset();
+    this.bank.reset();
     this.sheets.reset();
     this.handsAsked.clear();
     this.healthAsks.reset();
@@ -1457,6 +1469,7 @@ export class Remotes implements SessionModule {
     this.regroup.dispose();
     this.invites.dispose();
     this.hands.dispose();
+    this.bank.reset();
     this.resend.dispose();
     this.leaderUpdate.dispose();
   }
@@ -1559,7 +1572,7 @@ export class Remotes implements SessionModule {
       // the first clause only; the notice carries the whole reason and the
       // setting that lets it through.
       const because = REFUSAL_TEXT[spec.refusal];
-      this.reply(from, `{no: ${because.split(';')[0]!.trim()}}`, prefix, STANDING);
+      this.reply(from, noReply(because.split(';')[0]!.trim()), prefix, STANDING);
       this.events.notice?.(
         t('automation.remotes.refusedUnsupported', { from, raw: command.raw, reason: because }),
         STANDING
@@ -2192,10 +2205,16 @@ export class Remotes implements SessionModule {
         );
         return;
 
+      case 'deposit-all':
+      case 'withdraw-all':
+        this.bank.start(command.name, from, state, (body) =>
+          this.reply(from, body, prefix, 'remote-bank')
+        );
+        return;
+
       // `unread`, and `refused` with the switch off, each answered above.
       case 'seen':
       case 'home':
-      case 'deposit-all':
       case 'looponce':
       case 'roam':
       case 'auto-nuke':

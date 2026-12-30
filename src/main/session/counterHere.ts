@@ -5,6 +5,7 @@
  * sells to. Nothing without the world database or a settled room.
  */
 import type { SellCounterHere } from '../automation/AutoSell';
+import type { Vault } from '../automation/Withdrawal';
 import type { CharacterState } from '../../shared/character';
 import { entityCandidates } from '../../shared/entities';
 import { roomAddress, type RoomId, type WorldShop } from '../../shared/world';
@@ -18,11 +19,11 @@ function shopIn(world: CounterWorld | undefined, room: RoomId): WorldShop | unde
   return here?.shop === undefined ? undefined : world?.shop(here.shop);
 }
 
-/** The counter here as the realm's shop row id, null off a bank, so *not your bank* can be said. */
-export function bankHere(world: CounterWorld | undefined, state: CharacterState): number | null {
+/** The bank here by the realm's shop row, null off a bank, so *not your bank* can be said. */
+export function vaultHere(world: CounterWorld | undefined, state: CharacterState): Vault | null {
   const at = roomAddress(state.room);
   const shop = at === null ? undefined : shopIn(world, at);
-  return shop?.kind === 'bank' ? shop.id : null;
+  return shop?.kind === 'bank' ? { shop: shop.id, name: shop.name } : null;
 }
 
 /**

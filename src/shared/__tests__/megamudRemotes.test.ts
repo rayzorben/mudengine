@@ -25,7 +25,7 @@ describe('MegaMUD’s Allowed Remote Control as Player Permissions', () => {
     [0x20, ['wealth', 'enc', 'have']],
     [0x40, ['invite']],
     [0x100, ['stop', 'rego', 'goto', 'loop']],
-    [0x200, ['do', 'get-all', 'drop-all', 'equip-all', 'party']],
+    [0x200, ['do', 'get-all', 'drop-all', 'equip-all', 'deposit-all', 'party']],
     [0x400, ['hangup']],
     [0x800, ['attack-last', 'auto-all', 'auto-combat', 'auto-sneak', 'settings', 'reset']]
   ])('box %i allows its commands by name', (bit, allow) => {

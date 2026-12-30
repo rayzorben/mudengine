@@ -674,6 +674,12 @@ export const DECISION_SETTINGS = {
     'automation.remotes.party',
     'automation.remotes.maxGets'
   ],
+  'remote-bank': [
+    'automation.remotes.players',
+    'automation.remotes.gang',
+    'automation.remotes.party',
+    'automation.banking.bank'
+  ],
   'remote-move': [
     'automation.remotes.players',
     'automation.remotes.gang',

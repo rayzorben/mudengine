@@ -211,7 +211,12 @@ export const REMOTE_NAMES = [
    * follower's client on that build (`LeaderUpdateWait`).
    */
   'update',
-  'update-available'
+  'update-available',
+  /*
+   * Also mudengine's own (Ray, 2026-12-29): MegaMUD's manual has `@deposit-all`
+   * and no word for the way back. Every coin in the bank the character stands in.
+   */
+  'withdraw-all'
 ] as const;
 
 export type RemoteName = (typeof REMOTE_NAMES)[number];
@@ -345,11 +350,14 @@ export const REMOTES: Readonly<Record<RemoteName, RemoteSpec>> = {
    * everything the realm says can be worn. Granted by nothing shipped.
    */
   'equip-all': { name: 'equip-all', support: 'acted' },
-  'deposit-all': {
-    name: 'deposit-all',
-    support: 'unread',
-    because: 'nothing here models a bank, and no capture shows the exchange'
-  },
+  /*
+   * The console's Deposit All, and the whole balance drawn out (Ray,
+   * 2026-12-29), in the bank the character stands in; it never walks to one.
+   * `{ok}` as `@do` answers, `{no: why}` otherwise (`BankRemotes`). Granted by
+   * nothing shipped.
+   */
+  'deposit-all': { name: 'deposit-all', support: 'acted' },
+  'withdraw-all': { name: 'withdraw-all', support: 'acted' },
   /*
    * A room named as a loop stop is (`readStop`, `matchStop`), walked as the
    * player's own route is (todo 17, 2026-10-03), answered as MegaMUD answers
@@ -927,6 +935,11 @@ export const REFUSED_REPLY = '{command invalid or not allowed}';
 /** `@do`'s acknowledgement as MegaMUD sends it (the corpus, above), sent for every command carried out. */
 export const OK_REPLY = '{ok}';
 
+/** This client's own frame for a remote it will not or cannot carry out, with why in a few words. */
+export function noReply(why: string): string {
+  return `{no: ${why}}`;
+}
+
 /** MegaMUD 2.1's answer to `@join` while following somebody else (`%s {following %s}` in `megamud.exe`). */
 export function followingReply(leader: string): string {
   return `{following ${leader}}`;
@@ -934,7 +947,7 @@ export function followingReply(leader: string): string {
 
 /** `@join` while leading `joined` members: this client's own `{no: …}`, MegaMUD having no answer for it. */
 export function leadingReply(joined: number): string {
-  return `{no: leading a party of ${joined + 1}}`;
+  return noReply(`leading a party of ${joined + 1}`);
 }
 
 /** `{DaoLordQuest(134) - 2 (ask guard sergeant saracen) -> 3 (ask Meia tolgard)}` (Brakkle, OCI, 2026-12-27). */

@@ -58,6 +58,7 @@
 import type { Priority } from '../../shared/automation';
 import type { CommandQueue } from './CommandQueue';
 import { t } from '../app/i18n';
+import type { Block } from '../../shared/blocks';
 import type { CharacterState } from '../../shared/character';
 import type { BankingConfig } from '../../shared/config';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
@@ -116,6 +117,12 @@ export class AutoDeposit implements SessionModule {
   private askedAtWealth: number | null = null;
   /** The deposit asked for and not yet composed. One at a time, by design. */
   private pending: PendingDeposit | null = null;
+  /**
+   * The bank cash was last withdrawn at, until the character is out of it.
+   * Without it, cash over the threshold is deposited again as soon as it is
+   * withdrawn.
+   */
+  private drawnAt: number | null = null;
 
   constructor(
     private config: BankingConfig,
@@ -154,6 +161,12 @@ export class AutoDeposit implements SessionModule {
     this.lastAt = 0;
     this.askedAtWealth = null;
     this.pending = null;
+    this.drawnAt = null;
+  }
+
+  /** Cash withdrawn, by whoever sent it, stays out of the threshold's reach in this bank. */
+  onBlock(block: Block, state: CharacterState): void {
+    if (block.type === 'user-withdraws') this.drawnAt = this.bankHere(state);
   }
 
   /**
@@ -166,8 +179,7 @@ export class AutoDeposit implements SessionModule {
    * the room beside the button is not the room the character is in.
    *
    * Returns whether it was taken. `false` is a refusal that has already
-   * reported itself, a press that rode the request already in flight, or a
-   * character not in the realm — where a `deposit` is a menu answer and the
+   * reported itself, or a character not in the realm — where a `deposit` is a menu answer and the
    * button is not on screen to be pressed in the first place.
    */
   request(
@@ -179,9 +191,6 @@ export class AutoDeposit implements SessionModule {
   ): boolean {
     if (state.phase !== 'in-game') return false;
     const at = this.now();
-    // One at a time: the second press before the first listing lands is the
-    // same request, and it is already waiting.
-    if (this.pending !== null && at < this.pending.expiresAt) return false;
     const counter = this.bankHere(state);
     if (counter === null) {
       this.events.notice?.(t('automation.banking.notAtCounter'));
@@ -190,6 +199,16 @@ export class AutoDeposit implements SessionModule {
     if (!anyCounter && this.wrongBank(counter)) {
       this.events.notice?.(t('automation.banking.notYourBank'));
       return false;
+    }
+    // One at a time: before the first listing lands, a second ask that keeps no
+    // more back takes over the one waiting, and the `i` already sent serves both.
+    if (this.pending !== null && at < this.pending.expiresAt) {
+      if (keep > this.pending.keep) {
+        this.events.notice?.(t('automation.banking.alreadyCounting'), decision);
+        return false;
+      }
+      this.pending = { ...this.pending, keep, priority, anyCounter, decision };
+      return true;
     }
 
     const expiresAt = at + tuning().banking.expiresMs;
@@ -288,9 +307,11 @@ export class AutoDeposit implements SessionModule {
     // the slot: the status line is the one thing that arrives whatever else
     // does not.
     if (this.pending !== null && this.now() >= this.pending.expiresAt) this.pending = null;
+    if (this.drawnAt !== null && this.bankHere(state) !== this.drawnAt) this.drawnAt = null;
 
     if (!this.enabled || !this.config.autoDeposit || state.phase !== 'in-game') return;
-    if (state.inCombat) return;
+    // A request already waiting is not the threshold's to join.
+    if (this.pending !== null || this.drawnAt !== null || state.inCombat) return;
     // Unmeasured rather than settled, as for AutoLoot's `get`: whether an
     // inventory command breaks a rest has never been asked of the wire, and
     // refusing costs only a delay.
