@@ -6,7 +6,7 @@
  */
 import { useMemo, useRef, type RefObject } from 'react';
 
-import { TypedLine } from '../lib/typedLine';
+import { TypedLine, type Completer } from '../lib/typedLine';
 import { tuning } from '../lib/tuning';
 import type { StreamChunk } from '@shared/types';
 import type { TerminalHandle } from '../components/TerminalView';
@@ -23,14 +23,22 @@ export interface TypedLinePort {
 export function useTypedLine(
   handle: RefObject<Pick<TerminalHandle, 'typedLine'> | null>,
   enabled: boolean,
-  send: (data: string) => void
+  send: (data: string) => void,
+  /** What Tab offers, read at the press so it is the room and pack as they are then. */
+  complete: Completer = () => null
 ): TypedLinePort {
   const on = useRef(enabled);
   on.current = enabled;
   const out = useRef(send);
   out.current = send;
+  const offers = useRef(complete);
+  offers.current = complete;
   return useMemo(() => {
-    const line = new TypedLine(tuning().typedLineMaxChars, tuning().typedLineHistoryLimit);
+    const line = new TypedLine(
+      tuning().typedLineMaxChars,
+      tuning().typedLineHistoryLimit,
+      (before) => offers.current(before)
+    );
     return {
       input: (data) => {
         if (!on.current) {

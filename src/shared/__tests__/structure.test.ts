@@ -172,7 +172,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the route panel's two comments, said once in `RoutePanel`, as Don't ask again came (issue 29).
   // Held by the route panel's two comments, said on its props, as the whole way's map came (2026-12-23).
   // Lowered by the map style's palette switch, gone with the old map (2026-12-27).
-  'src/renderer/src/App.tsx': 1392,
+  // Lowered by the settings sheet's comment, condensed as Tab completion at the statline came (2026-12-30).
+  'src/renderer/src/App.tsx': 1390,
   // Lowered by the sneak before each step, out whole (`walk/Sneak.ts`), and by
   // the move timing, out whole (`walk/StepTimes.ts`, todo 00).
   // Lowered by the fight hold's comment, condensed as `FoughtPath` came (2026-10-10).

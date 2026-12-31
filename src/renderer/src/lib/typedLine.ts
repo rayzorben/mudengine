@@ -8,11 +8,14 @@
  * prompt since. At a login, a menu, a pager or a password every key is sent
  * as typed. Once a line is started every key edits it at its caret until
  * Enter, Escape or the last erase. Up and Down recall the lines entered here,
- * which automation's commands never are, on every realm alike. Pure: the
- * console draws the line (`lib/typedLineDraw.ts`).
+ * which automation's commands never are, on every realm alike. Tab puts in
+ * the name the word at the caret starts, from what the command acts on
+ * (`lib/lineCompletion.ts`); Tab again, or Shift Tab, offers the next or the
+ * one before. Pure: the console draws the line (`lib/typedLineDraw.ts`).
  * `mudengine-ui` › *A line typed at the statline is sent at Enter*.
  */
 import { recalled, remembered } from './lineHistory';
+import type { Completion } from './lineCompletion';
 import { lineEdit, type LineEdit } from './lineKeys';
 import { ENTER, ERASE_KEY, visible } from './localEcho';
 import { unstamped } from '@shared/stamps';
@@ -28,6 +31,21 @@ export interface Typed {
 }
 
 const ESCAPE = '\x1b';
+const TAB = '\t';
+const BACK_TAB = '\x1b[Z';
+
+/** What Tab offers for the line up to the caret (`lib/lineCompletion.ts`). */
+export type Completer = (before: string) => Completion | null;
+
+/** The offers Tab is going through, and the line it left, so the next Tab knows it is next. */
+interface Cycle {
+  readonly start: number;
+  readonly options: readonly string[];
+  readonly index: number;
+  readonly after: readonly string[];
+  readonly line: string;
+  readonly caret: number;
+}
 const CLEAR_LINE = '\x15';
 
 /** Where the cursor was left by the last text the realm printed. */
@@ -37,11 +55,16 @@ export class TypedLine {
   /**
    * `limit` is the most characters a line holds; a key past it is dropped.
    * `remember` is the most entered lines Up reaches back through.
+   * `complete` is what Tab offers; without it Tab does nothing to a line.
    */
   constructor(
     private readonly limit: number,
-    private readonly remember: number
+    private readonly remember: number,
+    private readonly complete: Completer = () => null
   ) {}
+
+  /** The offers the last Tab went through, while the line is as it left it. */
+  private cycle: Cycle | null = null;
 
   /** The kept line as characters, so an edit never splits a surrogate pair. */
   private chars: readonly string[] = [];
@@ -66,6 +89,10 @@ export class TypedLine {
 
   /** A key or run the player produced: what to send for it, the kept line edited. */
   typed(data: string): Typed {
+    if (data === BACK_TAB && this.chars.length > 0) {
+      this.tab(-1);
+      return { send: '', entered: false };
+    }
     if (data.length > 1 && data.startsWith(ESCAPE)) {
       const edit = lineEdit(data);
       /*
@@ -107,6 +134,7 @@ export class TypedLine {
       else if (ERASE_KEY.test(key)) {
         if (this.at > 0) this.put(this.chars.toSpliced(this.at - 1, 1), this.at - 1);
       } else if (key === ESCAPE || key === CLEAR_LINE) this.put([]);
+      else if (key === TAB) this.tab(1);
       else if (key >= ' ' && this.chars.length < this.limit) {
         this.put(this.chars.toSpliced(this.at, 0, key), this.at + 1);
       }
@@ -146,6 +174,38 @@ export class TypedLine {
     this.chars = chars;
     this.at = at;
     this.recall = -1;
+    this.cycle = null;
+  }
+
+  /**
+   * The word at the caret completed: the first offer, or the next (`step` 1)
+   * or the one before (-1) when the line is as the last Tab left it. A name
+   * that would take the line past its limit is not put in.
+   */
+  private tab(step: 1 | -1): void {
+    const last = this.cycle;
+    let cycle: Omit<Cycle, 'line' | 'caret'>;
+    if (last !== null && last.line === this.line && last.caret === this.at) {
+      const count = last.options.length;
+      cycle = { ...last, index: (last.index + step + count) % count };
+    } else {
+      const before = this.chars.slice(0, this.at).join('');
+      const offer = this.complete(before);
+      if (offer === null || offer.options.length === 0) return;
+      cycle = {
+        // The offer counts code units; the line counts characters.
+        start: [...before.slice(0, offer.start)].length,
+        options: offer.options,
+        index: step === 1 ? 0 : offer.options.length - 1,
+        after: this.chars.slice(this.at)
+      };
+    }
+    const name = [...(cycle.options[cycle.index] ?? '')];
+    const chars = [...this.chars.slice(0, cycle.start), ...name, ...cycle.after];
+    if (chars.length > this.limit) return;
+    const caret = cycle.start + name.length;
+    this.put(chars, caret);
+    this.cycle = { ...cycle, line: this.line, caret };
   }
 
   private edit(edit: LineEdit): void {

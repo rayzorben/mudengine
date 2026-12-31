@@ -281,3 +281,52 @@ describe('turning the setting off', () => {
     expect(line.line).toBe('');
   });
 });
+
+describe('Tab in a line typed at the statline', () => {
+  const offers = (before: string) =>
+    before.startsWith('g ') ? { start: 2, options: ['warhammer', 'silver warhammer'] } : null;
+  const tabbing = () => {
+    const line = new TypedLine(250, 100, offers);
+    line.arrived(`Obvious exits: north\r\n${STATLINE}`, true);
+    return line;
+  };
+
+  it('puts in the first offer, then the next and the one before', () => {
+    const line = tabbing();
+    line.typed('g war');
+    expect(line.typed('\t')).toEqual({ send: '', entered: false });
+    expect(line.line).toBe('g warhammer');
+    expect(line.caret).toBe(11);
+    line.typed('\t');
+    expect(line.line).toBe('g silver warhammer');
+    line.typed('\t');
+    expect(line.line).toBe('g warhammer');
+    line.typed('\x1b[Z');
+    expect(line.line).toBe('g silver warhammer');
+  });
+
+  it('starts again from what is typed after any other key', () => {
+    const line = tabbing();
+    line.typed('g war\t');
+    line.typed('\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f');
+    expect(line.line).toBe('g ');
+    line.typed('\t');
+    expect(line.line).toBe('g warhammer');
+  });
+
+  it('keeps what follows the caret', () => {
+    const line = tabbing();
+    line.typed('g w x');
+    for (const key of ['\x1b[D', '\x1b[D', '\x1b[D', '\x1b[C']) line.typed(key);
+    line.typed('\t');
+    expect(line.line).toBe('g warhammer x');
+    expect(line.caret).toBe(11);
+  });
+
+  it('leaves a line with no offer alone, and sends Tab on with no line kept', () => {
+    const line = tabbing();
+    expect(line.typed('\t')).toEqual({ send: '\t', entered: false });
+    line.typed('look\t');
+    expect(line.line).toBe('look');
+  });
+});

@@ -35,6 +35,7 @@ import { useConnection } from './hooks/useConnection';
 import { useConsoleResize } from './hooks/useConsoleResize';
 import { useDiagnosticFeeds } from './hooks/useDiagnosticFeeds';
 import { useNameIndexes } from './hooks/useNameIndexes';
+import { useLineCompletion } from './hooks/useLineCompletion';
 import { useNavigationVisible } from './hooks/useNavigationVisible';
 import { measureAbove, measureBelow, measureTabs, usePaneRanges } from './hooks/usePaneRanges';
 import { useDeskLayout } from './hooks/useDeskLayout';
@@ -253,15 +254,11 @@ export default function App() {
   const readers = useProfileReaders(profiles);
   const { remotesFor, profileNameFor, restToFor } = readers;
   /**
-   * What this character's percentages are percentages *of*, and its picklocks
-   * and Meditate, for the settings screen's fields (todo 50).
-   *
-   * Read off the live view rather than carried on the settings snapshot: a
-   * maximum comes from the stat sheet and moves when the character levels, and
-   * a figure baked into a snapshot taken when the dialog opened would be
-   * confidently stale. All are null for a character not in the realm, which is
-   * the answer `figureOf` draws as nothing at all.
+   * What this character's percentages are of, its picklocks and Meditate, for the settings
+   * screen (todo 50). Off the live view: a maximum moves as the character levels, and one
+   * kept on the snapshot would be stale. Null out of the realm, drawn as nothing.
    */
+  const completeFor = useLineCompletion(views);
   const sheetFor = useCallback((id: SessionId) => liveSheetOf(views[id]), [views]);
   // The designed status line's preview draws the character's own figures only
   // while it is in the realm; anything else is a sample, not a set of dashes.
@@ -1113,6 +1110,7 @@ export default function App() {
                   run={views[entry.id]?.questRun ?? IDLE_QUEST_RUN}
                   walk={views[entry.id]?.walk ?? null}
                   onStopRun={stopRunFor}
+                  completeFor={completeFor}
                   session={entry.id}
                   timestamps={times === 'on'}
                   settings={config.terminal}

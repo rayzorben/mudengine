@@ -23,6 +23,7 @@ import type { WalkProgress } from '@shared/walk';
 import type { AutoDropPress, LostEnter, TerminalActionName, TerminalSize } from '@shared/types';
 import type { RoomReference } from '@shared/world';
 import type { NameIndex } from '../lib/names';
+import type { Completer } from '../lib/typedLine';
 import type { PopoverAnchor } from '../lib/popover';
 import type { MenuItem } from './PopupMenu';
 import type { TerminalPalette } from '@shared/themes';
@@ -74,6 +75,8 @@ export interface SessionTerminalProps {
   /** How far through the walk a running quest is, for the banner. */
   walk: WalkProgress | null;
   onStopRun(session: SessionId): void;
+  /** What Tab offers at the statline for this character (`lib/lineCompletion.ts`). */
+  completeFor?(session: SessionId, before: string): ReturnType<Completer>;
 }
 
 /**
@@ -125,7 +128,8 @@ function SessionTerminal({
   recentMenu,
   run,
   walk,
-  onStopRun
+  onStopRun,
+  completeFor
 }: SessionTerminalProps) {
   const api = window.mudengine;
   const handleRef = useRef<TerminalHandle | null>(null);
@@ -153,7 +157,11 @@ function SessionTerminal({
     [echo, onInput, session]
   );
   // A line typed at the statline is kept until Enter; local echo sees only what is sent.
-  const typed = useTypedLine(handleRef, settings.lineOnEnter, send);
+  const complete = useCallback<Completer>(
+    (before) => completeFor?.(session, before) ?? null,
+    [completeFor, session]
+  );
+  const typed = useTypedLine(handleRef, settings.lineOnEnter, send, complete);
   useOffRoundCursor(api, session, handleRef, shown);
   const readBack = useReadBack(handleRef, typed.input);
   const { rewriting, close: closeReadBack, handOut, olderThanLive } = readBack;

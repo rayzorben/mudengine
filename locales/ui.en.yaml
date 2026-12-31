@@ -6826,7 +6826,8 @@ settings:
       localEchoHint: Draws each key at a prompt the moment you type it, before the game echoes it back.
       lineOnEnterLabel: Keep Scrolling While Typing
       lineOnEnterHint: Keeps the line you type after the statline until Enter, so the console keeps
-        scrolling and automation keeps sending while you type.
+        scrolling and automation keeps sending while you type. Tab finishes the name of what you
+        get, sell, wear or attack.
       cursorBlock: Block
       cursorStyleLabel: Cursor
       cursorUnderline: Underline
