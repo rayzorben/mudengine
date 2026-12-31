@@ -78,6 +78,7 @@ import { LoopArrival, type ArrivalPlanner } from './LoopArrival';
 import { LoopFight, type LoopFightEvents } from './LoopFight';
 import { LapPassing, type Passing, type PassingFigures } from './LapPassing';
 import { LoopStay } from './LoopStay';
+import { EmptyStand } from './EmptyStand';
 import { wantsEmptyRoom } from './walk/RoomCommands';
 import { BossKnock, type KnockWalk } from './BossKnock';
 import { RefillLaps } from './RefillLaps';
@@ -350,6 +351,8 @@ export class LoopRunner implements SessionModule {
   private lingering = false;
   /** The waits a `stay` stop brings: how long each dwell is, when it is over, and the fight it leaves. */
   private readonly stay = new LoopStay();
+  /** Ends the plain stand at a stop whose room read empty (`EmptyStand`). */
+  private readonly emptyStand = new EmptyStand();
   /** Steps out of a boss's room and back in while the lap waits there past its clock. */
   private readonly knock = new BossKnock({
     now: () => this.now(),
@@ -1306,7 +1309,7 @@ export class LoopRunner implements SessionModule {
     if (ok) {
       this.failures = 0;
       if (this.stoppingBefore) this.stopShortOf(this.index);
-      else this.arrive();
+      else this.arrive(state);
       return;
     }
     // A leg the hold for health or mana ended (`holdForVital`): the lap waits where it stands.
@@ -1396,6 +1399,7 @@ export class LoopRunner implements SessionModule {
       this.roomClear = !monsters;
       // The room waited in was filled and is cleared: nothing more to stand here for.
       if (this.stay.cleared(this.sawMonster, this.roomClear)) this.lingerUntil = this.now();
+      this.readStand(state);
     }
     const here = this.lingering ? null : this.planner.hereNow();
     const at = here === null ? -1 : this.stopRooms.indexOf(here);
@@ -1893,8 +1897,13 @@ export class LoopRunner implements SessionModule {
     return stop ? splitStop(stop).name : null;
   }
 
-  /** Arrived at a stop: dwell — the configured linger, or long enough to fight. */
-  private arrive(): void {
+  /**
+   * Arrived at a stop: dwell — the configured linger, or long enough to fight.
+   * `walked` is the state a walk ended on. A stop the lap already stood in
+   * hands none and stands its whole time, or a one-room loop would step to
+   * itself without a pause.
+   */
+  private arrive(walked: CharacterState | null = null): void {
     const loop = this.loop;
     if (!loop) return;
     // A timed stop 0 may be skipped, so the first stop reached after the lap
@@ -1907,14 +1916,17 @@ export class LoopRunner implements SessionModule {
     this.restingUp = stop?.rest === 'full';
     if (this.restingUp) this.waitsFor = null;
     if (stop !== undefined) this.events.arrivedAt?.(stop);
-    const dwell =
-      this.stay.arrive(
-        loop,
-        this.index,
-        this.stopRooms[this.index] ?? null,
-        this.clearedAt,
-        this.now()
-      ) ?? (stop?.linger ? stop.linger * 1000 : tuning().loop.dwellMs);
+    const stayed = this.stay.arrive(
+      loop,
+      this.index,
+      this.stopRooms[this.index] ?? null,
+      this.clearedAt,
+      this.now()
+    );
+    const dwell = stayed ?? (stop?.linger ? stop.linger * 1000 : tuning().loop.dwellMs);
+    // A boss's stop is knocked on (`beginKnock`), and keeps its time as a stay and a linger do.
+    const knocked = loop.arriveAfter !== undefined && stop?.every !== undefined;
+    this.emptyStand.begin(walked !== null && stayed === null && !stop?.linger && !knocked);
     this.lingerUntil = this.now() + dwell;
     this.lingering = true;
     this.waiting = true;
@@ -1929,6 +1941,24 @@ export class LoopRunner implements SessionModule {
      */
     this.publish();
     this.armDwell(dwell);
+    if (walked !== null) this.readStand(walked);
+  }
+
+  /**
+   * A stop whose room read empty ends its stand on the timer, so everything
+   * else that reads this state has had it first; a monster showing before the
+   * timer gives the stand back what is left of its time (`EmptyStand`). The
+   * leg that follows is the record.
+   */
+  private readStand(state: CharacterState): void {
+    const turn = this.emptyStand.read(
+      state,
+      this.stopRooms[this.index] ?? null,
+      this.sawMonster,
+      this.planner.moveInFlight()
+    );
+    if (turn === null) return;
+    this.armDwell(turn === 'end' ? 0 : Math.max(0, this.lingerUntil - this.now()));
   }
 
   /**

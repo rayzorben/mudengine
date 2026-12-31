@@ -657,6 +657,28 @@ describe('going round', () => {
     expect(runner.progress.laps).toBe(1);
   });
 
+  /*
+   * OCI, 24 to 31 Dec 2026: 105,708 stops that listed no monster were stood in
+   * for the whole 2 s, 65 hours (Yang at Lagoon, Reef, 12-30 22:10:12 to :14).
+   */
+  it('leaves a stop whose room read empty without waiting out the dwell', () => {
+    const { planner: p, walked } = planner();
+    const runner = new LoopRunner(p, {});
+    const arena = { ...EMPTY_CHARACTER.room, map: 1, number: 10 };
+    const road = { ...EMPTY_CHARACTER.room, map: 1, number: 11 };
+    runner.start(loop, state());
+    // The control: the room is placed by a guess, as a dark one is, so nothing was read.
+    runner.onWalkEnded(true, null, state({ room: { ...arena, resolvedBy: 'dead-reckoning' } }));
+    vi.advanceTimersByTime(1_900);
+    expect(walked).toEqual(['Arena']);
+    vi.advanceTimersByTime(200);
+    expect(walked).toEqual(['Arena', 'Road']);
+    // The next stop's room printed, with no `Also here:`.
+    runner.onWalkEnded(true, null, state({ room: { ...road, resolvedBy: 'movement' } }));
+    vi.advanceTimersByTime(100);
+    expect(walked).toEqual(['Arena', 'Road', 'Arena']);
+  });
+
   /* A closed tab: the dwell's clock goes with the session, and no leg is planned after. */
   it('walks nowhere once disposed mid-dwell', () => {
     const { planner: p, walked } = planner();
