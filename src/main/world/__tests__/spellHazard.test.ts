@@ -348,6 +348,20 @@ describe('what a room’s spell does to whoever stands in it', () => {
     expect(both.reach.relocates).toEqual([{ band: { max: 19 } }, {}]);
   });
 
+  /*
+   * Paradigm's `cleric quest item place` (5064, block 3309) leaves a black
+   * flail in the cleric's tomb. Read as a harm the flail stops, it sent a
+   * cleric for one before the Cleric Spirit (Ray, 2026-12-30).
+   */
+  it('reads an item put on the floor as no harm, and asks for nothing to stop it', () => {
+    const hazard = resolveHazard(
+      5064,
+      spells({ 5064: { abilities: [[HAZARD_ABILITY.textBlock, 3309]] } }),
+      blocks({ 3309: 'failitem 349:failroomitem 349:droproomitem 349' })
+    );
+    expect(hazard).toMatchObject({ damage: 0, unread: false, avoidedBy: [], reach: {} });
+  });
+
   it('calls a verb it cannot evaluate unread rather than harmless', () => {
     const hazard = resolveHazard(
       1,

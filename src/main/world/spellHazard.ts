@@ -49,6 +49,12 @@ const WHO_GATES: ReadonlySet<TbStep['verb']> = new Set([
   'needmonster'
 ]);
 
+/**
+ * Effects read as no harm: experience, and the two that change only what lies
+ * on the room's floor. The server's lines are `SERVER_LINE`'s.
+ */
+const HARMLESS: ReadonlySet<TbStep['verb']> = new Set(['addexp', 'droproomitem', 'clearitem']);
+
 /** A band on disk: `[min, max]`, `null` for unbounded on either side. */
 const pair = (band: LevelBand): [number | null, number | null] => [
   band.min ?? null,
@@ -444,14 +450,15 @@ export function resolveHazard(
              * the oasis pools' `checkspell 512 4099:cast 515` was a hazard on
              * every route to the Golden Spire). One on who the character is or
              * what is in the room is kept on every way behind it (format 81),
-             * for `hazardFor` to judge. Narration and a gift of experience are
-             * no harm. Any other effect is one this cannot price, so the room
-             * is discouraged rather than priced at nothing.
+             * for `hazardFor` to judge. Narration, a gift of experience and an
+             * item put on the room's floor or taken off it are no harm. Any
+             * other effect is one this cannot price, so the room is
+             * discouraged rather than priced at nothing.
              */
             if (WHO_GATES.has(step.verb)) asked.push(step);
             const role = roleOf(step);
             if (role === 'gate' || role === 'pays' || role === 'say' || role === 'flow') break;
-            if (step.verb === 'addexp') break;
+            if (HARMLESS.has(step.verb)) break;
             does(cannotRead());
           }
         }
