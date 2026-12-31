@@ -3,10 +3,11 @@
  * walked in, or this character walked in on them (todo 851, fatavatar
  * `7896db7`). The per-player `autoInvite` in `automation.remotes.players`,
  * and a member a hangup or a quit took out of the party (`PartyRejoin.owesInvite`).
- * Never somebody already in the party or invited, never while this character
- * is following, and the same name not again within
- * `tuning.remotes.inviteSeenAgainMs`, so a player stepping in and out is not
- * invited each time. The `@join` behind the invite is `InviteFollowUp`'s.
+ * A marked player is looked at on the state they first appear in; an owed
+ * member on every state while they stand here out of the party. Never
+ * somebody already in the party or invited, never while this character is
+ * following, and the same name not again within
+ * `tuning.remotes.inviteSeenAgainMs`. The `@join` behind is `InviteFollowUp`'s.
  * `mudengine-automation` › parts/remotes.md.
  */
 import { t } from '../app/i18n';
@@ -56,36 +57,45 @@ export class AutoInvite {
     if (!this.config.enabled) return;
     for (const { name } of players) {
       const key = name.toLowerCase();
-      if (before.has(key)) continue;
+      const arrived = !before.has(key);
       const owed = this.rejoin.owesInvite(name);
+      /*
+       * An owed member is looked at again on every state. A teleport prints
+       * no leave line, so the room can list them while the party state still
+       * does; the party list that clears it changes nobody in the room
+       * (Rayzor and Yang, MajorBBS, 2026-12-28 03:48: 19 min uninvited).
+       */
+      if (!arrived && !owed) continue;
       if (!owed && !grantFor(this.config.remotes, key).autoInvite) continue;
       // Joined, or the listing already prints them `[Invited]`.
       if (state.party.members.some((member) => member.name.toLowerCase() === key)) continue;
+      // A refusal is said on the state they appear in, not on each one after it.
+      const say: NoticeSink | undefined = arrived ? this.events.notice : undefined;
       if (this.events.removed?.(name) === true) {
-        this.events.notice?.(
-          t('automation.remotes.autoInviteRemoved', { who: name }),
-          'party-removal-refused'
-        );
+        say?.(t('automation.remotes.autoInviteRemoved', { who: name }), 'party-removal-refused');
         continue;
       }
-      this.invite(name, key, state, owed ? REJOIN : INVITE);
+      this.invite(name, key, state, owed ? REJOIN : INVITE, say);
     }
   }
 
-  private invite(name: string, key: string, state: CharacterState, decision: DecisionKind): void {
+  private invite(
+    name: string,
+    key: string,
+    state: CharacterState,
+    decision: DecisionKind,
+    say: NoticeSink | undefined
+  ): void {
     const leader = state.party.following;
     if (leader !== null) {
-      this.events.notice?.(
-        t('automation.remotes.autoInviteFollowing', { who: name, leader }),
-        decision
-      );
+      say?.(t('automation.remotes.autoInviteFollowing', { who: name, leader }), decision);
       return;
     }
     const now = Date.now();
     const last = this.invitedAt.get(key);
     const again = tuning().remotes.inviteSeenAgainMs;
     if (last !== undefined && now - last < again) {
-      this.events.notice?.(
+      say?.(
         t('automation.remotes.autoInviteWaiting', {
           who: name,
           seconds: Math.ceil((again - (now - last)) / 1000)

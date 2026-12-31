@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandQueue } from '../CommandQueue';
 import { PartyRejoin } from '../PartyRejoin';
 import { Remotes } from '../Remotes';
+import { CharacterTracker } from '../../parse/CharacterTracker';
+import { Classifier } from '../../parse/Classifier';
 import { t } from '../../app/i18n';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
 import {
@@ -14,10 +16,12 @@ import {
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import { asUnderway, type CarriedParty } from '../../../shared/underway';
 import type { Block } from '../../../shared/blocks';
+import type { StreamLine } from '../../../shared/types';
 import { NO_PEER_GRANT } from '../../../shared/peerGrant';
 
 const MINUTES = DEFAULT_CONFIG.automation.party.reinviteMinutes;
 const LEADER_GAP = DEFAULT_INTERNAL.tuning.remotes.leaderDroppedMs;
+const AGAIN = DEFAULT_INTERNAL.tuning.remotes.inviteSeenAgainMs;
 
 const config: AutomationConfig = {
   ...DEFAULT_CONFIG.automation,
@@ -729,6 +733,112 @@ describe('following, the first room after this character reconnects', () => {
     drain();
     expect(sent).toEqual([]);
     expect(notices).toContain(t('automation.party.askSwitchedOff', { leader: 'Rand' }));
+  });
+});
+
+/*
+ * Rayzor and Yang on MajorBBS, 2026-12-28 03:48:26
+ * (`2026-12-28_03-25-28_rayzormajor.mudcap.jsonl`, t 1371475 to 1382313):
+ * both teleported out beside each other. The realm printed no leave line, the
+ * temple listed Yang while the party state still held them, and the party
+ * list that emptied it changed nobody in the room. No `invite Yang` went for
+ * 19 minutes. The lines are the capture's, in its order, through the
+ * classifier and the tracker as `SessionManager.publishLine` runs them.
+ */
+describe('leading, after a teleport out beside a member', () => {
+  const PROMPT = '[HP=47/180,MA=177/220,Exp=12380744,Need=1588752,Wealth=1532212]:';
+  const TEMPLE = ['Temple, Halls of the Dead', 'Also here: Yang.', 'Obvious exits: up', PROMPT];
+  const invites = (): string[] => sent.filter((command) => command === 'invite Yang');
+
+  function session(): { feed: (...lines: string[]) => void; typed: (command: string) => void } {
+    const tracker = new CharacterTracker();
+    const classifier = new Classifier({
+      present: () => tracker.current.room.occupants.map((who) => who.name),
+      mob: () => undefined
+    });
+    let seq = 0;
+    const one = (plain: string): void => {
+      seq += 1;
+      const terminator = plain === PROMPT ? 'flush' : 'newline';
+      const line: StreamLine = { seq, at: Date.now(), text: plain, plain, terminator };
+      const { block, batch } = classifier.classify(line);
+      const lineChanged = tracker.apply(block);
+      const batchChanged = batch ? tracker.apply(batch, batch.rows) : false;
+      remotes.onBlock(block, tracker.current);
+      if (batch) remotes.onBlock(batch, tracker.current);
+      if (lineChanged || batchChanged) remotes.onCharacter(tracker.current);
+    };
+    return {
+      feed: (...lines) => lines.forEach(one),
+      typed: (command) => {
+        tracker.observeCommand(command);
+        classifier.observeCommand(command);
+        one(command);
+      }
+    };
+  }
+
+  it('invites the member once the party list says the party is gone, and again only after the wait', () => {
+    const { feed, typed } = session();
+    // The who list is what says Yang is a player (t 105877).
+    typed('who');
+    feed(
+      '         Current Adventurers',
+      '         ===================',
+      '',
+      '    Good Rayzor Blade              -  Theurgist  of *TRU*  ',
+      '    Good Yang Yin                  -  Parson  of *TRU*  ',
+      '',
+      PROMPT
+    );
+    feed(
+      'The following people are in your travel party:',
+      '  Yang Yin                       (Priest)     [M: 70%] [H: 89%]   - Backrank',
+      '  Rayzor Blade                   (Mage)       [M: 84%] [H: 60%]   - Frontrank',
+      PROMPT,
+      'White Corridor',
+      'Also here: nanati bladesman.',
+      'Obvious exits: north, south, east, west',
+      PROMPT,
+      'Yang walks into the room from the north.',
+      PROMPT
+    );
+    typed('.@panic!');
+    typed('break');
+    typed('sys go sil');
+    feed('You say "@panic!"', PROMPT, '*Combat Off*', PROMPT);
+    feed('Temple, Halls of the Dead', 'Obvious exits: up');
+    // `Travel`'s call for the member its own teleport left, where the capture has the notice.
+    remotes.leftBehind('Yang', state(2189, []), true);
+    expect(notices).toContain(
+      t('automation.party.memberBehind', { member: 'Yang', minutes: MINUTES })
+    );
+    feed(PROMPT);
+    typed('/Yang @where');
+    feed(...TEMPLE);
+    typed('party');
+    feed('--- Telepath Sent to Yang ---', PROMPT);
+    drain();
+    // Listed in the room while the party state still holds them: nothing to send yet.
+    expect(invites()).toEqual([]);
+
+    feed(
+      'You are not in a party at the present time.',
+      '  Rayzor Blade                   (Mage)       [M: 80%] [H: 26%]   - Midrank',
+      PROMPT
+    );
+    feed(...TEMPLE, 'Yang telepaths: {Temple, Halls of the Dead (Exits: U) (1/2189)}', PROMPT);
+    drain();
+    expect(invites()).toEqual(['invite Yang']);
+
+    // The invite unanswered and both resting: the room printed again sends none inside the wait.
+    feed('You are now resting.', PROMPT, 'Yang stops to rest.', PROMPT, ...TEMPLE);
+    drain();
+    expect(invites()).toHaveLength(1);
+    vi.advanceTimersByTime(AGAIN);
+    feed('[HP=51/180,MA=196/220,Exp=12380744,Need=1588752,Wealth=1532212 (Resting) ]:');
+    drain();
+    expect(invites()).toHaveLength(2);
   });
 });
 
