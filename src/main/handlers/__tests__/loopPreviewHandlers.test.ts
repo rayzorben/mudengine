@@ -33,7 +33,9 @@ function asked(manager: LoopPreviewSession | undefined) {
   handleLoopPreview({
     transport: { handle: ((channel: string, on: never) => handlers.set(channel, on)) as never },
     placed: () => Promise.resolve(manager),
-    room: (_id, room) => ({ map: 1, room: Number(room.split('/')[1]) }) as WorldRoom
+    room: (_id, room) => ({ map: 1, room: Number(room.split('/')[1]) }) as WorldRoom,
+    // As the client answers one: the session's own lap leg, kept, quick or off this thread.
+    lapLeg: (_id, from, to) => manager?.leg(from, to, { kind: 'lap' }) ?? 'no session'
   });
   return {
     join: (value: unknown) =>

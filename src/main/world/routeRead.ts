@@ -17,7 +17,7 @@ import type { RoomId, Route } from '../../shared/world';
 import { fightOdds } from './fightOdds';
 import { LairCosts } from './LairCosts';
 import { fightGuesser, passHere, weighedLair, type Weighing } from './lairWeigh';
-import type { LapWorld, PlainTraveller } from './lapLegs';
+import { lapFunctions, type LapWorld, type PlainTraveller } from './lapLegs';
 import { leg } from './navigation/plan';
 import { planRealmOf } from './navigation/realm';
 import { affordsWith, type Purse } from './navigation/purse';
@@ -55,6 +55,11 @@ export interface RouteReadAsk {
   purse: Purse;
   figures: ReadFigures;
   odds: OddsTable;
+  /**
+   * A lap's leg: planned by distance as `Errands.lapTraveller` plans one, the
+   * lair, the run and the room's damage unpriced. Absent, a walk's prices.
+   */
+  lap?: true;
 }
 
 export interface RouteReadAnswer {
@@ -109,17 +114,18 @@ export function planRouteRead(world: ReadWorld, ask: RouteReadAsk): RouteReadAns
     roundSeconds: figures.roundSeconds,
     stepMs: figures.stepMs
   });
-  const traveller: Traveller = {
-    ...plain,
-    ...walkFunctions({
-      pass: (room) => passHere(costs, '', room, came),
-      run,
-      hazard: (room, carrying) =>
-        roomHazardShare(world, room, plain, carrying, healthOf(character.vitals, true)),
-      health: (maxStandsIn) => healthOf(character.vitals, maxStandsIn),
-      keys: plain.keys ?? []
-    })
-  };
+  const walk = walkFunctions({
+    pass: (room) => passHere(costs, '', room, came),
+    run,
+    hazard: (room, carrying) =>
+      roomHazardShare(world, room, plain, carrying, healthOf(character.vitals, true)),
+    health: (maxStandsIn) => healthOf(character.vitals, maxStandsIn),
+    keys: plain.keys ?? []
+  });
+  // A lap's leg keeps the damage each step is marked with and prices none of it.
+  const prices =
+    ask.lap === true ? { lairDamage: walk.lairDamage, ...lapFunctions(world, plain) } : walk;
+  const traveller: Traveller = { ...plain, ...prices };
   const route = leg(
     planRealmOf(world),
     {

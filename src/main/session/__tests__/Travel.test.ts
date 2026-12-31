@@ -7,6 +7,8 @@ import { followStop, personStop, stoppedByPerson } from '../../automation/person
 import { SessionSwitches } from '../../automation/SessionSwitches';
 import { runStarted } from '../../automation/walk/startWords';
 import { Travel, type TravelParts, type TravelSession } from '../Travel';
+import type { RouteReadPlanned } from '../../world/LapPlanner';
+import type { RouteReadAsk } from '../../world/routeRead';
 import { percentText, type SafetyDecision } from '../../../shared/automation';
 import type { Block } from '../../../shared/blocks';
 import type { DecisionKind } from '../../../shared/decisionSettings';
@@ -88,6 +90,8 @@ function travel(
     hurts?: (room: string) => string | null;
     heal?: TravelParts['heal'];
     castRound?: TravelParts['castRound'];
+    /** The route worker (`LegWorker`); absent, every leg is planned on this thread. */
+    legWorker?: TravelParts['raft']['worker'];
   } = {}
 ) {
   const sent: string[] = [];
@@ -125,6 +129,11 @@ function travel(
       boughtTo: vi.fn(() => null),
       priceAt: vi.fn(() => null),
       legsThrough: vi.fn(() => null),
+      // As `Errands.lapLegWithin` with no realm loaded; a planned leg is its route.
+      lapLegWithin: vi.fn<TravelParts['errands']['lapLegWithin']>(() => null),
+      lapLegPlanned: vi.fn<TravelParts['errands']['lapLegPlanned']>(
+        (_owed, answer) => answer.route
+      ),
       // As `Errands.legForState` and `stopRoom` with no realm loaded.
       legForState: vi.fn(() => null),
       stopRoom: vi.fn(() => null),
@@ -277,7 +286,10 @@ function travel(
     // No heal due unless a test says so (`HealFirst`).
     heal: overrides.heal ?? { selfHealDue: () => false, selfHealSentSince: () => false },
     castRound: overrides.castRound ?? { unspent: () => true, answering: false },
-    raft: { quests: { wantedBy: () => null } }
+    raft: {
+      quests: { wantedBy: () => null },
+      ...(overrides.legWorker === undefined ? {} : { worker: overrides.legWorker })
+    }
   };
   const settings = overrides.settings ?? config;
   // The session's auto-combat switch, on unless said, and every flip of it.
@@ -1527,6 +1539,101 @@ describe('a loop whose start waits for a raft to be dropped', () => {
     expect(h.parts.loops.start).toHaveBeenCalledTimes(1);
     expect(h.sent).toEqual([]);
     expect(h.notices).toContain(t('automation.drop.raftNotFree', { item: 'log raft' }));
+  });
+});
+
+/*
+ * Soul, 2026-12-28 01:26: starting a 16-stop boss loop planned every leg on the
+ * thread that reads eleven characters' sockets and held them 5.0 s. A leg that
+ * takes long goes to the route worker and the start waits for it.
+ */
+describe('a loop whose way round takes long to plan', () => {
+  const LOOP = { name: 'crypt', stops: [{ room: 'Crypt 1/5' }, { room: 'Vault 1/7' }] };
+  const way = (from: string, to: string): Route =>
+    ({ steps: [{ from, to }], cost: 1, blocked: false }) as unknown as Route;
+
+  function slow() {
+    const base = beside();
+    const state: CharacterState = { ...base, room: { ...base.room, map: 1, number: 3 } };
+    const answers: Array<(planned: RouteReadPlanned) => void> = [];
+    const plan = vi.fn(
+      () => new Promise<RouteReadPlanned>((resolve) => void answers.push(resolve))
+    );
+    const movement = { now: NOT_MOVING };
+    const rig = travel(state, 'none', false, undefined, {
+      legWorker: { plan, record: vi.fn() },
+      movement: () => movement.now
+    });
+    Object.assign(rig.parts.errands, {
+      findStop: (stop: { name: string }) => ({ map: 1, room: stop.name === 'Crypt' ? 5 : 7 }),
+      // The way out to the first stop takes long; the leg between the stops is quick.
+      lapLegWithin: (from: string, to: string) =>
+        from === '1/3' ? { ask: { from, to } as RouteReadAsk, key: 'as it stands' } : way(from, to)
+    });
+    const answer = rig.travel.startAskedLoop(LOOP);
+    /** The route worker's answer for the leg it was handed. */
+    const planned = async (): Promise<void> => {
+      answers.shift()!({ answer: { route: way('1/3', '1/5'), owed: [] }, on: 'worker' });
+      await vi.waitFor(() => expect(rig.travel.picksUp).toBe(false));
+    };
+    return { ...rig, answer, plan, planned, movement };
+  }
+
+  it('is handed to the route worker, and the loop starts once it is planned', async () => {
+    const h = slow();
+    expect(h.answer).toEqual({ started: true });
+    expect(h.plan).toHaveBeenCalledTimes(1);
+    expect(h.notices).toContain(t('session.loop.planning', { loopName: 'crypt' }));
+    // Stop is kept meanwhile, and nothing walks.
+    expect(h.travel.picksUp).toBe(true);
+    expect(h.parts.loops.start).not.toHaveBeenCalled();
+    await h.planned();
+    expect(h.parts.loops.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not started after a Stop, a route or a death, and says why', async () => {
+    for (const end of [
+      (moving: Travel) => moving.stopMoving(),
+      (moving: Travel) => void moving.walkRoute(way('1/3', '1/2'), false),
+      (moving: Travel) => moving.stopGoingAnywhere()
+    ]) {
+      const h = slow();
+      // The control: the leg was out, and the start was waiting on it.
+      expect(h.plan).toHaveBeenCalledTimes(1);
+      expect(h.travel.picksUp).toBe(true);
+      end(h.travel);
+      await h.planned();
+      await new Promise((done) => setTimeout(done, 0));
+      expect(h.parts.loops.start).not.toHaveBeenCalled();
+      expect(h.notices.some((line) => line.includes('so it was not started'))).toBe(true);
+    }
+  });
+
+  it('leaves the character with whatever set off meanwhile', async () => {
+    const h = slow();
+    h.movement.now = { kind: 'route', moving: true, resumable: false, onTrack: true };
+    await h.planned();
+    expect(h.parts.loops.start).not.toHaveBeenCalled();
+    expect(h.notices).toContain(t('session.loop.planPassed', { loopName: 'crypt' }));
+  });
+
+  it('is given up, said, where the route worker never answers', () => {
+    vi.useFakeTimers();
+    try {
+      const h = slow();
+      expect(h.travel.picksUp).toBe(true);
+      vi.advanceTimersByTime(tuning().world.lapPlanWaitMs);
+      expect(h.travel.picksUp).toBe(false);
+      expect(h.parts.loops.start).not.toHaveBeenCalled();
+      expect(h.notices).toContain(
+        t('session.loop.planOverdue', {
+          loopName: 'crypt',
+          seconds: tuning().world.lapPlanWaitMs / 1000
+        })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -12,14 +12,14 @@ import type { CharacterTracker } from '../parse/CharacterTracker';
 import { castLights, type CastLightWorld } from '../world/castLights';
 import type { WorldGraph } from '../world/WorldGraph';
 import { realmLights } from '../../shared/lightPlan';
-import { nextStop, splitStop } from '../../shared/loops';
-import { roomAddress, type RoomId, type RouteStep } from '../../shared/world';
+import { lapLegs, splitStop } from '../../shared/loops';
+import { roomAddress, type RouteStep } from '../../shared/world';
 import type { Errands } from './Errands';
 
 /** The modules, read when a walk asks: several are built after it. */
 export interface LightPlannerModules {
   tracker: Pick<CharacterTracker, 'current' | 'pendingMoves'>;
-  errands: Pick<Errands, 'travellerNow' | 'routeBetween' | 'stopRoom'>;
+  errands: Pick<Errands, 'travellerNow' | 'lapLegWithin' | 'stopRoom'>;
   itemErrand: Pick<ItemErrand, 'collect' | 'running'>;
   loops: Pick<LoopRunner, 'place'>;
   world: (Pick<WorldGraph, 'itemsWhere' | 'stockingPlaces'> & CastLightWorld) | undefined;
@@ -40,21 +40,15 @@ export function lightPlanner(modules: () => LightPlannerModules): LightPlanner {
     lapSteps: (loop) => {
       const { errands } = modules();
       const rooms = loop.stops.map((stop) => errands.stopRoom(splitStop(stop)));
-      if (rooms.length < 2) return [];
-      // One lap in the order the runner walks it (`nextStop`), round or there
-      // and back, until it is back at the first stop going forward.
-      const legs: Array<[RoomId | null, RoomId | null]> = [];
-      let at = { index: 0, forward: true };
-      do {
-        const next = nextStop(loop, at.index, at.forward);
-        legs.push([rooms[at.index] ?? null, rooms[next.index] ?? null]);
-        at = next;
-      } while (at.index !== 0 && legs.length < rooms.length * 2);
-      // A stop or a leg that will not plan is the lap's own to report as it walks.
-      return legs.flatMap(([from, to]): RouteStep[] => {
+      // One lap in the order the runner walks it (`lapLegs`). A stop or a leg
+      // that will not plan is the lap's own to report as it walks.
+      return lapLegs(loop).flatMap(([at, next]): RouteStep[] => {
+        const from = rooms[at] ?? null;
+        const to = rooms[next] ?? null;
         if (from === null || to === null || from === to) return [];
-        const route = errands.routeBetween(from, to, 'lap');
-        return typeof route === 'string' || route.blocked ? [] : route.steps;
+        // The leg a loop's start kept (`LapStartPlan`), else planned here.
+        const route = errands.lapLegWithin(from, to, Number.POSITIVE_INFINITY);
+        return route === null || 'ask' in route || route.blocked ? [] : route.steps;
       });
     },
     collect: (items) => {

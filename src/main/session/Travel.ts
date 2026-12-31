@@ -62,7 +62,13 @@ import { attacksFirst, mobListed, rowName, stanceHere } from '../../shared/mobRu
 import { manaRunFloor, type AfterRun } from '../../shared/safety';
 import { keepsMoving, stillForEither } from '../../shared/stillness';
 import { splitSpells } from '../../shared/spell-messages';
-import { splitStop, type Loop, type LoopProgress, type ResumedBy } from '../../shared/loops';
+import {
+  lapLegs,
+  splitStop,
+  type Loop,
+  type LoopProgress,
+  type ResumedBy
+} from '../../shared/loops';
 import { AutoRestBack } from './AutoRestBack';
 import { switchedOn } from './switchedOn';
 import { PartyHoldReport } from './PartyHoldReport';
@@ -89,6 +95,8 @@ import { FareCash, type FareCashStart } from './FareCash';
 import { PressOwed } from './PressOwed';
 import type { RaftDrop } from '../automation/RaftDrop';
 import { lapAhead, raftDropFor, type RaftDropWiring } from './raftDropFor';
+import { LapLegReads } from './LapLegReads';
+import { LapStartPlan, type LapAsked } from './LapStartPlan';
 import { GoingRound } from './GoingRound';
 import { ChosenRoute } from './ChosenRoute';
 import { portalRefusal, portalWords } from './portalAsk';
@@ -248,6 +256,8 @@ export interface TravelParts {
     | 'boughtTo'
     | 'priceAt'
     | 'legsThrough'
+    | 'lapLegWithin'
+    | 'lapLegPlanned'
     | 'fareOf'
     | 'cashFrom'
     | 'nearestRoom'
@@ -342,7 +352,10 @@ export interface TravelParts {
   /** The heal a run for health waits for. See `HealFirst`. */
   readonly heal: HealFirstParts['heal'];
   readonly castRound: HealFirstParts['round'];
-  /** What a raft is kept for, and where a long way is planned without one (`RaftDrop`). */
+  /**
+   * What a raft is kept for, and the route worker: a long way without one
+   * (`RaftDrop`) and a loop's steps as it starts (`LapStartPlan`) are planned on it.
+   */
   readonly raft: Pick<RaftDropWiring, 'quests' | 'worker'>;
 }
 
@@ -393,6 +406,12 @@ export interface TravelSession {
 
 /** Why the client moves a character nowhere on its own: a leader decides, or nothing takes it anywhere. */
 type InPlace = { kind: 'following'; leader: string } | { kind: 'stopped' };
+
+/** A lap's stops, and its steps through them from where the character stands. */
+interface LapSteps {
+  steps: RouteStep[];
+  stops: RoomId[];
+}
 
 /** The reason words for staying put, one spelling for the escape's trace and every other reader. */
 function reasonFor(held: InPlace): string {
@@ -658,6 +677,8 @@ export class Travel implements SessionModule {
   private readonly partyKeys: PartyKeys;
   /** A raft nothing ahead needs is dropped, to sneak or as a loop starts. See `RaftDrop`. */
   private readonly raft: RaftDrop;
+  /** A loop's start that waits while its steps are planned off this thread. See `LapStartPlan`. */
+  private readonly lapPlan: LapStartPlan;
   /** A fare the purse is short for, drawn at a bank before the walk. See `FareCash`. */
   private readonly fareCash: FareCash;
   /** A route asked for with a move unanswered, asked again where the move ends. See `PressOwed`. */
@@ -869,6 +890,11 @@ export class Travel implements SessionModule {
         this.errandOwes !== null,
       notice: (message, decision) => this.session.notice(message, decision)
     });
+    this.lapPlan = new LapStartPlan({
+      legs: new LapLegReads({ errands: this.errands, worker: parts.raft.worker }),
+      here: () => roomAddress(this.tracker.current.room),
+      notice: (message, decision) => this.session.notice(message, decision)
+    });
     this.chosen = new ChosenRoute({
       nearestAhead: (ahead, shut) => this.errands.nearestAhead(ahead, shut),
       refused: () => this.errands.refusedWays(),
@@ -1029,16 +1055,30 @@ export class Travel implements SessionModule {
     return roomsEntered(steps, (room) => this.world?.byId(room)?.spell);
   }
 
-  /** A lap's stops, and its steps through them from here, as it would walk them (`legsThrough`); null unplanned. */
-  private lapSteps(loop: Loop): { steps: RouteStep[]; stops: RoomId[] } | null {
+  /** Where each of a lap's stops is; null where the realm cannot place one. */
+  private lapStops(loop: Loop): RoomId[] | null {
     const stops: RoomId[] = [];
     for (const stop of loop.stops) {
       const found = this.errands.findStop(splitStop(stop));
       if (typeof found === 'string') return null;
       stops.push(roomId(found.map, found.room));
     }
-    const legs = this.errands.legsThrough(stops, true);
-    return legs === null ? null : { steps: legs.flatMap((leg) => leg.steps), stops };
+    return stops;
+  }
+
+  /** A lap's stops, and its steps through them from here, as it would walk them (`legsThrough`); null unplanned. */
+  private lapSteps(loop: Loop): LapSteps | null {
+    const stops = this.lapStops(loop);
+    const legs = stops === null ? null : this.errands.legsThrough(stops, true);
+    return stops === null || legs === null
+      ? null
+      : { steps: legs.flatMap((leg) => leg.steps), stops };
+  }
+
+  /** A loop whose start waits, on a raft's drop or on its steps, is not started (`RaftDrop`, `LapStartPlan`). */
+  private dropHeldStart(reason: string): void {
+    this.raft.letGo(reason);
+    this.lapPlan.letGo(reason);
   }
 
   /**
@@ -1096,6 +1136,7 @@ export class Travel implements SessionModule {
     this.legFetch.reset();
     this.fareCash.reset();
     this.raft.reset();
+    this.lapPlan.reset();
     this.pressOwed.letGo(t('session.walk.stoppedConnectionClosed'));
     this.leaveHarm.reset();
     this.returnToMember.forget();
@@ -1217,6 +1258,7 @@ export class Travel implements SessionModule {
       this.keyBuying.holding ||
       this.partyKeys.holding ||
       this.raft.holding ||
+      this.lapPlan.holding ||
       this.fareCash.busy ||
       this.journey !== null ||
       this.retry.pending
@@ -1623,6 +1665,7 @@ export class Travel implements SessionModule {
     this.returnToMember.forget();
     this.partyRemoval.forget();
     this.raft.dispose();
+    this.lapPlan.dispose();
     this.retry.dispose();
   }
 
@@ -2954,7 +2997,7 @@ export class Travel implements SessionModule {
     const portals = this.portalsRefused(route, 'person');
     if (portals !== null) return portals;
     this.dropLegFetch(t('session.loop.stoppedForRoute'));
-    this.raft.letGo(t('session.loop.stoppedForRoute'));
+    this.dropHeldStart(t('session.loop.stoppedForRoute'));
     this.outfit.abandon(t('session.loop.stoppedForRoute'));
     // The way on the card is the way chosen: the walk after the fetch joins it (issue 26).
     return this.choosing(
@@ -3489,7 +3532,7 @@ export class Travel implements SessionModule {
     this.errandOwes = null;
     // And the party being bought for the last walk: its hold would take this one (issue 27).
     this.dropLegFetch(t('session.loop.stoppedForRoute'));
-    this.raft.letGo(t('session.loop.stoppedForRoute'));
+    this.dropHeldStart(t('session.loop.stoppedForRoute'));
     this.outfit.abandon(t('session.loop.stoppedForRoute'));
     const owed = carriedRoute(route, run);
     const drawing = fareDrawn ? null : this.drawFareFirst(route, run);
@@ -3778,7 +3821,7 @@ export class Travel implements SessionModule {
    */
   endLap(reason: string): void {
     this.partyKeys.letGo();
-    this.raft.letGo(reason);
+    this.dropHeldStart(reason);
     this.outfit.abandon(reason);
     if (this.partyHolds()) this.partyWait.stopByPerson(reason);
     this.retry.cancel(reason);
@@ -3803,7 +3846,7 @@ export class Travel implements SessionModule {
     this.pressOwed.letGo(reason);
     // The members' answers, or the player's choice, were for the walk now stopped.
     this.partyKeys.letGo();
-    this.raft.letGo(reason);
+    this.dropHeldStart(reason);
     this.round.clear();
     this.fareCash.reset();
     this.journey = null;
@@ -3909,7 +3952,9 @@ export class Travel implements SessionModule {
    * the way it is for may want the raft after. `runsIn` is *Run to Loop*.
    */
   startAskedLoop(loop: Loop, runsIn = false): MovementStart {
-    const go = (): MovementStart => this.startLoop(loop, this.loops.reserveRun(), runsIn);
+    // A loop asked for takes the place of one whose start still waits on its steps.
+    this.lapPlan.letGo(t('session.loop.stoppedForLoop'));
+    const go = (): MovementStart => this.startPlanned(loop, this.loops.reserveRun(), runsIn);
     const start = (): void => {
       // Whatever set off while the raft was dropped keeps the character (one movement at a time).
       const next = this.session.movement().moving
@@ -3919,6 +3964,11 @@ export class Travel implements SessionModule {
     };
     const ahead = lapAhead(this.errands, loop, this.loops.joining(loop).stop);
     if (!this.raft.beforeLap(loop.name, ahead, start)) return go();
+    return this.standForStart();
+  }
+
+  /** A loop's start waits: what was moving stops, and nothing walks on by itself meanwhile. */
+  private standForStart(): MovementStart {
     // The lap before its leg, whose ending a running one counts as a stop it could not reach.
     const why = t('session.loop.stoppedForLoop');
     if (this.loops.progress.status === 'running') this.loops.stop(why);
@@ -3927,6 +3977,34 @@ export class Travel implements SessionModule {
     this.retry.cancel(why);
     this.keyBuying.drop();
     return { started: true };
+  }
+
+  /**
+   * `startLoop` for a loop the player asked for, its steps read off this
+   * thread where they take long to plan (`LapStartPlan`): the start waits for
+   * them, and whatever set off meanwhile keeps the character. A trip's own
+   * lap is planned in `startLoop`, since a trip reads a lap not yet running
+   * as one that ended.
+   */
+  private startPlanned(loop: Loop, run: number, runsIn: boolean): MovementStart {
+    const stops = this.lapStops(loop);
+    const start = (steps: RouteStep[] | null): MovementStart =>
+      this.startLoop(loop, run, runsIn, {
+        lap: stops === null || steps === null ? null : { steps, stops },
+        again: () => this.startPlanned(loop, run, runsIn)
+      });
+    if (stops === null) return start(null);
+    const after = lapLegs(loop)
+      .slice(stops.length - 1)
+      .map(([from, to]) => [stops[from]!, stops[to]!] as const);
+    const asked: LapAsked = { name: loop.name, stops, after };
+    const way = this.lapPlan.ask(asked, (steps) => {
+      const next = this.session.movement().moving
+        ? { refused: t('session.loop.planPassed', { loopName: loop.name }) }
+        : start(steps);
+      if ('refused' in next) this.session.notice(next.refused, 'loop-advance');
+    });
+    return way === 'planning' ? this.standForStart() : start(way);
   }
 
   /**
@@ -3941,7 +4019,14 @@ export class Travel implements SessionModule {
    * held for a stopper, so its asker can tell its lap from one started meanwhile.
    * `runsIn` runs the way to the loop: nothing is fought until it is reached.
    */
-  startLoop(loop: Loop, run = this.loops.reserveRun(), runsIn = false): MovementStart {
+  startLoop(
+    loop: Loop,
+    run = this.loops.reserveRun(),
+    runsIn = false,
+    /** The lap's steps where they were read off this thread, and how the start is asked for again. */
+    planned?: { lap: LapSteps | null; again: () => MovementStart }
+  ): MovementStart {
+    this.lapPlan.letGo(t('session.loop.stoppedForLoop'));
     if (this.walker.walking) this.walker.stop(t('session.loop.stoppedForLoop'));
     // Both destinations the walk was owed die with it: the shop it was going
     // to and the route it was shopping on behalf of are about a journey the
@@ -3957,9 +4042,9 @@ export class Travel implements SessionModule {
      * lacks (the user, 2026-10-21): this character's own copy is bought with
      * the members', and the lap is asked for again once everyone has one.
      */
-    const lap = this.lapSteps(loop);
+    const lap = planned === undefined ? this.lapSteps(loop) : planned.lap;
     const again = (): void => {
-      const next = this.startLoop(loop, run, runsIn);
+      const next = planned === undefined ? this.startLoop(loop, run, runsIn) : planned.again();
       if ('refused' in next) this.session.notice(next.refused, 'loop-advance');
     };
     /*
@@ -4040,6 +4125,7 @@ export class Travel implements SessionModule {
     }
     // The lap picked back up takes the place of one whose start waits on a raft.
     if (this.raft.holding) this.raft.letGo(t('session.loop.stoppedForLoop'));
+    this.lapPlan.letGo(t('session.loop.stoppedForLoop'));
     const refused = this.autoRest.around('loop', () => this.loops.resume(state, by));
     if (refused !== null) return { refused };
     this.leaveTheBackSteps();
@@ -4228,7 +4314,7 @@ export class Travel implements SessionModule {
     this.supplies.abandon(t('session.supplies.abandonedDied'));
     // And the party's outfitting: the counter and the members are elsewhere now.
     this.outfit.abandon(t('automation.stoppers.abandonedDied'));
-    this.raft.letGo(t('automation.stoppers.abandonedDied'));
+    this.dropHeldStart(t('automation.stoppers.abandonedDied'));
     // And the walk to a trainer, on exactly the same terms (todo 21).
     this.trainLevel.abandon(t('automation.train.abandonedDied'));
     // And the walk to the ganghouse or a counter with outgrown gear (todo 12).

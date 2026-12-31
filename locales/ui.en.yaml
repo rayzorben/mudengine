@@ -8602,6 +8602,15 @@ session:
       {seconds}s.
     noRealmData: No world data.
     stoppedDied: you were killed, and the game has moved you
+    # A loop the player started whose way round takes long to plan (`LapStartPlan`).
+    planning: 'Planning the way round {loopName} before it starts.'
+    planLetGo: 'The way round {loopName} was still being planned, so it was not started: {reason}.'
+    planOverdue: The way round {loopName} was not planned after {seconds} seconds, so it was not
+      started. Press Play to ask again.
+    planMoved: '{loopName} was not started: you kept moving while the way round it was planned.'
+    planPassed: '{loopName} was not started: you were already on the move once the way round it was
+      planned.'
+    legUnanswered: the route worker gave no answer in {seconds} seconds
     stoppedForLoop: you started a loop
     stoppedForRoute: you asked for a route
     stoppedLeftRealm: you left the realm

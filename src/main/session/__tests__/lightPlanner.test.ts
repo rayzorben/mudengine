@@ -13,9 +13,10 @@ function planner(legs: string[]) {
     errands: {
       travellerNow: () => ({}),
       stopRoom: (stop: { name: string }) => (stop.name === 'Nowhere' ? null : stop.name),
-      routeBetween: (from: string, to: string) => {
+      // As `Errands.lapLegWithin` given all the time it needs: the leg kept or planned here.
+      lapLegWithin: (from: string, to: string) => {
         legs.push(`${from}>${to}`);
-        return from === '1/3' ? 'no route' : leg(from, to);
+        return from === '1/3' ? { ...leg(from, to), steps: [], blocked: true } : leg(from, to);
       }
     },
     itemErrand: { collect: () => null, running: false },

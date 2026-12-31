@@ -164,7 +164,7 @@ import type { FightSummary } from '../shared/fights';
 import { pageMapsOf, pieceNotes, pieceOf, type LairLevel } from './world/localMap';
 import { killsFrom, mobResolver } from './session/mapKills';
 import { arrivalSources } from './session/arrivalSources';
-import { routeOffThread } from './session/routeOffThread';
+import { lapLegOffThread, routeOffThread } from './session/routeOffThread';
 import { BossWatch } from './session/BossWatch';
 import { MapPlacements } from './world/MapPlacements';
 import { WalkPaging } from './session/walkPaging';
@@ -2708,7 +2708,8 @@ function registerIpc(): void {
   handleLoopPreview({
     transport: platform.transport,
     placed: async (id) => (await placedFirst(id))?.manager,
-    room: (id, room) => worldFor(id)?.byId(room)
+    room: (id, room) => worldFor(id)?.byId(room),
+    lapLeg: lapLegOffThread((id) => host?.get(id)?.manager.lap, planOffThread, recordAction)
   });
   /*
    * The loops whose lap walks through the room the character stands in. One

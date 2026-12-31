@@ -1016,6 +1016,24 @@ export function nextStop(
 }
 
 /**
+ * One lap's legs as stop indexes, in the order walked (`nextStop`): round the
+ * list or there and back, until the first stop is come back to. None for a
+ * loop of one stop.
+ */
+export function lapLegs(loop: Loop): Array<[from: number, to: number]> {
+  const count = loop.stops.length;
+  const legs: Array<[number, number]> = [];
+  if (count < 2) return legs;
+  let at = { index: 0, forward: true };
+  do {
+    const next = nextStop(loop, at.index, at.forward);
+    legs.push([at.index, next.index]);
+    at = next;
+  } while (at.index !== 0 && legs.length < count * 2);
+  return legs;
+}
+
+/**
  * The next stop to walk to, given what each one's clock says.
  *
  * `nextStop` answers *where does the list go next*; this answers *which stop

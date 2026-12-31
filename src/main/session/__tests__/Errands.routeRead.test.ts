@@ -138,6 +138,7 @@ function reading(
         fightsRun: table.mobs.size + table.lairs.size
       }),
       spent: () => [],
+      portalsShut: () => null,
       notice: () => undefined
     } as unknown as ErrandsSession
   );
@@ -181,6 +182,22 @@ describe('a route read planned from plain data', () => {
     expect(owedOff).toEqual(owedHere);
     // Positive control: a den that kills is priced differently from one nobody has fought.
     expect(JSON.stringify(here)).not.toBe(JSON.stringify(unrun.here));
+  });
+
+  it('plans a lap’s leg by distance, as the lap plans it on this thread', () => {
+    const world = realm();
+    const { errands, table } = reading(world, STANDING);
+    const den = lairFight(world, world.byId('1/2')!, 'hunt', standingOf(STANDING));
+    table.lairs.set(den.key, run(0.02));
+    table.mobs.set('goblin', run(0.02));
+    const here = errands.routeBetween('1/1', '1/3', 'lap');
+    const ask = errands.legReadAsk('1/3', {}, 'lap');
+    if (ask === null) throw new Error('no ask for a character with a realm');
+    const answer = structuredClone(planRouteRead(world, structuredClone(ask)));
+    expect(errands.lapLegPlanned({ ask, key: 'kept under nothing' }, answer)).toEqual(here);
+    // Positive control: the same leg as a walk is priced for the den that kills.
+    const walk = planRouteRead(world, structuredClone(errands.legReadAsk('1/3', {}, 'walk')!));
+    expect(JSON.stringify(walk.route)).not.toBe(JSON.stringify(answer.route));
   });
 
   it('answers the same for a road priced by who the wire timed coming into it', () => {

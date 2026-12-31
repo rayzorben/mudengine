@@ -3,7 +3,9 @@
  * the leg there (`loop:join`), and the lap itself for the map (`loop:lap`).
  * The stop is the one `LoopRunner.start` would head for and each leg is
  * planned as the lap's own, so what is drawn is what the lap walks once the
- * panel starts it. Asks nothing of the game.
+ * panel starts it. Asks nothing of the game. A lap's leg that takes long is
+ * planned on the route worker (`LapLegReads`): the lap was planned leg by leg
+ * on the thread that reads every socket, 2.1 s of it in 29 minutes (2026-12-31).
  */
 import { Invoke, type SessionId } from '../../shared/ipc';
 import { asLoop } from '../../shared/drafts';
@@ -14,6 +16,7 @@ import { roomAddress, type RoomId, type Route, type WorldRoom } from '../../shar
 import type { CharacterState } from '../../shared/character';
 import { t } from '../app/i18n';
 import { nextTurn } from '../app/nextTurn';
+import { tuning } from '../app/tuning';
 import type { LoopRunner } from '../automation/LoopRunner';
 import type { Transport } from '../host/Host';
 
@@ -31,9 +34,19 @@ export interface LoopPreviewDeps {
   /** The session once its room is placed; undefined for one not connected. */
   placed(session: SessionId): Promise<LoopPreviewSession | undefined>;
   room(session: SessionId, room: RoomId): WorldRoom | undefined;
+  /**
+   * A lap's leg for this character, held to `ms` of this thread and past
+   * that planned on the route worker; a sentence where it cannot be.
+   */
+  lapLeg(
+    session: SessionId,
+    from: RoomId,
+    to: RoomId,
+    ms: number
+  ): Route | string | Promise<Route | string>;
 }
 
-export function handleLoopPreview({ transport, placed, room }: LoopPreviewDeps): void {
+export function handleLoopPreview({ transport, placed, room, lapLeg }: LoopPreviewDeps): void {
   transport.handle(
     Invoke.loopJoin,
     async (_caller, session: SessionId, asked: unknown): Promise<LoopJoin> => {
@@ -72,7 +85,12 @@ export function handleLoopPreview({ transport, placed, room }: LoopPreviewDeps):
       const loop = manager === undefined ? null : loopOf(manager, asked);
       return manager === undefined || loop === null
         ? null
-        : lapOf(manager, loop, () => latest.get(session) !== mine);
+        : lapOf(
+            manager,
+            loop,
+            (from, to) => lapLeg(session, from, to, tuning().world.routeReadMainMs),
+            () => latest.get(session) !== mine
+          );
     }
   );
 }
@@ -85,6 +103,7 @@ function loopOf(manager: LoopPreviewSession, asked: unknown): Loop | null {
 async function lapOf(
   manager: LoopPreviewSession,
   loop: Loop,
+  legOf: (from: RoomId, to: RoomId) => Route | string | Promise<Route | string>,
   superseded: () => boolean
 ): Promise<LoopLap | null> {
   const count = loop.stops.length;
@@ -104,7 +123,9 @@ async function lapOf(
     if (to !== from) {
       await nextTurn();
       if (superseded()) return null;
-      const route = manager.leg(from, to, { kind: 'lap' });
+      const route = await legOf(from, to);
+      // One asked for while this leg was out on the worker.
+      if (superseded()) return null;
       if (typeof route === 'string' || route.blocked) {
         const reason = typeof route === 'string' ? route : (route.reason ?? t('app.loop.noWay'));
         return { ...lap, broken: { place: stop + 1, reason } };

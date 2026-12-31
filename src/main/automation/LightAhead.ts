@@ -100,6 +100,8 @@ export class LightAhead {
       );
       return;
     }
+    // With no light to buy the lap is not planned: a long loop's legs are 16 searches.
+    if (!this.buys()) return;
     const fetch = this.plan(this.planner.lapSteps(loop), state);
     if (fetch === null) return;
     const refused = this.planner.collect(fetch.items);
@@ -142,11 +144,15 @@ export class LightAhead {
     }
   }
 
+  /** Whether a light is bought ahead at all: automation on, with Auto-Light and its buying on. */
+  private buys(): boolean {
+    const { enabled, movement } = this.config();
+    return enabled && movement.provideLight && movement.buyLight;
+  }
+
   /** The light this lap wants bought, or null: said where one is wanted and none can be had. */
   private plan(steps: readonly RouteStep[], state: CharacterState): LightFetch | null {
-    const config = this.config();
-    const movement = config.movement;
-    if (!config.enabled || !movement.provideLight || !movement.buyLight) return null;
+    if (!this.buys()) return null;
     const vision = state.sight?.vision ?? 0;
     // A dimly lit room is described whole, so only rooms too dark to read are
     // bought for. Buying for dim ones sent a character 1,816 steps for a

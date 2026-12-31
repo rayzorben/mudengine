@@ -2802,6 +2802,13 @@ const TUNING_DEFAULTS = {
      */
     refusedLegMs: 300_000,
     /**
+     * How long a lap's leg handed to the route worker, and a loop's start that
+     * waits on such legs, is waited for (`LapLegReads`, `LapStartPlan`). Past
+     * it the loop is not started and says so. The longest leg the hosted
+     * client's worker planned in a week took 5.8 s (2026-12-25).
+     */
+    lapPlanWaitMs: 60_000,
+    /**
      * Converted realms kept on disk. Editing a realm leaves the old conversion
      * behind, which makes going back free and was unbounded until this.
      */

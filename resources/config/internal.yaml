@@ -2219,6 +2219,10 @@ tuning:
     # room with the same inventory.
     refusedLegMs: 300000
 
+    # How long a loop's start waits for the route worker to plan the way
+    # round it. Past this the loop is not started and a notice says so.
+    lapPlanWaitMs: 60000
+
     # Converted realms kept on disk. Editing a realm leaves the old conversion
     # behind, which makes going back free and was unbounded until this.
     keepRealms: 8

@@ -102,7 +102,7 @@ import { acknowledges, saysNoExit, type Block } from '../../shared/blocks';
 import { joinedMembers, type CharacterState, type SessionPhase } from '../../shared/character';
 import { wireItem } from '../../shared/entities';
 import type { WorldGraph } from '../world/WorldGraph';
-import { Errands, type LegOptions, type RouteReads } from './Errands';
+import { Errands, type LapLegs, type LegOptions, type RouteReads } from './Errands';
 import { Claims, type SettledBy } from './Claims';
 import { Fumbles } from './Fumbles';
 import { Locating } from './Locating';
@@ -2957,7 +2957,7 @@ export class SessionManager {
   }
 
   /** What a lap's leg costs to move, and what one is planned with off main's thread. See `Errands.lapTraveller`. */
-  get lap(): Pick<Errands, 'lapTraveller' | 'lapLegAsk' | 'lapFight'> {
+  get lap(): Pick<Errands, 'lapTraveller' | 'lapLegAsk' | 'lapFight'> & LapLegs {
     return this.errands;
   }
 
