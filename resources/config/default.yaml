@@ -2708,7 +2708,8 @@ automation:
     # attack it, so it turns on you. MegaMUD's Attack Last If In Party. For the
     # character with the most AC and health. Two members both set to attack
     # last answer each other; after a few re-attacks with no round between,
-    # this one stops attacking last on that monster until the next.
+    # this one stops answering that member until they leave the party or this
+    # is switched off and on.
     attackLast: false
 
     # In a party, attack the monster named last in "Also here:" first, among

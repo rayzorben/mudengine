@@ -8,15 +8,18 @@
  * monster, whatever this character was fighting (the user, 2026-10-25), so a
  * buff, an attack, a heal and an attack are all followed. This unit says when and at what; `AutoCombat` sends it.
  *
- * Two characters attacking last answer each other for ever. Past
- * `tuning.combat.attackLastTries` re-attacks with no round between, this
- * character stops attacking last on that monster until the next.
- * `mudengine-automation` › parts/combat.md.
+ * Two characters attacking last answer each other for ever. A member answered
+ * `tuning.combat.attackLastTries` times at one monster with no round between,
+ * who attacks it again, attacks last too: their attacks are no longer answered
+ * until they leave the party, the setting changes or the character reconnects
+ * (OCI, 2026-12-28: kept per monster, Yin sent 17,211 attacks for 5,112
+ * kills). Nothing here holds an attack back, so each still opens by its own
+ * rules. `mudengine-automation` › parts/combat.md.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { Block } from '../../shared/blocks';
-import { joinedMember, sameVisit, type CharacterState } from '../../shared/character';
+import { joinedMember, type CharacterState } from '../../shared/character';
 import type { PartyConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { mobListed } from '../../shared/mobRules';
@@ -55,29 +58,36 @@ function memberBlow(block: Block): MemberBlow | null {
   return attacker === undefined || aimed === undefined ? null : { attacker, aimed };
 }
 
+/** One member at one monster: what a count of answers is kept by. */
+function answerKey(member: string, target: string): string {
+  return `${member.toLowerCase()}\n${mobKey(target)}`;
+}
+
 export class AttackLast {
-  /** This character's re-attacks since the last round's blow, per monster by key. */
+  /** This character's re-attacks since the last round's blow, per member and monster. */
   private readonly tries = new Map<string, number>();
-  /** The monsters attack-last stopped on, by key, and the room visit it stopped in. */
-  private stopped: { keys: Set<string>; room: CharacterState['room'] } | null = null;
+  /** The members found to attack last too, by lower-cased name, as the party lists them. */
+  private readonly alsoLast = new Map<string, string>();
 
   constructor(
     private party: PartyConfig,
     private readonly events: AttackLastEvents = {}
   ) {}
 
+  /** The switch turned either way forgets who attacks last too: off and on asks again. */
   configure(party: PartyConfig): void {
+    if (party.attackLast !== this.party.attackLast) this.reset();
     this.party = party;
   }
 
   reset(): void {
     this.tries.clear();
-    this.stopped = null;
+    this.alsoLast.clear();
   }
 
-  /** The re-attack at `target` went out. */
-  sent(target: string): void {
-    const key = mobKey(target);
+  /** The re-attack that answers `owed` went out. */
+  sent(owed: Reattack): void {
+    const key = answerKey(owed.member, owed.target);
     this.tries.set(key, (this.tries.get(key) ?? 0) + 1);
   }
 
@@ -96,21 +106,13 @@ export class AttackLast {
     this.tries.clear();
   }
 
-  /** Each state: a monster stopped on that is gone, or a room left, is the next monster's start. */
+  /** Each state: a member who attacks last too and has left the party is answered again. */
   observe(state: CharacterState): void {
-    const stopped = this.stopped;
-    if (stopped === null) return;
-    if (!sameVisit(stopped.room, state.room)) {
-      this.stopped = null;
-      return;
+    for (const [key, name] of this.alsoLast) {
+      if (joinedMember(state, name) !== undefined) continue;
+      this.alsoLast.delete(key);
+      this.events.notice?.(t('automation.party.attackLastLeft', { member: name }), 'attack-last');
     }
-    for (const key of stopped.keys) {
-      const here = state.room.occupants.some(
-        (who) => who.kind === 'mob' && mobKey(who.name) === key
-      );
-      if (!here) stopped.keys.delete(key);
-    }
-    if (stopped.keys.size === 0) this.stopped = null;
   }
 
   private member(state: CharacterState, blow: MemberBlow, at: number): Reattack | null {
@@ -118,7 +120,7 @@ export class AttackLast {
     const { attacker, aimed } = blow;
     if (/^you$/i.test(aimed)) return null;
     const member = joinedMember(state, attacker);
-    if (member === undefined) return null;
+    if (member === undefined || this.alsoLast.has(member.name.toLowerCase())) return null;
     const filed = partyFight(state, aimed, at);
     if (filed === null) return null;
     // A member's area attack pulls every monster; this character answers on its own.
@@ -127,24 +129,16 @@ export class AttackLast {
         ? state.combat.target
         : (mobListed(state.room.occupants, filed.target)?.name ?? null);
     if (target === null) return null;
-    const key = mobKey(target);
-    if (this.stopped?.keys.has(key) === true) return null;
-    if ((this.tries.get(key) ?? 0) >= tuning().combat.attackLastTries) {
-      return this.stop(state, key, member.name, target);
+    if ((this.tries.get(answerKey(member.name, target)) ?? 0) >= tuning().combat.attackLastTries) {
+      return this.attacksLastToo(member.name);
     }
     return { target, member: member.name };
   }
 
-  private stop(state: CharacterState, key: string, member: string, target: string): null {
-    if (this.stopped === null || !sameVisit(this.stopped.room, state.room)) {
-      this.stopped = { keys: new Set(), room: state.room };
-    }
-    this.stopped.keys.add(key);
-    this.tries.delete(key);
-    this.events.notice?.(
-      t('automation.party.attackLastStopped', { member, target }),
-      'attack-last'
-    );
+  /** `member` answered every answer: said once, and their attacks are left from here on. */
+  private attacksLastToo(member: string): null {
+    this.alsoLast.set(member.toLowerCase(), member);
+    this.events.notice?.(t('automation.party.attackLastToo', { member }), 'attack-last');
     return null;
   }
 }

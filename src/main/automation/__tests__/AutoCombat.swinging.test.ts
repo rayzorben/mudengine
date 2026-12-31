@@ -1660,6 +1660,44 @@ describe('attacking last', () => {
     });
   });
 
+  /*
+   * OCI, yang3's wire 2026-12-31 05:07:19 and :27: Yin and Yang both attack
+   * last. Yang opened on `large mummy` by its own rules, answered `Yin moves to
+   * attack large mummy.` three times in 90 ms, and did the same again on
+   * `mummy` in the next room. Nothing holds the opening back for a member who
+   * attacks last too, so each still attacks first by its own rules.
+   */
+  it('opens on the next monster and sends that one attack to a member who attacks last too', () => {
+    const auto = attackingLast(true);
+    const tomb = (monster: string, arrival: number, engaged: boolean): CharacterState =>
+      state({
+        inCombat: engaged,
+        combat: { ...EMPTY_CHARACTER.combat, engaged, target: engaged ? monster : null },
+        party: { ...EMPTY_CHARACTER.party, members: [member('Vaelor'), member('Yin')] },
+        room: { ...EMPTY_CHARACTER.room, arrival, occupants: [mob(monster, 'hostile')] }
+      });
+    const yinAttacks = (monster: string, times: number): void => {
+      for (let line = 0; line < times; line += 1) {
+        auto.onBlock(block('player-attacks', { attacker: 'Yin', target: `${monster}.` }));
+        drain();
+      }
+    };
+    auto.onCharacter(tomb('large mummy', 1, false));
+    drain();
+    expect(sent).toEqual(['a large mummy']);
+    auto.onCharacter(tomb('large mummy', 1, true));
+    yinAttacks('large mummy', 4);
+    // Positive control: until Yin is found out, each of its attacks is answered.
+    expect(sent.length).toBe(1 + tuning().combat.attackLastTries);
+    sent.length = 0;
+    auto.onCharacter(tomb('mummy', 2, false));
+    drain();
+    expect(sent).toEqual(['a mummy']);
+    auto.onCharacter(tomb('mummy', 2, true));
+    yinAttacks('mummy', 5);
+    expect(sent).toEqual(['a mummy']);
+  });
+
   it('sends nothing for a member’s attack with the setting off', () => {
     const off = attackingLast(false);
     off.onCharacter(fighting());

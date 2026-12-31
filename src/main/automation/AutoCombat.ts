@@ -3253,7 +3253,7 @@ export class AutoCombat implements SessionModule {
       decision: 'attack-last',
       onSent: () => {
         this.attackSent(proposal);
-        this.last.sent(target);
+        this.last.sent(owed);
       }
     });
   }

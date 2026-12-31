@@ -64,8 +64,12 @@ function helper(attackLast = true) {
 }
 
 const DRAGON = 'massive ice dragon';
-const stoppedOn = (target: string): string =>
-  t('automation.party.attackLastStopped', { member: 'Flint', target });
+const answered = (target: string, by = 'Flint'): { target: string; member: string } => ({
+  target,
+  member: by
+});
+const attacksLastToo = (name: string): string =>
+  t('automation.party.attackLastToo', { member: name });
 
 describe('AttackLast', () => {
   it('answers a party member attacking the monster this character fights', () => {
@@ -133,15 +137,15 @@ describe('AttackLast', () => {
   });
 
   // Mutant: no count, so two members attacking last answer each other for ever.
-  it('stops on a monster after its tries with no round between, said once', () => {
+  it('stops answering a member after its tries at one monster with no round between, said once', () => {
     const { last, notices } = helper();
     for (let tried = 0; tried < tuning().combat.attackLastTries; tried += 1) {
       expect(last.heard(attacks('Flint', `${DRAGON}.`), state())).not.toBeNull();
-      last.sent(DRAGON);
+      last.sent(answered(DRAGON));
     }
     expect(last.heard(attacks('Flint', `${DRAGON}.`), state())).toBeNull();
     expect(last.heard(attacks('Flint', `${DRAGON}.`), state())).toBeNull();
-    expect(notices).toEqual([stoppedOn(DRAGON)]);
+    expect(notices).toEqual([attacksLastToo('Flint')]);
   });
 
   // The user: "it should continue attacking last EVERY TIME they attack in case they buf, attack, heal, attack".
@@ -149,24 +153,84 @@ describe('AttackLast', () => {
     const { last, notices } = helper();
     for (let round = 0; round < 10; round += 1) {
       expect(last.heard(attacks('Flint', `${DRAGON}.`), state())).not.toBeNull();
-      last.sent(DRAGON);
+      last.sent(answered(DRAGON));
       last.roundFought();
     }
     expect(notices).toEqual([]);
   });
 
-  it('starts over on the next monster, and on the stopped one once it has gone', () => {
-    const { last } = helper();
-    const two = state({ monsters: [DRAGON, 'cave bear'] });
-    for (let tried = 0; tried <= tuning().combat.attackLastTries; tried += 1) {
-      last.heard(attacks('Flint', `${DRAGON}.`), two);
-      last.sent(DRAGON);
-    }
-    expect(last.heard(attacks('Flint', `${DRAGON}.`), two)).toBeNull();
-    // Another monster in the same room is answered.
-    expect(last.heard(attacks('Flint', 'cave bear.'), two)?.target).toBe('cave bear');
-    // The dragon dies; one of the same name later is the next monster.
-    last.observe(state({ monsters: ['cave bear'] }));
-    expect(last.heard(attacks('Flint', `${DRAGON}.`), two)?.target).toBe(DRAGON);
+  /*
+   * OCI, yang3's wire 2026-12-31 05:07:19 to :28 (session 04-38-26, t 1732966 to
+   * 1741310): Yin and Yang both attack last. `Yin moves to attack large mummy.`
+   * four times in 90 ms, then `Yin moves to attack mummy.` five times in the next
+   * room. Kept per monster, the stop was found again on each one.
+   */
+  describe('a member who attacks last too', () => {
+    const party = [member('Yin'), member('Brackle')];
+    const tomb = (monster: string, arrival: number, members = party): CharacterState =>
+      state({ monsters: [monster], arrival, members, fighting: monster });
+    /** The first monster: every answer to Yin is answered by Yin. */
+    const traded = (last: AttackLast): void => {
+      for (let tried = 0; tried < tuning().combat.attackLastTries; tried += 1) {
+        expect(last.heard(attacks('Yin', 'large mummy.'), tomb('large mummy', 1))).not.toBeNull();
+        last.sent(answered('large mummy', 'Yin'));
+      }
+      expect(last.heard(attacks('Yin', 'large mummy.'), tomb('large mummy', 1))).toBeNull();
+    };
+
+    it('is not answered on the next monster, and a member who attacks first still is', () => {
+      const { last, notices } = helper();
+      traded(last);
+      last.roundFought();
+      const next = tomb('mummy', 2);
+      last.observe(next);
+      for (let line = 0; line < 5; line += 1) {
+        expect(last.heard(attacks('Yin', 'mummy.'), next)).toBeNull();
+      }
+      expect(notices).toEqual([attacksLastToo('Yin')]);
+      // Positive control: Brackle attacks first, once a round, and is answered each time.
+      for (let round = 0; round < 5; round += 1) {
+        expect(last.heard(attacks('Brackle', 'mummy.'), next)).toEqual(
+          answered('mummy', 'Brackle')
+        );
+        last.sent(answered('mummy', 'Brackle'));
+        last.roundFought();
+      }
+    });
+
+    // One member's answers never count against another at the same monster.
+    it('is found by its own answers, not by another member attacking the same monster', () => {
+      const { last, notices } = helper();
+      const here = tomb('large mummy', 1);
+      for (let tried = 0; tried < tuning().combat.attackLastTries; tried += 1) {
+        last.heard(attacks('Yin', 'large mummy.'), here);
+        last.sent(answered('large mummy', 'Yin'));
+      }
+      expect(last.heard(attacks('Brackle', 'large mummy.'), here)).not.toBeNull();
+      expect(notices).toEqual([]);
+    });
+
+    it('is answered again after leaving the party, the switch turned, or a new connection', () => {
+      const { last, notices } = helper();
+      const on = { ...DEFAULT_CONFIG.automation.party, attackLast: true };
+      const next = tomb('mummy', 2);
+      traded(last);
+      last.roundFought();
+      // Another setting changing is not the switch turned.
+      last.configure({ ...on });
+      expect(last.heard(attacks('Yin', 'mummy.'), next)).toBeNull();
+      last.observe(tomb('mummy', 2, [member('Brackle')]));
+      expect(notices.at(-1)).toBe(t('automation.party.attackLastLeft', { member: 'Yin' }));
+      expect(last.heard(attacks('Yin', 'mummy.'), next)).not.toBeNull();
+      traded(last);
+      last.roundFought();
+      last.configure({ ...on, attackLast: false });
+      last.configure(on);
+      expect(last.heard(attacks('Yin', 'mummy.'), next)).not.toBeNull();
+      traded(last);
+      last.roundFought();
+      last.reset();
+      expect(last.heard(attacks('Yin', 'mummy.'), next)).not.toBeNull();
+    });
   });
 });

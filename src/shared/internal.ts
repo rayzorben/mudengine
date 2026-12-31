@@ -586,10 +586,10 @@ const TUNING_DEFAULTS = {
     /** How old a sighting of the leader's target may be before it is nobody's. */
     assistFreshMs: 60_000,
     /**
-     * Attacking last (`AttackLast`): the re-attacks with no round between them
-     * after which this character stops attacking last on that monster, two
-     * members both set to attack last answering each other (the user,
-     * 2026-10-25: "stop auto attacking after the 3rd attempt").
+     * Attacking last (`AttackLast`): the re-attacks answering one member at one
+     * monster with no round between them, after which that member attacks last
+     * too and is no longer answered (the user, 2026-10-25: "stop auto attacking
+     * after the 3rd attempt").
      */
     attackLastTries: 3,
     /**

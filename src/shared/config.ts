@@ -2160,7 +2160,7 @@ export interface PartyConfig {
   /**
    * Attack each time a party member attacks a monster, so it turns on this
    * character (MegaMUD's *Attack Last If In Party*, `AttackLast`; `AttackLast.ts`).
-   * Two members both set to attack last stop on a monster after
+   * A member who attacks last too is no longer answered, after
    * `tuning.combat.attackLastTries` re-attacks with no round between.
    */
   attackLast: boolean;

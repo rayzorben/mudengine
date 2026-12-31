@@ -7787,7 +7787,7 @@ settings:
       Attack each monster a party member attacks, after them every time they attack it,
       so it turns on this character. For the character with the most AC and health. Two members both
       set to attack last answer each other; after a few re-attacks with no round between, this one
-      stops attacking last on that monster until the next.
+      stops answering that member until they leave the party or this is switched off and on.
     attackLastLabel: Attack Last in Party
     attackReverseHint: In a party, attack the monster named last in "Also here:" first, among those
       your monster rules rank alike. With no rule for anything in the room, this replaces attacking
@@ -10807,8 +10807,10 @@ automation:
     attackLastPerson: '{target} is a person: Attack Last answers only an attack on a monster'
     attackLastNotHere: '{target} is not listed in this room'
     attackLastArea: your area spell is repeating, which an attack at {target} would replace
-    attackLastStopped: '{member} attacks again each time this character does: Attack Last stops on
-      {target} until the next monster.'
+    attackLastToo: '{member} attacks again each time this character does, so {member} attacks last
+      too. Attack Last no longer answers {member} until they leave the party or the setting is
+      switched off and on. Only one of the two should have it on.'
+    attackLastLeft: '{member} left the party: Attack Last answers their attacks again.'
     reasonRestWithLeader: 'resting with {leader}'
     reasonRestForMember: 'resting until {who} is back to Keep Resting To HP %'
     reasonParWhileWaiting: "stopped for a party member's health or mana"
