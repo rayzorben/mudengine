@@ -39,6 +39,8 @@ export interface MacroParts {
   mob(state: CharacterState): string | null;
   /** Whether this server takes a count before an item, and its words for the coins (`Vocabulary`). */
   realm: CountingRealm;
+  /** `get deathpile`: the commands that take it, each filed for the player it is of. */
+  takePile(): string[];
   /** The character's aliases, and the most a `get all` takes, as the file states them now. */
   automation(): { aliases: Aliases; remotes: { maxGets: number } };
 }
@@ -144,7 +146,8 @@ function lateWords(
           step.words,
           parts.state(),
           parts.automation().remotes.maxGets,
-          parts.notice
+          parts.notice,
+          () => parts.takePile()
         )
     };
   }

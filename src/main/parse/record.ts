@@ -15,33 +15,37 @@ import { placeOf, withTaken } from '../../shared/stash';
 import { HOUR_MS } from '../../shared/values';
 import { roomAddress } from '../../shared/world';
 
-type Kept = Pick<CharacterState, 'stash' | 'corpses' | 'deathPiles'>;
+type Kept = Pick<CharacterState, 'stash' | 'corpses' | 'deathPiles' | 'heldLoot'>;
 
 /** What a new socket's state keeps of the old one's as it is: each replaces, never mutates. */
 export function carriedOver(s: CharacterState): Kept {
-  return { stash: s.stash, corpses: s.corpses, deathPiles: s.deathPiles };
+  const { stash, corpses, deathPiles, heldLoot } = s;
+  return { stash, corpses, deathPiles, heldLoot };
 }
 
-/** The same three as the record holds them, read at `reset()`. */
+/** The same four as the record holds them, read at `reset()`. */
 export function recalledPlaces(belongings: BelongingsSink): Kept {
   return {
     stash: belongings.recallStash(),
     corpses: belongings.recallCorpses(),
-    deathPiles: belongings.recallDeathPiles()
+    deathPiles: belongings.recallDeathPiles(),
+    heldLoot: belongings.recallHeldLoot()
   };
 }
 
-/** The state with its hidden items or death piles changed by `change`, written down; the same state where it is none. */
+/** The state with its hidden items, death piles or what it holds for others changed by `change`, written down; the same state where it is none. */
 export function withLeftBehind(
   state: CharacterState,
   change: LeftBehindChange,
   belongings: BelongingsSink
 ): CharacterState {
-  const { stash, deathPiles } = change(state);
-  if (stash === state.stash && deathPiles === state.deathPiles) return state;
+  const { stash, deathPiles, heldLoot } = change(state);
+  if (stash === state.stash && deathPiles === state.deathPiles && heldLoot === state.heldLoot)
+    return state;
   if (stash !== state.stash) belongings.rememberStash(stash);
   if (deathPiles !== state.deathPiles) belongings.rememberDeathPiles(deathPiles);
-  return { ...state, stash, deathPiles };
+  if (heldLoot !== state.heldLoot) belongings.rememberHeldLoot(heldLoot);
+  return { ...state, stash, deathPiles, heldLoot };
 }
 
 /** What the inventory holds as a death pile lists it: each name a copy, keys included, and the purse. */

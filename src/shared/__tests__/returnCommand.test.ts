@@ -9,6 +9,11 @@ describe('return typed in the game', () => {
     expect(returnCommandOf('return')).toEqual({ kind: 'list' });
     expect(returnCommandOf('  Return Cretin ')).toEqual({ kind: 'give', player: 'Cretin' });
     expect(returnCommandOf('return cretin now')).toEqual({ kind: 'usage' });
+    expect(returnCommandOf('return deathpile to Rayzor')).toEqual({
+      kind: 'pile',
+      player: 'Rayzor'
+    });
+    expect(returnCommandOf('return deathpile')).toEqual({ kind: 'usage' });
     // Positive control above: speech and other words are not it.
     expect(returnCommandOf('gos return cretin')).toBeNull();
     expect(returnCommandOf('returns')).toBeNull();

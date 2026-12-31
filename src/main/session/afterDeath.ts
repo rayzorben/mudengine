@@ -75,9 +75,9 @@ export function afterDeath(
   };
   const amend = (change: (piles: DeathPiles) => DeathPiles): void =>
     void written(
-      parts.tracker.amendLeftBehind(({ stash, deathPiles }) => ({
-        stash,
-        deathPiles: change(deathPiles)
+      parts.tracker.amendLeftBehind((held) => ({
+        ...held,
+        deathPiles: change(held.deathPiles)
       }))
     );
   const current = (): CharacterState => parts.tracker.current;

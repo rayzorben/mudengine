@@ -10,11 +10,14 @@
  * `aliasCommand.ts`.
  */
 
-export type ClientCommand = 'get-all' | 'equip-all' | 'sell-all';
+import { DEATH_PILE_WORD } from './returnCommand';
+
+export type ClientCommand = 'get-all' | 'get-deathpile' | 'equip-all' | 'sell-all';
 
 /** The words each is typed as. Beside the type, so the two change together. */
 export const CLIENT_COMMANDS: Readonly<Record<ClientCommand, string>> = {
   'get-all': 'get all',
+  'get-deathpile': `get ${DEATH_PILE_WORD}`,
   'equip-all': 'equip all',
   'sell-all': 'sell all'
 };

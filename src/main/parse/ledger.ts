@@ -17,7 +17,8 @@ import {
 } from '../../shared/character';
 import type { BelongingsSink } from '../../shared/belongings';
 import { addCoins, coinsInCopper, quotedInCopper, takeCoins } from '../../shared/coins';
-import { withPileCoins } from '../../shared/deathPile';
+import { withPileCoins, withPileGiven, type Thing } from '../../shared/deathPile';
+import type { Block } from '../../shared/blocks';
 import type { CurrencyEntity } from '../../shared/entities';
 import type { Discovery } from '../../shared/memory';
 import { sameItem } from '../../shared/items';
@@ -274,6 +275,11 @@ function coinsHanded(
   return spent(counted, copper) ?? counted;
 }
 
+/** Given by another player: off the list of the death it was lost in, where one still wants it. */
+function handedBack(s: CharacterState, thing: Thing, count: number, at: number): CharacterState {
+  return { ...s, deathPiles: withPileGiven(s.deathPiles, thing, count, at) };
+}
+
 /**
  * `You hand over 1200 copper farthings to train to the next level!`, or
  * MajorMUD's `You hand over 1 gold crown, 5 silver nobles and you receive
@@ -409,15 +415,22 @@ export class Ledger {
   handed(
     s: CharacterState,
     g: Readonly<Record<string, string>>,
-    seq: number,
+    { seq, at }: Pick<Block, 'seq' | 'at'>,
     received: boolean
   ): CharacterState | null {
     const count = figure(g['count']) ?? 1;
-    if (g['coin'] !== undefined) return coinsHanded(s, count, g['coin'], received);
-    const item = g['item'];
+    const { coin, item } = g;
+    if (coin !== undefined) {
+      const next = coinsHanded(s, count, coin, received);
+      const denomination = coinNamed(coin);
+      return received && denomination !== undefined
+        ? handedBack(next, { name: coin, coin: denomination }, count, at)
+        : next;
+    }
     if (!item) return null;
     this.sources.notePack(seq, item, received, count);
-    return received ? withItem(s, item, count) : withoutItem(s, item, count);
+    if (!received) return withoutItem(s, item, count);
+    return handedBack(withItem(s, item, count), { name: item }, count, at);
   }
 
   /**

@@ -57,6 +57,7 @@ import type { FightSimulator } from '../../shared/simulator';
 import type { SharedSheet } from '../../shared/peers';
 import { alsoTold, type FightRecord, type FightSink } from '../../shared/fights';
 import { partyRecap } from './partyRecapFigures';
+import type { Fallen } from './PilePickUp';
 import { recapLines } from './partyRecap';
 import type { HarmSink } from '../../shared/harm';
 import type { KillsOf } from '../../shared/mapPiece';
@@ -825,6 +826,7 @@ export class SessionHost {
         },
         sentences: this.options.sentences?.(),
         simulator: this.options.simulator,
+        fallen: () => this.fallenFor(id),
         peerSheets: () => this.options.peerSheets?.(id) ?? [],
         words: () => this.options.wordsFor(id),
         extensions: this.extensionsFor(id)
@@ -1104,17 +1106,30 @@ export class SessionHost {
     if (shops) this.options.toAll(Push.shops, { session: slot.id, payload: [...shops.all] });
   }
 
-  /** The gear sets of `player`, where it is another character played here on the realm `id` plays. */
-  private gearSetsOf(id: SessionId, player: string): readonly GearSet[] {
+  /** The other characters played here on the realm `id` plays. */
+  private companions(id: SessionId): SessionSlot[] {
     const realm = this.slots.get(id)?.realm;
     if (!realm) return [];
-    for (const other of this.slots.values()) {
-      if (other.id === id || other.realm === null) continue;
-      if (realmName(other.realm) !== realmName(realm)) continue;
-      if (!isOwnName(other.manager.character.name, player)) continue;
-      return this.options.configFor(other.id).automation.gear.sets;
-    }
-    return [];
+    return [...this.slots.values()].filter(
+      (other) =>
+        other.id !== id && other.realm !== null && realmName(other.realm) === realmName(realm)
+    );
+  }
+
+  /** The gear sets of `player`, where it is another character played here on the realm `id` plays. */
+  private gearSetsOf(id: SessionId, player: string): readonly GearSet[] {
+    const other = this.companions(id).find((each) =>
+      isOwnName(each.manager.character.name, player)
+    );
+    return other === undefined ? [] : this.options.configFor(other.id).automation.gear.sets;
+  }
+
+  /** The death piles of the other characters played here on that realm, for `get deathpile`. */
+  private fallenFor(id: SessionId): Fallen[] {
+    return this.companions(id).flatMap(({ manager }) => {
+      const { name, deathPiles } = manager.character;
+      return name === null || deathPiles.length === 0 ? [] : [{ player: name, piles: deathPiles }];
+    });
   }
 
   /** What one character's extensions are handed: the slot's backscroll, empty until it exists. */

@@ -59,6 +59,16 @@ export interface Carried {
   coins: Coins;
 }
 
+/** An item, or a coin by its denomination. */
+export type Thing = Pick<PileItem, 'name' | 'coin'>;
+
+/** Whether two entries are the same thing: a coin by its denomination, an item by its name. */
+export function sameThing(a: Thing, b: Thing): boolean {
+  return a.coin === undefined && b.coin === undefined
+    ? sameItem(a.name, b.name)
+    : a.coin === b.coin;
+}
+
 /** The room a list's pile lies in. */
 export function pileRoom(pile: DeathPile): RoomId {
   return roomId(pile.map, pile.room);
@@ -143,18 +153,23 @@ export function withPackListed(piles: DeathPiles, carried: Carried, listedAt: nu
 
 /**
  * A pick-up in `here`: the count off the first list in whose reach the room
- * is and which is owed the entry `wanted` accepts. The same lists where none
+ * is and which is owed `thing`. The same lists where none
  * is: the same item taken anywhere else is another one.
  */
 function withTaken(
   piles: DeathPiles,
   here: RoomId | null,
-  wanted: (item: PileItem) => boolean,
-  count: number
+  thing: Thing,
+  count: number,
+  /** The one death's list, where it is known. */
+  death: number | null = null
 ): DeathPiles {
   if (count <= 0) return piles;
-  const open = (item: PileItem): boolean => item.left > 0 && wanted(item);
-  const from = piles.find((pile) => pileReaches(pile, here) && pile.items.some(open));
+  const open = (item: PileItem): boolean => item.left > 0 && sameThing(item, thing);
+  const from = piles.find(
+    (pile) =>
+      (death === null || pile.at === death) && pileReaches(pile, here) && pile.items.some(open)
+  );
   if (from === undefined) return piles;
   const first = from.items.find(open);
   const items = from.items.map((held) =>
@@ -170,12 +185,7 @@ export function withPileTaken(
   item: string,
   count: number
 ): DeathPiles {
-  return withTaken(
-    piles,
-    here,
-    (held) => held.coin === undefined && sameItem(held.name, item),
-    count
-  );
+  return withTaken(piles, here, { name: item }, count);
 }
 
 /** `You picked up <count> <coin>` in `here`. */
@@ -185,7 +195,26 @@ export function withPileCoins(
   coin: Denomination,
   count: number
 ): DeathPiles {
-  return withTaken(piles, here, (held) => held.coin === coin, count);
+  return withTaken(piles, here, { name: stockPlural(coin), coin }, count);
+}
+
+/**
+ * `count` of `thing` given back by another player, wherever
+ * the character stands: off the newest list owed it. A gift is a pick-up at
+ * the pile by somebody else, so the forgetting counts from the first (Rayzor,
+ * 2026-12-31: Soul gave back seventeen items and the list still held them all).
+ */
+export function withPileGiven(
+  piles: DeathPiles,
+  thing: Thing,
+  count: number,
+  at: number
+): DeathPiles {
+  const pile = piles.findLast((each) =>
+    each.items.some((held) => held.left > 0 && sameThing(held, thing))
+  );
+  if (pile === undefined) return piles;
+  return withAcquired(withTaken(piles, pileRoom(pile), thing, count, pile.at), pile.at, at);
 }
 
 /** One list changed by `change`, the same lists where it is gone or the change is none. */

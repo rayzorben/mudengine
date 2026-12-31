@@ -1,7 +1,8 @@
 /**
  * The Inventory card's Left Behind face (Ray, 2026-12-27): what is not in the
- * inventory any more. The death piles first, then the hidden items, a block a
- * room with its date, each block and each item with a button that takes it off
+ * inventory any more, and what in it is another player's. What is carried for
+ * others first, a block a player, then the death piles and the hidden items, a
+ * block a room with its date, each block and each item with a button that takes it off
  * the client's list. Nothing here is sent to the server.
  */
 import { useEffect } from 'react';
@@ -15,8 +16,11 @@ import { t } from '../lib/i18n';
 import {
   blockName,
   deathBlocks,
+  heldBlocks,
+  heldName,
   hiddenBlocks,
   type DeathBlock,
+  type HeldBlock,
   type LeftBlock,
   type LeftItem
 } from '../lib/leftBehind';
@@ -65,7 +69,10 @@ function ItemChip({
   block,
   inspect,
   desk
-}: Pick<Openers, 'inspect' | 'desk'> & { item: LeftItem; block: LeftBlock }): React.JSX.Element {
+}: Pick<Openers, 'inspect' | 'desk'> & {
+  item: LeftItem;
+  block: Pick<LeftBlock, 'key'>;
+}): React.JSX.Element {
   const label = countedLabel(item);
   return (
     <li>
@@ -142,13 +149,78 @@ function RoomBlock({
   );
 }
 
+/** One player's things: how much of what they had is here, what is missing, and what gives it back. */
+function HeldFor({
+  block,
+  inspect,
+  desk
+}: Pick<Openers, 'inspect' | 'desk'> & { block: HeldBlock }): React.JSX.Element {
+  const name = heldName(block);
+  const { got, had, given, missing } = block;
+  return (
+    <section className="left-room" data-left="held">
+      <header>
+        <span className="left-name">{name}</span>
+        {had > 0 && (
+          <span
+            className={missing.length === 0 ? 'chip on' : 'chip warn'}
+            title={t('cards.leftBehind.heldFigureTooltip', { got, had })}
+          >
+            {missing.length === 0
+              ? t('cards.leftBehind.heldAll', { had })
+              : t('cards.leftBehind.heldSome', { got, had })}
+          </span>
+        )}
+        <span
+          className="left-when"
+          title={t('cards.leftBehind.heldTooltip', { when: when(block.at) })}
+        >
+          {shortDay(block.at)}
+        </span>
+        {desk && (
+          <RemoveButton
+            icon="trash"
+            label={t('cards.leftBehind.removeHeld', { player: name })}
+            run={() => desk.remove(block.key, null, name)}
+          />
+        )}
+      </header>
+      <ul className="left-items">
+        {block.items.map((item) => (
+          <ItemChip block={block} desk={desk} inspect={inspect} item={item} key={item.name} />
+        ))}
+      </ul>
+      {missing.length > 0 && (
+        <p className="left-unplaced">
+          <Icon name="alertTriangle" />{' '}
+          {t('cards.leftBehind.heldMissing', { itemList: missing.join(', ') })}
+        </p>
+      )}
+      {given.length > 0 && (
+        <p className="left-back">
+          <Icon name="check" /> {t('cards.leftBehind.heldGiven', { itemList: given.join(', ') })}
+        </p>
+      )}
+      <p className="left-back" title={t('cards.leftBehind.heldHintTooltip')}>
+        <Icon name="undo" />
+        <code>
+          {t('cards.leftBehind.heldHint', {
+            player: block.player?.toLowerCase() ?? t('cards.leftBehind.heldSomeone')
+          })}
+        </code>
+      </p>
+    </section>
+  );
+}
+
 export default function LeftBehindFace({
   left,
   ...openers
 }: LeftBehindFaceProps): React.JSX.Element {
+  const held = heldBlocks(left.heldLoot);
   const deaths = deathBlocks(left.deathPiles);
   const hidden = hiddenBlocks(left.stash);
-  const { desk } = openers;
+  const { desk, inspect } = openers;
   const last = desk?.last ?? null;
   const settle = desk?.settle;
   useEffect(() => () => settle?.(), [settle]);
@@ -156,6 +228,18 @@ export default function LeftBehindFace({
   return (
     <>
       <div className="scroller left-behind">
+        {held.length > 0 && (
+          <>
+            <h3 className="left-head" data-left="held">
+              <Icon name="bag" /> {t('cards.leftBehind.held')}
+            </h3>
+            <div className="left-rooms">
+              {held.map((block) => (
+                <HeldFor block={block} desk={desk} inspect={inspect} key={block.key} />
+              ))}
+            </div>
+          </>
+        )}
         {deaths.length > 0 && (
           <>
             <h3 className="left-head" data-left="death">
@@ -185,7 +269,7 @@ export default function LeftBehindFace({
             </div>
           </>
         )}
-        {deaths.length + hidden.length === 0 && (
+        {held.length + deaths.length + hidden.length === 0 && (
           <div className="empty">{t('cards.leftBehind.none')}</div>
         )}
       </div>

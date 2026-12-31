@@ -38,7 +38,9 @@ export function clientCommandWords(
   state: CharacterState,
   /** `automation.remotes.maxGets`, the most `get`s one `get all` sends. */
   maxGets: number,
-  notice: NoticeSink
+  notice: NoticeSink,
+  /** `get deathpile`'s commands, filed as each is taken (`RecoveredLoot.takePile`). */
+  takePile: () => string[]
 ): string[] {
   const words: string[] = [];
   const send = (each: string): void => {
@@ -52,6 +54,8 @@ export function clientCommandWords(
         notice(t('session.clientCommand.getAllCapped', { max, total: listed }), 'take-floor');
       return words;
     }
+    case 'get-deathpile':
+      return takePile();
     case 'equip-all': {
       const { notices } = restoreKit(state, send);
       for (const message of notices) notice(message);

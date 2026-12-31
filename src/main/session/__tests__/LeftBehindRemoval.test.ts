@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { LeftBehindRemoval } from '../LeftBehindRemoval';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { owed, withDeath } from '../../../shared/deathPile';
-import { pileKey, type LeftBehind } from '../../../shared/leftBehind';
+import { withHeld } from '../../../shared/heldLoot';
+import { heldKey, pileKey, type LeftBehind } from '../../../shared/leftBehind';
 import { stashKey, withHidden, type StashPlace } from '../../../shared/stash';
 
 const STORE: StashPlace = { map: 1, room: 334, name: 'General Store' };
@@ -103,5 +104,19 @@ describe('taking something off the Left Behind list', () => {
     at.removal.reset();
     expect(at.removal.undo(stashKey(STORE), null)).not.toBeNull();
     expect(at.state().stash).toEqual([]);
+  });
+
+  it('puts back what is carried for another player whole, with what was not picked up', () => {
+    const had = [
+      { name: 'silver ring', count: 1 },
+      { name: 'glass key', count: 1 }
+    ];
+    const heldLoot = withHeld([], 'Rayzor', [had[0]!], 5, { key: 'death:1', had });
+    const at = desk({ heldLoot });
+    expect(at.removal.remove(heldKey('Rayzor'), 'silver ring')).toBeNull();
+    expect(at.state().heldLoot).toEqual([]);
+    expect(at.said[0]).toContain('silver ring');
+    expect(at.removal.undo(heldKey('Rayzor'), 'silver ring')).toBeNull();
+    expect(at.state().heldLoot).toEqual(heldLoot);
   });
 });

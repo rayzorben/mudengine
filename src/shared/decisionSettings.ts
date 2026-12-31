@@ -731,6 +731,10 @@ export const DECISION_SETTINGS = {
     exempt: 'the player took it off the Left Behind list, or put it back',
     since: '2026-12-27'
   },
+  'held-loot': {
+    exempt: 'a record of what is carried for another player, moved by a pick-up or a give',
+    since: '2026-12-31'
+  },
   'party-listing-clock': [
     'automation.party.parSeconds',
     'automation.party.parAfterRound',
@@ -866,6 +870,8 @@ const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'party-removal-refused',
   // The card the player pressed shows it.
   'left-behind',
+  // The count is said on leaving the room; one line an item would be the pile twice.
+  'held-loot',
   'lever-ahead',
   'walk-sneak-after-fight',
   'sneak-followed',

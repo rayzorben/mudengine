@@ -7,6 +7,7 @@
 import { t } from '../app/i18n';
 import type { SessionModule } from '../automation/Module';
 import { listedEntries } from '../automation/PileUpkeep';
+import { whoseLoot } from './returnAnswers';
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { owed } from '../../shared/deathPile';
@@ -19,18 +20,32 @@ export interface LeftBehindParts {
   readonly notice: NoticeSink;
 }
 
-/** What was taken off, in words for the record. */
-function named({ stash, deathPiles }: LeftBehind): { items: string; room: string } {
+/** What was taken off, or put back, in words for the record. */
+function sentence(put: 'off' | 'back', { stash, deathPiles, heldLoot }: LeftBehind): string {
+  const [loot] = heldLoot;
+  if (loot !== undefined) {
+    const held = loot.items.filter((entry) => entry.held > 0);
+    const said = {
+      items: listedEntries(held.map(({ name, held: left }) => ({ name, left }))),
+      player: whoseLoot(loot.player)
+    };
+    return put === 'off'
+      ? t('session.leftBehind.removedHeld', said)
+      : t('session.leftBehind.returnedHeld', said);
+  }
   const [entry] = stash;
   const [pile] = deathPiles;
   const items = [
     ...stash.map(({ item, count }) => ({ name: item, left: count })),
     ...deathPiles.flatMap(owed)
   ];
-  return {
+  const said = {
     items: listedEntries(items),
     room: entry?.name ?? pile?.name ?? t('players.sighting.unplacedRoom')
   };
+  return put === 'off'
+    ? t('session.leftBehind.removed', said)
+    : t('session.leftBehind.returned', said);
 }
 
 export class LeftBehindRemoval implements SessionModule {
@@ -47,7 +62,7 @@ export class LeftBehindRemoval implements SessionModule {
   remove(key: string, item: string | null): string | null {
     const removal = withoutLeft(this.parts.tracker.current, key, item);
     if (removal === null) return this.refused(t('session.leftBehind.notListed'));
-    this.parts.notice(t('session.leftBehind.removed', named(removal.removed)), 'left-behind');
+    this.parts.notice(sentence('off', removal.removed), 'left-behind');
     this.last = { key, item, removed: removal.removed };
     this.write(removal.left);
     return null;
@@ -61,7 +76,7 @@ export class LeftBehindRemoval implements SessionModule {
     const { last } = this;
     if (last === null || last.key !== key || last.item !== item)
       return this.refused(t('session.leftBehind.nothingToUndo'));
-    this.parts.notice(t('session.leftBehind.returned', named(last.removed)), 'left-behind');
+    this.parts.notice(sentence('back', last.removed), 'left-behind');
     this.last = null;
     this.write(withReturned(this.parts.tracker.current, last.removed));
     return null;

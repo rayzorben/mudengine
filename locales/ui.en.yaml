@@ -4448,10 +4448,23 @@ cards:
     hid: 'hidden {day}'
     hidden: Hidden
     hiddenTooltip: 'Last hidden {when}. Search the room to see it again.'
+    held: Carried for others
+    heldAll: 'all {had}'
+    heldGiven: 'Given back: {itemList}'
+    heldHint: 'return deathpile to {player}'
+    heldHintTooltip: Type this in the room they are in to give it all back.
+    heldMissing: 'Not picked up: {itemList}'
+    heldFigureTooltip: 'Picked up {got} of the {had} items they had, coins left out.'
+    heldSome: '{got} of {had}'
+    heldUnnamed: Unknown player
+    heldSomeone: <name>
+    heldTooltip: 'Picked up from {when}.'
     none: Nothing left behind.
     pickedUp: 'Picked up: {itemList}'
     removed: 'Removed {what}'
     removeItem: 'Remove {item} from this list. Nothing is sent to the game.'
+    removeHeld: 'Remove everything carried for {player} from this list, and keep it. Nothing is sent
+      to the game.'
     removeRoom: 'Remove everything in {room} from this list. Nothing is sent to the game.'
     rooms:
       many: '{count} rooms'
@@ -7628,7 +7641,7 @@ settings:
     gearLockHoursLabel: Hold Death Gear
     gearLockHoursHint: Re-equip Gear puts back what you died in for this many hours after your first command since the death, each slot until its item is back in your inventory.
     takeDeathPile: Pick Up Death Pile
-    takeDeathPileHint: Back where you died, takes what you died with off the floor, there and in the rooms near it, and says what is still missing.
+    takeDeathPileHint: Back where you died, takes what you died with off the floor, there and in the rooms near it, and says what is still missing. For a friend's death pile, type get deathpile in the room and then return deathpile to their name.
     collectKeys: Pick Up Needed Keys
     collectKeysHint: Picks up a key lying in the room when an exit here needs it and you carry none.
     buyKeys: Buy a Key on the Way
@@ -8742,6 +8755,8 @@ session:
     nothingToUndo: There is nothing to put back on the Left Behind list.
     removed: 'Removed from the Left Behind list: {items} in {room}.'
     returned: 'Put back on the Left Behind list: {items} in {room}.'
+    removedHeld: 'Removed from the Left Behind list: {items}, carried for {player}.'
+    returnedHeld: 'Put back on the Left Behind list: {items}, carried for {player}.'
   # The Party card's remove button and its undo.
   partyRemoval:
     removed: 'Removed {who} from the party, and not inviting them back.'
@@ -8819,16 +8834,38 @@ session:
     unreadable: "This character's file could not be read, so its own aliases are not marked: {error}"
   # `return` typed in the game: what `recover` took out of another player's corpse, given back.
   return:
-    usage: 'Type return and one name, like return cretin. Type return alone to list what is carried.'
-    none: Nothing taken out of another player's corpse is being carried.
+    usage: 'Type return and one name, like return cretin, or return deathpile to cretin. Type return
+      alone to list what is carried.'
+    none: Nothing is being carried for another player.
     carrying: 'Carrying for {player}: {things}.'
-    nobody: "Nothing from {player}'s corpse is being carried."
+    unnamed: an unknown player
+    nobody: "Nothing of {player}'s is being carried."
     several: '{name} could be {players}. Type more of the name.'
     gone: 'No longer carried, so not given to {player}: {things}.'
     refused: "The game says you don't have {things} to give, so it is no longer listed for {player}."
     filed: "What came out of {player}'s corpse is remembered. Type return {word} to give it back."
-    returned: "Everything from {player}'s corpse has been given back."
-    reason: "Giving back what came out of {player}'s corpse"
+    returned: 'Everything carried for {player} has been given to {to}.'
+    gave: 'Given to {to}, off what is carried for {player}: {things}.'
+    neverFound: 'Not picked up for {player}: {things}.'
+    reason: 'Giving back what was picked up for {player}'
+  # `get deathpile`: another character's death pile taken, and the count of it said on leaving the room.
+  deathPile:
+    own: this character
+    nothing: Nothing is listed on the floor to get.
+    filed: 'Carrying for {player}: {things}, picked up here.'
+    noneHere: 'Nothing on the floor here is still wanted from the death pile of {player}.'
+    taking: 'Taking {count} from the death pile of {player}.'
+    takingFloor:
+      'Taking everything on the floor here, {count} in all: no character here lists this death
+      pile.'
+    capped: 'Getting the first {max} of {total}. Type get deathpile again for the rest.'
+    notTaken: 'Not picked up from the death pile here: {things}.'
+    gotAll: 'Picked up for {player}: everything ({things}).'
+    gotSome: 'Picked up for {player}: {got} of {had} items. Not picked up: {things}.'
+    gotCoinsSome: 'Picked up coins for {player}. Not picked up: {things}.'
+    giveBack: 'Type return deathpile to {player} to give it back.'
+    giveBackUnknown: 'Type return deathpile to, and the name of the player, to give it back.'
+    lost: 'The connection closed before these were picked up from the death pile: {things}.'
   clientCommand:
     getAllEmpty: Nothing is listed on the floor to get.
     getAllCapped: 'Getting the first {max} of the {total} items listed on the floor.'

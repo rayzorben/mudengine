@@ -17,6 +17,7 @@ import type { Loadout } from './gear';
 import type { Stash } from './stash';
 import type { Corpses } from './corpses';
 import type { DeathPiles } from './deathPile';
+import type { HeldLoots } from './heldLoot';
 import type { AlignmentCost, MobDisposition, Standing } from './mobs';
 import type {
   CurrencyEntity,
@@ -1739,6 +1740,12 @@ export interface CharacterState {
    */
   deathPiles: DeathPiles;
   /**
+   * What this character picked up of other players' and has not given back
+   * yet, one list a player, seeded from its record like the stash. See
+   * `src/shared/heldLoot.ts`.
+   */
+  heldLoot: HeldLoots;
+  /**
    * Where the character last died, and when (todo 07, 2026-09-12).
    *
    * Written at `user-dies` from the room the character was standing in,
@@ -1933,6 +1940,7 @@ export const EMPTY_CHARACTER: CharacterState = {
   stash: [],
   corpses: [],
   deathPiles: [],
+  heldLoot: [],
   mortallyWounded: false,
   lastDeath: null,
   peeked: null,

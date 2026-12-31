@@ -77,6 +77,7 @@ describe('a macro', () => {
       },
       coins: coinReader({})
     },
+    takePile: () => [],
     state: () => state,
     mob: () => mob,
     automation: () => ({

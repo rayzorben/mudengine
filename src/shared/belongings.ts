@@ -36,6 +36,7 @@ import type { HouseReport } from './houseReport';
 import type { Stash } from './stash';
 import type { Corpses } from './corpses';
 import type { DeathPiles } from './deathPile';
+import type { HeldLoots } from './heldLoot';
 import type { RoomReference } from './world';
 import type { CharacterIdentity } from './reset';
 import type { CombatTally } from './tally';
@@ -112,6 +113,10 @@ export interface BelongingsSink {
   recallDeathPiles(): DeathPiles;
   /** A death, a pick-up or a forgetting moved a list; keep the whole of them. */
   rememberDeathPiles(piles: DeathPiles): void;
+  /** What is carried for other players, read at `reset()`. See `src/shared/heldLoot.ts`. */
+  recallHeldLoot(): HeldLoots;
+  /** A pick-up or a give moved a list; keep the whole of them. */
+  rememberHeldLoot(held: HeldLoots): void;
   /**
    * What the `sp` / `pow` listing last said this character knows.
    *
@@ -239,6 +244,8 @@ export const NO_BELONGINGS: BelongingsSink = {
   rememberCorpses: () => {},
   recallDeathPiles: () => [],
   rememberDeathPiles: () => {},
+  recallHeldLoot: () => [],
+  rememberHeldLoot: () => {},
   recallSpellbook: () => null,
   rememberSpellbook: () => {},
   recallSpellDuration: () => null,

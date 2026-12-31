@@ -2122,6 +2122,8 @@ describe('the spellbook and the belongings record', () => {
         rememberCorpses: (corpses: Corpses) => {
           state.corpses = corpses;
         },
+        recallHeldLoot: () => [],
+        rememberHeldLoot: () => {},
         recallDeathPiles: () => state.deathPiles,
         rememberDeathPiles: (piles: DeathPiles) => {
           state.deathPiles = piles;
@@ -2261,13 +2263,23 @@ describe('the spellbook and the belongings record', () => {
       '25/55 gold crowns'
     ]);
 
+    // A friend who picked it up hands it over somewhere else (Soul to Rayzor, 2026-12-31).
+    feedThrough(tracker, [
+      'Location: 1,1',
+      'Soul just gave you rope and grapple.',
+      'Soul gave you 5 gold crowns',
+      'Soul just gave you log raft.'
+    ]);
+    expect(left().slice(2)).toEqual(['0/1 rope and grapple', '0/1 bone key', '20/55 gold crowns']);
+    expect(state.deathPiles[0]!.acquiredAt).not.toBeNull();
+
     // Seeded back at reset, and the pick-up's stamp goes to the record.
     const next = new CharacterTracker();
     next.useBelongings(sink);
     next.reset();
     expect(next.current.deathPiles).toBe(state.deathPiles);
     expect(next.amendLeftBehind((held) => held)).toBe(false);
-    expect(next.amendLeftBehind(({ stash }) => ({ stash, deathPiles: [] }))).toBe(true);
+    expect(next.amendLeftBehind((held) => ({ ...held, deathPiles: [] }))).toBe(true);
     expect(state.deathPiles).toEqual([]);
   });
 

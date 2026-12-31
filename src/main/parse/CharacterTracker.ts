@@ -1065,7 +1065,7 @@ export class CharacterTracker {
    */
   private recalled(): Pick<
     CharacterState,
-    'banks' | 'loadout' | 'stash' | 'corpses' | 'deathPiles' | 'spellbook' | 'abilities'
+    'banks' | 'loadout' | 'spellbook' | 'abilities' | keyof ReturnType<typeof recalledPlaces>
   > {
     return {
       banks: this.belongings.recallBanks().map((bank) => ({ ...bank })),
@@ -1720,7 +1720,7 @@ export class CharacterTracker {
 
       case 'user-given':
       case 'user-gives':
-        return this.ledger.handed(s, g, block.seq, block.type === 'user-given');
+        return this.ledger.handed(s, g, block, block.type === 'user-given');
       /* `list`, in a shop: kept as the counter said it, each row checked against the stock. */
       case 'shop-list':
         return this.ledger.shopListed(s, rows ?? [], block.at);

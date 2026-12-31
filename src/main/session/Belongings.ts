@@ -67,6 +67,7 @@ import type { GearLock, Loadout, WornSlot } from '../../shared/gear';
 import { isStashEntry, type Stash, type StashEntry } from '../../shared/stash';
 import { isCorpse, type Corpse, type Corpses } from '../../shared/corpses';
 import { isDeathPile, type DeathPile, type DeathPiles } from '../../shared/deathPile';
+import { isHeldLoot, type HeldLoot, type HeldLoots } from '../../shared/heldLoot';
 import { isFledList, type FledEntry } from '../../shared/fled';
 import { sameItem } from '../../shared/items';
 import { errorMessage, faultWithin } from '../../shared/values';
@@ -97,6 +98,8 @@ interface BelongingsFile {
   corpses?: Corpse[];
   /** What each death left on the floor and is not back yet. Absent is none. */
   deathPiles?: DeathPile[];
+  /** What is carried for other players. Absent is nothing. */
+  heldLoot?: HeldLoot[];
   /**
    * What the `sp` / `pow` listing last said, under the same absence
    * allowance as the loadout — with one distinction the loadout does not
@@ -173,6 +176,7 @@ export class Belongings
   private stash: Stash = [];
   private corpses: Corpses = [];
   private deathPiles: DeathPiles = [];
+  private heldLoot: HeldLoots = [];
   private spellbook: KnownSpell[] | null = null;
   private durations: Record<string, number> = {};
   private fled: FledEntry[] = [];
@@ -296,6 +300,17 @@ export class Belongings
     // Held, not copied: `shared/deathPile.ts` replaces rather than mutates.
     if (this.suspended || piles === this.deathPiles) return;
     this.deathPiles = piles;
+    this.schedule();
+  }
+
+  recallHeldLoot(): HeldLoots {
+    return this.heldLoot;
+  }
+
+  rememberHeldLoot(held: HeldLoots): void {
+    // Held, not copied: `shared/heldLoot.ts` replaces rather than mutates.
+    if (this.suspended || held === this.heldLoot) return;
+    this.heldLoot = held;
     this.schedule();
   }
 
@@ -458,6 +473,7 @@ export class Belongings
     this.stash = [];
     this.corpses = [];
     this.deathPiles = [];
+    this.heldLoot = [];
     this.spellbook = null;
     this.durations = {};
     this.fled = [];
@@ -660,6 +676,7 @@ export class Belongings
     this.stash = file.stash ?? [];
     this.corpses = file.corpses ?? [];
     this.deathPiles = file.deathPiles ?? [];
+    this.heldLoot = file.heldLoot ?? [];
     // Absent is *never read*, and stays null — not normalised to [].
     this.spellbook = file.spellbook ?? null;
     this.durations = file.spellDurations ?? {};
@@ -759,6 +776,7 @@ export class Belongings
       ...(this.stash.length > 0 ? { stash: [...this.stash] } : {}),
       ...(this.corpses.length > 0 ? { corpses: [...this.corpses] } : {}),
       ...(this.deathPiles.length > 0 ? { deathPiles: [...this.deathPiles] } : {}),
+      ...(this.heldLoot.length > 0 ? { heldLoot: [...this.heldLoot] } : {}),
       // Omitted while never read, so the absence survives the round trip.
       ...(this.spellbook !== null ? { spellbook: this.spellbook } : {}),
       ...(Object.keys(this.durations).length > 0 ? { spellDurations: this.durations } : {}),
@@ -946,6 +964,7 @@ function belongingsFault(value: unknown): string | null {
   if (!optional(file.stash, listOf(isStashEntry))) return 'stash';
   if (!optional(file.corpses, listOf(isCorpse))) return 'corpses';
   if (!optional(file.deathPiles, listOf(isDeathPile))) return 'deathPiles';
+  if (!optional(file.heldLoot, listOf(isHeldLoot))) return 'heldLoot';
   if (!optional(file.spellbook, listOf(isKnownSpell))) return 'spellbook';
   if (!optional(file.spellDurations, isDurationRecord)) return 'spellDurations';
   if (!optional(file.fled, isFledList)) return 'fled';

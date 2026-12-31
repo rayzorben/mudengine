@@ -78,7 +78,7 @@ import { EquipmentManager } from '../automation/EquipmentManager';
 import { placeReads } from './placeReads';
 import type { Wards } from '../automation/Wards';
 import { RealmMenu } from './RealmMenu';
-import { RecoveredLoot } from './RecoveredLoot';
+import { RecoveredLoot, type Fallen } from './RecoveredLoot';
 import { RowOverrides } from '../automation/RowOverrides';
 import { Grounded } from './Grounded';
 import { Safety } from './Safety';
@@ -248,11 +248,8 @@ export interface SessionDeps {
   readonly learnedLogin?: LearnedLoginRecord;
   /** Monsters and attack spells on this character's realm, and what fighting teaches; none in tests. */
   readonly lore?: RealmLoreView;
-  /**
-   * Where what this character learns about the realm is kept; an interface, since
-   * the file belongs to whoever wired it. Absent in every test and with no realm
-   * data, where learning something and forgetting it beats refusing to play.
-   */
+  /** What this character learns about the realm; an interface, since the file is its wirer's.
+   * Absent in tests and with no realm data, where forgetting it beats refusing to play. */
   readonly memory?: RealmMemory;
   /** Where fights are written down; absent in tests and with `logging.fights` off (`shared/fights.ts`). */
   readonly fights?: FightSink;
@@ -288,6 +285,8 @@ export interface SessionDeps {
   readonly huntRater?: HuntRater;
   /** Fresh sheets other players share with this character (`Peers.sheetsFor`); none where absent. */
   readonly peerSheets?: () => readonly SharedSheet[];
+  /** The other characters played here on this realm with a death pile out; none where absent. */
+  readonly fallen?: () => readonly Fallen[];
   /** A probe's session only (`scripts/lib/probe-session.mjs`): the login enters the realm with automation off. */
   readonly entersRealmWithAutomationOff?: true;
 }
@@ -1086,8 +1085,8 @@ export class SessionManager {
       ...trip,
       busy: escaping
     });
-    this.owed = new RecoveredLoot(this.queue, () => this.tracker.current, this.vocabulary, notice);
     const record = { tracker: this.tracker, vocabulary: this.vocabulary, publish };
+    this.owed = new RecoveredLoot(this.queue, { ...record, fallen: deps.fallen }, notice);
     const pile = { ...trip, ...record, busy: () => this.recoverGear.busy };
     this.deaths = afterDeath(automation, this.queue, reports, pile);
     const held = () => this.errandHeld();
@@ -1475,7 +1474,7 @@ export class SessionManager {
       automation: () => this.automationConfig,
       keys: () => sink.keys?.() ?? {},
       aliasFile: () => sink.aliasFile?.() ?? null,
-      giveBack: (command) => this.owed.answer(command),
+      ...{ giveBack: (command) => this.owed.answer(command), takePile: () => this.owed.takePile() },
       ...{ movesPending: moveInFlight, sneakBlocked: cannotSneakHere, sneakGivenUp },
       roomNamed: (request) => roomNamed(request, this.errands),
       // The player's own route, as the palette's Go to walks it.

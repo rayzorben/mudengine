@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { RecoveredLoot } from '../RecoveredLoot';
+import { RecoveredLoot, type Fallen } from '../RecoveredLoot';
 import { t } from '../../app/i18n';
 import { CommandQueue } from '../../automation/CommandQueue';
 import { domainOf, type Block, type BlockType } from '../../../shared/blocks';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { coinReader, type CoinNames } from '../../../shared/coins';
 import { DEFAULT_CONFIG } from '../../../shared/config';
+import { withDeath, withReach } from '../../../shared/deathPile';
 import { wireItem } from '../../../shared/entities';
 import type { RealmFamily } from '../../../shared/realm';
 
@@ -32,12 +33,25 @@ describe('what recover takes out of another player’s corpse', () => {
   let connected: boolean;
   let queue: CommandQueue;
   let loot: RecoveredLoot;
+  let fallen: Fallen[];
 
   const lootFor = (coins: CoinNames, family: RealmFamily = 'greatermud'): RecoveredLoot =>
     new RecoveredLoot(
       queue,
-      () => state,
-      { coins: coinReader(coins), family },
+      {
+        tracker: {
+          get current() {
+            return state;
+          },
+          amendLeftBehind: (change) => {
+            state = { ...state, ...change(state) };
+            return true;
+          }
+        },
+        vocabulary: { coins: coinReader(coins), family },
+        publish: () => {},
+        fallen: () => fallen
+      },
       (message) => notices.push(message)
     );
 
@@ -76,6 +90,7 @@ describe('what recover takes out of another player’s corpse', () => {
     notices = [];
     sent = [];
     connected = true;
+    fallen = [];
     queue = new CommandQueue(
       { ...DEFAULT_CONFIG.automation, pacing: { window: 1, minGapMs: 10, ackTimeoutMs: 30_000 } },
       { send: (command) => sent.push(command), connected: () => connected }
@@ -132,7 +147,7 @@ describe('what recover takes out of another player’s corpse', () => {
     loot.onBlock(block('user-gives', { count: '2', item: 'silver ring', target: 'Cretin' }));
     expect(listed()).toEqual([carrying('4 silver nobles')]);
     loot.onBlock(block('user-gives', { count: '4', coin: 'silver nobles', target: 'Cretin' }));
-    expect(notices).toContain(t('session.return.returned', { player: 'Cretin' }));
+    expect(notices).toContain(t('session.return.returned', { player: 'Cretin', to: 'Cretin' }));
     notices = [];
     give('cretin');
     expect(notices).toEqual([t('session.return.nobody', { player: 'cretin' })]);
@@ -250,5 +265,160 @@ describe('what recover takes out of another player’s corpse', () => {
     expect(sent).toEqual(['give 2 dime bags to Cretin']);
     loot.onBlock(block('user-gives-nothing', { what: '2 runic coins' }));
     expect(listed()).toEqual([t('session.return.none')]);
+  });
+
+  /* Soul picking up Rayzor's pile on MajorBBS, 2026-12-31, cut to a few of its lines. */
+  describe('and off another player’s death pile', () => {
+    const BRIDGE = { map: 15, number: 1034, name: 'Lava Cavern, Obsidian Cliffs' };
+    const NEXT = { map: 15, number: 1035, name: 'Lava Cavern, Obsidian Cliffs' };
+    const NAMES = ['fine platinum chain', 'silver ring', 'thunderstaff', 'glass key'];
+    const died = (): Fallen[] => {
+      const coins = { runic: 3, platinum: 42, gold: 0, silver: 0, copper: 0 };
+      const piles = withDeath([], BRIDGE, { names: NAMES, coins }, 100);
+      return [{ player: 'Rayzor', piles: withReach(piles, 100, ['15/1034', '15/1035']) }];
+    };
+    const standing = (room: typeof BRIDGE, floor: string[], platinum = 0): void => {
+      const cash = {
+        runic: 0,
+        platinum,
+        gold: 0,
+        silver: 0,
+        copper: 0,
+        totalCopper: platinum * 10_000
+      };
+      const items = floor.map((name) => wireItem(name));
+      state = { ...state, room: { ...state.room, ...room, items, cash } };
+    };
+    /** `You took` the item, which leaves the floor for the pack. */
+    const took = (item: string): void => {
+      loot.onBlock(block('player-gets', { item }));
+      const { room, inventory } = state;
+      state = {
+        ...state,
+        room: { ...room, items: room.items.filter((each) => each.name !== item) },
+        inventory: { ...inventory, items: [...inventory.items, wireItem(item)] }
+      };
+    };
+
+    beforeEach(() => {
+      loot = lootFor({}, 'majormud');
+      fallen = died();
+      const coins = { runic: 0, platinum: 0, gold: 0, silver: 0, copper: 0 };
+      state = { ...state, name: 'Soul', inventory: { ...state.inventory, coins, listedAt: 1 } };
+    });
+
+    it('takes what the saved list names, items before coins, and one return gives back every room of it', () => {
+      standing(BRIDGE, ['log raft', 'fine platinum chain', 'silver ring'], 42);
+      expect(loot.takePile()).toEqual([
+        'get fine platinum chain',
+        'get silver ring',
+        'get platinum'
+      ]);
+      took('fine platinum chain');
+      took('silver ring');
+      loot.onBlock(block('user-gets-coins', { count: '42', coin: 'platinum pieces' }));
+      const { inventory } = state;
+      const coins = { ...inventory.coins, platinum: 42 };
+      state = { ...state, inventory: { ...inventory, coins } };
+      loot.onBlock(block('status-line'));
+      expect(notices).toContain(
+        t('session.deathPile.gotSome', {
+          player: 'Rayzor',
+          got: 2,
+          had: 4,
+          things: 'thunderstaff, glass key, 3 runic coins'
+        })
+      );
+
+      standing(NEXT, ['thunderstaff']);
+      // By hand: a listed pile's item is filed however it was asked for.
+      took('thunderstaff');
+      loot.answer({ kind: 'pile', player: 'rayzor' });
+      prompts(5);
+      expect(sent).toEqual([
+        'give 42 platinum pieces to Rayzor',
+        'give fine platinum chain to Rayzor',
+        'give silver ring to Rayzor',
+        'give thunderstaff to Rayzor'
+      ]);
+      loot.onBlock(block('user-gives', { target: 'Rayzor', count: '42', coin: 'platinum' }));
+      for (const item of ['fine platinum chain', 'silver ring'])
+        loot.onBlock(block('user-gives', { target: 'Rayzor', item }));
+      expect(state.heldLoot).toHaveLength(1);
+      loot.onBlock(block('user-gives', { target: 'Rayzor', item: 'thunderstaff' }));
+      expect(state.heldLoot).toEqual([]);
+    });
+
+    it('files no more coins than the pile lost, and leaves the character its own', () => {
+      standing(BRIDGE, [], 100);
+      expect(loot.takePile()).toEqual(['get 42 platinum']);
+      // Taken by hand, the whole pile: 58 of it is Soul's.
+      loot.onBlock(block('user-gets-coins', { count: '100', coin: 'platinum pieces' }));
+      const coins = { ...state.inventory.coins, platinum: 100 };
+      state = { ...state, inventory: { ...state.inventory, coins } };
+      loot.answer({ kind: 'give', player: 'rayzor' });
+      expect(sent).toEqual(['give 42 platinum pieces to Rayzor']);
+    });
+
+    it('counts an item dropped and taken again once, a copy at a time', () => {
+      const { coins } = state.inventory;
+      const names = ['silver ring', 'silver ring'];
+      fallen = [{ player: 'Rayzor', piles: withDeath([], BRIDGE, { names, coins }, 100) }];
+      standing(BRIDGE, []);
+      took('silver ring');
+      took('silver ring');
+      state = { ...state, inventory: { ...state.inventory, items: [] } };
+      took('silver ring');
+      took('silver ring');
+      expect(state.heldLoot[0]!.items).toMatchObject([{ had: 2, got: 2, held: 2 }]);
+    });
+
+    it('takes the same item again from a second death while the first is still carried', () => {
+      standing(BRIDGE, ['silver ring']);
+      took('silver ring');
+      const [{ player, piles }] = fallen as [Fallen];
+      const tunnel = { map: 15, number: 1050, name: 'Crimson Tunnel' };
+      const { coins } = state.inventory;
+      fallen = [
+        { player, piles: withDeath(piles, tunnel, { names: ['silver ring'], coins }, 200) }
+      ];
+      standing(tunnel, ['silver ring']);
+      expect(loot.takePile()).toEqual(['get silver ring']);
+      took('silver ring');
+      expect(state.heldLoot[0]!.items.find(({ name }) => name === 'silver ring')?.held).toBe(2);
+    });
+
+    it('counts a floor nobody lists once, however often the command is typed there', () => {
+      fallen = [];
+      standing(BRIDGE, ['thunderstaff', 'silver ring']);
+      loot.takePile();
+      took('thunderstaff');
+      loot.reset();
+      loot.takePile();
+      took('silver ring');
+      expect(state.heldLoot[0]!.items.map(({ had, got }) => [had, got])).toEqual([
+        [1, 1],
+        [1, 1]
+      ]);
+    });
+
+    it('asks for nothing twice that is carried for them already', () => {
+      standing(BRIDGE, ['silver ring']);
+      took('silver ring');
+      standing(BRIDGE, ['silver ring', 'thunderstaff']);
+      expect(loot.takePile()).toEqual(['get thunderstaff']);
+    });
+
+    it('takes the whole floor where no list names it, and returns it to whoever is named', () => {
+      fallen = [];
+      standing(BRIDGE, ['thunderstaff', 'silver ring']);
+      expect(loot.takePile()).toEqual(['get thunderstaff', 'get silver ring']);
+      took('thunderstaff');
+      loot.onBlock(block('player-gets', { item: 'log raft' }));
+      loot.answer({ kind: 'pile', player: 'yang' });
+      expect(sent).toEqual(['give thunderstaff to yang']);
+      loot.onBlock(block('user-gives', { target: 'Yang', item: 'thunderstaff' }));
+      expect(state.heldLoot).toEqual([]);
+    });
   });
 });

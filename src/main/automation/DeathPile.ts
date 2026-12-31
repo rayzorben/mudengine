@@ -15,7 +15,7 @@ import type { SessionModule } from './Module';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import { isPrompt, type Block } from '../../shared/blocks';
-import type { CharacterState, Denomination } from '../../shared/character';
+import type { CharacterState } from '../../shared/character';
 import type { MovementConfig } from '../../shared/config';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import {
@@ -25,22 +25,17 @@ import {
   type DeathPile as Pile,
   type PileItem
 } from '../../shared/deathPile';
-import { lyingCount } from '../../shared/lying';
-import { countedAsks, type RealmFamily } from '../../shared/realm';
 import type { RoomId } from '../../shared/world';
+import { onFloor, pileGets, type PileWords } from './pileGets';
 import { listedEntries as listed } from './PileUpkeep';
 
-export interface PilePlanner {
+export interface PilePlanner extends PileWords {
   /** Where the character stands, or null while unplaced. */
   here(): RoomId | null;
   /** A fight here, or one about to open: a `get` waits it out. */
   fighting(): boolean;
   /** Another pick-up has this floor (the gear recovery's, the loot's): this one waits for it. */
   busy(): boolean;
-  /** The server's family, for whether it reads a count in front of an item's name. */
-  family(): RealmFamily | null;
-  /** The word that picks a coin up on this realm. */
-  coinWord(coin: Denomination): string;
 }
 
 /** What this asks of the state's owner; the crossing off is not one of them. */
@@ -78,12 +73,6 @@ interface Visit {
 /** An entry's name within its list: a coin by its denomination, an item by its bare spelling. */
 const entryOf = (item: PileItem): string =>
   item.coin === undefined ? `item:${item.name.toLowerCase()}` : `coin:${item.coin}`;
-
-/** How many of an entry the floor here lists, in the open or turned up by a search. */
-function onFloor(state: CharacterState, item: PileItem): number {
-  if (item.coin !== undefined) return state.room.cash?.[item.coin] ?? 0;
-  return lyingCount(state.room, item.name);
-}
 
 export class DeathPile implements SessionModule {
   private visit: Visit | null = null;
@@ -173,7 +162,7 @@ export class DeathPile implements SessionModule {
         visit.asks.set(key, { death: pile.at, entry: entryOf(item), until: item.left - count });
         visit.open.add(key);
         taking.push({ name: item.name, left: count });
-        this.gets(item, count, floor).forEach((words, copy) => {
+        pileGets(item, count, floor, this.planner).forEach((words, copy) => {
           this.queue.enqueue({
             command: `get ${words}`,
             priority: 'probe',
@@ -188,17 +177,6 @@ export class DeathPile implements SessionModule {
     if (taking.length === 0) return;
     visit.askedAt = this.now();
     this.events.notice?.(t('automation.deathPile.taking', { items: listed(taking) }), TAKE);
-  }
-
-  /**
-   * What follows `get` for `count` of an entry. A coin's bare word takes the
-   * whole pile (`AutoLoot`), so the count goes in front only where the floor
-   * holds more than the list is owed: `Syntax: GET 5 {Currency}`.
-   */
-  private gets(item: PileItem, count: number, floor: number): string[] {
-    if (item.coin === undefined) return countedAsks(item.name, count, this.planner.family());
-    const word = this.planner.coinWord(item.coin);
-    return [floor > count ? `${count} ${word}` : word];
   }
 
   /**

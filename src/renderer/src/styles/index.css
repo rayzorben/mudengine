@@ -8067,6 +8067,10 @@ button.gear-fold:hover:not(:disabled) {
   color: var(--danger);
 }
 
+.left-head[data-left='held'] {
+  color: var(--ok);
+}
+
 .left-head > .icon,
 .left-unplaced > .icon,
 .left-back > .icon {
@@ -8099,6 +8103,11 @@ button.gear-fold:hover:not(:disabled) {
 
 .left-room[data-left='death'] {
   background: color-mix(in srgb, var(--danger) var(--tone), transparent);
+}
+
+/* Another player's things, to be given back. */
+.left-room[data-left='held'] {
+  background: color-mix(in srgb, var(--ok) var(--tone), transparent);
 }
 
 .left-room[data-left='unplaced'] {
