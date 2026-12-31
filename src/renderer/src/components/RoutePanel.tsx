@@ -49,6 +49,7 @@ import RoomMatches from './RoomMatches';
 import { t } from '../lib/i18n';
 import type { MapAway, MapLoader } from '@shared/map';
 import { pathOf } from '@shared/walk';
+import { randomLandingOn, stepsExpected } from '@shared/randomLanding';
 import { errorMessage } from '@shared/values';
 import { CLIENT_KEYS } from '@shared/keys';
 import {
@@ -1176,7 +1177,7 @@ export default function RoutePanel({
                         roundSteps={
                           chosen !== 'plan' ? null : (route.roundPortal?.steps.length ?? null)
                         }
-                        stepCount={shown.steps.length}
+                        stepCount={stepsExpected(shown.steps)}
                       />
                     )}
                     {vortexOff && (
@@ -1189,7 +1190,7 @@ export default function RoutePanel({
                       {/* How far, and nothing else. The router's cost is the
                     number it sorted the ways by, not a number anybody walks
                     on, and beside it *57 steps* read as one of a pair. */}
-                      <span>{stepWords(shown.steps.length)}</span>
+                      <span>{stepWords(stepsExpected(shown.steps))}</span>
                       {/* Which route this is, when it is not the plan, or the
                     plan is not what the panel opened on. The cards say it
                     where they are drawn. */}
@@ -1223,19 +1224,19 @@ export default function RoutePanel({
                       })()}
                       {/* And the draw, where the way ends in one. Beside the
                     button rather than only on its step, because it changes
-                    what pressing the button means: the plan stops at the
-                    scatter, the client carries on from wherever the realm
-                    puts the character, and the figure is how much walking
-                    that is expected to take. */}
+                    what pressing the button means: the walk on is drawn from
+                    one of the rooms it can land in and planned again from
+                    the one it does, and the figure is how much walking that
+                    is expected to take. */}
                       {(() => {
-                        const drawn = shown.steps.at(-1)?.scatter;
-                        if (drawn === undefined) return null;
+                        const jump = randomLandingOn(shown.steps);
+                        if (jump === null) return null;
                         return (
                           <span className="chip warn">
                             {t('cards.route.scatter', {
-                              spellName: drawn.landing.name,
-                              roomCount: drawn.rooms,
-                              moves: Math.round(drawn.moves)
+                              spellName: jump.scatter.landing.name,
+                              roomCount: jump.scatter.rooms,
+                              moves: jump.after
                             })}
                           </span>
                         );

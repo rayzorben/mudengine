@@ -119,6 +119,7 @@ import { holdsMovement } from '../../shared/spellcraft';
 import { packHolds } from '../../shared/quests';
 import type { Movement, MovementConfirm, MovementStart, WalkStart } from '../../shared/movement';
 import { carriedRoute, type CarriedRoute, type KeptHangUp } from '../../shared/underway';
+import { stepsExpected } from '../../shared/randomLanding';
 import { stoppedAs } from '../../shared/stopShort';
 import {
   afflictionHolding,
@@ -3354,7 +3355,8 @@ export class Travel implements SessionModule {
     if (demands.length > 0) {
       // The panel shows the ways from here, every one beside the first, as its whole read has them.
       const destination = route.stopsBefore ?? end;
-      const whole = this.errands.planFromHere(destination, { alternatives: true }, 'walk');
+      const reads = { alternatives: true, drawOn: true };
+      const whole = this.errands.planFromHere(destination, reads, 'walk');
       // The joined way, where no whole plan came, carries its portal question too.
       const shown = typeof whole === 'string' ? this.errands.asked(walked) : whole;
       return { replanned: { route: shown, demands } };
@@ -3364,7 +3366,7 @@ export class Travel implements SessionModule {
     this.session.notice(
       t('session.walk.replanned', {
         destination: walked.steps.at(-1)!.name,
-        steps: walked.steps.length
+        steps: stepsExpected(walked.steps)
       })
     );
     return this.started(walked, run);

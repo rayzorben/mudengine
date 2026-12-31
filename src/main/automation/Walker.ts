@@ -54,6 +54,7 @@
  * edited.
  */
 import type { UnfinishedRoute, WalkHold, WalkKind, WalkerProgress } from '../../shared/walk';
+import { landingDrawn, stepsExpected } from '../../shared/randomLanding';
 import { NUDGE_KEY, obstacleWords, paceOf, pathOf, portalLeftUnseen } from '../../shared/walk';
 import { wayAhead, type WalkBound, type WalkStatus } from '../../shared/walk';
 import type { MobWaited } from '../../shared/mobRules';
@@ -400,7 +401,7 @@ export class Walker implements SessionModule {
               to: asRoomReference(step.to)
             }
           : null,
-      path: pathOf(owed),
+      path: pathOf(landingDrawn(owed)),
       reason: this.reason,
       // A hold only means anything while the walk is still running: a stopped
       // walk that reported one would be drawn as recovering rather than ended.
@@ -696,7 +697,7 @@ export class Walker implements SessionModule {
      * this must not stop in.
      */
     this.holds.begin({ holdWhenHurt, resumeAfterFight }, fightIsRunning(from));
-    const stepCount = route.steps.length;
+    const stepCount = stepsExpected(route.steps);
     if (!quiet && startSaid)
       this.events.notice?.(walkStarted(stepCount, destination, this.progress.pace));
     // After the refusals above, so a walk that was declined is not written down

@@ -253,7 +253,6 @@ import { prowessSheetOf } from '../shared/verdict';
 import { asMapAsk, NO_PIECE } from '../shared/mapPiece';
 import {
   asRoomIds,
-  asRoute,
   asWantedItem,
   COLLECT_ITEMS_MAX,
   EMPTY_LOOP_DRAFT,
@@ -263,6 +262,7 @@ import {
   type Route,
   type ShopPlace
 } from '../shared/world';
+import { asPressedRoute } from '../shared/randomLanding';
 import { HuntPlanBook } from './world/HuntPlanBook';
 import { LapPlanner, planningReach, readPlanner } from './world/LapPlanner';
 import { LoopDraftCache } from './world/loopDraft';
@@ -2473,7 +2473,7 @@ function registerIpc(): void {
        * the boundary — a malformed route otherwise fails several frames later
        * inside the walker, where nothing on the stack says where it came from.
        */
-      const route = asRoute(payload);
+      const route = asPressedRoute(payload);
       if (!route) return { refused: t('app.route.invalidPayload') };
       /*
        * Through the manager rather than straight at the walker: a route the
@@ -2499,7 +2499,7 @@ function registerIpc(): void {
     (_caller, session: SessionId, items: unknown, payload: unknown, run: unknown) => {
       const slot = host?.get(session);
       if (!slot) return t('app.session.notConnected');
-      const route = asRoute(payload);
+      const route = asPressedRoute(payload);
       if (!route) return t('app.route.invalidPayload');
       if (!Array.isArray(items) || items.length === 0 || items.length > COLLECT_ITEMS_MAX) {
         return t('app.route.invalidPayload');

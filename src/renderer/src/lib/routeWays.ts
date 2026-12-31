@@ -7,6 +7,7 @@
  */
 import { EVERY_TOWN_PHRASE } from '@shared/sysGo';
 import { portalPhrasesOf } from '@shared/portals';
+import { stepsExpected } from '@shared/randomLanding';
 import { describeBlock, itemsWanted, type Route } from '@shared/world';
 import type { SurvivalLevel } from '@shared/survival';
 import { factsOf, named, spentAlong, waysOf, type StretchFacts, type Way } from './routeViews';
@@ -52,7 +53,7 @@ export function wayCards(route: Route): WayCard[] {
   const ways =
     closed === undefined ? walked : [...walked, { way: 'closed' as const, route: closed }];
   if (ways.length < 2) return [];
-  const fewest = Math.min(...walked.map(({ route: one }) => one.steps.length));
+  const fewest = Math.min(...walked.map(({ route: one }) => stepsExpected(one.steps)));
   return ways.map(({ way, route: one }) => {
     const spent = spentAlong(one);
     const wanted = itemsWanted(one);
@@ -61,7 +62,7 @@ export function wayCards(route: Route): WayCard[] {
     return {
       way,
       route: one,
-      more: Math.max(0, one.steps.length - fewest),
+      more: Math.max(0, stepsExpected(one.steps) - fewest),
       facts,
       level: facts.deadly ? 'deadly' : (one.chances?.level ?? null),
       survives: one.chances?.walk ?? null,

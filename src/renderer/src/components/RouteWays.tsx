@@ -7,6 +7,7 @@
  * screen. Nothing is walked by a card. See `mudengine-ui` › `parts/map.md`,
  * *The ways are a rail of cards*.
  */
+import { stepsExpected } from '@shared/randomLanding';
 import Icon, { type IconName } from './Icon';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -109,7 +110,7 @@ export default function RouteWays({ cards, chosen, onChoose, planning, failed }:
       <span className="route-choice-ask">{t('cards.route.ways.ask')}</span>
       {cards.map((card) => {
         const on = card.way === chosen;
-        const steps = card.route.steps.length;
+        const steps = stepsExpected(card.route.steps);
         const closed = card.closedBy !== null;
         return (
           <button

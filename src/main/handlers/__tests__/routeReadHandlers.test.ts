@@ -67,7 +67,7 @@ describe('the route panel reading the way to a room', () => {
     const { ask, legs } = wired();
     expect(await ask(Invoke.routeTo, 7, 157)).toBe(way);
     expect(legs).toEqual([
-      { from: '1/224', to: '7/157', options: { alternatives: true, first: true } }
+      { from: '1/224', to: '7/157', options: { alternatives: true, first: true, drawOn: true } }
     ]);
   });
 
@@ -89,7 +89,7 @@ describe('the route panel reading the way to a room', () => {
     expect(await whole).toBe(way);
     expect(order).toEqual(['waiting, 0 planned', 'ways']);
     expect(legs).toEqual([
-      { from: '1/224', to: '7/157', options: { alternatives: true, first: false } }
+      { from: '1/224', to: '7/157', options: { alternatives: true, first: false, drawOn: true } }
     ]);
   });
 
@@ -230,7 +230,7 @@ describe('a route read that takes long', () => {
     const noPlanner = wired({ placed: () => Promise.resolve(session) });
     expect(await noPlanner.ask(Invoke.routeTo, 7, 157)).toBe(way);
     expect(legs).toEqual([
-      { from: '1/224', to: '7/157', options: { alternatives: true, first: true } }
+      { from: '1/224', to: '7/157', options: { alternatives: true, first: true, drawOn: true } }
     ]);
     expect(noPlanner.said).toHaveLength(1);
     const worldless = slow();

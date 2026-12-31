@@ -16,13 +16,21 @@ function landsShortOf(step: RouteStep, room: RoomId): boolean {
 }
 
 /**
+ * Whether `step` is a jump to `room` that can land in it, drawn on from another
+ * room it lands in (`drawnOut`): the way stops before it, as undrawn.
+ */
+function mayLandIn(step: RouteStep, room: RoomId): boolean {
+  return step.scatter?.aim?.room === room && !landsShortOf(step, room);
+}
+
+/**
  * `route` ending in the room before `room`, whichever side it comes from, with
  * the rest of the plan (its walls and hazards included) kept, so an item the
  * destination's door wants is still read off it. A way already cut comes back
  * cut in the same place.
  */
 export function stopShort(route: Route, room: RoomId): Route {
-  const into = route.steps.findIndex((step) => step.to === room);
+  const into = route.steps.findIndex((step) => step.to === room || mayLandIn(step, room));
   const last = route.steps[into];
   if (last === undefined) return { ...route, stopsBefore: room };
   const end = landsShortOf(last, room) ? into + 1 : into;

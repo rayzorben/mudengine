@@ -3,7 +3,7 @@
  * alternative on it), and laying a reading on every one of them: the chances
  * (`routeChances`) and the portals asked about (`portalAsk`).
  */
-import type { Route } from '../../shared/world';
+import type { Route } from './world';
 
 /** Every field of a route that is itself a way the panel can show. */
 type Alternative = {

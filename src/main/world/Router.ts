@@ -474,6 +474,12 @@ export interface RouteOptions {
    */
   first?: boolean;
   /**
+   * Whether a way ending in a random landing is drawn on from a room it lands
+   * in (`drawnOut`): the route panel's reads alone, since a walk stops at the
+   * jump and is planned again from where it lands.
+   */
+  drawOn?: boolean;
+  /**
    * Only a way cheaper than this is wanted: where none is found, the route is
    * refused without the searches that explain a refusal (the engine's keyed
    * offer, bounded by what it would have to beat).
@@ -1104,9 +1110,11 @@ function stepMoves(requirement: Requirement | null | undefined): number {
  * What steps count as moves (`Traveller.countsMoves`, `stepMoves`). What the
  * most direct way is measured in, and the plan it has to beat.
  */
-export function movesOf(steps: ReadonlyArray<Pick<RouteStep, 'requirement'>>): number {
+export function movesOf(steps: ReadonlyArray<Pick<RouteStep, 'requirement' | 'scatter'>>): number {
   let moves = 0;
-  for (const { requirement } of steps) moves += stepMoves(requirement);
+  for (const { requirement, scatter } of steps) {
+    moves += stepMoves(requirement) + (scatter?.moves ?? 0);
+  }
   return moves;
 }
 
@@ -1971,8 +1979,7 @@ export class Router {
       // See `Route.another`.
       const different = rest ? this.another(from, to, goal, route, traveller, taken) : null;
       // And the fewest moves, whenever the plan takes more. See `Route.direct`.
-      const direct =
-        options.alternatives === true ? this.direct(from, to, route, traveller, taken) : null;
+      const direct = options.alternatives === true ? this.direct(from, to, route, traveller) : null;
       // And the shorter way a gate keeps the character off. See `Route.closed`.
       const closed =
         rest && found.cost < tuning().world.wallCost
@@ -2498,14 +2505,9 @@ export class Router {
    * different way (`another`) with the same steps is dropped for it. The
    * search stops short of the plan's length, so a short plan costs little.
    */
-  private direct(
-    from: RoomId,
-    to: RoomId,
-    route: Route,
-    traveller: Traveller,
-    draws: DrawAsk
-  ): Route | null {
-    return draws ? null : this.fewestMoves(from, to, traveller, movesOf(route.steps));
+  private direct(from: RoomId, to: RoomId, route: Route, traveller: Traveller): Route | null {
+    // A walk, whatever the plan is: a draw's own moves are in what it has to beat.
+    return this.fewestMoves(from, to, traveller, Math.ceil(movesOf(route.steps)));
   }
 
   /**

@@ -133,7 +133,11 @@ export function handleRouteReads(deps: RouteReadHandlerDeps): void {
     // and another way in a loop's leg cannot happen.
     const to = roomId(map, room);
     const from = roomId(here.map, here.number);
-    const route = await planned(session, manager, from, to, { alternatives: true, first });
+    const route = await planned(session, manager, from, to, {
+      alternatives: true,
+      first,
+      drawOn: true
+    });
     if (typeof route === 'string') return unrouted(route);
     const arrival = deps.nameOf(session, to);
     return arrival === null ? route : { ...route, arrival };

@@ -3611,7 +3611,8 @@ export interface RouteStep {
    * The step that hands the character to a dice roll: after it, where they are
    * standing is not a fact anybody has.
    *
-   * **A plan cannot continue through one, so this is always the last step.**
+   * **A plan cannot continue through one, so this is always the last step**
+   * of a way walked; one drawn out for a reader goes on from it (`aim`).
    * `to` is the room the journey is *for* rather than the room this move
    * reaches, because that is what the rest of the plan was priced against —
    * the arithmetic behind `moves` is `Router.scatterCosts`, and it prices
@@ -3668,6 +3669,11 @@ export interface RouteScatter {
    * (`Router.scatterMoves`).
    */
   moves: number;
+  /**
+   * Where the way goes, on a way drawn out for a reader (`drawnOut`): there
+   * the step's `to` is a room it can land in, and the walk on follows it.
+   */
+  aim?: { room: RoomId; name: string };
 }
 
 /**
@@ -4414,6 +4420,9 @@ export function asRoute(value: unknown): Route | null {
     if (entry.command.length === 0 && entry.requirement?.kind !== 'room-spell') return null;
     if (typeof entry.from !== 'string' || typeof entry.to !== 'string') return null;
     if (typeof entry.name !== 'string') return null;
+    // Where a way drawn on from a random landing goes: absent, or a room and its name.
+    const aim: unknown = entry.scatter?.aim;
+    if (aim !== undefined && !isAim(aim)) return null;
   }
   // The room a *Stop before entering* walk stops short of: absent, or a room.
   if (candidate.stopsBefore !== undefined) {
@@ -4438,6 +4447,12 @@ export function asRoute(value: unknown): Route | null {
   if (candidate.fewest !== undefined && candidate.fewest !== true) return null;
 
   return candidate as Route;
+}
+
+function isAim(value: unknown): value is NonNullable<RouteScatter['aim']> {
+  if (typeof value !== 'object' || value === null) return false;
+  const { room, name } = value as Record<string, unknown>;
+  return typeof room === 'string' && asRoomReference(room) !== null && typeof name === 'string';
 }
 
 function isRouteFare(value: unknown): value is RouteFare {

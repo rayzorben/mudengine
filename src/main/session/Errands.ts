@@ -63,7 +63,7 @@ import { fitnessKey } from './fitnessKey';
 import { soughtRooms } from './soughtRooms';
 import { wanderersOf } from '../world/wanderersIn';
 import { withChances } from './routeChances';
-import { onEachWay } from './eachWay';
+import { onEachWay } from '../../shared/eachWay';
 import {
   portalPhrasesOf,
   portalsToAsk,

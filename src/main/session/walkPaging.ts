@@ -11,6 +11,7 @@
 import { tuning } from '../app/tuning';
 import type { SessionId } from '../../shared/ipc';
 import { NO_WALK_PAGES, pageSteps, type RoutePage, type WalkPages } from '../../shared/routeLegs';
+import { landingDrawn } from '../../shared/randomLanding';
 import type { RoomId, Route, RouteStep } from '../../shared/world';
 
 /** What of the walker the paging reads. */
@@ -40,7 +41,7 @@ export class WalkPaging {
     const legs =
       walk === undefined || start === undefined
         ? null
-        : pageRoute({ steps: [...steps], cost: 0, blocked: false }, start);
+        : pageRoute({ steps: landingDrawn(steps), cost: 0, blocked: false }, start);
     if (walk === undefined || legs === null) {
       this.kept.delete(session);
       return NO_WALK_PAGES;

@@ -9,7 +9,7 @@ import { survivalLevel, type SurvivalLevels } from '../../shared/survival';
 import type { Route, RouteChances, WorldRoom } from '../../shared/world';
 import { lostFight, noneOpens, opensOn, runRiskOf, type RunRiskParts } from '../world/runRisk';
 import { wanderersOf } from '../world/wanderersIn';
-import { onEachWay } from './eachWay';
+import { onEachWay } from '../../shared/eachWay';
 
 /** The chance of dying fighting what is met in one room; null where a fight has not run. */
 function fightDeath(room: WorldRoom, parts: RunRiskParts): number | null {

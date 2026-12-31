@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { WorldGraph } from '../WorldGraph';
 import { leg } from '../navigation/plan';
 import { planRealmOf } from '../navigation/realm';
+import { cutAtLanding } from '../../../shared/randomLanding';
+import { stopShort, stoppedBefore } from '../../../shared/stopShort';
 import {
   hurtsUnstopped,
   hurtsWithout,
@@ -13,6 +15,7 @@ import {
   stoppersAlong,
   type StopperRealm
 } from '../navigation/stoppers';
+import type { RouteOptions, Traveller } from '../Router';
 import type { NavigationOracle } from '../../../shared/navigation';
 import type { SpellHazard } from '../../../shared/world';
 
@@ -23,6 +26,7 @@ const DESERT: SpellHazard = {
   damage: 13,
   reach: { damage: [{ fails: [1180], wards: [711] }] }
 };
+const RIVER_SPELL = 753;
 const NAMES: Record<number, string> = {
   283: 'waterskin',
   690: 'log raft',
@@ -177,6 +181,60 @@ describe('a draw into rooms of one spell', () => {
       expect(walked.steps.at(-1)?.command).not.toBe('jump west');
     }
   );
+
+  /*
+   * The panel drew the jump straight into the room asked for, 29 steps from
+   * the Halls of the Dead, with the river and 152 moves left to a line at the
+   * foot (Rayzor on MajorBBS, 2026-12-31).
+   */
+  it.skipIf(!fs.existsSync(stock))('draws the way on from the river, and walks to the jump', () => {
+    const world = stockWorld();
+    const mage: Traveller = {
+      ...rayzor,
+      level: 25,
+      pickSkill: 0,
+      own: { picklocks: 0, strength: 60 },
+      keys: [world.itemIdNamed('log raft')!],
+      shareOfHealth: (points) => points / 195,
+      // Lairs and rooms that wound, enough for the river to be the cheaper way.
+      danger: (room) => (room.lair === undefined ? null : 0.3),
+      hazard: (room) => (room.spell !== RIVER_SPELL && world.hazardOf(room)?.damage ? 0.5 : null)
+    };
+    const asked = (options: RouteOptions) =>
+      leg(planRealmOf(world), oracle, '1/2189', '15/1051', mage, options);
+    const walked = asked({});
+    const jump = walked.steps.at(-1)!;
+    // The control: this is the way that jumps, its last step going to the room asked for.
+    expect(walked.steps).toHaveLength(29);
+    expect(jump).toMatchObject({ command: 'jump west', to: '15/1051' });
+
+    const read = asked({ alternatives: true, first: true, drawOn: true });
+    const at = walked.steps.length - 1;
+    expect(read.steps[at]).toMatchObject({ command: 'jump west', to: '1/2592' });
+    expect(read.steps[at]?.name).toContain('Silver River');
+    // Every step leaves the room the one before it reached, to the room asked for.
+    for (const [index, step] of read.steps.entries())
+      if (index > 0) expect(step.from).toBe(read.steps[index - 1]!.to);
+    expect(read.steps.at(-1)?.to).toBe('15/1051');
+    expect(read.steps.length - at).toBeGreaterThan(jump.scatter!.moves);
+    // And a walk shorter than all of that is the most direct way, not hidden behind the 29.
+    expect(read.direct?.steps.length).toBeGreaterThan(walked.steps.length);
+    expect(read.direct?.steps.length).toBeLessThan(at + jump.scatter!.moves);
+
+    // Pressed, it is the walk to the jump, whole or stopping before the room.
+    expect(cutAtLanding(read).steps).toEqual(walked.steps);
+    expect(cutAtLanding(stoppedBefore(read)).steps).toEqual(walked.steps);
+    // Asked not to enter a room the jump can land in, the walk stops before the jump.
+    const river = { ...read.steps[at]!.scatter!, aim: { room: '1/2594', name: 'River' } };
+    const into = { ...read, steps: [...read.steps] };
+    into.steps[at] = { ...read.steps[at]!, scatter: river };
+    expect(cutAtLanding(stopShort(into, '1/2594')).steps).toEqual(walked.steps.slice(0, -1));
+    // *Walk here* on a room past the landing goes there.
+    const past = read.steps[at + 10]!;
+    const short = cutAtLanding({ ...read, steps: read.steps.slice(0, at + 11) });
+    expect(short.steps).toHaveLength(at + 1);
+    expect(short.steps.at(-1)).toMatchObject({ to: past.to, scatter: { moves: 10 } });
+  });
 
   /*
    * And no raft is sold this side of the river, so the leg was refused for it,

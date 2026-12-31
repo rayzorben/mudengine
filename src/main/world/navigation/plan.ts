@@ -46,6 +46,8 @@ import { carriedFor, namedItem, shutBy, type ItemSource } from './sources';
 import { standingRequirement } from './exitFamily';
 import { hurtsWithout, killsOnTheWay } from './stoppers';
 import { portalRound } from './portalRound';
+import { onEachWay } from '../../../shared/eachWay';
+import { drawnLanding, drawnOut } from '../../../shared/randomLanding';
 
 /** Which stopper a way buys for a room spell, and at which counter (`PlanRealm.stopperPlace`). */
 export interface StopperPlace {
@@ -510,7 +512,27 @@ export function leg(
   options: RouteOptions = {},
   fetching: Fetching = FETCHES_ALL
 ): Route {
-  return realm.asking(() => legAsked(realm, oracle, from, to, traveller, options, fetching));
+  return realm.asking(() => {
+    const asked = legAsked(realm, oracle, from, to, traveller, options, fetching);
+    return options.drawOn === true
+      ? onEachWay(asked, (way) => walkedOn(realm, way, traveller))
+      : asked;
+  });
+}
+
+/**
+ * A way ending in a random landing with the walk on from there, for a reader
+ * (`drawnOut`): from the middle room it lands in, holding what the way
+ * fetches. As it is where the realm has no way on from that room.
+ */
+function walkedOn(realm: PlanRealm, way: Route, traveller: Traveller): Route {
+  const jump = way.steps.at(-1);
+  const room = jump === undefined ? null : drawnLanding(jump);
+  if (way.blocked || jump === undefined || room === null) return { ...way };
+  const fetched = (way.needs ?? []).map((item) => item.id);
+  const holding = { ...traveller, keys: [...(traveller.keys ?? []), ...fetched] };
+  const on = realm.route(room, jump.to, holding);
+  return walkable(on) ? drawnOut(way, { room, name: realm.roomName(room) }, on) : { ...way };
 }
 
 /** Whether a read carries every other way: not the one the panel opens on, which leaves them to the next. */
