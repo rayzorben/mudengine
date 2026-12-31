@@ -130,6 +130,28 @@ describe('a light burning down', () => {
     expect(torches.map((item) => [item.equipped, item.charges])).toEqual([[false, null]]);
   });
 
+  /* yangmajor, 2026-12-29 18:54:21 (mudcap t=4615462): the sentence matched no
+     rule, the burnt-out ball stayed lit in the client's eyes with 27 spare
+     ones carried, and Rayzor was asked for a light instead. */
+  it('reads the light ball’s spelling, and keeps the count of the spare ones', () => {
+    const { tracker, feed, pack } = feeder();
+    feed('[HP=86/MA=3]:');
+    pack(
+      'You are carrying platinum mace (Weapon Hand), light ball (Readied/16), tattered white bible, 27 light ball'
+    );
+    /** The light balls carried: how many lit, how many not. */
+    const balls = (): { lit: number; spare: number } => {
+      const carried = tracker.current.inventory.items.filter((item) => item.name === 'light ball');
+      const lit = carried.filter((item) => item.equipped).length;
+      return { lit, spare: carried.length - lit };
+    };
+    expect(balls()).toEqual({ lit: 1, spare: 27 });
+    feed('Your light ball disappears out of existance.');
+    expect(balls()).toEqual({ lit: 0, spare: 27 });
+    feed('You lit the light ball.');
+    expect(balls()).toEqual({ lit: 1, spare: 26 });
+  });
+
   it('reads the lamp’s spelling from the corpus too, by the one readied row', () => {
     const { tracker, feed, pack } = feeder();
     feed('[HP=86/MA=3]:');

@@ -2171,6 +2171,7 @@ export class Remotes implements SessionModule {
 
       case 'light':
         // No reply, as for `@heal`: the light handed over is the answer.
+        this.lightAsk.memberAsked(from);
         this.lightGiver.asked(from, state);
         return;
 

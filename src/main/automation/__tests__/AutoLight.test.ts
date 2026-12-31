@@ -10,6 +10,7 @@ import type { SafetyDecision } from '../../../shared/automation';
 import { carriedLights, sightOf, wornVision } from '../../../shared/light';
 import { recordOffers, type Offered } from './offered';
 import { t } from '../../app/i18n';
+import { tuning } from '../../app/tuning';
 
 const automation: AutomationConfig = {
   ...DEFAULT_CONFIG.automation,
@@ -85,6 +86,8 @@ afterEach(() => {
 const make = (config: MovementConfig = movement(), enabled = true): AutoLight =>
   new AutoLight(config, enabled, queue, { decided: (decision) => decisions.push(decision) });
 const drain = (): void => void vi.advanceTimersByTime(500);
+/** Past the round a failed cast spent: a round and the slack `CastRound` gives one with no blows. */
+const ROUND_MS = tuning().hunting.roundSeconds * 1000 + tuning().spells.castSlackMs;
 
 describe('before a step into the dark', () => {
   it('lights a carried torch ahead of the step, and says so', () => {
@@ -518,6 +521,23 @@ describe('a light a spell makes', () => {
     expect(sent).toEqual(['light light ball']);
   });
 
+  /* yangmajor, 2026-12-29 18:54:21: the White Marble Corridor read `dimly lit`
+     by the ball that burnt out, and Yang followed Rayzor through four dark
+     rooms before a ball was lit. */
+  it('lights the next light ball when the lit one burns out in a room recorded as dark', () => {
+    const auto = casting();
+    const spare = ball();
+    const before = mage([ball({ equipped: true, slot: 'Readied', charges: 1 }), spare]);
+    const corridor = { ...before.room, lightLevel: -175, light: 'dimly lit' as const };
+    auto.onCharacter({ ...before, room: corridor }, false);
+    drain();
+    expect(sent).toEqual([]);
+    const after = { ...mage([spare]), room: corridor };
+    auto.onBlock(block('light-out', { item: 'light ball' }), after);
+    drain();
+    expect(sent).toEqual(['light light ball']);
+  });
+
   it('removes a burned-out light before the cast', () => {
     const spent = torch({ equipped: true, slot: 'Readied', charges: 0 });
     casting().beforeStep({ name: 'Sewer Tunnel', light: -175 }, mage([spent]));
@@ -574,7 +594,7 @@ describe('a light a spell makes', () => {
     auto.onCharacter(next, false);
     drain();
     expect(sent).toEqual([...once, ...once]);
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(ROUND_MS);
     auto.onCharacter(next, false);
     drain();
     expect(sent).toEqual([...once, ...once, ...once]);
@@ -715,6 +735,31 @@ describe('a spell that lights its caster', () => {
     );
     vi.advanceTimersByTime(5000);
     auto.onCharacter(dark, false);
+    drain();
+    expect(sent).toEqual(['star']);
+    vi.advanceTimersByTime(ROUND_MS);
+    auto.onCharacter(dark, false);
+    drain();
+    expect(sent).toEqual(['star', 'star']);
+  });
+
+  /* Yin, 2026-12-30 05:13:11 (mudcap t=2504929): `star` went 1 ms behind `You
+     attempt to cast starlight, but fail.` for the walk's next step, and was
+     answered `You have already cast a spell this round!`. */
+  it('does not cast again for the step ahead in the round a cast failed in', () => {
+    const auto = casting();
+    const base = druid();
+    const dark: CharacterState = { ...base, room: { ...base.room, light: 'very dark' } };
+    auto.onCharacter(dark, false);
+    drain();
+    expect(sent).toEqual(['star']);
+    auto.onBlock(block('spell-failed', { spell: 'starlight' }), dark);
+    auto.beforeStep({ name: 'Dark Tunnel', light: -175 }, dark);
+    drain();
+    expect(sent).toEqual(['star']);
+    // Positive control: the same step once the round is over.
+    vi.advanceTimersByTime(ROUND_MS);
+    auto.beforeStep({ name: 'Dark Tunnel', light: -175 }, dark);
     drain();
     expect(sent).toEqual(['star', 'star']);
   });

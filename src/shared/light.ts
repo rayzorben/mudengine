@@ -280,6 +280,20 @@ export function guessLight(lights: ReadonlyArray<CarriedLight>): LightChoice {
 }
 
 /**
+ * The choice for a dark room at `level`, or the guess where the realm records
+ * none. One spelling for `AutoLight`, which readies the light, and `LightAsk`,
+ * which asks the party only when nothing carried would be readied.
+ */
+export function lightChoiceAt(
+  level: number | undefined,
+  vision: number,
+  lights: ReadonlyArray<CarriedLight>,
+  dim = false
+): LightChoice {
+  return level === undefined ? guessLight(lights) : chooseLight(level, vision, lights, dim);
+}
+
+/**
  * Whether a room at `level` is past lighting: darker than −`darkest`
  * (`tuning.light.ignoreDarkerThan`), so nothing is lit or bought for it.
  */

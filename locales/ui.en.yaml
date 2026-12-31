@@ -10679,6 +10679,10 @@ automation:
       mudengine, so nobody was asked for a light (@light).
     askPartyAllAsked: 'It is still too dark to see here after asking {who} for a light (@light).
       Nobody else in the party is known to run mudengine.'
+    askPartyDarkToo: 'It is still too dark to see here, and {who} asked for a light (@light) as
+      well, so nobody was asked for one.'
+    askPartyOwnLight: 'It is still too dark to see here, and nobody was asked for a light (@light):
+      {item} in your inventory would light the room.'
   lightAhead:
     because: rooms on the lap are too dark to see in
     buying: 'Dark rooms on the lap: {dark}, and nothing in your inventory lights them. Buying {item}

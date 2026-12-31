@@ -1,6 +1,7 @@
 /**
  * What `AutoLight` asks of the session besides its reports: whether an escape
- * or a move is under way, and the realm's spells that hand over a light. Out
+ * or a move is under way, the realm's speed for the length of a round, and
+ * the realm's spells that hand over a light. Out
  * of `SessionManager`'s constructor, so the session composes it in one call.
  * The same spells for `@light`'s giver (`lightRemoteEvents`).
  */
@@ -11,12 +12,14 @@ import { castLights, type CastLightWorld } from '../world/castLights';
 export function lightEvents(
   world: CastLightWorld | undefined,
   escaping: () => boolean,
-  moveInFlight: () => boolean
-): Pick<LightEvents, 'escaping' | 'moveInFlight' | 'castLights'> {
+  moveInFlight: () => boolean,
+  speed: () => number
+): Pick<LightEvents, 'escaping' | 'moveInFlight' | 'castLights' | 'speed'> {
   return {
     escaping,
     moveInFlight,
-    castLights: () => castLights(world)
+    castLights: () => castLights(world),
+    speed
   };
 }
 

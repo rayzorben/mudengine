@@ -4,6 +4,7 @@ import { LightAsk } from '../LightAsk';
 import { t } from '../../app/i18n';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
 import { EMPTY_CHARACTER, partyMember, type CharacterState } from '../../../shared/character';
+import { wireItem } from '../../../shared/entities';
 import { tuning } from '../../app/tuning';
 
 const { expiresMs: askPartyAfterMs, askPartyAgainMs } = tuning().light;
@@ -165,6 +166,46 @@ describe('asking the party for a light', () => {
     vi.advanceTimersByTime(askPartyAgainMs);
     ask.onCharacter(inRoom(9));
     expect(asked).toEqual(['Soul', 'Rand', 'Soul', 'Rand']);
+  });
+
+  /* yangmajor, 2026-12-29 18:54:28: `/Rayzor @light` with `27 light ball` in the inventory. */
+  it('asks nobody while a light it carries would light the room, and says so once', () => {
+    const ball = { ...wireItem('light ball'), kind: 'light' as const };
+    const carrying = dark({ inventory: { ...EMPTY_CHARACTER.inventory, items: [ball] } });
+    const ask = make();
+    ask.onCharacter(carrying);
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(carrying);
+    ask.onCharacter(carrying);
+    expect(asked).toEqual([]);
+    expect(notices).toEqual([t('automation.light.askPartyOwnLight', { item: 'light ball' })]);
+    // Positive control: the same dark rooms with nothing carried.
+    ask.onCharacter(dark());
+    expect(asked).toEqual(['Soul']);
+  });
+
+  /* yang3 and yin, 2026-12-30 05:13:01 to 05:13:49: `/Yin @light` and `Yin
+     telepaths: @light` in the same second, in each of four dark rooms. */
+  it('does not ask a member back who asked for a light in the same dark rooms', () => {
+    ours = ['Soul'];
+    const ask = make();
+    ask.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(dark());
+    expect(asked).toEqual(['Soul']);
+    ask.memberAsked('Soul');
+    vi.advanceTimersByTime(askPartyAgainMs);
+    ask.onCharacter(inRoom(8));
+    ask.onCharacter(inRoom(9));
+    expect(asked).toEqual(['Soul']);
+    expect(notices.at(-1)).toBe(t('automation.light.askPartyDarkToo', { who: 'Soul' }));
+    expect(notices).toHaveLength(2);
+    // Positive control: asked again once a room has been described.
+    ask.onCharacter(lit());
+    ask.onCharacter(dark());
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(dark());
+    expect(asked).toEqual(['Soul', 'Soul']);
   });
 
   it('starts over once the room has been read', () => {

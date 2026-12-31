@@ -78,15 +78,14 @@ import { isBlinding, type CharacterState } from '../../shared/character';
 import type { MovementConfig } from '../../shared/config';
 import {
   carriedLights,
-  chooseLight,
-  guessLight,
+  lightChoiceAt,
   lightIsUsable,
   needsLightAt,
   pastLighting,
-  type CarriedLight,
-  type LightChoice
+  type CarriedLight
 } from '../../shared/light';
 import { castWord } from '../../shared/spellcraft';
+import { roundMsAt } from './RoundBeat';
 import type { SessionModule } from './Module';
 
 export interface LightEvents {
@@ -99,6 +98,8 @@ export interface LightEvents {
   moveInFlight?(): boolean;
   /** The realm's spells that hand over a light or are one (`world/castLights.ts`). */
   castLights?(): readonly CastLight[];
+  /** The session's figure for the realm's speed (`RealmSpeed`); the server's own where omitted. */
+  speed?(): number;
 }
 
 /** What `beforeStep` is told about the room being stepped into. */
@@ -215,8 +216,6 @@ export class AutoLight implements SessionModule {
       if (decision !== null && this.arrivalLitIn === decision) return;
       const dark = isBlinding(phrase) || this.config.lightDimRooms;
       if (!dark) return;
-      // A cast that missed is asked again only once its own ask has expired (`castMissed`).
-      if (this.now() < this.castAgainAt) return;
       this.arrivalLitIn = decision;
       /*
        * The realm's level where it records one — and `undefined`, not zero,
@@ -242,6 +241,10 @@ export class AutoLight implements SessionModule {
       this.refused(state);
       return;
     }
+    if (block.type === 'light-out') {
+      this.burntOut(state);
+      return;
+    }
     if (block.type === 'spell-failed' || block.type === 'spell-refused') {
       this.castMissed(block.groups['spell'], state);
       return;
@@ -252,6 +255,20 @@ export class AutoLight implements SessionModule {
     if (item === undefined) return;
     if (!carriedLights(state.inventory.items).some((light) => light.name === item)) return;
     this.look(item);
+  }
+
+  /**
+   * `Your light ball disappears out of existance.`: the readied light is gone
+   * from the pack, and the next one carried is lit now where the realm
+   * records this room too dark without it. The room's phrase was printed by
+   * the light that burnt out and the server prints no new one until the room
+   * is shown again, so the level decides. A room with no recorded level waits
+   * for the phrase (`onCharacter`).
+   */
+  private burntOut(state: CharacterState): void {
+    const level = state.room.lightLevel;
+    if (level === undefined) return;
+    this.provide(level, state.room.name ?? '?', state, 'movement');
   }
 
   /** One `l` by a light just lit in a room the server would not describe. */
@@ -323,16 +340,19 @@ export class AutoLight implements SessionModule {
 
   /**
    * `You attempt to cast illuminate, but fail.` or `You have already cast a
-   * spell this round!` inside the cast's own window: no light ball came, so
-   * the arrival decision is open again once this ask has expired. Sooner, the
-   * same round would refuse the same cast on every statline.
+   * spell this round!` inside the cast's own window: no light came, and the
+   * round's one cast is spent. The decision is open again a round and
+   * `castSlackMs` on, as `CastRound` counts a round with no blows. At the
+   * ask's own expiry, 4 s, Yin's `star` was refused as a second cast in the
+   * round 341 times in two days (Paradigm, 2026-12-29 and -30).
    */
   private castMissed(spell: string | undefined, state: CharacterState): void {
     const expires = this.litAt + tuning().light.expiresMs;
     if (this.castSpell === null || this.now() >= expires) return;
     if (spell !== undefined && spell.toLowerCase() !== this.castSpell.toLowerCase()) return;
     this.arrivalLitIn = null;
-    this.castAgainAt = expires;
+    const round = roundMsAt(this.events.speed?.() ?? 1) + tuning().spells.castSlackMs;
+    this.castAgainAt = this.now() + round;
     this.events.decided?.({
       at: this.now(),
       action: 'light',
@@ -407,17 +427,14 @@ export class AutoLight implements SessionModule {
       this.saidBlind = true;
       return;
     }
-    let choice: LightChoice;
-    if (level === undefined) {
-      choice = guessLight(lights);
-    } else {
+    if (level !== undefined) {
       if (!needsLightAt(level, vision, dim)) return;
       if (pastLighting(level, tuning().light.ignoreDarkerThan)) {
         this.decline(`${where}|${level}|past`, where, t('automation.light.refusalPast', { level }));
         return;
       }
-      choice = chooseLight(level, vision, lights, dim);
     }
+    const choice = lightChoiceAt(level, vision, lights, dim);
 
     if (choice.kind === 'lit' || choice.kind === 'unneeded') return;
     const key = `${where}|${level ?? '?'}|${choice.kind}|${
@@ -518,6 +535,16 @@ export class AutoLight implements SessionModule {
     lights: readonly CarriedLight[]
   ): void {
     const key = `${room}|cast|${cast.spell}`;
+    /*
+     * A cast that missed spent the round, whichever room asks next: the
+     * walk's step ahead sent `star` 1 ms behind `You attempt to cast
+     * starlight, but fail.` (Yin, 2026-12-30 05:13:11). The arrival decision
+     * stays open, so the room is asked about again once the round is over.
+     */
+    if (this.now() < this.castAgainAt) {
+      this.arrivalLitIn = null;
+      return;
+    }
     if (!hasManaFor(cast, state)) {
       const short = { spell: cast.spell, mana: cast.mana ?? 0 };
       const refusal = handsOver(cast)

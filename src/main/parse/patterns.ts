@@ -2797,16 +2797,18 @@ export const RULES: Rule[] = [
     pattern: new RegExp(`^You have removed (?<item>${ITEM_NAME}+?)(?: and extinguished it)?\\.$`)
   },
   /*
-   * A readied light burning down, in the two spellings on record: `Your torch
-   * flickers and goes out.` (live, 2026-09-03, festus) and `Your lamp runs out
-   * of oil, and goes out.` (the corpus). It is the item's destruct message:
-   * the server takes the light out of the readied slot and destroys it
+   * A readied light burning down, in the three spellings on record: `Your torch
+   * flickers and goes out.` (live, 2026-09-03, festus), `Your lamp runs out
+   * of oil, and goes out.` (the corpus) and `Your light ball disappears out of
+   * existance.`, the server's spelling (MajorBBS, yangmajor's capture of
+   * 2026-12-29, t=2214414). It is the item's destruct message: the server
+   * takes the light out of the readied slot and destroys it
    * (`TickLightSources`), so the next light can be lit at once.
    */
   {
     type: 'light-out',
     pattern: new RegExp(
-      `^Your (?<item>${ITEM_NAME}+?) (?:flickers and goes out|runs out of oil, and goes out)\\.$`
+      `^Your (?<item>${ITEM_NAME}+?) (?:flickers and goes out|runs out of oil, and goes out|disappears out of existance)\\.$`
     )
   },
   // `light` over a readied light, live 2026-10-09 (rayzor, a torch lit, `light brass lamp`).

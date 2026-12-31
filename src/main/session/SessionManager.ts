@@ -985,7 +985,7 @@ export class SessionManager {
     this.wards = this.ahead.wards;
     this.light = new AutoLight(automation.movement, automation.enabled, this.queue, {
       ...reports,
-      ...lightEvents(this.world, () => this.travel.isRetreating(), moveInFlight)
+      ...lightEvents(this.world, () => this.travel.isRetreating(), moveInFlight, realmSpeed)
     });
     this.sneakGiveUp = new SneakGiveUp(this.world, this.tracker, notice);
     // Told whether a lap or a route has the character: `sn` for the step ahead, `hide` standing.
