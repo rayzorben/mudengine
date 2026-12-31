@@ -125,7 +125,12 @@ describe('curing by a sentence', () => {
     expect(sent).toEqual([]);
   });
 
-  /* Under *Auto Choose Best Spell*, a blank box is filled from the book (todo 09). */
+  /*
+   * A blank box is filled from the book (todo 09), with Auto-Choose Attack
+   * Spell off as a member's cure is (`PartyCures.reaching`): Soulrange cast
+   * `anti Yang` 17 times and no antidote on itself, and waited out its own
+   * poison for 20 minutes of an hour (OmniverseBBS, 2026-12-29 23:59:47).
+   */
   it('derives the cheapest cure the book holds when the box is blank, and says so once', () => {
     const said: string[] = [];
     const realm = (name: string) =>
@@ -158,7 +163,7 @@ describe('curing by a sentence', () => {
         }) as Record<string, WorldSpell>
       )[name] ?? null;
     const cures = new Cures(
-      spells({ autoChoose: true, cures: { blindness: '', poison: '', disease: '', freedom: '' } }),
+      spells({ autoChoose: false, cures: { blindness: '', poison: '', disease: '', freedom: '' } }),
       true,
       queue,
       undefined,

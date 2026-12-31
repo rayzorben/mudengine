@@ -112,11 +112,13 @@ export class Cures implements SessionModule {
   /**
    * The cheapest spell in the book the realm says cures this affliction —
    * `cureGates`' own reading of the ability rows — cast on the character
-   * itself, so never an enemy-targeted spell. Empty where nothing derives, or
-   * where the switch is off; the derivation is said once per cure.
+   * itself, so never an enemy-targeted spell. Empty where nothing derives; the
+   * derivation is said once per cure. Under no switch, as a member's cure is
+   * (`PartyCures.reaching`): a character that cured its party's poison from
+   * the book waited out its own.
    */
   private derived(state: CharacterState, cure: Cure): string {
-    if (!this.config.autoChoose || state.spellbook === null) return '';
+    if (state.spellbook === null) return '';
     const notAtAnEnemy = (aim: SpellTargeting): boolean => aim !== 'enemy' && aim !== 'enemies';
     const best = cheapestCure(state.spellbook, this.realmSpell, cure, notAtAnEnemy);
     if (best === null) return '';
@@ -145,7 +147,7 @@ export class Cures implements SessionModule {
         this.saidCannot.delete(cure);
       }
 
-      // The box, or — under *Auto Choose Best Spell* — the book's own cure.
+      // The box, or the book's own cure.
       const spell = this.config.cures[cure].trim() || this.derived(state, cure);
       if (spell.length === 0) continue;
       if (!manaAtLeast(state, this.config.minMana)) continue;

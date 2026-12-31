@@ -7318,8 +7318,8 @@ settings:
     hangUpOnPlayer: Hang Up If Player Here
     hangUpOnPlayerHint: Also hangs up when a player is in the room, at any health.
     hangUpAfterRunLabel: Wait After Run
-    hangUpAfterRunHint: After a run, how long a hang-up waits for the move to land, so you log back
-      in away from what you ran from.
+    hangUpAfterRunHint: After a run or a teleport, how long a hang-up waits for it to land, so you
+      log back in away from what you ran from.
     hangUpWarning: On a realm with a hangup penalty, a disconnect costs part of your maximum health,
       and at low health it kills. Use Auto-Run instead.
     restBelowManaHint: Rests for mana below this, with med under Use Meditate; ignored for a class
@@ -8166,8 +8166,9 @@ settings:
     cureFreedomLabel: Freedom
     cureLegend: Cures
     cureNote: Cast as soon as the game says you are blinded, poisoned, diseased or held in place,
-      and again after thirty seconds if it is still there. A blank field does nothing. A field is
-      grayed out when your spellbook has nothing that cures it.
+      and again after thirty seconds if it is still there. A blank field casts the cheapest spell
+      in your spellbook that cures it. A field is grayed out when your spellbook has nothing that
+      cures it.
     curePoisonLabel: Cure Poison
     cureClosedHint: Your spellbook has no spell that cures this, so there is nothing to cast.
     bookUnreadNote: This character's spellbook has not been read yet. The client reads it
@@ -8929,6 +8930,9 @@ session:
     # The heal goes before the run and the hang-up, and both are decided on the health it leaves.
     hangUpAfterHeal: 'Not hanging up yet: {why}. Healing first, then deciding on the health the
       heal leaves.'
+    # The teleport goes first: a hang-up in the same second closed the socket under it.
+    hangUpAfterTeleport: 'Not hanging up yet: {why}. Teleporting first; hanging up if the teleport
+      is refused or not answered in {seconds} s.'
     healFirst: 'Not running yet: {why}. Healing first, then running if health is still at or under
       {percent} once the heal is answered.'
     # The heal before the run went unanswered, or never went, in its time.
@@ -8969,6 +8973,8 @@ session:
     pvpNoGangReason: the who list shows no gang to tell
     refusalSwitchedOff: automation is off
     whyHealth: health at {percent}
+    # Poisoned or diseased with no monster near, and a tick or two from the ground.
+    whyHealthSick: health at {percent} and falling while poisoned or diseased
     whyMana: mana at {percent}
     whyAttackers: '{count} attackers'
     whyCompany: Player present in room (PvP abort)

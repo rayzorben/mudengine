@@ -587,8 +587,9 @@ describe('what a character can do', () => {
     expect(poisonRefusesRest(capabilitiesOf(null, null), 'greatermud')).toBe(true);
   });
 
-  it('is false on another engine, whatever the rows say', () => {
-    expect(poisonRefusesRest(capabilitiesOf(WARRIOR, HUMAN), 'majormud')).toBe(false);
+  /* `You are too sick to rest!`, 176 times on MajorBBS and OmniverseBBS (OCI, 2026-12-27 to 12-30). */
+  it('refuses on stock MajorMUD, and is false only while the engine is unread', () => {
+    expect(poisonRefusesRest(capabilitiesOf(WARRIOR, HUMAN), 'majormud')).toBe(true);
     expect(poisonRefusesRest(capabilitiesOf(WARRIOR, HUMAN), null)).toBe(false);
   });
 });

@@ -2565,6 +2565,13 @@ const TUNING_DEFAULTS = {
      */
     healFirstMs: 2_000,
     /**
+     * Poison or disease counts as harm to the hang-up once health is no more
+     * than this many falls of the size last seen (`SickHarm`). Rayzor's poison
+     * took 12, 12 and 17 a tick (MajorBBS, 2026-12-27 18:45): at 13 one fall of
+     * 12 left 1, and the next took 17.
+     */
+    sickHangUpFalls: 2,
+    /**
      * Minimum gap between decision-trace publishes. The queue changes several
      * times a second in combat and every change interests a diagnostics card
      * and nothing else.

@@ -54,7 +54,7 @@ import { figure } from '../../shared/values';
 import type { WorldSpell } from '../../shared/world';
 import type { WorldGraph } from '../world/WorldGraph';
 import { withoutItem, withoutReadied } from './inventory';
-import { STATUS_LINE } from './patterns';
+import { STATUS_LINE, WOUNDED_REFUSAL } from './patterns';
 
 type Groups = Block['groups'];
 type Rows = ReadonlyArray<Record<string, string>>;
@@ -195,6 +195,29 @@ export function rested(s: CharacterState, state: string | undefined): CharacterS
 /** `user-mortally-wounded`: on the ground. The same state when it already was. */
 export function droppedWounded(s: CharacterState): CharacterState {
   return s.mortallyWounded ? s : { ...s, mortallyWounded: true };
+}
+
+/**
+ * `command-refused`: on the ground where the refusal says so, else null. A
+ * trap prints no `drops to the ground`: a stone wheel took Rayzor from 111 to
+ * -61 and `rest`, `search` and a heal went on for five minutes, 24 commands
+ * each answered with this sentence (OmniverseBBS, 2026-12-29 01:29:38).
+ */
+export function refusedWounded(s: CharacterState, text: string): CharacterState | null {
+  return !s.mortallyWounded && WOUNDED_REFUSAL.test(text) ? { ...s, mortallyWounded: true } : null;
+}
+
+/**
+ * Whether a prompt's health leaves the character on the ground: up at 1 or
+ * more, down when it falls under 1 from above or is first read there. A
+ * prompt still under 1 keeps what was known, so the one between `You have
+ * been killed!` and the temple (Rayzor's, at -105) is not a second fall.
+ */
+function groundedBy(s: CharacterState, hp: number | null): boolean {
+  if (hp === null) return s.mortallyWounded;
+  if (hp >= 1) return false;
+  const was = s.vitals.hp;
+  return s.mortallyWounded || was === null || was >= 1;
 }
 
 /**
@@ -970,15 +993,16 @@ export class StatusLine {
        */
       stealth: s.phase === 'in-game' ? s.stealth : 'seen',
       /*
-       * Up again — and the status line is the proof, not a clock.
+       * Up again, or down — and the status line is the proof, not a clock.
        *
        * A character on the ground is refusing everything until its health
        * is back above zero, and this is the one line that states the
-       * figure. Cleared on a *stated* positive reading only: `read.hp`
-       * null is a prompt that carried no health, which says nothing about
-       * whether the character is standing (todo 20).
+       * figure. Health falling under 1 is the ground whether or not `drops
+       * to the ground` printed (`groundedBy`). `read.hp` null is a prompt
+       * that carried no health, which says nothing about whether the
+       * character is standing (todo 20).
        */
-      mortallyWounded: read.hp !== null && read.hp > 0 ? false : s.mortallyWounded,
+      mortallyWounded: groundedBy(s, read.hp),
       lastStatusAt: block.at,
       /*
        * Each of the three below is the object it was where the prompt moved

@@ -2026,6 +2026,11 @@ tuning:
     # heals on Paradigm were answered in 1.6 s at p99, 1,630 ms at most.
     healFirstMs: 2000
 
+    # Poison or disease counts as harm to the hang-up once health is no more
+    # than this many falls of the size last seen. Rayzor's poison took 12, 12
+    # and 17 a tick: at 13 one fall of 12 left 1, and the next took 17.
+    sickHangUpFalls: 2
+
     # Minimum gap between decision-trace publishes. The queue changes several
     # times a second in combat and every change interests a diagnostics card
     # and nothing else.

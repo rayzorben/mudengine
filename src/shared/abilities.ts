@@ -654,12 +654,19 @@ export function restsInTheShadows(
  * `unknown` immunity does not lift the refusal: the server's test is the
  * ability's *presence*, and a race the client has not read grants nothing it
  * can name.
+ *
+ * Stock MajorMUD refuses it too, with `You are too sick to rest!` (`rest-refused-sick`):
+ * 176 times on MajorBBS and OmniverseBBS, 2026-12-27 to 12-30, each between a
+ * poison's `You feel ill.` and `The effects of the poison wear off!`. Whether
+ * immunity lifts it there is unread, so it is not asked. False only while the
+ * family is unread.
  */
 export function poisonRefusesRest(
   capabilities: Capabilities,
   family: 'greatermud' | 'majormud' | null
 ): boolean {
-  if (family !== 'greatermud') return false;
+  if (family === null) return false;
+  if (family === 'majormud') return true;
   return holdsAbility(capabilities, IMMUNE_TO_POISON_ABILITY) !== true;
 }
 

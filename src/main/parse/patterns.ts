@@ -128,6 +128,13 @@ export function isWholePrompt(plain: string): boolean {
 }
 
 /**
+ * What a character on the ground is answered with, whatever was sent. One
+ * statement, read by its `command-refused` rule and by `refusedWounded`
+ * (`sheet.ts`), which sets the ground from it.
+ */
+export const WOUNDED_REFUSAL = /^You may not do that while you are mortally wounded!/;
+
+/**
  * The sentence each condition begins with, and which condition it is.
  *
  * One statement of each pattern, read twice: by the rules below that type the
@@ -2233,7 +2240,7 @@ export const RULES: Rule[] = [
    *
    * Verbatim from the wire, 33,402 times across the recorded sessions.
    */
-  { type: 'command-refused', pattern: /^You may not do that while you are mortally wounded!/ },
+  { type: 'command-refused', pattern: WOUNDED_REFUSAL },
   /*
    * Refusals that name the reason and no command, from the OCI captures
    * (Paradigm and themajorbbs, 2026-11): a search in a fight (`Player.TrySearch`,
@@ -2251,6 +2258,12 @@ export const RULES: Rule[] = [
    * `aa` and 22 heals, mana untouched). GreaterMUD's differs: see the type.
    */
   { type: 'afraid-refused', pattern: /^You are too afraid!$/ },
+  /*
+   * Stock MajorMUD refusing `rest` while poisoned (themajorbbs,
+   * `2026-12-27_03-06-32_rayzormajor.mudcap.jsonl` t=56325783, answering `rest`
+   * 22 times in the 75 seconds before Rayzor dropped; 154 more on OmniverseBBS).
+   */
+  { type: 'rest-refused-sick', pattern: /^You are too sick to rest!$/ },
   { type: 'direction-failed', pattern: /^You are too heavy to move!/ },
   /*
    * `You can't seem to move anywhere!` is stock MajorMUD's answer to a move

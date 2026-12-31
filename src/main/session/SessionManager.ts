@@ -953,7 +953,7 @@ export class SessionManager {
 
     this.recovery = new Recovery(automation, this.queue, {
       notice, // the run is `emergency`, this `probe`: it runs, then rests
-      // GreaterMUD's refusal while poisoned unless immune (`RestCommand.cs:28`; a Kang is, todo 22).
+      // A poisoned character's `rest` is refused: GreaterMUD unless immune (a Kang), MajorMUD always.
       poisonRefusesRest: () =>
         poisonRefusesRest(this.errands.capabilities(), this.vocabulary.family),
       beforeRest: (state, restTo) => this.restSpell.beforeRest(state, restTo),
@@ -1532,7 +1532,8 @@ export class SessionManager {
     const safetySession = {
       config: () => this.automationConfig,
       disconnect: (by: ConnectionEnd) => this.disconnect(by),
-      ...{ family: () => this.vocabulary.family, notice }
+      ...{ family: () => this.vocabulary.family, notice },
+      teleportDue: (state: CharacterState) => this.fleeGoto.due(state)
     };
     this.safety = new Safety(safetyParts, safetySession);
     this.rowOverrides = new RowOverrides(automation, { notice });
@@ -2750,8 +2751,7 @@ export class SessionManager {
        * the fight. `retreating` holds for the escape's cooldown, its window.
        */
       this.combat.noteRetreating(this.travel.isRetreating());
-      // A step still waiting for its room stands auto-combat down: a fight opened now lands in
-      // the room being left. Observed above, off every line, as a fact about the wire.
+      // A step still waiting for its room stands auto-combat down: a fight opened now lands in the room left.
       this.combat.onCharacter(state);
       // Under the passage's spell every routine below stands down: the walk
       // is the one thing that helps, and the walker is already told so.

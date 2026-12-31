@@ -82,6 +82,7 @@ import {
   derivedExperience,
   died,
   droppedWounded,
+  refusedWounded,
   encumbranceStated,
   experienceGained,
   experienceStated,
@@ -1320,9 +1321,8 @@ export class CharacterTracker {
        *
        * Recorded and nothing else: it is **not** death — `Misc.DeathHP` is −30
        * and thirty hit points of this state are survivable — so none of the
-       * tearing down `user-dies` does belongs here (todo 20). The arbiter
-       * reads the flag and stands down; the flag lifts on the first status
-       * line with positive health.
+       * tearing down `user-dies` does belongs here (todo 20). The arbiter reads
+       * the flag and stands down; the first prompt with positive health lifts it.
        */
       case 'user-mortally-wounded':
         return droppedWounded(s);
@@ -1467,13 +1467,13 @@ export class CharacterTracker {
        * (`shiftRefused`'s own limit). The direction is **not** written off: the
        * step failed for the character's state, and blacklisting the edge would
        * cost every route through it. Left unread it stranded a move for 126
-       * seconds at `[HP=-21]` (`2026-09-01_21-49-21_festus`). Fear stays the
-       * spell table's to set and clear, which a refusal cannot end.
+       * seconds at `[HP=-21]`. The first sentence also states the ground
+       * (`refusedWounded`); fear stays the spell table's to set and clear.
        */
       case 'command-refused':
       case 'afraid-refused':
         this.expect.shiftRefused();
-        return null;
+        return refusedWounded(s, block.text);
       // A room command's check failed (todo 65); only a move at the head is its.
       case 'room-command-refused':
         this.expect.shiftHeldMove();
@@ -1960,13 +1960,13 @@ export class CharacterTracker {
         return this.stealth.broke(s);
 
       /* --------------------------------------------------- afflictions */
-      // Each pair is the server saying a condition began and ended; nothing
-      // else moves a flag, so a cure the server answers with nothing leaves it.
+      // Only the server saying a condition began or ended moves a flag; an unanswered cure leaves it.
       case 'user-blinded':
         return afflicted(s, 'blind', 'yes');
       case 'user-blind-ends':
         return afflicted(s, 'blind', 'no');
       case 'user-poisoned':
+      case 'rest-refused-sick':
         return afflicted(s, 'poisoned', 'yes');
       case 'user-poison-ends':
         return afflicted(s, 'poisoned', 'no');

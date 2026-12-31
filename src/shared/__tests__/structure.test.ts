@@ -106,6 +106,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the quest run's construction, out with the weekly quests' (`questRuns.ts`, 2026-12-27).
   // Held by `publishLine`'s comment, condensed as the monsters' casts were timed (2026-12-27).
   // Held by the prompt's and the bare Return's comments, condensed as the unread lines came (2026-12-28).
+  // Held by the waiting step's comment, condensed as the hang-up came to wait on the teleport (2026-12-30).
   'src/main/session/SessionManager.ts': 3038,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
@@ -146,6 +147,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Lowered by the blow's groups, read by `FightTracker.userHits` as the area landing came (2026-12-15).
   // Lowered by the death's locks, changed by `GearLockWatch` through one door (2026-12-24).
   // Lowered by the lists of what was left behind, changed by `withLeftBehind` in `record.ts` (2026-12-27).
+  // Held by the afflictions' and the ground's comments, condensed as the refusals that state poison and the ground came (2026-12-30).
   'src/main/parse/CharacterTracker.ts': 2413,
   // Lowered by handing the settings screen its api whole (todo 03).
   // Lowered by the strips' cards and the drag's marks, out whole (`StripCards`,

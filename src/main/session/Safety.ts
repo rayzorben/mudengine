@@ -28,6 +28,7 @@ import type { Publisher } from './Publisher';
 import type { RealmMenu } from './RealmMenu';
 import type { RoomHazards } from './RoomHazards';
 import { RunLanding, type Landing, type LandingRead } from './runLanding';
+import { SickHarm } from './sickHarm';
 import type { Travel } from './Travel';
 import { healthFraction, percentText } from '../../shared/automation';
 import type { CharacterState } from '../../shared/character';
@@ -69,6 +70,8 @@ export interface SafetySession {
   config(): AutomationConfig;
   /** Hang up, and record who asked. See `SessionManager.disconnect`. */
   disconnect(by: ConnectionEnd): void;
+  /** Whether the teleport is unanswered or about to go (`FleeGoto.due`), which the hang-up waits on. */
+  teleportDue(state: CharacterState): boolean;
   notice: NoticeSink;
 }
 
@@ -127,6 +130,10 @@ export class Safety implements SessionModule {
   private attendedSaid = false;
   /** Whether the wait on the heal before the run has been said this hold (`HealFirst`). */
   private healWaitSaid = false;
+  /** When the hang-up began to wait on the teleport, or null while it waits on none. */
+  private teleportWaited: number | null = null;
+  /** Poison or disease taking health, which low health hangs up beside as beside a monster. */
+  private readonly sick = new SickHarm();
   /**
    * `retreat-then-hangup`: the attacker and when the latest blow stops
    * counting (`PVP_WINDOW_MS`), after which the hangup goes (todo 78). Null
@@ -168,6 +175,8 @@ export class Safety implements SessionModule {
     this.nothingHereSaid = null;
     this.attendedSaid = false;
     this.healWaitSaid = false;
+    this.teleportWaited = null;
+    this.sick.reset();
     this.pvpHangUp = null;
   }
 
@@ -373,6 +382,7 @@ export class Safety implements SessionModule {
   considerHangingUp(state: CharacterState): void {
     // The run's answer is read before anything returns early.
     this.settleTheRun(state);
+    this.sick.note(state, this.hangUp.monsterNear(state, Date.now()));
     const safety = this.automationConfig.safety.hangUp;
     if (!this.mayAct(state)) return;
     /*
@@ -428,11 +438,12 @@ export class Safety implements SessionModule {
       this.gotOut.drop();
       this.nothingHereSaid = null;
       this.attendedSaid = false;
+      this.teleportWaited = null;
       return;
     }
 
     const why = hurt
-      ? t('session.safety.whyHealth', { percent: percentText(fraction) })
+      ? this.whyHurt(state, percentText(fraction))
       : company || stalker === null
         ? t('session.safety.whyCompany')
         : whyStalker(state, stalker);
@@ -445,6 +456,7 @@ export class Safety implements SessionModule {
     // And the heal a run for health waits on, which a player or a `hangup` row does not.
     if (healthAlone && this.waitForTheHeal(why)) return;
     if (this.waitForTheRun(state, why)) return;
+    if (this.waitForTheTeleport(state, why)) return;
     // Health alone: a player or a `hangup` row is a reason the run did not answer.
     if (!company && stalker === null && this.theRunGotOut(state, why)) return;
     this.hangUpOrRefuse(state, why, HANG_UP);
@@ -624,6 +636,44 @@ export class Safety implements SessionModule {
   }
 
   /**
+   * Whether the hang-up waits for the teleport, which goes on the same line
+   * and at the same health: unanswered, or held behind a move (`FleeGoto.due`).
+   * At most `hangUp.afterRunSeconds`, as for a run. A teleport that lands
+   * leaves a room with no monster; one refused, or unanswered in that time,
+   * leaves the hang-up to go. Rayzor's `break` and `sys go sil` went out in
+   * the second the socket closed, and neither they nor the `.@panic!` ahead
+   * of them reached the game (MajorBBS, 2026-12-28 07:01:56).
+   */
+  private waitForTheTeleport(state: CharacterState, why: string): boolean {
+    if (!this.session.teleportDue(state)) {
+      this.teleportWaited = null;
+      return false;
+    }
+    const now = Date.now();
+    const seconds = this.automationConfig.safety.hangUp.afterRunSeconds;
+    if (this.teleportWaited === null) {
+      this.teleportWaited = now;
+      const refused = t('session.safety.hangUpAfterTeleport', { why, seconds });
+      this.session.notice(refused, HANG_UP);
+      this.publisher.noteSafety({
+        at: now,
+        action: 'hang up',
+        because: why,
+        acted: false,
+        refused
+      });
+    }
+    return now - this.teleportWaited < seconds * 1000;
+  }
+
+  /** Why health is a reason: the share, and the poison or disease taking it where one is. */
+  private whyHurt(state: CharacterState, percent: string): string {
+    return this.sick.taking(state)
+      ? t('session.safety.whyHealthSick', { percent })
+      : t('session.safety.whyHealth', { percent });
+  }
+
+  /**
    * The answer to the run the hang-up waited on, once it has come: landed
    * keeps the health it landed at and whether a monster stood in the room
    * (`gotOut`); a refusal or no answer leaves the hang-up to go. An unknown
@@ -721,6 +771,8 @@ export class Safety implements SessionModule {
   private nothingHere(state: CharacterState, why: string): boolean {
     if (this.hangUp.monsterNear(state, Date.now())) return false;
     if (this.roomHazards.hurtsHere(state) !== null) return false;
+    // Poison or disease a tick or two from the ground hurts as a room does (`SickHarm`).
+    if (this.sick.taking(state)) return false;
     const refused =
       state.room.resolvedBy === 'remembered'
         ? t('session.safety.hangUpRoomUnseen')

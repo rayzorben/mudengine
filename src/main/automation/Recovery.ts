@@ -328,8 +328,9 @@ export class Recovery implements SessionModule {
        * Whether the server refuses `rest` outright while poisoned — the
        * GreaterMUD family's rule (`RestCommand.cs:28`, which tests `Poison`
        * before anything else and answers `You are poisoned!` instead of
-       * sitting the character down). False on any other engine and while the
-       * family is unknown: unknown is never the permissive answer.
+       * sitting the character down), and stock MajorMUD's, which answers
+       * `You are too sick to rest!`. False while the family is unknown:
+       * unknown is never the permissive answer.
        */
       poisonRefusesRest?(): boolean;
       /**
@@ -709,6 +710,8 @@ export class Recovery implements SessionModule {
      * to meditate — a warrior's `med` is answered with a refusal in the room.
      */
     if (!this.party.restWithLeader || state.party.following === null) return;
+    // Nor beside a resting leader while poisoned: the game refuses that `rest` as any other.
+    if (this.restIsPoisoned(state)) return;
     const leader = leaderOf(state);
     if (leader?.activity?.state === 'resting') {
       if (this.refused.has('rest')) return;

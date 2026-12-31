@@ -68,7 +68,9 @@ function build(
   state: CharacterState,
   assessment: HangUpAssessment = { clean: true, reasons: [], clearInMs: null },
   danger: { fight?: Survival | null; percent?: number | null } = {},
-  run: { unanswered: boolean; landings?: number; healing?: boolean } = { unanswered: false },
+  run: { unanswered: boolean; landings?: number; healing?: boolean; teleport?: boolean } = {
+    unanswered: false
+  },
   attendance: { away: boolean } = { away: true },
   recoverGear: SafetyParts['recoverGear'] = { busy: false, deciding: () => false },
   hurts: string | null = null
@@ -118,6 +120,7 @@ function build(
   const safety = new Safety(parts, {
     config: () => config,
     disconnect: (by) => void hungUp.push(by),
+    teleportDue: () => run.teleport ?? false,
     notice: (message, decision) => {
       notices.push(message);
       kinds.push(decision);
@@ -318,6 +321,51 @@ describe('hanging up with a run on the wire', () => {
     run.healing = false;
     safety.considerHangingUp(state);
     expect(hungUp).toEqual(['client']);
+  });
+
+  /*
+   * Rayzor on MajorBBS, 2026-12-28 07:01:56: a sunbolt left 30 of 178, and
+   * `.@panic!`, `break` and `sys go sil` went out in the second the hang-up
+   * closed the socket. None reached the game, and he was offline for 8 h 20 min.
+   */
+  it('waits for the teleport, says so once, and does not hang up where it lands', () => {
+    const run = { unanswered: false, teleport: true };
+    const state = hurt();
+    const { safety, notices, decisions, hungUp } = build(config, state, undefined, {}, run);
+    safety.considerHangingUp(state);
+    safety.considerHangingUp(state);
+    expect(hungUp).toEqual([]);
+    const why = t('session.safety.whyHealth', { percent: '27%' });
+    const seconds = config.safety.hangUp.afterRunSeconds;
+    const refused = t('session.safety.hangUpAfterTeleport', { why, seconds });
+    expect(notices).toEqual([refused]);
+    expect(decisions).toEqual([
+      expect.objectContaining({ action: 'hang up', acted: false, refused })
+    ]);
+    // Landed in town: no monster is there, so low health alone hangs nothing up.
+    run.teleport = false;
+    const town = { ...state, room: { ...state.room, name: 'Town Square', occupants: [] } };
+    safety.considerHangingUp(town);
+    expect(hungUp).toEqual([]);
+  });
+
+  it('hangs up once the teleport is refused, or has had its time unanswered', () => {
+    vi.useFakeTimers();
+    const run = { unanswered: false, teleport: true };
+    const state = hurt();
+    const refused = build(config, state, undefined, {}, run);
+    refused.safety.considerHangingUp(state);
+    expect(refused.hungUp).toEqual([]);
+    run.teleport = false;
+    refused.safety.considerHangingUp(state);
+    expect(refused.hungUp).toEqual(['client']);
+
+    run.teleport = true;
+    const silent = build(config, state, undefined, {}, run);
+    silent.safety.considerHangingUp(state);
+    vi.advanceTimersByTime(config.safety.hangUp.afterRunSeconds * 1000);
+    silent.safety.considerHangingUp(state);
+    expect(silent.hungUp).toEqual(['client']);
   });
 });
 
@@ -555,6 +603,31 @@ describe('hanging up for health only where something could hit you', () => {
     );
     safety.considerHangingUp(low([]));
     expect(hungUp).toEqual(['client']);
+  });
+
+  /*
+   * Rayzor on MajorBBS, 2026-12-27 18:45:29: poisoned and alone in the temple,
+   * 37 to 25 to 13 to -4 at a tick every 30 seconds, and the hang-up at 14%
+   * was refused because no monster was there. He died three minutes later.
+   */
+  it('hangs up in an empty room once two more poison ticks would take what is left', () => {
+    const poisoned = (hp: number): CharacterState => {
+      const state = low([]);
+      return {
+        ...state,
+        vitals: { ...state.vitals, hp, hpMax: 180 },
+        afflictions: { ...state.afflictions, poisoned: 'yes' }
+      };
+    };
+    const { safety, notices, hungUp } = build(config, poisoned(37));
+    safety.considerHangingUp(poisoned(37));
+    safety.considerHangingUp(poisoned(25));
+    // The control: under the line with more than two ticks left stays, and says why.
+    expect(hungUp).toEqual([]);
+    expect(notices).toHaveLength(1);
+    safety.considerHangingUp(poisoned(13));
+    expect(hungUp).toEqual(['client']);
+    expect(notices.at(-1)).toContain(t('session.safety.whyHealthSick', { percent: '7%' }));
   });
 
   it('hangs up once a monster walks in', () => {

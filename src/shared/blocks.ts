@@ -889,6 +889,14 @@ export type BlockType =
    */
   | 'afraid-refused'
   /**
+   * `You are too sick to rest!` — stock MajorMUD refusing `rest` to a poisoned
+   * character, where GreaterMUD answers `You are poisoned!`. The realm stating
+   * the poison, so the tracker sets it as an onset does. 176 times on
+   * MajorBBS and OmniverseBBS (OCI, 2026-12-27 to 12-30), each between a
+   * poison's `You feel ill.` and `The effects of the poison wear off!`.
+   */
+  | 'rest-refused-sick'
+  /**
    * `Map and/or Room not found`, `Incorrect syntax`, `Command not allowed in
    * live realm.` — the realm refusing a `sys` command, `sys go`'s three among
    * them (`SysCommand.cs` `GotoCommand`; all three on orohost's wire). Not
@@ -1342,6 +1350,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'command-fumbled': 'failure',
   'command-refused': 'failure',
   'afraid-refused': 'failure',
+  'rest-refused-sick': 'failure',
   'sys-refused': 'failure',
   'autocombat-refused': 'failure',
   'telepath-refused': 'failure',

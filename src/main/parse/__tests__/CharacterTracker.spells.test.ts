@@ -2555,6 +2555,38 @@ describe('being mortally wounded', () => {
     const tracker = play(['[HP=34]:', 'You drop to the ground!', 'You have been killed!']);
     expect(tracker.current.mortallyWounded).toBe(false);
   });
+
+  /*
+   * Rayzor the cleric on OmniverseBBS, 2026-12-29 01:29:38: a stone wheel took
+   * him from 111 to -61 and printed no drop line, so `rest`, `search` and a
+   * heal went on for five minutes, each answered with the refusal below.
+   */
+  it('is read off a prompt that falls under 1, with no drop line', () => {
+    const wheel = 'A huge stone wheel rolls out of the side of the tunnel and crushes you!';
+    const before = play(['[HP=111/200,MA=100/132]:', wheel]);
+    expect(before.current.mortallyWounded).toBe(false);
+    const tracker = play(['[HP=111/200,MA=100/132]:', wheel, '[HP=-61/200,MA=100/132]:']);
+    expect(tracker.current.mortallyWounded).toBe(true);
+  });
+
+  it('is read off the refusal that names it', () => {
+    const refusal = 'You may not do that while you are mortally wounded!';
+    expect(play(['[HP=34]:', refusal]).current.mortallyWounded).toBe(true);
+    // The control: another refusal of whatever was sent says nothing of the ground.
+    expect(play(['[HP=34]:', 'You cannot carry that much!']).current.mortallyWounded).toBe(false);
+  });
+
+  /* The prompt between `You have been killed!` and the temple still reads under 1 (Rayzor, -105). */
+  it('is not begun again by the prompt a death leaves behind', () => {
+    const tracker = play([
+      '[HP=34]:',
+      'You drop to the ground!',
+      '[HP=-72]:',
+      'You have been killed!',
+      '[HP=-105]:'
+    ]);
+    expect(tracker.current.mortallyWounded).toBe(false);
+  });
 });
 
 /*
@@ -2570,6 +2602,16 @@ describe('being mortally wounded', () => {
 describe("the realm's own poison", () => {
   it('reads the start the realm states', () => {
     expect(play(['[HP=34]:', 'You feel ill.']).current.afflictions.poisoned).toBe('yes');
+  });
+
+  /*
+   * Stock MajorMUD's answer to `rest` while poisoned, 22 times in the 75
+   * seconds before Rayzor dropped in the temple (MajorBBS,
+   * `2026-12-27_03-06-32_rayzormajor.mudcap.jsonl` t=56325783).
+   */
+  it('reads the refused rest as the realm stating the poison', () => {
+    const tracker = play(['[HP=37/180,MA=161/215]:', 'You are too sick to rest!']);
+    expect(tracker.current.afflictions.poisoned).toBe('yes');
   });
 
   /* The ending is the spell table's, so it is tested against the shipped
