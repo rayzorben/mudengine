@@ -317,7 +317,7 @@ const STYLING = /\x1B\[[0-9;]*m/y;
  * prompts). Painted, it counts as the prompt's first bytes and the design is
  * lost. A cursor query (`ESC[6n`) is not this and is never held.
  */
-const ONLY_STYLING = new RegExp(`^(?:${STYLING.source})+$`);
+export const ONLY_STYLING = new RegExp(`^(?:${STYLING.source})+$`);
 
 /**
  * Past the styling the server prints at `at`.
@@ -781,14 +781,23 @@ export class TerminalFeed {
   }
 
   /**
+   * The tail began in this packet, if not in an earlier one. Called alone for
+   * a tail a filter keeps back (`LineFilters`): it is not painted, and a
+   * prompt in it still acknowledges only what was sent before it began.
+   */
+  waiting(pending: string): void {
+    if (pending.length === 0) this.tailSince = null;
+    else this.tailSince ??= this.received;
+  }
+
+  /**
    * The unterminated tail as it stands after a chunk. Forwarded now outside
    * a quiet window; held briefly inside one.
    */
   partial(pending: string): void {
     this.drawUnread();
     this.tail = pending;
-    if (pending.length === 0) this.tailSince = null;
-    else this.tailSince ??= this.received;
+    this.waiting(pending);
     if (pending.length <= this.forwarded) return;
 
     /*

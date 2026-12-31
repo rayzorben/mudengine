@@ -182,14 +182,99 @@ describe('the player’s own list', () => {
     }
   });
 
+  // The bytes and the cut of the OCI capture `2026-12-31_15-25-17_yang`, t=2241155.
+  const LOGON: LineFilter = {
+    name: 'Logon',
+    enabled: true,
+    line: '^>> .+ has just logged (on|off), \\d+ users? on-line',
+    above: null
+  };
+  const BELL = '\x07\x1b[0m\r\n';
+  const HEAD = '\x1b[1;35m>> \x1b[37mGrom \x1b[35mhas just logged off, \x1b[33m35 ';
+  const REST = '\x1b[35musers on-line.\r\n';
+
+  it('leaves out a line the realm sends in two packets, wherever it is cut', () => {
+    const whole = `${HEAD}${REST}`;
+    for (let cut = 1; cut < whole.length; cut += 1) {
+      // An escape cut in two is kept back before the tokenizer (`stream-quirks.ts`).
+      if (/\x1b(?:\[[\d;]*)?$/.test(whole.slice(0, cut))) continue;
+      const session = reading([LOGON]);
+      session.write(PROMPT);
+      session.write(`${BELL}${whole.slice(0, cut)}`);
+      session.write(`${whole.slice(cut)}after\r\n`);
+      expect(session.shown(), `cut at ${cut}`).toBe(`${PROMPT}${BELL}after\r\n`);
+      expect(session.read.at(-1)).toBe('after');
+    }
+  });
+
+  it('takes the empty prompt row with it when the line above is blank', () => {
+    const session = reading([{ ...LOGON, above: '^$' }]);
+    session.write(PROMPT);
+    session.write(`${BELL}${HEAD}`);
+    session.write(`${REST}${PROMPT_REPAINT}${PROMPT}`);
+    expect(session.shown()).toBe(`${PROMPT}${PROMPT_REPAINT}${PROMPT}`);
+  });
+
+  it('paints a cut line at once when no filter could take it, and a prompt or an echo always', () => {
+    const session = reading([LOGON, ...DEFAULT_FILTERS]);
+    session.write('The sky ');
+    expect(session.shown()).toBe('The sky ');
+    session.write('darkens.\r\nEnter your name:');
+    expect(session.shown()).toBe('The sky darkens.\r\nEnter your name:');
+    session.write(`\r\n${PROMPT}`);
+    const before = session.shown();
+    session.write('>');
+    expect(session.shown()).toBe(`${before}>`);
+  });
+
+  it('paints a line that began like a filtered one once the realm goes quiet', () => {
+    const session = reading([LOGON]);
+    session.write('>> Grom');
+    expect(session.shown()).toBe('');
+    vi.advanceTimersByTime(DEFAULT_INTERNAL.tuning.session.sentenceHoldMs);
+    expect(session.shown()).toBe('>> Grom');
+  });
+
+  it('paints a line that keeps growing once it has waited long enough', () => {
+    const session = reading();
+    session.write('Loading');
+    // Positive control: one word could be the start of the notice, so it waits.
+    expect(session.shown()).toBe('');
+    vi.advanceTimersByTime(500);
+    session.write('.');
+    vi.advanceTimersByTime(500);
+    session.write('.');
+    expect(session.shown()).toBe('Loading..');
+  });
+
+  it('paints what is typed after a prompt that is still on the console', () => {
+    const session = reading([{ ...LOGON, line: 'has just logged' }]);
+    session.write('Enter your name:');
+    session.write('g');
+    expect(session.shown()).toBe('Enter your name:g');
+  });
+
+  it('keeps a quiet command open past a prompt that began before it was sent', () => {
+    const session = reading();
+    session.write('\x1b[0;36m');
+    session.feed.sent('rm', 'automation');
+    session.write('[HP=10/MA=2]:');
+    session.write('\r\nLocation: 1,2\r\n');
+    // Positive control: the line was read, as the answer it is.
+    expect(session.read).toContain('Location: 1,2');
+    expect(session.shown()).not.toContain('Location');
+  });
+
   it('finishes a line whose head was already painted, and still does not read it', () => {
     const session = reading([
       { name: 'sky', enabled: true, line: '^The sky darkens\\.$', above: null }
     ]);
+    session.write(PROMPT);
     session.write('The sky ');
     session.write('darkens.\r\nafter\r\n');
-    expect(session.shown()).toBe('The sky darkens.\r\nafter\r\n');
-    expect(session.read).toEqual(['after']);
+    expect(session.shown()).toBe(`${PROMPT}The sky darkens.\r\nafter\r\n`);
+    expect(session.read.at(-1)).toBe('after');
+    expect(session.read.join('\n')).not.toContain('darkens');
   });
 
   it('is taken up by a line already held when it changes', () => {

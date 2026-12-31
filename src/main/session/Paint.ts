@@ -30,7 +30,7 @@ import type { TimedChunk } from '../../shared/stamps';
  *
  * See `mudengine-wire` § Line framing is not CRLF for the measurement.
  */
-function endsLikePrompt(plain: string): boolean {
+export function endsLikePrompt(plain: string): boolean {
   return /[:?]\s*$/.test(plain) || STATUS_LINE.test(plain);
 }
 

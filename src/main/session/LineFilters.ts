@@ -2,10 +2,9 @@
  * The player's line filters, applied to each framed line before anything
  * reads it: a filtered line is not classified, not painted and not acted on.
  * A line a filter names as the one above its own is held, with the tail,
- * until the next line decides it or `tuning.session.filterHoldMs` passes;
- * then it is published as it came. The session log and the capture are fed
- * from the decoded stream, so they keep every line, and each line left out is
- * recorded by its filter's name.
+ * until the next line decides it or `tuning.session.filterHoldMs` passes. The
+ * session log and the capture are fed from the decoded stream, so they keep
+ * every line, and each line left out is recorded by its filter's name.
  *
  * See `mudengine-session` › `parts/terminal.md` › *A filtered line is left
  * out before anything reads it*.
@@ -17,21 +16,25 @@ import type { NoticeSink } from '../../shared/decisionSettings';
 import {
   activeFilters,
   filterAnswer,
+  mayBeFiltered,
   type ActiveFilter,
   type LineFilter
 } from '../../shared/filters';
-import type { Paint } from './Paint';
-import type { TerminalFeed } from './TerminalFeed';
+import { endsLikePrompt, type Paint } from './Paint';
+import { ONLY_STYLING, promptOpened, type TerminalFeed } from './TerminalFeed';
 
 /** What the filters stand in front of: the tail's source, the feed and the paint. */
 export interface FilterParts {
   readonly tokenizer: Pick<LineTokenizer, 'buffered'>;
-  readonly feed: Pick<TerminalFeed, 'partial' | 'filtered' | 'packet' | 'heldSince'>;
+  readonly feed: Pick<TerminalFeed, 'partial' | 'waiting' | 'filtered' | 'packet' | 'heldSince'>;
   readonly paint: Pick<Paint, 'afterChunk' | 'lineFramed'>;
 }
 
 /** A line to read: classified, fed and acted on (`SessionManager.publishLine`). */
 export type PublishLine = (framed: FramedLine, at: number) => void;
+
+/** `keepUntil` for a tail whose start is on the console already: nothing is gained by waiting. */
+const PAINTED = 0;
 
 interface Held {
   framed: FramedLine;
@@ -46,6 +49,12 @@ export class LineFilters {
   private filters: ActiveFilter[] = [];
   /** The line waiting for the one under it. */
   private held: Held | null = null;
+  /**
+   * When the tail is painted whatever it could become; null for one not seen
+   * yet. The idle flush paints it when the realm goes quiet, but starts over
+   * on every packet, so it is no bound on a tail that keeps growing.
+   */
+  private keepUntil: number | null = null;
 
   constructor(
     private readonly parts: FilterParts,
@@ -61,6 +70,8 @@ export class LineFilters {
 
   /** A framed line arrived: left out, held for the next line, or published. */
   line(framed: FramedLine, at: number): void {
+    // After a prompt the quiet framed, what comes next is on its row: the echo.
+    this.keepUntil = framed.terminator === 'flush' ? PAINTED : null;
     const plain = plainText(framed);
     const above = this.take();
     const answer = filterAnswer(this.filters, plain, above?.plain ?? null);
@@ -87,15 +98,37 @@ export class LineFilters {
 
   /**
    * The unterminated tail after a chunk. While a line is held the tail waits
-   * with it, since painting it would put it ahead of the held line.
+   * with it, since painting it would put it ahead of the held line. A tail a
+   * filter could still take waits too, since the console cannot take back
+   * what it has painted: MajorBBS cuts `>> Grom has just logged off, 35 ` from
+   * `users on-line.` (Yang on OCI, 2026-12-31: 26 of 58, 107ms apart at most).
    */
   partial(pending: string): void {
-    if (this.held === null) this.parts.feed.partial(pending);
+    if (this.held !== null) return;
+    if (this.mayBeTaken(pending)) {
+      this.keepUntil ??= Date.now() + tuning().session.sentenceHoldMs;
+      this.parts.feed.waiting(pending);
+      return;
+    }
+    if (pending.length > 0) this.keepUntil = PAINTED;
+    this.parts.feed.partial(pending);
+  }
+
+  /** Whether the tail could end as a filtered line. A prompt or an echo is never kept waiting. */
+  private mayBeTaken(pending: string): boolean {
+    if (pending.length === 0) return false;
+    if (this.keepUntil !== null && Date.now() >= this.keepUntil) return false;
+    const plain = plainText({ text: pending, terminator: 'flush' });
+    // Colour alone may open any line; another sequence (a cursor query) is not kept back.
+    if (plain.length === 0 && !ONLY_STYLING.test(pending)) return false;
+    if (promptOpened(plain) || endsLikePrompt(plain)) return false;
+    return mayBeFiltered(this.filters, plain);
   }
 
   /** A new connection: a line held from the last one is let go. */
   reset(): void {
     this.take();
+    this.keepUntil = null;
   }
 
   dispose(): void {
@@ -132,7 +165,7 @@ export class LineFilters {
       if (held === null) return;
       this.notice(t('notices.session.filters.heldShown'), 'line-filtered');
       this.publishHeld(held);
-      this.parts.feed.partial(this.parts.tokenizer.buffered);
+      this.partial(this.parts.tokenizer.buffered);
       this.parts.paint.afterChunk(Date.now());
     }, tuning().session.filterHoldMs);
     // Never the reason a process stays alive.

@@ -97,6 +97,12 @@ const BUILT_ONCE: Record<string, { count: number; because: string }> = {
       'when the list loads or changes (`asLineFilters`, `activeFilters`) and the per-line ' +
       'path tests the compiled ones `LineFilters` holds'
   },
+  'src/shared/partialPattern.ts': {
+    count: 1,
+    because:
+      "a line filter's pattern rewritten to match the start of its line (2026-12-31), built " +
+      'with the filter when the list loads or changes (`activeFilters`)'
+  },
   'src/shared/huntPaste.ts': {
     count: 3,
     because:

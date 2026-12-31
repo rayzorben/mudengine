@@ -10,6 +10,7 @@
  * `parts/terminal.md` › *A filtered line is left out before anything reads it*.
  */
 import type { UiLookup } from './i18n';
+import { partialPattern } from './partialPattern';
 import { refusedEntryName } from './roomNicknames';
 import { rowFaults } from './statedRows';
 import { isRecord } from './values';
@@ -175,6 +176,8 @@ export interface ActiveFilter {
   name: string;
   line: RegExp;
   above: RegExp | null;
+  /** What the start of its line, or of the one above, looks like, where `partialPattern` can say. */
+  starts: readonly RegExp[];
 }
 
 /** The filters that are on, compiled. */
@@ -183,7 +186,10 @@ export function activeFilters(filters: readonly LineFilter[]): ActiveFilter[] {
     const line = filter.enabled ? compiled(filter.line) : null;
     if (line === null) return [];
     const above = filter.above === null ? null : compiled(filter.above);
-    return [{ name: filter.name, line, above }];
+    const starts = [line, above].flatMap((whole) =>
+      whole === null ? [] : (partialPattern(whole.source) ?? [])
+    );
+    return [{ name: filter.name, line, above, starts }];
   });
 }
 
@@ -198,6 +204,11 @@ export function activeFilters(filters: readonly LineFilter[]): ActiveFilter[] {
  */
 export type FilterAnswer =
   { kind: 'drop'; by: string; withAbove: boolean } | { kind: 'hold' } | { kind: 'pass' };
+
+/** Whether a line that has arrived as far as `plain` could still be one a filter names. */
+export function mayBeFiltered(filters: readonly ActiveFilter[], plain: string): boolean {
+  return filters.some((filter) => filter.starts.some((start) => start.test(plain)));
+}
 
 /** The answer for `plain`, given the plain text of the line held above it, if one is. */
 export function filterAnswer(
