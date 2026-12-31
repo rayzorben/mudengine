@@ -778,6 +778,55 @@ describe('a BBS whose menus are nothing like Paradigm’s', () => {
 });
 
 /*
+ * Omniverse, 2026-12-27 22:43 UTC, 133 users logging on after a restart
+ * (`2026-12-27_22-43-33_yang.mudcap.jsonl`, OCI, t=6433): the who list ran
+ * three pages and the pager's line count carried into the realm's menu, so the
+ * page ended on the menu's own prompt line. `E` went to the pager and `Q` to
+ * the menu drawn after it, and yang sat at `[MAJORMUD]:` for 43 minutes.
+ */
+describe('a pager that comes up on another prompt’s line', () => {
+  const omniverse: LoginConfig = {
+    ...credentials,
+    steps: [
+      { when: '[MAJORMUD]', send: 'E' },
+      { when: '(N)onstop, (Q)uit, or (C)ontinue?', send: 'Q', repeat: true }
+    ]
+  };
+
+  it('answers only the pager, and the realm’s menu when it is drawn again', () => {
+    const owed: boolean[] = [];
+    const login = new LoginAutomator(omniverse, queue, { realmOwed: (yes) => owed.push(yes) });
+    login.onBlock(block('prompt-menu', '[MAJORMUD]: (N)onstop, (Q)uit, or (C)ontinue?'));
+    vi.advanceTimersByTime(50);
+    expect(sent).toEqual(['Q']);
+
+    login.onBlock(block('prompt-menu', '[MAJORMUD]: '));
+    vi.advanceTimersByTime(50);
+    expect(sent).toEqual(['Q', 'E']);
+    // Each answer owes the realm, and the statline pays it.
+    expect(owed).toEqual([true, true]);
+    login.onBlock(block('status-line', '[HP=231/MA=210]:'));
+    expect(owed).toEqual([true, true, false]);
+  });
+
+  /* With automation off the login stops at the realm's menu, and that is no stall. */
+  it('owes the realm nothing with automation off', () => {
+    const owed: boolean[] = [];
+    const login = new LoginAutomator(
+      omniverse,
+      queue,
+      { realmOwed: (yes) => owed.push(yes) },
+      false
+    );
+    login.onBlock(block('output-paused', '(N)onstop, (Q)uit, or (C)ontinue?'));
+    vi.advanceTimersByTime(50);
+    // The positive control: the answer went out, and owed nothing.
+    expect(sent).toEqual(['Q']);
+    expect(owed).toEqual([]);
+  });
+});
+
+/*
  * Bearfather, 2026-09-17: the player's own keystroke dismissed the pager and
  * held the queue; the script's `Q` waited behind it, then behind two attacks,
  * and reached the realm — where `q` is quit — half a second after the status

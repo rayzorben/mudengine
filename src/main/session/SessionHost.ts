@@ -745,7 +745,7 @@ export class SessionHost {
         },
         // A socket that went without this client asking. Only these are ever
         // dialled again — see `Reconnect` for what the other closes are.
-        dropped: (why) => reconnect.lost(why),
+        dropped: (why, stalledLogin) => reconnect.lost(why, stalledLogin),
         redial: () => {
           slot.redialTo = slot.manager.state.target;
         },

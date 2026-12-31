@@ -69,6 +69,19 @@ export function promptWhen(text: string): string {
   return text.replace(/\s+/g, ' ').trim().slice(0, WHEN_CAP);
 }
 
+/**
+ * Whether a line says anything, which a prompt does: a letter or a digit. A
+ * slow BBS leaves the password's echo standing as a line of its own
+ * (`********`, themajorbbs, `2026-12-27_03-06-07_yangmajor.mudcap.jsonl`
+ * t=878436) and Omniverse's terminal check is nine `\x01` bytes
+ * (`2026-12-30_18-11-15_soulrange.mudcap.jsonl` t=1399). An Enter learned at
+ * the first answered a pager that had not been drawn yet, and the `Q` meant
+ * for that pager opened QWK-mail.
+ */
+export function hasWording(text: string): boolean {
+  return /[\p{L}\p{N}]/u.test(text);
+}
+
 /** A prompt asking for a password, by its wording, for a realm whose prompts the classifier does not type. */
 export function asksForPassword(text: string): boolean {
   return /pass\s?word|passwd/i.test(text);
@@ -98,7 +111,9 @@ export type Lesson =
   /** Braces, which a login row reads as a placeholder. */
   | { kind: 'unsendable' }
   /** A prompt too short to tell from another. */
-  | { kind: 'too-short' };
+  | { kind: 'too-short' }
+  /** A line with no letter or digit in it: a password's echo, control bytes. No prompt at all. */
+  | { kind: 'wordless' };
 
 export interface TypedAnswer {
   /** The prompt line the player answered. */
@@ -118,6 +133,7 @@ export interface TypedAnswer {
 export function lessonOf(answer: TypedAnswer): Lesson {
   const { typed, prompt, account } = answer;
   if (/^new$/i.test(typed)) return { kind: 'new-account' };
+  if (!hasWording(prompt)) return { kind: 'wordless' };
   const covering = answer.script.filter((step) => stepMatches(step, prompt));
   if (covering.some((step) => credentialsNamed(step.send).length > 0)) return { kind: 'account' };
   // Every answer to a new account's questions, the password chosen included.
@@ -190,6 +206,23 @@ export function wayInCompleted(
   return {
     record: { ...record, rows: counted.filter((row) => !gone(row)) },
     forgotten: counted.filter(gone)
+  };
+}
+
+/**
+ * The record without the rows learned at a line that says nothing, and those
+ * rows. `lessonOf` refuses such a line now; a record written before it did
+ * still answers one.
+ */
+export function withoutWordless(record: LearnedLogin): {
+  record: LearnedLogin;
+  dropped: LearnedRow[];
+} {
+  const dropped = record.rows.filter((row) => !hasWording(row.when));
+  if (dropped.length === 0) return { record, dropped };
+  return {
+    record: { ...record, rows: record.rows.filter((row) => hasWording(row.when)) },
+    dropped
   };
 }
 

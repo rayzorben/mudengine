@@ -246,6 +246,13 @@ tuning:
   login:
     forgetAfterMisses: 3
 
+    # How long after its last answer a login may stay short of the realm, with
+    # automation on and nothing typed, before the client hangs up and dials
+    # again. A login is in the realm a second or two after its last answer;
+    # one that answered its way into a menu no login step answers stays there
+    # until the BBS logs it off. 0 switches it off.
+    stalledAfterMs: 60000
+
   # Reading the stream — `src/main/parse/`.
   parse:
     # A text match on its own. Most blocks never get a colour opinion.

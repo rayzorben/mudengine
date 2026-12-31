@@ -227,7 +227,15 @@ const TUNING_DEFAULTS = {
   /** The learned login — `automation/LoginLearner.ts`. */
   login: {
     /** Complete logins in a row a learned answer's prompt may be missing from before it is forgotten, unless it came up again after the login that taught it. */
-    forgetAfterMisses: 3
+    forgetAfterMisses: 3,
+    /**
+     * How long after its last answer a login with automation on may stay
+     * short of the realm before the client hangs up and dials again
+     * (`LinkWatch`). Measured on 330 logins from OCI, 24 to 30 Dec 2026: half
+     * were in the realm 0.8s after the last answer, nine in ten within 2.4s,
+     * and the slowest took 32s, behind a stall of this process. `0` is off.
+     */
+    stalledAfterMs: 60_000
   },
   /** Reading the stream — `src/main/parse/`. */
   parse: {
@@ -4199,7 +4207,11 @@ export const DEFAULT_INTERNAL: InternalConfig = {
  * (`LinkWatch`) arms no timer at 0, so nothing spins. `web.markingDelayMs: 0`
  * leaves V8 as it is; floored, it set a delay of a millisecond.
  */
-const OFF_AT_ZERO: ReadonlySet<string> = new Set(['reconnect.silentForMs', 'web.markingDelayMs']);
+const OFF_AT_ZERO: ReadonlySet<string> = new Set([
+  'reconnect.silentForMs',
+  'login.stalledAfterMs',
+  'web.markingDelayMs'
+]);
 
 /**
  * One number out of the file, bounded by the shape of its default.

@@ -1,6 +1,7 @@
 import {
   asLearnedLogin,
   NOTHING_LEARNED,
+  withoutWordless,
   type LearnedLogin,
   type LearnedLoginRecord
 } from '../../shared/loginLearning';
@@ -65,6 +66,18 @@ export class LearnedLoginFile implements LearnedLoginRecord {
       this.notify(t('notices.session.learnedLogin.readError', { file: this.file, message }));
       return;
     }
-    this.held = parsed;
+    /*
+     * Rows learned at a line that says nothing are taken out and the file is
+     * written without them: yangmajor's Enter at `********` put two logins
+     * into QWK-mail (2026-12-25, 2026-12-27). Counted, not quoted, since what
+     * was typed at a password's echo may be a password.
+     */
+    const { record, dropped } = withoutWordless(parsed);
+    this.held = record;
+    if (dropped.length === 0) return;
+    this.notify(
+      t('notices.session.learnedLogin.droppedWordless', { count: dropped.length, file: this.file })
+    );
+    this.disk.schedule();
   }
 }

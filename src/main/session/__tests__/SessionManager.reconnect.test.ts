@@ -750,6 +750,65 @@ describe('SessionManager dead link', () => {
     expect(manager!.state.phase).toBe('connected');
   });
 
+  /*
+   * themajorbbs after its nightly restart, 2026-12-27 03:20 UTC
+   * (`2026-12-27_03-06-07_yangmajor.mudcap.jsonl`, OCI, t=877158 on): the
+   * login's second `Q` reached the TOP menu, where Q is QWK-mail, and yangmajor
+   * sat at that menu's prompt for 15 hours. Every prompt had come, so nothing
+   * was owed that the link could fail to pay.
+   */
+  it('hangs up a login that answered its way to a menu with no row, as a loss to dial again', async () => {
+    const { sink, notices, drops } = collect();
+    const stalled: boolean[] = [];
+    setTuning({
+      ...DEFAULT_INTERNAL.tuning,
+      login: { ...DEFAULT_INTERNAL.tuning.login, stalledAfterMs: WAY_IN_MS }
+    });
+    manager = build(
+      {
+        ...sink,
+        dropped: (why, stalledLogin) => {
+          stalled.push(stalledLogin);
+          sink.dropped(why, stalledLogin);
+        }
+      },
+      {
+        automation: { ...DEFAULT_CONFIG.automation, enabled: true, onEnterRealm: [], rules: [] },
+        login: {
+          enabled: true,
+          learn: false,
+          username: 'yang',
+          password: 'secret',
+          steps: [
+            { when: 'Please enter your User-ID', send: '{user}' },
+            { when: 'Enter your password:', send: '{password}' },
+            { when: '(N)onstop, (Q)uit, or (C)ontinue?', send: 'Q', repeat: true }
+          ]
+        }
+      }
+    );
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    const socket = await client();
+    const heard: string[] = [];
+    socket.on('data', (chunk: Buffer) => heard.push(...chunk.toString('latin1').split('\r\n')));
+    socket.write('Please enter your User-ID or type "new" to register: ');
+    await until(() => heard.includes('yang'));
+    socket.write('yang\r\n\r\nEnter your password: ');
+    await until(() => heard.includes('secret'));
+    socket.write('********\r\n\r\nGreetings, Yang, glad to see you back again.\r\n');
+    socket.write('(N)onstop, (Q)uit, or (C)ontinue?');
+    await until(() => heard.includes('Q'));
+    socket.write('Q\r\n\r\nWelcome to QWK-mail!\r\n   D ... Download YOUR_ID.QWK packet\r\n');
+    socket.write('Enter your selection, ? for help, or X to exit: ');
+
+    await until(() => drops.length > 0);
+    expect(drops).toEqual([null]);
+    expect(stalled).toEqual([true]);
+    expect(notices.some(composes('session.connection.loginShortOfRealmAt'))).toBe(true);
+    expect(notices).toContain(t('session.connection.hungUpLogin'));
+    expect(manager.state.phase).toBe('closed');
+  });
+
   it('does not arm on a half-typed line', async () => {
     const { sink, drops, raw } = collect();
     silentFor(60);

@@ -1259,6 +1259,9 @@ notices:
         file is left as it is.'
       writeError: 'Could not write {file}: {message}'
     learnedLogin:
+      droppedWordless: "Learned login answers removed from {file}: {count}. Each was learned at a
+        line with no words in it (a password's stars, or nothing printable), which is not a
+        prompt, so it was sent at the wrong place."
       notARecord: it holds no learned login
       readError: 'Could not read {file} ({message}). Nothing learned of the login is used this
         run, and the file is left as it is.'
@@ -8546,6 +8549,11 @@ session:
     deadLink: No answer from the game for {seconds}s. Treating the connection as lost.
     disconnected: Disconnected.
     hungUp: Hung up on a connection that had stopped answering.
+    hungUpLogin: Hung up on a login that had stopped before the realm.
+    loginShortOfRealm: The login has not reached the realm {seconds}s after its last answer.
+      Treating the connection as lost.
+    loginShortOfRealmAt: 'The login has not reached the realm {seconds}s after its last answer and
+      is waiting at "{promptText}". Treating the connection as lost.'
     loginStalled: The login got no further for {seconds}s. Treating the connection as lost.
     resolved: '{host} resolved to {address}.'
     failed: 'Connection failed: {detail}'
@@ -8809,6 +8817,8 @@ session:
     keptDropping: The game accepted the connection and dropped it again {count} times, so the client
       has stopped reconnecting. Something is refusing this character, not the connection. Check the
       password and the realm before pressing Connect.
+    keptStalling: The login stopped before the realm {count} times in a row, so the client has
+      stopped reconnecting. Check this realm's login steps, or press Connect and log in by hand.
     leftRealm: You left the realm, so the client did not reconnect.
     lockedOut: The client reconnects {seconds}s after the {minutes} min lockout has passed. Press
       Connect to try sooner.
@@ -10441,6 +10451,8 @@ automation:
         character''s password.'
       unsendable: 'Not learned: the answer to "{promptText}" has braces in it, which a login step
         reads as a placeholder.'
+      wordless: "Not learned: the line you answered has no words in it (a password's stars, or
+        nothing printable), so it is not a prompt."
   afk:
     reasonReply: away reply
     replied: 'Told {player} you are away.'

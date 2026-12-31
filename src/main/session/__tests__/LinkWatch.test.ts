@@ -178,7 +178,7 @@ describe('LinkWatch on the way in', () => {
     const watch = build();
     watch.owePrompt();
     vi.advanceTimersByTime(AFTER - 1);
-    watch.notePrompt();
+    watch.notePrompt('Enter your password: ');
     vi.advanceTimersByTime(AFTER * 2);
     expect(dead).toEqual([]);
     expect(watch.waiting).toBe(false);
@@ -191,7 +191,7 @@ describe('LinkWatch on the way in', () => {
     // The echo pays the reply and leaves the prompt owed.
     watch.noteReceived();
     expect(watch.waiting).toBe(true);
-    watch.notePrompt();
+    watch.notePrompt('Enter your password: ');
     expect(watch.waiting).toBe(false);
 
     watch.noteSent();
@@ -215,5 +215,39 @@ describe('LinkWatch on the way in', () => {
     });
     watch.owePrompt();
     expect(watch.waiting).toBe(false);
+  });
+
+  /*
+   * The realm owed after a login answer is the player's to wait for once they
+   * type: a minute spent reading a screen between keys is not a stalled login.
+   */
+  it('owes the realm from the last answer, and not at all once the player has typed', () => {
+    const REALM = DEFAULT_INTERNAL.tuning.login.stalledAfterMs;
+    const watch = build();
+    watch.oweRealm(true);
+    vi.advanceTimersByTime(REALM - 1);
+    // A second answer: the minute is counted from it.
+    watch.oweRealm(true);
+    watch.notePrompt('Enter your selection, ? for help, or X to exit: ');
+    vi.advanceTimersByTime(REALM - 1);
+    expect(dead).toEqual([]);
+    vi.advanceTimersByTime(1);
+    turn();
+    // The positive control: left alone, the login is hung up where it stopped.
+    expect(dead).toEqual([
+      t('session.connection.loginShortOfRealmAt', {
+        seconds: REALM / 1000,
+        promptText: 'Enter your selection, ? for help, or X to exit:'
+      })
+    ]);
+
+    watch.reset();
+    watch.oweRealm(true);
+    watch.noteTyped();
+    // An answer the script sends behind the player's key owes nothing either.
+    watch.oweRealm(true);
+    vi.advanceTimersByTime(REALM * 2);
+    turn();
+    expect(dead).toHaveLength(1);
   });
 });

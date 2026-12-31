@@ -210,6 +210,10 @@ export class LoginLearner implements SessionModule, LearnedWayIn {
       case 'too-short':
         this.notice(t('automation.login.learn.tooShort', { promptText }), 'login-learn');
         return;
+      case 'wordless':
+        // The line is not quoted: it may be control bytes.
+        this.notice(t('automation.login.learn.wordless'), 'login-learn');
+        return;
       case 'one-time':
         this.notice(t('automation.login.learn.oneTime', { promptText }), 'login-learn');
         return;

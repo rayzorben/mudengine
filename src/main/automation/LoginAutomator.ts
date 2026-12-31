@@ -60,8 +60,15 @@ export interface LoginEvents {
   notice?: NoticeSink;
   /** The next prompt is owed: the socket opened, or an answer reached the wire. */
   promptOwed?(): void;
-  /** A prompt or the statline arrived, which pays what the way in owes. */
-  prompted?(): void;
+  /** A prompt or the statline arrived, which pays what the way in owes. `text` is the line. */
+  prompted?(text: string): void;
+  /**
+   * Whether the realm is owed: yes at each answer that reaches the wire with
+   * automation on, no once the statline shows, the sequence stops or
+   * automation goes off. A login that answered its way to a prompt no row
+   * answers is otherwise never noticed (`LinkWatch.oweRealm`).
+   */
+  realmOwed?(owed: boolean): void;
 }
 
 /**
@@ -101,6 +108,12 @@ export function isLockout(why: StandDown | null): why is LockedOut {
  */
 export function staysOut(why: StandDown | null): boolean {
   return why !== null && !isLockout(why);
+}
+
+/** Whether the line's last words are this row's, as `stepMatches` compares them. */
+function endsIn(step: LoginStep, text: string): boolean {
+  const when = step.when.trim().toLowerCase();
+  return when.length > 0 && text.trimEnd().toLowerCase().endsWith(when);
 }
 
 /** Whether two scripts are the same rows in the same order. */
@@ -145,6 +158,8 @@ export class LoginAutomator implements SessionModule {
   private done = false;
   /** The realm's menu came up with automation off and was left alone: said once. */
   private saidHeldAtMenu = false;
+  /** An answer went out with automation on and the realm has not been reached since. */
+  private owesRealm = false;
 
   /**
    * @param entersRealm the master switch: off, the login stops at the realm's
@@ -176,6 +191,7 @@ export class LoginAutomator implements SessionModule {
      */
     if (!sameScript(this.config.steps, config.steps)) this.used.clear();
     this.config = config;
+    this.settleRealm();
   }
 
   reset(): void {
@@ -187,6 +203,8 @@ export class LoginAutomator implements SessionModule {
     this.leaving = false;
     this.done = false;
     this.saidHeldAtMenu = false;
+    // Nothing is said: the socket's own reset put down whatever was owed across it.
+    this.owesRealm = false;
   }
 
   /** True once a status line has been seen: the sequence is over. */
@@ -222,6 +240,19 @@ export class LoginAutomator implements SessionModule {
   }
 
   onBlock(block: Block): void {
+    this.answer(block);
+    this.settleRealm();
+  }
+
+  /** The realm stops being owed once it is reached, or once this login waits for the player. */
+  private settleRealm(): void {
+    if (!this.owesRealm) return;
+    if (!this.done && !this.stopped && this.config.enabled && this.entersRealm) return;
+    this.owesRealm = false;
+    this.events.realmOwed?.(false);
+  }
+
+  private answer(block: Block): void {
     /*
      * Whatever the way in owes is paid by a prompt or the statline, never by
      * the echo of an answer: Paradigm echoed `********` and then sent nothing
@@ -229,7 +260,7 @@ export class LoginAutomator implements SessionModule {
      * the realm is reached nothing more is owed; with no automated login
      * nothing ever was, and the call finds nothing to pay.
      */
-    if (!this.done && endsAsPrompt(block)) this.events.prompted?.();
+    if (!this.done && endsAsPrompt(block)) this.events.prompted?.(block.text);
     /*
      * The player asked to leave. A request, not the leaving: what it arms is
      * the reading of the menu that follows, which is the same menu the script
@@ -383,8 +414,21 @@ export class LoginAutomator implements SessionModule {
       this.events.notice?.(t('automation.login.noAccountRow'), LOGIN_STEP);
     }
 
+    /*
+     * A line that ends in a pager's prompt is the pager asking, whatever else
+     * is on it, and only a pager row answers it. Omniverse's page ran out on
+     * the realm menu's own prompt line, `[MAJORMUD]: (N)onstop, (Q)uit, or
+     * (C)ontinue?`: the menu row's `E` went to the pager, the pager row's `Q`
+     * to the menu drawn after it, and with both rows spent the login sat at
+     * `[MAJORMUD]:` for 43 minutes (`2026-12-27_22-43-33_yang.mudcap.jsonl`,
+     * OCI, t=6433). The other rows stay unspent for the prompt that follows.
+     */
+    const paging =
+      isPromptLine && rows.some(({ step }) => step.repeat === true && endsIn(step, block.text));
+
     for (const { step, key, learned } of rows) {
       if (!stepMatches(step, block.text)) continue;
+      if (paging && step.repeat !== true) continue;
       /*
        * A `repeat` row is answered only on a line that ends as a prompt. The Major BBS v10 prints
        * `(N)onstop, (Q)uit, or (C)ontinue?` with `\r\n` straight after it when
@@ -452,8 +496,9 @@ export class LoginAutomator implements SessionModule {
       }
 
       this.used.add(key);
-      // A learned answer is this line's answer: a script row matching it is spent with it.
-      if (learned) this.spendScriptRowsAt(block.text);
+      // A learned answer is this line's answer: a script row matching it is spent with it,
+      // unless the line is a pager's, where the other rows wait for their own prompt.
+      if (learned && !paging) this.spendScriptRowsAt(block.text);
       for (const name of filled.credentials) this.sentCredentials.add(name);
       this.send(
         // On the wire: the learner reads the screen it answered as spent.
@@ -515,6 +560,11 @@ export class LoginAutomator implements SessionModule {
       // On the wire, so the next prompt is owed; the echo does not count.
       onSent: () => {
         this.events.promptOwed?.();
+        // And the realm, from this answer: with automation off the login stops at its menu.
+        if (this.entersRealm) {
+          this.owesRealm = true;
+          this.events.realmOwed?.(true);
+        }
         sent();
       }
     });

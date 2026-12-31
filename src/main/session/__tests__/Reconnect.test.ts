@@ -450,6 +450,37 @@ describe('something else taking the connection over', () => {
     expect(notices).toContain(t('session.reconnect.keptDropping', { count: 3 }));
   });
 
+  /*
+   * A login hung up short of the realm sat a minute at a menu first, which is
+   * longer than `settledMs`. Read as settled, a login that stops at the same
+   * menu every time was dialled back at once, for ever, with the account.
+   */
+  it('counts a login hung up short of the realm as a drop, however long it sat there', async () => {
+    setTuning({
+      ...DEFAULT_INTERNAL.tuning,
+      reconnect: { ...DEFAULT_INTERNAL.tuning.reconnect, maxFlaps: 3 }
+    });
+    const reconnect = build();
+    answer = state({ phase: 'connected', connectedAt: Date.now() });
+    const stalled = (): void => {
+      reconnect.observe(state({ phase: 'connected', connectedAt: Date.now() - 65_000 }));
+      reconnect.observe(state({ phase: 'closed' }));
+      reconnect.lost(null, true);
+    };
+
+    stalled();
+    await vi.advanceTimersByTimeAsync(0);
+    stalled();
+    await vi.advanceTimersByTimeAsync(5_000);
+    // The positive control: the first two were dialled back.
+    expect(dials).toHaveLength(2);
+
+    stalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(dials).toHaveLength(2);
+    expect(notices).toContain(t('session.reconnect.keptStalling', { count: 3 }));
+  });
+
   /* And an outage never flaps: it refuses or never answers, so it never gets a
      socket to be dropped from. That is the case asked to run unbounded. */
   it('does not count a dial that never connected as a drop', async () => {

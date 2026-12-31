@@ -97,7 +97,7 @@ import { Classifier } from '../parse/Classifier';
 import { actsOf, applyAct, readLine, type LineAct, type LineRead } from '../parse/lineActs';
 import { LineTokenizer, plainText } from '../net/LineTokenizer';
 import { DialCancelled, TelnetClient } from '../net/TelnetClient';
-import { LinkWatch } from './LinkWatch';
+import { LinkWatch, type HangUp } from './LinkWatch';
 import { acknowledges, saysNoExit, type Block } from '../../shared/blocks';
 import { joinedMembers, type CharacterState, type SessionPhase } from '../../shared/character';
 import { wireItem } from '../../shared/entities';
@@ -496,7 +496,7 @@ export class SessionManager {
    */
   private readonly link: LinkWatch;
   /** `link` hung this socket up, so its close is not the far end's doing. */
-  private hungUpDead = false;
+  private hungUp: HangUp | null = null;
   /** What this character writes down about the realm: ways through, finds and shops. See `Records`. */
   private readonly records: Records;
   /** The realm read for this character: travellers, lairs, counters, quests. See `Errands`. */
@@ -807,8 +807,8 @@ export class SessionManager {
     // `abandon` is a loss: `close` reports `graceful` false, so the loop is held.
     this.link = new LinkWatch({
       notice,
-      hangUp: () => {
-        this.hungUpDead = true;
+      hangUp: (how) => {
+        this.hungUp = how;
         this.client.abandon();
       }
     });
@@ -1545,7 +1545,7 @@ export class SessionManager {
     this.login = new LoginAutomator(
       login,
       this.queue,
-      { notice, promptOwed: () => this.link.owePrompt(), prompted: () => this.link.notePrompt() },
+      { notice, ...this.link.wayIn },
       automation.enabled || this.probeEntry,
       this.learner
     );
@@ -1712,14 +1712,13 @@ export class SessionManager {
         this.rules.onState(this.tracker.current);
         this.walker.onCharacter(this.tracker.current);
       }
-      // A dead link hung up here is still a loss, but the far end did not
+      // A link hung up here is still a loss, but the far end did not
       // close it, and saying it did sent the player to blame the realm.
+      const hungUp = this.hungUp;
       const detail = graceful
         ? t('session.connection.disconnected')
-        : this.hungUpDead
-          ? t('session.connection.hungUp')
-          : t('session.connection.closedByRemote');
-      this.hungUpDead = false;
+        : (hungUp?.detail ?? t('session.connection.closedByRemote'));
+      this.hungUp = null;
       /*
        * Who ended it, for the window. `lost` is already the whole test of
        * whether anybody here asked; what it does not say is *which* of the two
@@ -1744,7 +1743,7 @@ export class SessionManager {
        * is on. That latch already exists to stop the login sequence for
        * exactly this; it is read rather than copied.
        */
-      if (!graceful) this.sink.dropped(this.login.standDown);
+      if (!graceful) this.sink.dropped(this.login.standDown, hungUp?.stalledLogin === true);
     });
 
     this.client.on('error', (error) => {
@@ -1854,7 +1853,7 @@ export class SessionManager {
     this.queue.clear();
     this.publisher.forgetSent();
     this.link.reset();
-    this.hungUpDead = false;
+    this.hungUp = null;
     // A refusal arriving before the new session's first prompt is nobody's.
     this.answering = null;
     for (const { module } of this.modules) module.reset();
@@ -1953,6 +1952,7 @@ export class SessionManager {
 
   send(data: string): void {
     this.attendance.note(); // Any key, not only a committed line: the first key ends away (todo 79).
+    this.link.noteTyped(); // And a login somebody is typing in is theirs (`LinkWatch`).
     // A line the client reads itself is erased at Enter, not committed (`takeBack.ts`).
     const reads = this.queue.holding === null && this.tracker.current.phase === 'in-game';
     const owes = (line: string): boolean => this.macros.wants(line);

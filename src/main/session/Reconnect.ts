@@ -179,9 +179,13 @@ export class Reconnect {
    * The socket went and this client did not ask it to.
    *
    * `why` is the reason a redial would undo something somebody meant, or null
-   * when the connection was simply lost.
+   * when the connection was simply lost. `stalledLogin` is a login this
+   * client hung up short of the realm: it never settled, however long it sat
+   * at a menu, so it counts as a socket that opened and dropped. Dialled back
+   * at once each time, a login that stops at the same menu every time would
+   * send the account again every minute for as long as the client ran.
    */
-  lost(why: StandDown | null): void {
+  lost(why: StandDown | null, stalledLogin = false): void {
     this.clearTimer();
     if (!this.events.enabled()) {
       // Nothing was promised, so nothing is said. The ladder is still put down:
@@ -210,7 +214,7 @@ export class Reconnect {
     }
 
     const established = this.connectedAt !== null;
-    const held = this.connectedAt === null ? 0 : Date.now() - this.connectedAt;
+    const held = this.connectedAt === null || stalledLogin ? 0 : Date.now() - this.connectedAt;
     if (held >= tuning().reconnect.settledMs) {
       this.attempts = 0;
       this.flaps = 0;
@@ -235,7 +239,13 @@ export class Reconnect {
        */
       this.flaps += 1;
       if (this.flaps >= tuning().reconnect.maxFlaps) {
-        this.events.notice(t('session.reconnect.keptDropping', { count: this.flaps }), 'reconnect');
+        const count = this.flaps;
+        this.events.notice(
+          stalledLogin
+            ? t('session.reconnect.keptStalling', { count })
+            : t('session.reconnect.keptDropping', { count }),
+          'reconnect'
+        );
         this.attempts = 0;
         this.flaps = 0;
         this.connectedAt = null;

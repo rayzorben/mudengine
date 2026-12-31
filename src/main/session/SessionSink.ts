@@ -75,7 +75,8 @@ export interface SessionSink {
    * `why` is the reason dialling back would undo something somebody meant —
    * see `LoginAutomator.standDown` — or null when the connection was simply
    * lost. A lockout is the one reason that is dialled back, once the realm's
-   * stated minutes have passed.
+   * stated minutes have passed. `stalledLogin` says the client hung up on a
+   * login that had stopped short of the realm (`LinkWatch`'s `HangUp`).
    *
    * **Required**, unlike the other diagnostics on this sink. It is the only
    * channel auto-reconnect has, and a second implementation that forgot it
@@ -83,7 +84,7 @@ export interface SessionSink {
    * with no compile error to say so. The reason it was optional ("nothing in a
    * test needs it") was answered by the test file, which implements it.
    */
-  dropped(why: StandDown | null): void;
+  dropped(why: StandDown | null, stalledLogin: boolean): void;
   /**
    * `@relog` hung this character up (todo 118): dial the realm it left again
    * once the socket has closed, as Connect does. Required for `dropped`'s

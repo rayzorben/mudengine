@@ -8,6 +8,7 @@ import type { Block, BlockType } from '../../../shared/blocks';
 import type { LineTerminator } from '../../../shared/types';
 import {
   NOTHING_LEARNED,
+  withoutWordless,
   type LearnedLogin,
   type LearnedLoginRecord
 } from '../../../shared/loginLearning';
@@ -325,6 +326,41 @@ describe('learning the way in', () => {
     typed('G');
     line('prompt-menu', REALM_MENU);
     expect(record.held.rows).toEqual([]);
+  });
+
+  /*
+   * themajorbbs after its nightly restart, 2026-12-27 03:20 UTC
+   * (`2026-12-27_03-06-07_yangmajor.mudcap.jsonl`, OCI): the password's echo
+   * `********\r` stood 700 ms and was read as a line of its own (t=878436). An
+   * Enter kept as that line's answer went out there on a later login, ahead
+   * of a pager not yet drawn, and the `Q` for that pager opened QWK-mail.
+   */
+  it('learns nothing at the password echo, and uses no row a record holds for it', () => {
+    connect();
+    line('unknown', USER_ID);
+    line('unknown', PASSWORD);
+    line('unknown', '********');
+    typed('');
+    line('unknown', MAIL);
+    typed('n');
+    line('prompt-menu', REALM_MENU);
+    // The positive control: the same login kept what was typed at a prompt.
+    expect(record.held.rows.map((row) => row.when)).toEqual([MAIL.trim()]);
+    expect(notices).toContain(t('automation.login.learn.wordless'));
+
+    // A record from before, as `logins/yangmajor.json` and `soulrange.json` hold on OCI.
+    const row = { send: '', missed: 0, seenAgain: true, learned: '2026-12-20' };
+    const before = {
+      rows: [
+        { when: '********', ...row },
+        { when: '\u0001'.repeat(9), ...row },
+        ...record.held.rows
+      ],
+      retired: []
+    };
+    const { record: cleaned, dropped } = withoutWordless(before);
+    expect(dropped.map((gone) => gone.when)).toEqual(['********', '\u0001'.repeat(9)]);
+    expect(cleaned.rows).toEqual(record.held.rows);
   });
 
   it('learns a pager the player answered twice alike as one asked every time', () => {
