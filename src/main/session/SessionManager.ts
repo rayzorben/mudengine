@@ -1224,7 +1224,7 @@ export class SessionManager {
       ...remoteHangUps(() => ({ safety: this.safety, teleport: this.fleeGoto }), sink),
       ...{ partyUpdate: () => sink.partyUpdate?.() ?? null, standMs: this.passage.standMs },
       ...{ peer: (who) => recordOf(this.tracker.players, who), realmSpell },
-      ...{ stats: this.statsBaseline, ...partyRemotes(() => this.travel) },
+      ...{ stats: this.statsBaseline, realm: this.vocabulary, ...partyRemotes(() => this.travel) },
       ...{ vaultHere: (state) => vaultHere(this.world, state), deposit: this.deposit },
       memberWord: (who, word, argument) => this.cures.memberSaid(who, word, argument),
       ...{ switchAutomation: (name, on) => this.switches.flip(name, on, switchNow) },

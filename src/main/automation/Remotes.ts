@@ -145,6 +145,7 @@ import { AutoRank } from './AutoRank';
 import { restoreKit } from './restoreKit';
 import { takeFloor } from './takeFloor';
 import { FOLLOW_UP, InviteFollowUp } from './InviteFollowUp';
+import { countedCommands, type CountingRealm } from './repeatCounted';
 import {
   PartyRegroup,
   inviteIntent,
@@ -340,6 +341,8 @@ export interface RemoteEvents
     BlindAskEvents,
     Pick<PartyRegroupEvents, 'standMs'> {
   notice?: NoticeSink;
+  /** Whether this server takes a count before an item, for an `@do` or `@party` line that has one. */
+  realm?: CountingRealm;
   /**
    * Somebody asked this character to stop and wait, or said they are ready;
    * `left` where they dropped out of the party within `tuning.remotes.leftPartyMs`,
@@ -1154,6 +1157,22 @@ export class Remotes implements SessionModule {
     };
   }
 
+  /** The commands an `@do` or `@party` line comes to, or null, said, where its counts are too many. */
+  private commandsIn(
+    from: string,
+    text: string,
+    state: CharacterState,
+    decision: DecisionKind
+  ): string[] | null {
+    const lines = enteredCommands(text);
+    const { realm, notice } = this.events;
+    if (realm === undefined) return lines;
+    const limit = tuning().session.macroCommands;
+    const commands = countedCommands(lines, realm, state, limit);
+    if (commands === null) notice?.(t('automation.remotes.tooMany', { from, limit }), decision);
+    return commands;
+  }
+
   /** Whether `who` said with `@version` that they run this client. */
   private runsThisClient(who: string): boolean {
     return this.events.peer?.(who)?.extendedRemotes === 'yes';
@@ -1828,7 +1847,8 @@ export class Remotes implements SessionModule {
 
       case 'do': {
         if (command.argument === null) return;
-        const commands = enteredCommands(command.argument);
+        const commands = this.commandsIn(from, command.argument, state, 'remote-do');
+        if (commands === null) return;
         if (commands.length === 0) {
           this.events.notice?.(t('automation.remotes.emptyDo', { from }), 'remote-do');
           return;
@@ -1866,7 +1886,8 @@ export class Remotes implements SessionModule {
           this.events.notice?.(t('automation.remotes.ignoredParty', { from }), PARTY_CMD);
           return;
         }
-        const commands = enteredCommands(command.argument);
+        const commands = this.commandsIn(from, command.argument, state, PARTY_CMD);
+        if (commands === null) return;
         if (commands.length === 0) {
           this.events.notice?.(t('automation.remotes.emptyParty', { from }), PARTY_CMD);
           return;

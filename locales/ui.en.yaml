@@ -11026,6 +11026,7 @@ automation:
       which abilities are quests; nothing was sent back.'
     abilBySource: '{from} asked @abil {id}, and this realm answers abil {id} with granted, worn,
       spells and race lines and no total, so the whole abil list was asked for instead.'
+    tooMany: 'Not running the line from {from}: it comes to more than {limit} commands.'
     ranDo: 'Remote execution (@do) by {from}: "{command}"'
     ranParty: '{from} asked the party to "{command}".'
     # `@party` that runs a quest step is answered with the counter before and after (`PartyStepAnswer`).
@@ -11412,9 +11413,11 @@ automation:
     reasonAmbiguous: the client can no longer tell which room you are in
     refusalUnsent: The game refused a move while the step {command} was still waiting to be sent;
       the refusal is for another command's move, so the walk goes on.
-    stepOvertaken: Another move went out while the step {command} was waiting to be sent, so the walk
+    stepOvertaken:
+      Another move went out while the step {command} was waiting to be sent, so the walk
       waits to see where it lands.
-    refusedElsewhere: The game refused {command} because you are in {roomName}, not where the client had
+    refusedElsewhere:
+      The game refused {command} because you are in {roomName}, not where the client had
       you. Walking on from here.
     reasonBarrier: '{barrier} blocked {command}. {detail}'
     reasonBashing: bashing the {barrier} to {stepName}

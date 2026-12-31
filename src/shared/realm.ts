@@ -364,7 +364,7 @@ export function refusesItemCount(family: RealmFamily | null): boolean {
 }
 
 /**
- * What follows `get` to take `count` of `name`: one counted ask where the
+ * What follows `get` or `give` for `count` of `name`: one counted ask where the
  * server reads the count, else the bare name once a copy.
  */
 export function countedAsks(name: string, count: number, family: RealmFamily | null): string[] {

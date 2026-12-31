@@ -11,13 +11,13 @@
  */
 import { isPrompt, type Block } from '../../shared/blocks';
 import { coinNamed, type CharacterState } from '../../shared/character';
-import type { CoinReader } from '../../shared/coins';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { isOwnName, playerKey } from '../../shared/players';
 import type { ReturnCommand } from '../../shared/returnCommand';
 import { t } from '../app/i18n';
 import type { CommandQueue } from '../automation/CommandQueue';
 import type { SessionModule } from '../automation/Module';
+import type { CountingRealm } from '../automation/repeatCounted';
 import { LootBook, type LootCoins, type LootItem } from './LootBook';
 import { cancelKeyed, sayRestRefused } from './macros';
 import { answerReturn, lootListed, type CoinName, type ReturnGive } from './returnAnswers';
@@ -43,8 +43,8 @@ export class RecoveredLoot implements SessionModule {
   constructor(
     private readonly queue: Pick<CommandQueue, 'enqueue' | 'cancel' | 'holding'>,
     private readonly state: () => CharacterState,
-    /** The realm's coin words, read at each use: a reload may rename them. */
-    private readonly words: { readonly coins: Pick<CoinReader, 'plural'> },
+    /** The realm's coin words and its server, read at each use: a reload may rename the coins. */
+    private readonly words: CountingRealm,
     private readonly notice: NoticeSink
   ) {}
 
@@ -63,7 +63,8 @@ export class RecoveredLoot implements SessionModule {
   /** One `return`: its notices said, and its gives queued as the player's own typed commands. */
   answer(command: ReturnCommand): void {
     const { book, state, coinName, notice, queue } = this;
-    const gives = answerReturn(command, { book, state, coinName, notice });
+    const { family } = this.words;
+    const gives = answerReturn(command, { book, state, coinName, family, notice });
     const player = gives[0]?.loot.player;
     if (player === undefined) return;
     /*

@@ -8,6 +8,7 @@ import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character'
 import { coinReader, type CoinNames } from '../../../shared/coins';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import { wireItem } from '../../../shared/entities';
+import type { RealmFamily } from '../../../shared/realm';
 
 let seq = 0;
 function block(type: BlockType, groups: Record<string, string> = {}): Block {
@@ -32,11 +33,11 @@ describe('what recover takes out of another player’s corpse', () => {
   let queue: CommandQueue;
   let loot: RecoveredLoot;
 
-  const lootFor = (coins: CoinNames): RecoveredLoot =>
+  const lootFor = (coins: CoinNames, family: RealmFamily = 'greatermud'): RecoveredLoot =>
     new RecoveredLoot(
       queue,
       () => state,
-      { coins: coinReader(coins) },
+      { coins: coinReader(coins), family },
       (message) => notices.push(message)
     );
 
@@ -99,6 +100,15 @@ describe('what recover takes out of another player’s corpse', () => {
       'give moonstone ring to Cretin',
       'give 2 silver ring to Cretin'
     ]);
+  });
+
+  it('is given back one item at a time on MajorMUD, whose count is for coins', () => {
+    loot = lootFor({}, 'majormud');
+    recover('Cretin');
+    give('cretin');
+    prompts(4);
+    expect(sent.slice(-2)).toEqual(['give silver ring to Cretin', 'give silver ring to Cretin']);
+    expect(sent).toHaveLength(5);
   });
 
   it('gives each thing once when return is typed twice', () => {

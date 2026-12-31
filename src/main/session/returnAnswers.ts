@@ -10,6 +10,7 @@
 import type { CharacterState, Denomination } from '../../shared/character';
 import { stockPlural } from '../../shared/coins';
 import type { NoticeSink } from '../../shared/decisionSettings';
+import { countedAsks, type RealmFamily } from '../../shared/realm';
 import type { ReturnCommand } from '../../shared/returnCommand';
 import { carriedCount } from '../../shared/supplies';
 import { t } from '../app/i18n';
@@ -22,6 +23,8 @@ export interface ReturnParts {
   book: LootBook;
   state(): CharacterState;
   coinName: CoinName;
+  /** Which server this is: MajorMUD takes a count for coins alone (`countedAsks`). */
+  family: RealmFamily | null;
   notice: NoticeSink;
 }
 
@@ -73,7 +76,10 @@ function split<T extends { count: number }>(
   return { kept, gone };
 }
 
-function gives({ player, coins, items }: Loot, coinName: CoinName): ReturnGive[] {
+function gives(
+  { player, coins, items }: Loot,
+  { coinName, family }: Pick<ReturnParts, 'coinName' | 'family'>
+): ReturnGive[] {
   const all: ReturnGive[] = [];
   const give = (words: readonly string[], loot: Omit<Loot, 'player'>): void => {
     all.push({
@@ -88,7 +94,11 @@ function gives({ player, coins, items }: Loot, coinName: CoinName): ReturnGive[]
       give([coinWords(some, coinName), coinWords(some, stockPlural)], { coins: [some], items: [] });
     }
   }
-  for (const item of items) give([itemWords(item)], { coins: [], items: [item] });
+  for (const item of items) {
+    const asks = countedAsks(item.name, item.count, family);
+    const each = { ...item, count: item.count / asks.length };
+    for (const words of asks) give([words], { coins: [], items: [each] });
+  }
   return all;
 }
 
@@ -132,7 +142,7 @@ export function answerReturn(command: ReturnCommand, parts: ReturnParts): Return
         book.forget(gone);
         notice(t('session.return.gone', { player, things: lootListed(gone, coinName) }));
       }
-      return gives({ player, coins: coins.kept, items: items.kept }, coinName);
+      return gives({ player, coins: coins.kept, items: items.kept }, parts);
     }
     default: {
       const never: never = command;

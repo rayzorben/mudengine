@@ -372,6 +372,25 @@ describe('a macro', () => {
       expect(typed).toEqual([]);
     });
 
+    it('gives items one at a time, and coins as typed', () => {
+      const items = [wireItem('platinum key', { count: 2 })];
+      const inventory = { ...state.inventory, items, coins: currencyOf({ runic: 80 }) };
+      state = { ...state, inventory };
+      const asTyped = ['give 50 runic to yang', 'give 5 silver to yang', 'give 2 vial yang'];
+      for (const line of asTyped) runner.run(line);
+      expect(typed).toEqual(asTyped);
+      runner.run('give 2 golden vial to yang');
+      prompts(2);
+      runner.run('give 2 plat to yang');
+      prompts(2);
+      expect(sent).toEqual([
+        'give golden vial to yang',
+        'give golden vial to yang',
+        'give platinum key to yang',
+        'give platinum key to yang'
+      ]);
+    });
+
     it.each(['greatermud', null] as const)('leaves the count to %s', (other) => {
       family = other;
       expect(runner.wants('g 2 raft')).toBe(false);

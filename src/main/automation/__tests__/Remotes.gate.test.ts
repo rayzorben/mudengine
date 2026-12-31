@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { CommandQueue } from '../CommandQueue';
 import { Remotes } from '../Remotes';
 import { t } from '../../app/i18n';
+import { tuning } from '../../app/tuning';
+import { coinReader } from '../../../shared/coins';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import { formatVersion } from '../../../shared/remotes';
 import { CLIENT_NAME, CLIENT_VERSION } from '../../app/version';
@@ -893,7 +895,10 @@ describe('the decision behind each line and command (todo 119)', () => {
       new CommandQueue(settings, {
         send: (command, intent) => decided.push([command, intent.decision])
       }),
-      { notice: (message, decision) => lines.push([message, decision]) }
+      {
+        notice: (message, decision) => lines.push([message, decision]),
+        realm: { family: 'majormud', coins: coinReader({}) }
+      }
     );
 
   beforeEach(() => {
@@ -911,6 +916,32 @@ describe('the decision behind each line and command (todo 119)', () => {
     expect(lines).toEqual([
       [t('automation.remotes.ranDo', { from: 'Sesub', command: 'a ooze' }), 'remote-do']
     ]);
+  });
+
+  // `Syntax: GIVE {amount} {currency} TO {someone}`, to Yang's `.@do` (MajorBBS, 2026-12-31).
+  it('gives as many items as an @do counts on MajorMUD, and coins as sent', () => {
+    const remotes = remotesUnder(config);
+    const asked = (line: string): void =>
+      remotes.onBlock(said('conversation-telepath', 'Sesub', `@do ${line}`), who());
+    asked('give 2 black diamond to yang');
+    asked('give 50 runic to yang');
+    drain();
+    expect(decided.map(([command]) => command)).toEqual([
+      'give black diamond to yang',
+      'give black diamond to yang',
+      '/Sesub {ok}',
+      'give 50 runic to yang',
+      '/Sesub {ok}'
+    ]);
+    decided = [];
+    lines = [];
+    const limit = tuning().session.macroCommands;
+    asked(`give ${limit + 1} black diamond to yang`);
+    drain();
+    expect(lines).toEqual([
+      [t('automation.remotes.tooMany', { from: 'Sesub', limit }), 'remote-do']
+    ]);
+    expect(decided).toEqual([]);
   });
 
   it('names an answer, a @party command and a refusal by their settings', () => {

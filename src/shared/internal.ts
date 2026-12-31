@@ -2435,9 +2435,10 @@ const TUNING_DEFAULTS = {
     /**
      * The most commands one talk-box line may stand for (todo 04). The line
      * is paced by the prompt, so this is not the realm's flood limit; it is
-     * what `99s` typed for `9s` would cost before anyone could stop it.
+     * what `99s` typed for `9s` would cost before anyone could stop it, and
+     * room for a quest's `give 50 black diamond to yang` on MajorMUD.
      */
-    macroCommands: 40,
+    macroCommands: 60,
     /**
      * How long a prompt that has opened its bracket and not closed it may
      * keep arriving before the client stops waiting for the rest.
