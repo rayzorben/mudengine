@@ -12,12 +12,12 @@
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import type { WorldGraph } from '../world/WorldGraph';
 import { actionsFor, shownRoomCommands } from './actions';
+import { EffectClocks, type EffectClockSources } from './EffectClocks';
 import { GearSwaps, type GearSwapSources } from './GearSwaps';
 import { enteredBy, LostLines, type Entered } from './LostLines';
 import type { LineMarks } from './MarkBook';
 import { pressless } from './markFile';
 import { withRoom } from './markRoom';
-import { MobCastClocks, type MobCastSources } from './MobCastClocks';
 import { SheetTimers } from './SheetTimers';
 import type { Block } from '../../shared/blocks';
 import type { NoticeSink } from '../../shared/decisionSettings';
@@ -37,8 +37,8 @@ export interface MarksParts {
   readonly book: LineMarks;
   /** Other players' gear swaps in one row each; every line as printed where absent. */
   readonly gearSwaps?: GearSwapSources | undefined;
-  /** What a monster's cast is timed by; its effects go untimed on the sheet where absent. */
-  readonly casts?: Omit<MobCastSources, 'tracker'> | undefined;
+  /** What an effect is timed by from its landing; only measured casts are timed where absent. */
+  readonly casts?: Omit<EffectClockSources, 'tracker'> | undefined;
 }
 
 /** What the session that built this answers for it. */
@@ -79,6 +79,7 @@ export class Marks {
   /** The name lines printed while lost, given their rooms once a resync places the character. */
   private readonly lost: LostLines;
   private readonly timers: SheetTimers;
+  private readonly clocks: EffectClocks | null;
   private readonly gear: GearSwaps | null;
 
   constructor(
@@ -90,8 +91,8 @@ export class Marks {
     this.book = parts.book;
     this.lost = new LostLines({ world: parts.world, book: parts.book });
     const { gearSwaps, book, tracker, casts } = parts;
-    const clocks = casts ? new MobCastClocks({ ...casts, tracker }) : null;
-    this.timers = new SheetTimers({ tracker, book, clocks });
+    this.clocks = casts ? new EffectClocks({ ...casts, tracker }) : null;
+    this.timers = new SheetTimers({ tracker, book, clocks: this.clocks });
     const notice: NoticeSink = (message, decision) => session.notice?.(message, decision);
     this.gear = gearSwaps ? new GearSwaps({ ...gearSwaps, book, notice }) : null;
   }
@@ -147,6 +148,11 @@ export class Marks {
       arrival: null
     };
     return id;
+  }
+
+  /** A command as it goes out: what it casts on the character is timed from its sentence. */
+  sent(command: string, at: number): void {
+    this.clocks?.sent(command, at);
   }
 
   /** The id of a line the client draws in the realm's place (`TerminalFeed`). */

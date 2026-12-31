@@ -157,3 +157,25 @@ export function typedCast(
   const cast = castAimedAt(command, spellbook, realmSpell);
   return cast === null || cast.aimed.length === 0 ? null : cast.word;
 }
+
+/** Whether a cast's target, as printed or typed, is the character called `own`. */
+export function isSelfTarget(target: string, own: string | null): boolean {
+  const said = target.toLowerCase();
+  return said === 'yourself' || said === 'you' || said === own?.toLowerCase();
+}
+
+/**
+ * Whether a `spell-cast` line confirms a lasting spell on the character called
+ * `own`. The announcement (`moves to cast … upon …`) is not one, since the cast
+ * can still fizzle, and an amount makes it an instant heal or blow. A cast with
+ * no target frame is a self cast when it is `You` who cast it; a named target
+ * must be this character, since a party member's buff wears off on their screen.
+ */
+export function lastingCastOnSelf(
+  groups: Readonly<Record<string, string | undefined>>,
+  own: string | null
+): boolean {
+  if (groups['announced'] !== undefined || groups['amount'] !== undefined) return false;
+  const target = groups['target'];
+  return target === undefined ? groups['caster'] === 'You' : isSelfTarget(target, own);
+}

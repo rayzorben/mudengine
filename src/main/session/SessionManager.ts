@@ -2173,7 +2173,6 @@ export class SessionManager {
     this.publisher.publishAutomation();
   }
 
-  /** Applies a config reload to the arbiter and the standing routines. */
   /**
    * Tells the terminal feed a command went out — only in the realm.
    *
@@ -2189,6 +2188,7 @@ export class SessionManager {
     this.feed.sent(command, from);
     this.chest.sent(command, this.tracker.current);
     this.questRuns.noteSent(command);
+    this.marks.sent(command, Date.now());
   }
 
   /**

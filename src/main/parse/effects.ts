@@ -24,6 +24,7 @@ import {
   type SpellLore
 } from '../../shared/spell-messages';
 import { blinds, confuses, frightens, holdsMovement, poisons } from '../../shared/spellcraft';
+import { lastingCastOnSelf } from '../../shared/aim';
 import type { BelongingsSink } from '../../shared/belongings';
 import type { Block } from '../../shared/blocks';
 import { OWN_RANK_LINE } from '../../shared/partyRank';
@@ -240,28 +241,7 @@ export class EffectTracker {
   cast(s: CharacterState, g: Block['groups'], at: number): CharacterState | null {
     const spell = g['spell']?.trim();
     const caster = g['caster'];
-    const target = g['target']?.toLowerCase();
-    if (!spell || caster === undefined) return null;
-    // The pre-cast announcement (`moves to cast … upon …`), not the
-    // confirmation: the cast can still fizzle, and a buff recorded here
-    // is a shield believed up for the whole fallback clock while it may
-    // never have landed. The confirmation frame follows if it did.
-    if (g['announced'] !== undefined) return null;
-    // An amount makes it an instant heal or blow, not a duration spell.
-    if (g['amount'] !== undefined) return null;
-    const own = s.name?.toLowerCase() ?? null;
-    /*
-     * A cast with no `on <target>` frame is a **self** cast — `You cast
-     * protection from evil, and Festus is surrounded in a white glow!` —
-     * so an absent target from `You` is this character. A named target
-     * must still be this character (`yourself`, `you`, or its own name);
-     * a party member's buff wears off on their screen, not this one's.
-     */
-    const isSelf =
-      target === undefined
-        ? caster === 'You'
-        : target === 'yourself' || target === 'you' || (own !== null && target === own);
-    if (!isSelf) return null;
+    if (!spell || caster === undefined || !lastingCastOnSelf(g, s.name)) return null;
     /*
      * Only what the realm calls a duration spell, where the realm can
      * say: an instant cure tracked as a buff would sit on the list for

@@ -71,6 +71,11 @@ export function isRoomLine(groups: Readonly<Record<string, string | undefined>>)
   return groups['role'] === (groups['kind'] === 'trap' ? '2' : '3');
 }
 
+/** Whether the groups are the line whoever the spell landed on sees: a trap's line 1, else line 2. */
+export function isTargetLine(groups: Readonly<Record<string, string | undefined>>): boolean {
+  return groups['role'] === (groups['kind'] === 'trap' ? '1' : '2');
+}
+
 export function parseMessagesCsv(text: string): MessageRow[] {
   const records = parseCsv(text);
   const header = records[0];

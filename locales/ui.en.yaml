@@ -2208,9 +2208,9 @@ terminal:
   # After a line of the st sheet on a realm that prints no time left: the
   # client's own count, from this character's cast and how long it lasted last.
   timeLeftTitle: '{spell} had about {left} left when this was printed, counted from your cast and how long it lasted last time.'
-  # The same after an effect a monster cast: the longest it can still run, from the
-  # landing, the level the monster casts at and the length in the world database.
-  mobTimeLeftTitle: "{spell} had at most {left} left when this was printed, counted from the monster's cast."
+  # The same after an effect timed from its landing: the longest it can still run,
+  # by the length the world database gives the spell at the level it was cast at.
+  landedTimeLeftTitle: '{spell} had at most {left} left when this was printed, counted from when it landed and its length in the world database.'
   # Another player's change of gear, on one row in place of a line a piece.
   # The `pieces` words are the part that is clicked, between `before` and `after`.
   gearSwap:

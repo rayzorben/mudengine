@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { commandCasts } from '../effectCasts';
 import { MarkBook } from '../MarkBook';
 import { Marks } from '../Marks';
 import { CharacterTracker } from '../../parse/CharacterTracker';
@@ -14,7 +15,7 @@ import {
   SpellMessageBook,
   spellLoreOf
 } from '../../../shared/spell-messages';
-import type { WorldMob, WorldSpell } from '../../../shared/world';
+import type { WorldItem, WorldMob, WorldRoom, WorldSpell } from '../../../shared/world';
 
 /*
  * Soul against the beholder in the Hidden Bookroom (themajorbbs, 2026-12-27):
@@ -22,12 +23,27 @@ import type { WorldMob, WorldSpell } from '../../../shared/world';
  * none. The rows are the realm's own.
  */
 const SPELLS: Record<number, Partial<WorldSpell>> = {
-  395: { name: 'hold person', duration: 4, durationGrowth: [1, 1] },
+  395: { name: 'hold person', short: 'hold', duration: 4, durationGrowth: [1, 1] },
   396: { name: 'slow', duration: 20, durationGrowth: [1, 1] },
   397: { name: 'fear', duration: 10, durationGrowth: [1, 1] },
   479: { name: 'zaps', duration: 1, durationGrowth: [2, 1] },
-  59: { name: 'slow', duration: 10 }
+  59: { name: 'slow', duration: 10 },
+  214: { name: 'black gem', duration: 20 },
+  38: { name: 'way of the tiger', short: 'tige', duration: 60 },
+  298: { name: 'way of the bear', short: 'bear', duration: 30, durationGrowth: [2, 1], cap: 30 },
+  107: { name: 'protection from evil', duration: 50 },
+  1200: { name: 'holy aura', duration: 60 },
+  14: { name: 'bless', duration: 40, durationGrowth: [1, 5], cap: 20 },
+  34: { name: 'barkskin', short: 'skin', duration: 40, durationGrowth: [1, 1], cap: 20 },
+  297: { name: 'way of the tortoise', short: 'tort', duration: 45 },
+  874: { name: 'speed', duration: 20 },
+  168: { name: 'winged sandals', duration: 10 },
+  905: { name: 'poison darts', duration: 60 },
+  250: { name: 'red fungus', duration: 30 }
 };
+const spells = Object.entries(SPELLS).map(
+  ([id, spell]) => ({ ...spell, id: Number(id) }) as WorldSpell
+);
 const cast = (spell: number, level: number) =>
   ({ kind: 'spell', chance: 0.2, castChance: 1, spell, level, energy: 333 }) as const;
 const MOBS: Record<string, Pick<WorldMob, 'profiles'>> = {
@@ -66,7 +82,18 @@ function harness(speed = 1) {
   const tracker = new CharacterTracker();
   const world = {
     mobAsPrinted: mobNamed,
-    spellById: (id: number) => (SPELLS[id] ?? null) as WorldSpell | null
+    spellById: (id: number) => spells.find((spell) => spell.id === id) ?? null,
+    spellNamed: (word: string) =>
+      spells.find((spell) => spell.name === word || spell.short === word) ?? null,
+    searchSpells: () => spells,
+    itemsNamed: (names: readonly string[]): Record<string, WorldItem> =>
+      names.includes('winged sandals')
+        ? { 'winged sandals': { abilities: [[43, 168]] } as unknown as WorldItem }
+        : {},
+    byId: (id: string) =>
+      id === '7/142'
+        ? ({ commands: [{ say: ['buy speed'], casts: 874 }] } as unknown as WorldRoom)
+        : undefined
   };
   const marks = new Marks(
     { tracker, world: undefined, book, casts: { world, spellLore, speed: () => speed } },
@@ -86,9 +113,11 @@ function harness(speed = 1) {
     const id = marks.markFor(read.block, read.batch);
     for (const act of actsOf(read)) applyAct(tracker, act);
     const mark = id === undefined ? undefined : book.painted([id])[0]?.mark;
-    if (mark?.timeLeft !== undefined) expect(mark.label).toContain("the monster's cast");
+    if (mark?.timeLeft !== undefined) expect(mark.label).toContain('counted from when it landed');
     return mark?.timeLeft;
   };
+  const send = (seconds: number, command: string): void =>
+    marks.sent(command, 1_000_000 + seconds * 1000);
   /** What an `st` at `seconds` draws after each effect it lists. */
   const sheet = (seconds: number, ...effects: string[]): Array<number | undefined> => {
     at(seconds, HEADER);
@@ -97,7 +126,7 @@ function harness(speed = 1) {
     return left;
   };
   at(0, PROMPT);
-  return { at, sheet, tracker };
+  return { at, sheet, send, tracker, world };
 }
 
 describe('the time left on what a monster cast', () => {
@@ -177,5 +206,92 @@ describe('the time left on what a monster cast', () => {
     h.at(0, GAZE);
     h.at(0, 'You feel slow!');
     expect(h.sheet(1, 'You feel slow!')).toEqual([20]);
+  });
+});
+
+describe('the time left on what nobody in the room cast', () => {
+  const GEM = 'You are blind and dizzy!';
+  // The lines of Yang's touches of the gem (OmniverseBBS, 2026-12-31), the prompt between them.
+  const touch = (h: ReturnType<typeof harness>, seconds: number): void => {
+    h.at(seconds, 'As you touch the black gem, a crackling field of energy surrounds you!');
+    h.at(seconds, 'Your body is wracked with pain!');
+    h.at(seconds, PROMPT);
+    h.at(seconds, GEM);
+  };
+  const levelled = (h: ReturnType<typeof harness>, level: number): void => {
+    h.at(0, HEADER);
+    h.at(0, `Class: Mystic     Level: ${level}            Stealth:       140`);
+    h.at(0, PROMPT);
+  };
+
+  it('is the length every spell of the sentence has', () => {
+    const h = harness();
+    touch(h, 0);
+    expect(h.sheet(10, GEM)).toEqual([50]);
+    h.at(12, 'You are no longer blind and dizzy.');
+    expect(h.sheet(13, GEM)).toEqual([undefined]);
+  });
+
+  it("is a party member's cast, by the spell it names, where its length needs no level", () => {
+    const h = harness();
+    // `holy aura` prints the same sentence and lasts 180s.
+    h.at(0, 'Yang casts protection from evil, and you are surrounded in a white glow!');
+    h.at(0, PROMPT);
+    h.at(0, 'You feel safe from evil!');
+    h.at(1, 'Yang casts bless on you!');
+    h.at(1, 'You feel lucky!');
+    expect(h.sheet(10, 'You feel safe from evil!', 'You feel lucky!')).toEqual([140, undefined]);
+  });
+
+  it("is the character's own cast at its level, up to the spell's cap", () => {
+    const h = harness();
+    levelled(h, 42);
+    h.at(0, 'You invoke the way of the bear.');
+    h.at(0, PROMPT);
+    h.at(0, 'You feel strong, but clumsy!');
+    expect(h.sheet(37, 'You feel strong, but clumsy!')).toEqual([98]);
+  });
+
+  it('is read off the command where no line names the spell, and starts over at a second', () => {
+    const h = harness();
+    levelled(h, 23);
+    // Barkskin's one line of a cast (OmniverseBBS); `way of the tortoise` starts the same sentence.
+    for (const seconds of [0, 100]) {
+      h.send(seconds, 'skin');
+      h.at(seconds, 'You feel strange for a moment.');
+      h.at(seconds, PROMPT);
+      h.at(seconds, 'You feel tough!');
+      expect(h.sheet(seconds + 1, 'You feel tough!')).toEqual([179]);
+    }
+  });
+
+  it("is the monster's where the character's own cast was aimed at somebody else", () => {
+    const h = harness();
+    levelled(h, 40);
+    h.send(1, 'hold beholder');
+    h.at(1, 'You cast hold person on Yang!');
+    h.at(1, GAZE);
+    h.at(1, 'Your legs are paralyzed!');
+    // Then the hold refuses a step, which starts nothing over.
+    h.at(3, PROMPT);
+    h.at(3, 'Your legs are paralyzed!');
+    expect(h.sheet(4, 'Your legs are paralyzed!')).toEqual([12]);
+  });
+
+  it("reads a room's command, an item in the pack and a spell's word", () => {
+    const { world, tracker } = harness();
+    const state = {
+      ...tracker.current,
+      room: { ...tracker.current.room, map: 7, number: 142 },
+      inventory: { ...tracker.current.inventory, items: [{ name: 'winged sandals' }] }
+    } as typeof tracker.current;
+    const spellsOf = (command: string) =>
+      commandCasts(command, state, world).map((possible) => possible.spell);
+    expect(spellsOf('Buy Speed')).toEqual([874]);
+    expect(spellsOf('use wing')).toEqual([168]);
+    expect(spellsOf('drop wing')).toEqual([]);
+    expect(spellsOf('c bear')).toEqual([298]);
+    expect(spellsOf('c hold beholder')).toEqual([]);
+    expect(spellsOf('n')).toEqual([]);
   });
 });
