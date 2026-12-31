@@ -19,7 +19,7 @@ import { sourceFiles as sources } from './sources';
  */
 const BUILT_ONCE: Record<string, { count: number; because: string }> = {
   'src/main/parse/patterns.ts': {
-    count: 39,
+    count: 43,
     because:
       'the room-light alternation is built from `ROOM_LIGHTS` so the union the tracker ' +
       'branches on and the pattern that produces it cannot drift, and the five presence and ' +
@@ -38,7 +38,9 @@ const BUILT_ONCE: Record<string, { count: number; because: string }> = {
       'description and its folded record share `DESCRIBED_OPENING` and `DESCRIBED_LOOKS` ' +
       '(todo 20261019-0931-01); the refused attack, the boss mark and the respawn share ' +
       '`TIME_LEFT`, the four forms `readTimeLeft` reads, and the lootbox coin rows ' +
-      '`COIN_NOUN` (2026-12-10); module-level, in ' +
+      '`COIN_NOUN` (2026-12-10); the mark and its folded record share `BOSS_MARK`, the rows of ' +
+      '`spawns` take `TIME_LEFT` and the labels of `CHARGE_SOURCES`, and a reward `COIN_METALS` ' +
+      '(2026-12-31); module-level, in ' +
       '`RULES` and `BATCH_RULES`'
   },
   'src/main/parse/effects.ts': {

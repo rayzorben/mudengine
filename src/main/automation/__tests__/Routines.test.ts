@@ -8,6 +8,7 @@ import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character'
 import { SET_STATLINE } from '../../../shared/statline';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import type { DecisionKind } from '../../../shared/decisionSettings';
+import type { RealmOption } from '../../../shared/realmOptions';
 import { domainOf, type Block } from '../../../shared/blocks';
 
 /** Nothing sends: what matters here is what was *queued* and in which band. */
@@ -1364,6 +1365,25 @@ describe('what the client asks on its own, by setting', () => {
     for (const { routines } of [on, off]) routines.onCharacter(inRealm);
     expect(commandsIn(on.queue)).toContain('abil');
     expect(commandsIn(off.queue)).not.toContain('abil');
+  });
+
+  /* A realm without the option says `spawns` out loud to the room. */
+  it('asks spawns only where the realm menu lists personal monster spawns', () => {
+    const sentOn = (options: readonly RealmOption[], spawns = true): string[] => {
+      const config = { ...DEFAULT_CONFIG.automation, enabled: true, ...asks({ spawns }) };
+      const sent: string[] = [];
+      const queue = new CommandQueue(config, { send: (command) => sent.push(command) });
+      const realmOptions = (): readonly RealmOption[] => options;
+      const routines = new Routines(config, queue, { onTheGround: () => false, realmOptions });
+      routines.onCharacter(inRealm);
+      const asked = [...sent, ...commandsIn(queue)];
+      queue.dispose();
+      return asked;
+    };
+    const listed = ['Personal Monster Spawns', 'Lootboxes'] as const;
+    expect(sentOn(listed)).toContain('spawns');
+    expect(sentOn(['Lootboxes'])).not.toContain('spawns');
+    expect(sentOn(listed, false)).not.toContain('spawns');
   });
 
   it('asks ? exp for the level held only with Ask ? exp Each Level on', () => {

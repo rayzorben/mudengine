@@ -51,7 +51,13 @@ export type StaleFact =
   /** `i` — what is carried, and the purse `Wealth:` states. */
   | 'pack'
   /** `abil` — the ability sums, the only place the realm states a quest's rank. */
-  | 'abilities';
+  | 'abilities'
+  /**
+   * `spawns` — every boss this character is flagged for and its summon
+   * charges. Only on a realm with personal monster spawns: another says the
+   * word out loud, so the entry ask waits for the realm menu to list the option.
+   */
+  | 'spawns';
 
 /**
  * The command that says each fact again, and the intent it coalesces onto.
@@ -67,7 +73,8 @@ export const REFRESH: Record<StaleFact, { command: string; coalesceKey: string }
   experience: { command: 'exp', coalesceKey: 'probe:exp' },
   chart: { command: '? exp', coalesceKey: 'probe:? exp' },
   pack: { command: 'i', coalesceKey: 'probe:i' },
-  abilities: { command: 'abil', coalesceKey: 'probe:abil' }
+  abilities: { command: 'abil', coalesceKey: 'probe:abil' },
+  spawns: { command: 'spawns', coalesceKey: 'probe:spawns' }
 };
 
 /**
@@ -100,13 +107,19 @@ export const REFRESH: Record<StaleFact, { command: string; coalesceKey: string }
  *   the experience curve is untouched.
  * - **`light-refused`** — the pack: the server says the readied slot holds a
  *   light the listing did not show there, and only a listing says which.
+ * - **`boss-flagged`** — the flags: the mark names the form that died, and a
+ *   boss with several is flagged for every form up to it.
+ * - **`summon-charge`** — the flags' other half: neither line says what the
+ *   bank holds now or how far the next charge is.
  */
 export const STALE_AFTER = {
   'user-levels': ['sheet', 'experience', 'chart'],
   'user-trains': ['sheet', 'experience', 'chart', 'pack'],
   'user-dies': ['pack', 'sheet'],
   'user-stats-assigned': ['sheet'],
-  'light-refused': ['pack']
+  'light-refused': ['pack'],
+  'boss-flagged': ['spawns'],
+  'summon-charge': ['spawns']
 } as const satisfies Partial<Record<BlockType, readonly StaleFact[]>>;
 
 /** A sentence that makes a fact stale: a closed union, so whatever words the ask gets is a switch over it. */
@@ -130,7 +143,8 @@ export const READ: Record<StaleFact, BlockType> = {
   experience: 'user-experience',
   chart: 'user-experience-table',
   pack: 'user-inventory',
-  abilities: 'user-abilities'
+  abilities: 'user-abilities',
+  spawns: 'boss-spawns'
 };
 
 /** The facts a block of this type answers. */

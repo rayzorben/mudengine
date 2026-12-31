@@ -18,6 +18,7 @@ import type { Stash } from './stash';
 import type { Corpses } from './corpses';
 import type { DeathPiles } from './deathPile';
 import type { HeldLoots } from './heldLoot';
+import type { PersonalSpawns } from './personalSpawns';
 import type { AlignmentCost, MobDisposition, Standing } from './mobs';
 import type {
   CurrencyEntity,
@@ -1746,6 +1747,12 @@ export interface CharacterState {
    */
   heldLoot: HeldLoots;
   /**
+   * The bosses this character is flagged for and its summon charges, on a
+   * realm with personal monster spawns; null until a line there spoke of
+   * either. See `src/shared/personalSpawns.ts`.
+   */
+  spawns: PersonalSpawns | null;
+  /**
    * Where the character last died, and when (todo 07, 2026-09-12).
    *
    * Written at `user-dies` from the room the character was standing in,
@@ -1822,11 +1829,13 @@ export interface CharacterState {
    * prints `You drop to the ground!` at `CurHP < 1` and answers every command
    * with `MortallyWounded`'s sentence until the character is up.
    *
-   * **Recoverable, which is why it is worth holding.** `Misc.DeathHP` is −30,
-   * so thirty hit points separate dropping from dying; bleeding costs one a
-   * tick, `aid <name>` from another player stops the bleeding, and a character
-   * no longer bleeding regains one a tick. A client that goes quiet leaves
-   * room for all three; one that keeps sending spends the budget on refusals.
+   * **Recoverable, which is why it is worth holding.** `Misc.DeathHP` is −30
+   * (The Experiment: 2 lower for every level, −70 at level 20, and a larger
+   * bleed, so it still takes about 15 minutes), so that many hit points
+   * separate dropping from dying; bleeding costs one a tick, `aid <name>` from
+   * another player stops the bleeding, and a character no longer bleeding
+   * regains one a tick. A client that goes quiet leaves room for all three;
+   * one that keeps sending spends the budget on refusals.
    *
    * Two-state and not three, because unlike an affliction the *absence* of
    * evidence is decisive here: a status line with positive health is proof the
@@ -1941,6 +1950,7 @@ export const EMPTY_CHARACTER: CharacterState = {
   corpses: [],
   deathPiles: [],
   heldLoot: [],
+  spawns: null,
   mortallyWounded: false,
   lastDeath: null,
   peeked: null,

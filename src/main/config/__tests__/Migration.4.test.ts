@@ -2373,11 +2373,13 @@ describe('what the client asks on its own becomes a block, and its periods leave
     );
     fs.writeFileSync(home.internal, 'tuning:\n  queue:\n    packRefreshMs: 600000\n', 'utf8');
     migrate();
-    // What they wrote, and the keys later steps state (`statedTheExpTableAsk`, `statedTheItemUsesClock`).
+    // What they wrote, and the keys later steps state (`statedTheExpTableAsk`,
+    // `statedTheItemUsesClock`, `statedTheSpawnsAsk`).
     expect(automationOf(home.options)['asks']).toEqual({
       inventoryMinutes: 3,
       expTable: true,
-      itemUsesMinutes: 180
+      itemUsesMinutes: 180,
+      spawns: true
     });
     expect(notesOf(said, 'notices.migration.asksStated')).toHaveLength(0);
   });

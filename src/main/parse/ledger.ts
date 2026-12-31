@@ -22,6 +22,7 @@ import type { Block } from '../../shared/blocks';
 import type { CurrencyEntity } from '../../shared/entities';
 import type { Discovery } from '../../shared/memory';
 import { sameItem } from '../../shared/items';
+import { placeOf, withHidden } from '../../shared/stash';
 import { figure } from '../../shared/values';
 import { roomAddress, roomId } from '../../shared/world';
 import type { WorldGraph } from '../world/WorldGraph';
@@ -431,6 +432,50 @@ export class Ledger {
     this.sources.notePack(seq, item, received, count);
     if (!received) return withoutItem(s, item, count);
     return handedBack(withItem(s, item, count), { name: item }, count, at);
+  }
+
+  /**
+   * A weekly quest's reward, `You receive 2 platinum 50 gold.` into the purse
+   * or `You receive 2 x minor healing potion.` into the pack. The server prints
+   * no `You took` for either (OCI `logs/2026-12-28_00-39-02_yang3`, 02:20:44).
+   */
+  rewarded(
+    s: CharacterState,
+    { coins, item, count }: Readonly<Record<string, string>>,
+    seq: number
+  ): CharacterState | null {
+    if (coins !== undefined) {
+      const lots = [...coins.matchAll(/([\d,]+) ([a-z]+)/g)];
+      return lots.reduce(
+        // `1,500 runic`: `figure` stops at a comma.
+        (next, [, much = '', coin = '']) =>
+          coinsHanded(next, figure(much.replaceAll(',', '')) ?? 0, coin, true),
+        s
+      );
+    }
+    if (!item) return null;
+    const received = figure(count) ?? 1;
+    this.sources.notePack(seq, item, true, received);
+    return withItem(s, item, received);
+  }
+
+  /**
+   * `You hid padded gloves.`: out of the pack, and onto no floor, since a
+   * hidden item is what `You notice` does not show and only a search finds it
+   * (captured live, 2026-08-26). Where it went is the stash record's
+   * (`shared/stash.ts`).
+   */
+  hid(
+    s: CharacterState,
+    g: Readonly<Record<string, string>>,
+    { seq, at }: Pick<Block, 'seq' | 'at'>
+  ): CharacterState | null {
+    const item = g['item'];
+    if (!item) return null;
+    const hidden = figure(g['count']) ?? 1;
+    this.sources.notePack(seq, item, false, hidden);
+    const stash = withHidden(s.stash, placeOf(s.room), item, hidden, at);
+    return { ...withoutItem(s, item, hidden), stash };
   }
 
   /**

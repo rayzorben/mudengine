@@ -828,6 +828,10 @@ automation:
     # is looked at again, never during a fight. A route uses no item with no
     # uses left. 180 is every three hours. 0 never looks again.
     itemUsesMinutes: 180
+    # spawns once each session where the realm menu lists Personal Monster
+    # Spawns, and again after a boss's death marks the character or a summon
+    # charge is earned or spent. Off, the Bosses card knows only the marks it saw.
+    spawns: true
 
   idle:
     # After a quiet spell, send something. Empty is a bare Enter, which re-reads

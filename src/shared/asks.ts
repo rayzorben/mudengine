@@ -39,6 +39,11 @@ export interface AsksConfig {
    * looked at again. 0 never looks again.
    */
   itemUsesMinutes: number;
+  /**
+   * `spawns` once a session on a realm whose menu lists personal monster
+   * spawns, and again after a boss flags the character or a summon charge moves.
+   */
+  spawns: boolean;
 }
 
 /** Each at what the client did before it was a setting. */
@@ -56,7 +61,8 @@ export const DEFAULT_ASKS: AsksConfig = {
   statAll: true,
   itemUses: true,
   // Every three hours (the user, 2026-12-11).
-  itemUsesMinutes: 180
+  itemUsesMinutes: 180,
+  spawns: true
 };
 
 /** The minute figures' bounds: a day at most. */
@@ -87,7 +93,8 @@ export function normalizeAsks(value: unknown): AsksConfig {
     statsOnBuffEnding: bool(raw['statsOnBuffEnding'], d.statsOnBuffEnding),
     statAll: bool(raw['statAll'], d.statAll),
     itemUses: bool(raw['itemUses'], d.itemUses),
-    itemUsesMinutes: minutes('itemUsesMinutes')
+    itemUsesMinutes: minutes('itemUsesMinutes'),
+    spawns: bool(raw['spawns'], d.spawns)
   };
 }
 

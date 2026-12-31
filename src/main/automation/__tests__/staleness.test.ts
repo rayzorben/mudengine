@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { domainOf } from '../../../shared/blocks';
 import { OWED_ON_ENTRY, REFRESH, STALE_AFTER, staleAfter, type StaleFact } from '../staleness';
 
-const FACTS: readonly StaleFact[] = ['sheet', 'experience', 'chart', 'pack', 'abilities'];
+const FACTS: readonly StaleFact[] = ['sheet', 'experience', 'chart', 'pack', 'abilities', 'spawns'];
 
 describe('what a sentence made stale', () => {
   it('names a command for every fact in the union', () => {

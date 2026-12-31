@@ -18,11 +18,17 @@ export function characterNameOf(
  * hundreds of rows (todo 744). Rows are compared on every field they carry,
  * so a field added to `Adventurer` is compared too; a field that is not
  * flat compares by reference and only ever costs a redraw, never a stale row.
+ * The boss flags and summon charges are held still the same way, for the
+ * Bosses card; they are a handful of rows, so they are compared whole.
  */
 export function keepRoster(previous: CharacterState, next: CharacterState): CharacterState {
-  return next.online !== previous.online && sameRows(previous.online, next.online)
-    ? { ...next, online: previous.online }
-    : next;
+  const online =
+    next.online !== previous.online && sameRows(previous.online, next.online)
+      ? previous.online
+      : next.online;
+  const spawns =
+    JSON.stringify(previous.spawns) === JSON.stringify(next.spawns) ? previous.spawns : next.spawns;
+  return online === next.online && spawns === next.spawns ? next : { ...next, online, spawns };
 }
 
 function sameRows<T extends object>(a: readonly T[], b: readonly T[]): boolean {

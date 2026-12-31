@@ -18,7 +18,7 @@ import type { Vocabulary } from './Vocabulary';
 
 /** The session's own units this reads: the character, the queue it proposes to, and the realm menu's word. */
 export interface EmptiedParts {
-  tracker: Pick<CharacterTracker, 'current'>;
+  tracker: Pick<CharacterTracker, 'current' | 'pendingMoves'>;
   queue: CommandQueue;
   realmMenu: Pick<RealmMenu, 'options'>;
 }
@@ -57,6 +57,9 @@ export function emptied(
     parts.realmMenu.options.includes('Lootboxes') || vocabulary.lootboxes;
   return new Emptied(
     new RecoveredCorpse(automation, parts.queue, character, events),
-    new Lootboxes(automation, parts.queue, character, lootboxesHere, events)
+    new Lootboxes(automation, parts.queue, character, lootboxesHere, {
+      ...events,
+      moveInFlight: () => parts.tracker.pendingMoves > 0
+    })
   );
 }

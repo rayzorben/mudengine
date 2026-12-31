@@ -21,6 +21,7 @@ import { ROOM_LIGHTS, type Afflictions } from '../../shared/character';
 import { DIRECTION_NAME } from '../../shared/world';
 import { escapeRegExp } from '../../shared/regex';
 import { STATED_ROW_TITLES } from '../../shared/stated';
+import { CHARGE_SOURCES } from '../../shared/personalSpawns';
 import { TIME_LEFT } from '../../shared/timeLeft';
 import { TITLES_WITH_OF } from '../../shared/titles';
 import { FOUND_HIDING } from '../../shared/players';
@@ -281,8 +282,11 @@ const ITEM_NAME = "[\\w' .-]";
 /** The five coins as the server spells a count of them, one or many. */
 const COIN_NOUN = 'copper farthings?|silver nobles?|gold crowns?|platinum pieces?|runic coins?';
 
+/** The coins by their metal alone, as a weekly quest's reward names them. */
+const COIN_METALS = 'copper|silver|gold|platinum|runic';
+
 /** MajorMUD's give names the metal alone (`You gave Yang 45 platinum`); the stock nouns too. */
-const COIN_METAL = `${COIN_NOUN}|copper|silver|gold|platinum|runic`;
+const COIN_METAL = `${COIN_NOUN}|${COIN_METALS}`;
 
 /**
  * One part of a quoted price, `2 silver nobles`. Any one or two words: a coin
@@ -344,6 +348,9 @@ const WEEKLY_DONE = /^Weekly quest "(?<quest>.+?)": (?<task>.+) - done\.$/;
 const WEEKLY_MET =
   /^Weekly quest "(?<quest>.+?)": all requirements (?<met>met)\. Return to (?<giver>.+)\.$/;
 const WEEKLY_TASK = /^ {2}(?<task>\S.*): (?<count>not done|done|\d+\/\d+)$/;
+
+/** The mark at a boss's death, whole or joined from a fold. */
+const BOSS_MARK = `^You are marked by the death of the (?<target>.+?)(?: and cannot engage any stage)? for (?<left>${TIME_LEFT})\\.$`;
 
 export const RULES: Rule[] = [
   /* ---------------------------------------------------------- session */
@@ -1052,11 +1059,11 @@ export const RULES: Rule[] = [
    * Personal boss spawns, a realm's own option: killing a boss flags the
    * character for its regen time, and until the flag ends every attack on a
    * monster of that type is refused and so is a heal on anyone else in its
-   * room. All six from the realm's handoff to client developers (2026-12-06,
-   * section 3), written from its text: no capture until the test realm opens
-   * on 2026-12-20, when each is checked against the wire. The mark and the
-   * respawn line are word-wrapped by the server, and a name long enough to
-   * fold one is read by nothing here.
+   * room. From the realm's handoff to client developers (2026-12-31, section
+   * 3). The mark and both charge lines are also on the wire (OCI
+   * `logs/2026-12-28_03-25-28_yang3` and `_yin`, `2026-12-30_18-11-15_yin`);
+   * the refusals and the respawn line are the handoff's text alone. A mark
+   * folded at 80 columns is joined by its `record` batch below.
    */
   {
     type: 'attack-forbidden',
@@ -1065,23 +1072,16 @@ export const RULES: Rule[] = [
     )
   },
   { type: 'heal-forbidden', pattern: /^A dark force prevents your healing magic here!$/ },
-  {
-    type: 'boss-flagged',
-    pattern: new RegExp(
-      `^You are marked by the death of the (?<target>.+?)(?: and cannot engage any stage)? for (?<left>${TIME_LEFT})\\.$`
-    )
-  },
+  { type: 'boss-flagged', pattern: new RegExp(BOSS_MARK) },
   {
     type: 'boss-respawns',
     pattern: new RegExp(`^Natural kill! (?<target>.+) can respawn in (?<left>${TIME_LEFT})\\.$`)
   },
+  // With the bank full a sentence follows, folded or not (`Spend one to start the timer again.`).
+  { type: 'summon-charge', pattern: /^You have (?<earned>earned) a summoning charge\./ },
   {
     type: 'summon-charge',
-    pattern: /^You have earned a summoning charge\. \((?<have>\d+)\/(?<max>\d+)\)$/
-  },
-  {
-    type: 'summon-charge',
-    pattern: /^You expend a summoning charge\. \((?<have>\d+) remaining\)$/
+    pattern: /^You expend a summoning charge\. +\((?<left>\d+) remaining\)$/
   },
   /*
    * A spell that landed and achieved nothing: the monster is immune to it, or
@@ -2591,9 +2591,10 @@ export const RULES: Rule[] = [
   { type: 'player-gets', pattern: /^(?<player>\w+) picks up (?<item>.+)\./ },
   /*
    * A lootbox holds a player's share of a boss's drops and is emptied with
-   * `collect`, as a corpse is with `recover`. Every row from the realm's
-   * handoff to client developers (2026-12-06, section 4), written from its
-   * text: no capture until the test realm opens on 2026-12-20.
+   * `collect`, as a corpse is with `recover` (the realm's handoff to client
+   * developers, section 4). The box appearing, a collect and another player's
+   * are on the wire (OCI `logs/2026-12-28_03-25-28_yang3`, 05:23:45); the
+   * refusals, the crumbling and the taking of one item are the handoff's text.
    *
    * One thing taken out by name says where it came from, and the two rows
    * stand ahead of `You took`, which read the whole of `1204 gold crowns from
@@ -2642,11 +2643,26 @@ export const RULES: Rule[] = [
   { type: 'user-sorts-pack', pattern: /^You sort through your belongings\.$/ },
   /*
    * A weekly quest's lines (OCI `logs/2026-12-28_00-39-02_yang3` and
-   * `_00-40-48_yin`). Completed, ended and the rewards are the handoff's own
-   * text (section 5) until a capture has them. `You receive the following:`
-   * is a trainer's and has its own rule above. A task or a `Weekly quest "`
+   * `_00-40-48_yin`). A quest ended, a buff worn off and one replaced are the
+   * handoff's own text (section 5). `You receive the following:` is a
+   * trainer's and has its own rule above. A task or a `Weekly quest "`
    * line past 79 columns is folded, and read by the `record` batches below.
    */
+  /*
+   * The reward's coins and items, which go into the purse and the pack with no
+   * `You took`: `You receive 5 platinum.`, `You receive 2 x minor healing
+   * potion.` (yang3, 02:20:44). A coin list is read whole or not as coins.
+   */
+  {
+    type: 'user-rewarded',
+    pattern: new RegExp(
+      `^You receive (?<coins>[\\d,]+ (?:${COIN_METALS})(?: [\\d,]+ (?:${COIN_METALS}))*)\\.$`
+    )
+  },
+  {
+    type: 'user-rewarded',
+    pattern: /^You receive (?!the following:)(?:(?<count>\d+) x )?(?<item>.+)\.$/
+  },
   { type: 'weekly-quest', pattern: /^You have started the weekly quest "(?<started>.+)"\.$/ },
   { type: 'weekly-quest', pattern: /^You have completed the weekly quest "(?<completed>.+)"\.$/ },
   { type: 'weekly-quest', pattern: /^The weekly quest "(?<ended>.+)" has ended\./ },
@@ -2664,7 +2680,7 @@ export const RULES: Rule[] = [
   {
     type: 'weekly-quest',
     pattern:
-      /^(?:Weekly quest "|The weekly quest "|Your weekly buff has worn off: "|You receive (?!the following:)|You gain ".+" for \d+ days\.|It replaces ".+"\.|Weekly [Bb]uffs:?$| (?:Offensive|Defensive|Utility): )/
+      /^(?:Weekly quest "|The weekly quest "|Your weekly buff has worn off: "|You gain ".+" for \d+ days\.|It replaces ".+"\.|Weekly [Bb]uffs:?$| (?:Offensive|Defensive|Utility): )/
   },
   { type: 'weekly-task', pattern: WEEKLY_TASK },
   /*
@@ -3253,7 +3269,37 @@ const BOARD_QUEST =
 const BOARD_REWARD =
   /^\| {5}Reward \((?<buff>\w+)\): (?<reward>.+?)(?: +Level (?<level>\d+) and above)? +\|$/;
 
+/*
+ * `spawns`, whole (the realm's addendum of 2026-12-31; not on the wire yet):
+ * the bosses flagged, then on a realm with summon charges what each earns from
+ * and the two totals. A boss's name starts its line and a charge's label is
+ * set in by two spaces, which is what tells the timer from a boss. The heading
+ * before that day was `Summon charges: 0/1`, which no row here reads.
+ */
+const SPAWN_FLAG = new RegExp(`^(?<boss>\\S.*?) +(?<left>${TIME_LEFT})$`);
+const SPAWN_PROGRESS = new RegExp(
+  `^ {2}(?<source>${CHARGE_SOURCES.join('|')}): +(?<value>\\S.*?)(?: +\\((?<note>[^()]+)\\))?$`
+);
+const SPAWN_TOTAL = /^(?<total>Banked|Total available) summon charges: (?<have>\d+)\/(?<max>\d+)$/;
+
 export const BATCH_RULES: BatchRule[] = [
+  {
+    type: 'boss-spawns',
+    header: /^(?:Active boss spawn flags:|You have no active boss spawn flags\.)$/,
+    shape: 'array',
+    // None flagged is an answer too: the flags held have all ended.
+    headerAnswers: true,
+    maxLines: 200,
+    qualifiers: [SPAWN_FLAG, SPAWN_PROGRESS, SPAWN_TOTAL]
+  },
+  {
+    type: 'boss-flagged',
+    header: /^You are marked by the death of the /,
+    shape: 'object',
+    wraps: 'record',
+    maxLines: 3,
+    qualifiers: [new RegExp(BOSS_MARK)]
+  },
   {
     type: 'weekly-board',
     header: BOARD_HEADER,
@@ -3290,7 +3336,8 @@ export const BATCH_RULES: BatchRule[] = [
      * the potions and the weapons in them. See `wraps: 'record'`.
      */
     type: 'room-items',
-    header: /^You notice /,
+    // Never a look into a corpse or a lootbox, whose list is in the box and ends on no `here.`
+    header: /^You notice (?!the following in the )/,
     shape: 'object',
     wraps: 'record',
     // Measured: Paradigm's piles run to 32 lines (OCI captures 2026-11, 290k records); at 6 they were dropped.

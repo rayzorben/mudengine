@@ -48,6 +48,42 @@
   --boss: var(--pending);
 }
 
+/* What `spawns` lists (`BossSpawns.tsx`): the flags in the refusal's red, a charge to spend in green. */
+.boss-group[data-standing='flagged'] {
+  --boss: var(--danger);
+}
+
+.boss-group[data-standing='charges'][data-ready='true'] {
+  --boss: var(--ok);
+}
+
+.boss-group[data-standing='charges'] > .readout {
+  font-variant-numeric: tabular-nums;
+  margin: 0 4px;
+}
+
+.boss-group[data-standing='charges'] small,
+.boss-asked {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+}
+
+.boss-asked {
+  margin: 5px 4px 0;
+}
+
+.boss-flag {
+  align-items: center;
+  display: flex;
+  gap: 9px;
+  padding: 6px 8px;
+}
+
+.boss-flag > .icon {
+  color: var(--boss);
+  flex: 0 0 auto;
+}
+
 .boss-group > h3 {
   color: color-mix(in srgb, var(--boss) 60%, var(--text-hi));
   font-size: var(--font-micro);

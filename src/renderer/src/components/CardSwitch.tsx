@@ -386,7 +386,8 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
       return <BanksCard {...chrome} character={character} />;
     case 'bosses':
       // Put away by default, and kept when empty unless the gear says otherwise, like the vaults.
-      if (emptyCardHidden(chrome, id, view.bosses.length > 0)) return null;
+      if (emptyCardHidden(chrome, id, view.bosses.length > 0 || character.spawns !== null))
+        return null;
       return (
         <BossesCard
           {...chrome}
@@ -396,6 +397,7 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           inspect={ctx.inspect}
           self={character.name}
           session={ctx.session}
+          spawns={character.spawns}
         />
       );
     case 'shops':

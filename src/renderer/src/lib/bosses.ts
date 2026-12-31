@@ -9,6 +9,7 @@ import type { VizTone } from '../components/viz/tones';
 import type { GlyphName } from './mapGlyphs';
 import type { BossEvent, BossReading, BossStanding, Boss } from '@shared/bosses';
 import { clockText } from '@shared/clockText';
+import { flagsRunning, type ChargeSource, type PersonalSpawns } from '@shared/personalSpawns';
 import { isOwnName } from '@shared/players';
 
 export interface StandingFace {
@@ -110,6 +111,35 @@ export function bossFigure(reading: BossReading, now: number): { figure: string;
     figure: clockText((due - now) / 1000),
     note: standing === 'gone' ? t('cards.bosses.atLatest') : dayAndTime(due, now)
   };
+}
+
+/** What earns a summon charge. */
+export function chargeLabel(source: ChargeSource): string {
+  switch (source) {
+    case 'Exp':
+      return t('cards.bosses.charges.source.exp');
+    case 'Kills':
+      return t('cards.bosses.charges.source.kills');
+    case 'Unique monsters':
+      return t('cards.bosses.charges.source.unique');
+    case 'Next timed charge in':
+      return t('cards.bosses.charges.source.timed');
+    default: {
+      const never: never = source;
+      return never;
+    }
+  }
+}
+
+/** The flags and charges as clipboard lines, a line each; none on a realm without them. */
+export function spawnsText(spawns: PersonalSpawns | null, now: number): string[] {
+  const flags = flagsRunning(spawns, now).map(({ name, until }) =>
+    t('cards.bosses.flagged.copyRow', { name, clock: clockText((until - now) / 1000) })
+  );
+  const charges = spawns?.charges ?? null;
+  return charges === null
+    ? flags
+    : [...flags, t('cards.bosses.charges.copyRow', { ...charges.available })];
 }
 
 /** How the realm brings it into the game. */

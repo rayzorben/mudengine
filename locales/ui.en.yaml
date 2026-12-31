@@ -530,6 +530,9 @@ notices:
     itemUsesClock:
       many: 'Look at Item Uses Every was added, at {minutes} minutes, to {count} files: {fileList}'
       one: 'Look at Item Uses Every was added, at {minutes} minutes, to {fileList}'
+    spawnsAsk:
+      many: 'Ask spawns Each Session was added, on, to {count} files: {fileList}'
+      one: 'Ask spawns Each Session was added, on, to {fileList}'
     extensionSwitches: '"extensions" was added to {file}: a switch for each installed extension,
       all on as they were. One can be switched off from the MudEngine settings page.'
     combatZoom:
@@ -4086,6 +4089,25 @@ cards:
       up:
         chip: should be up
         title: Should be up
+    # Personal Monster Spawns: what `spawns` lists, over the standings.
+    flagged:
+      title: You cannot fight yet
+      hint: You were marked by this boss's death. Every attack on it is refused until the time
+        runs out, and so is a heal on anyone else while it is in the room.
+      copyRow: '{name}: you cannot fight it for up to {clock}'
+    charges:
+      title: Summon charges
+      hint: Charges you can spend. Type summon in the room of a dead boss to bring it back for
+        one.
+      count: '{have}/{max}'
+      banked: Banked
+      asOf: 'spawns read at {time}'
+      copyRow: 'Summon charges: {have}/{max}'
+      source:
+        exp: Exp
+        kills: Kills
+        unique: Unique monsters
+        timed: Next timed charge
     # A row's figure and the line under it. A boss found missing was killed by
     # somebody else at a time nobody here saw, so it is back by then or sooner.
     up: up
@@ -8404,6 +8426,9 @@ settings:
     statAll: Ask stat a
     statAllHint: Asks stat a out of a fight once for each mix of level, worn gear and buffs, for
       the regeneration figures.
+    spawns: Ask spawns Each Session
+    spawnsHint: On a realm with Personal Monster Spawns, asks spawns when you log in, when a boss's
+      death marks you, and when a summon charge is earned or spent.
     itemUses: Look at Charged Items
     itemUsesHint: Looks once a session at a charged item whose uses are unknown, before using it to
       bless, and at an item a route uses, such as a token of Silvermere.
@@ -9882,6 +9907,8 @@ automation:
     usedUp: '{item} has no more uses left; not using it again this session'
     # A charged item kept at none and recharged at the new day (todo 44).
     usedUpToday: '{item} has no more uses left; using it again after the next new day'
+    partyHeld: 'Not using {item} here: a boss you cannot fight yet is in the room, and the game
+      refuses a party spell beside it.'
     lookReason: looking at {item} for its uses left
     # A bless weapon in the pack, wielded for the cast and put away (todo 42).
     swapReason: wielding {item} to cast {spell}, then the weapon you fight with
@@ -9909,6 +9936,8 @@ automation:
       once and kept.'
     leftToSheet: 'Not casting {spell} again yet: it is still on the buff list past the time it lasts and no wear-off message came, so st is asked and the stats will show whether it is up.'
     # Printed once a rest for every spell; the line under it is one per spell, in the activity log only.
+    partyHeld: 'Not casting {spell} here: a boss you cannot fight yet is in the room, and the game
+      refuses a party spell beside it.'
     allWaitOutRest: 'Bless spells with While Resting off wait until the rest ends or a monster comes in.'
     waitsOutRest: 'Not casting {spell} while resting or meditating with no monster here: While
       Resting is off on its row. It is cast when the rest ends or a monster comes in.'
@@ -10152,6 +10181,7 @@ automation:
     reasonDressing: putting the recovered gear back on
   lootbox:
     reason: collecting your lootbox
+    unanswered: The game did not answer the collect for your lootbox, so it is asked again.
     remains: Your lootbox still holds something you could not carry. Make room and type "collect
       lootbox" before it crumbles.
     realmOff: 'A lootbox for you is here and was not collected: this realm is not set as one with
@@ -11386,6 +11416,9 @@ automation:
     reasonTrained: trained, so your stats, the exp table and your cash have all changed
     reasonStatsTrained: stats were trained, so the stat display changed
     reasonLightRefused: the game says something is already lit; reading which
+    reasonSpawns: reading which bosses this character is flagged for
+    reasonBossFlagged: a boss's death flagged this character; reading every flag
+    reasonSummonCharge: a summon charge was earned or spent; reading what is left
     reasonLevelled: a new level, so your stats and the exp table have changed
     reasonLevelPaid: enough exp for the next level; reading what the level after it needs
     reasonLevelUnpriced: the exp table has not been read for this level; reading it for the level bar

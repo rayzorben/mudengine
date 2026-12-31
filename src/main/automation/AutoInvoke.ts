@@ -48,6 +48,7 @@ import { answerOf, holdFor, stillHeld, type InvokeHold, type UseOut } from './in
 import type { ChargeLedger } from './ItemCharges';
 import { canPayFor } from './mana';
 import type { SessionModule } from './Module';
+import { PartySpellHold } from './PartySpellHold';
 import { SwapBack, type AwaitedWeapon, type SwapBackEvents } from './SwapBack';
 
 /** What this needs of the realm, injected as functions. */
@@ -134,6 +135,7 @@ export class AutoInvoke implements SessionModule {
     this.sentAt.clear();
     this.held.clear();
     this.saidSpent.clear();
+    this.partyHold.reset();
     this.waitingSince.clear();
     this.out = null;
     this.swapBack.reset();
@@ -217,6 +219,7 @@ export class AutoInvoke implements SessionModule {
       const found = this.offer(name, carried.equipped, state);
       if (found === null) continue;
       const { spell } = found;
+      if (this.partyHold.holds(state, spell, name)) continue;
 
       /*
        * The same retry floor a blessing's own recast uses. A `use` the server
@@ -437,6 +440,16 @@ export class AutoInvoke implements SessionModule {
     for (const step of rest) this.queue.enqueue(step);
     return true;
   }
+
+  private readonly partyHold = new PartySpellHold((item) =>
+    this.events.decided?.({
+      at: this.now(),
+      action: 'use',
+      because: item,
+      acted: false,
+      refused: t('automation.invoke.partyHeld', { item })
+    })
+  );
 
   /** A charged item at none left, said once until its uses come back. */
   private saySpent(item: string): void {

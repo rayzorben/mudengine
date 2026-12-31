@@ -442,8 +442,10 @@ export type BlockType =
   | 'boss-flagged'
   /** `Natural kill! ancient dragon can respawn in 5h.`: this kill restarted the boss's own regen. Said, and read by nothing. */
   | 'boss-respawns'
-  /** `You have earned a summoning charge. (2/3)` and `You expend a summoning charge. (1 remaining)`. Said, and read by nothing. */
+  /** `You have earned a summoning charge.` (`earned`) and `You expend a summoning charge.  (1 remaining)` (`left`). */
   | 'summon-charge'
+  /** `spawns`: every boss this character is flagged for, and its summon charges (`personalSpawns.ts`). */
+  | 'boss-spawns'
   /**
    * A spell that landed and did nothing — `Your spell has no effect on <name>.`,
    * `… against this monster!`, `… in this room!` (`Player.cs:5919`, `:6195`,
@@ -710,6 +712,8 @@ export type BlockType =
   | 'player-unpacks-lootbox'
   /** `You discard 34 silver nobles and 120 copper farthings.`: `set discard` destroyed them in a `collect`. Never carried. */
   | 'user-discards-coins'
+  /** `You receive 5 platinum.`, `You receive 2 x minor healing potion.`: a weekly quest's reward, `coins` or an `item`. */
+  | 'user-rewarded'
   /** `You sort through your belongings.`: `sortbags`, and the inventory follows. */
   | 'user-sorts-pack'
   /**
@@ -1243,6 +1247,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'boss-flagged': 'combat',
   'boss-respawns': 'combat',
   'summon-charge': 'combat',
+  'boss-spawns': 'combat',
   'spell-ineffective': 'combat',
   'user-gain-experience': 'combat',
   'player-attacks': 'combat',
@@ -1310,6 +1315,7 @@ const DOMAIN_OF: Record<BlockType, BlockDomain> = {
   'lootbox-crumbles': 'items',
   'player-unpacks-lootbox': 'items',
   'user-discards-coins': 'items',
+  'user-rewarded': 'items',
   'user-sorts-pack': 'items',
   'weekly-quest': 'session',
   'weekly-task': 'session',

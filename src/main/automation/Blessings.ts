@@ -97,6 +97,7 @@ import type { WorldSpell } from '../../shared/world';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
+import { PartySpellHold } from './PartySpellHold';
 import { RollReading } from './RollReading';
 
 /** Whether a cast confirmation's target is this character: `yourself`, `you` or its own name. */
@@ -231,6 +232,9 @@ export class Blessings implements SessionModule, BlessingsDue {
   private readonly sheetLists: (spell: string) => boolean;
   private readonly askSheet: () => SheetAsk;
   private readonly notice: NoticeSink | null;
+  private readonly partyHold = new PartySpellHold((spell) =>
+    this.notice?.(t('automation.blessing.partyHeld', { spell }), 'boss-flag')
+  );
   private readonly onTheGround: () => boolean;
   private readonly due: NegateDue;
   private readonly gate: CastGate;
@@ -320,6 +324,7 @@ export class Blessings implements SessionModule, BlessingsDue {
     this.lastPartyCast = null;
     this.lastProposalAt = 0;
     this.rolls.reset();
+    this.partyHold.reset();
     this.source?.reset();
     this.stop();
   }
@@ -785,6 +790,7 @@ export class Blessings implements SessionModule, BlessingsDue {
   ): boolean {
     const found = resolveSpell(entry.spell, state.spellbook, this.realmSpell);
     if (!canPayFor(state, spellCost(found))) return false;
+    if (this.partyHold.holds(state, found.realm, entry.spell)) return false;
     const word = found.word;
     this.queue.enqueue({
       command: target === null ? word : `${word} ${target}`,

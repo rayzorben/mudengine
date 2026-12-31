@@ -9,13 +9,14 @@ import { memo, useMemo, useState } from 'react';
 
 import BentoCard, { type CardChrome } from './BentoCard';
 import BossRow from './BossRow';
+import BossSpawns from './BossSpawns';
 import type { Inspect } from './EntityName';
 import { ListTools, useListFilter, type ListFilter } from './ListTools';
 import RegenRow from './RegenRow';
 import { useCardSize } from '../hooks/useCardSize';
 import { useNow } from '../hooks/useNow';
 import { bossBell } from '../lib/bossBell';
-import { bossFigure, historyText, standingFace } from '../lib/bosses';
+import { bossFigure, historyText, spawnsText, standingFace } from '../lib/bosses';
 import { dayAndTime } from '../lib/clock';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -32,9 +33,12 @@ import {
 import { clockText } from '@shared/clockText';
 import type { SessionId } from '@shared/ipc';
 import type { AlertRule } from '@shared/notifications';
+import type { PersonalSpawns } from '@shared/personalSpawns';
 
 export interface BossesCardProps extends CardChrome {
   bosses: readonly Boss[];
+  /** The bosses this character is flagged for and its summon charges, held still between equal pushes. */
+  spawns: PersonalSpawns | null;
   /** Which character is reading, so its filters are remembered per character. */
   session: SessionId;
   /** This character's name, so its own kills say so. */
@@ -52,6 +56,7 @@ const keyOf = ({ boss }: BossReading): string => `${boss.name}|${boss.regenHours
 
 function BossesCard({
   bosses,
+  spawns,
   session,
   self,
   alertRules,
@@ -59,7 +64,7 @@ function BossesCard({
   inspect,
   ...chrome
 }: BossesCardProps): React.JSX.Element {
-  const now = useNow({ ticking: bosses.length > 0 });
+  const now = useNow({ ticking: bosses.length > 0 || spawns !== null });
   const [open, setOpen] = useState<string | null>(null);
   const [allUp, setAllUp] = useState(false);
   const readings = useMemo(() => bosses.map((boss) => readBoss(boss, now)), [bosses, now]);
@@ -98,17 +103,23 @@ function BossesCard({
         )
       }
       className="bosses-card"
-      copyText={() => bossesCopyText(filter.kept, self, now)}
+      copyText={() =>
+        [...spawnsText(spawns, now), bossesCopyText(filter.kept, self, now)].join('\n')
+      }
       paned
       title={t('cards.bosses.title')}
     >
       {bosses.length === 0 ? (
-        <div className="aside">{t('cards.bosses.none')}</div>
+        <div className="scroller">
+          {spawns !== null && <BossSpawns now={now} spawns={spawns} />}
+          <div className="aside">{t('cards.bosses.none')}</div>
+        </div>
       ) : (
         <>
           {next !== undefined && <NextBack alertRules={alertRules} now={now} reading={next} />}
           <Tools filter={filter} />
           <div className="scroller">
+            {spawns !== null && <BossSpawns now={now} spawns={spawns} />}
             {BOSS_STANDINGS.map((standing) => {
               const held = groups[standing].length;
               if (held === 0) return null;

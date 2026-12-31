@@ -1470,34 +1470,19 @@ describe('a boss this character is flagged for', () => {
     expect(sent).toEqual(['a orc guard']);
   });
 
-  it('stops attacking a monster the server refuses, for the time it states, and says so', () => {
+  /* The tracker marks it petrified behind this line (`experiment.test.ts`); the refusal is heard first. */
+  it('turns to the next monster when the server refuses one, and says so', () => {
     const auto = make(combat());
-    auto.onCharacter(state({ room: room('ancient dragon') }));
+    auto.onCharacter(state({ room: room('ancient dragon', 'orc guard') }));
     drain();
     expect(sent).toEqual(['a ancient dragon']);
     auto.onBlock(block('attack-forbidden', { target: 'ancient dragon', left: '42m' }));
     expect(notices).toContain(
       t('automation.combat.bossFlagged', { target: 'ancient dragon', left: '42m' })
     );
-
     vi.advanceTimersByTime(tuning().combat.engageCooldownMs + 1);
-    auto.onCharacter(state({ room: room('ancient dragon') }));
     drain();
-    expect(sent).toEqual(['a ancient dragon']);
-
-    // Positive control: past the high end of 42m the same monster is attacked again.
-    vi.advanceTimersByTime(43 * 60 * 1000);
-    auto.onCharacter(state({ room: room('ancient dragon') }));
-    drain();
-    expect(sent).toEqual(['a ancient dragon', 'a ancient dragon']);
-  });
-
-  it('does not open on a boss the kill just flagged, before the room shows the tag', () => {
-    const auto = make(combat());
-    auto.onBlock(block('boss-flagged', { target: 'ancient dragon', left: '5h' }));
-    auto.onCharacter(state({ room: room('ancient dragon') }));
-    drain();
-    expect(sent).toEqual([]);
+    expect(sent).toEqual(['a ancient dragon', 'a orc guard']);
   });
 });
 

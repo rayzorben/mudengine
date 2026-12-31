@@ -27,7 +27,7 @@ type Period =
   | 'whoMinutes'
   | 'abilitiesMinutes'
   | 'itemUsesMinutes';
-type Switch = 'abilities' | 'expTable' | 'spellbook' | 'statsOnBuffEnding' | 'statAll';
+type Switch = 'abilities' | 'expTable' | 'spellbook' | 'statsOnBuffEnding' | 'statAll' | 'spawns';
 
 function periods(): ReadonlyArray<ChoiceRow<Period>> {
   return [
@@ -118,6 +118,13 @@ function switches(): ReadonlyArray<{
       setting: 'automation.asks.spellbook',
       label: t('settings.asks.spellbook'),
       hint: t('settings.asks.spellbookHint')
+    },
+    {
+      field: 'spawns',
+      name: 'asks-spawns',
+      setting: 'automation.asks.spawns',
+      label: t('settings.asks.spawns'),
+      hint: t('settings.asks.spawnsHint')
     }
   ];
 }

@@ -275,15 +275,12 @@ describe('every fact the parser produces reaches something', () => {
     /*
      * A realm with personal monster spawns, lootboxes and weekly quests (the
      * realm's handoff to client developers, 2026-12-06; exempt since
-     * 2026-12-10, with no capture until the test realm opens on 2026-12-20).
-     * Each is typed so the line is explained and is not learned as a buff's
-     * ending; the reader each names is what the first captures decide.
+     * 2026-12-10). Each is typed so the line is explained and is not learned
+     * as a buff's ending.
      */
     'heal-forbidden': "the room's petrified monster already holds the heal (`petrifiedHere`)",
     'boss-respawns': "the boss's own regen restarting; the map's clock would read it",
-    'summon-charge': 'a count of summon charges; nothing spends one',
     'user-unpacks-lootbox': 'a collect starting; its coins and items follow as pickups',
-    'lootbox-crumbles': "a box's time running out; nothing was owed from it",
     'player-unpacks-lootbox': "another player's collect, off no floor",
     'user-discards-coins': 'coins destroyed in a collect, so never added to the purse',
     'user-sorts-pack': 'sortbags; the inventory that follows is read'

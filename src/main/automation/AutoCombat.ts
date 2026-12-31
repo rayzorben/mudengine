@@ -90,8 +90,8 @@ import {
   type CharacterState,
   type RoomOccupant
 } from '../../shared/character';
+import { withPetrified } from '../../shared/personalSpawns';
 import { attackAim, castAimedAt, occupantNamed } from '../../shared/aim';
-import { readTimeLeft } from '../../shared/timeLeft';
 import { PLAIN_ATTACK_VERB } from '../../shared/attackOptions';
 import { commandOf, REREAD_ROOM } from '../../shared/commands';
 import {
@@ -151,7 +151,6 @@ import { tuning } from '../app/tuning';
 import type { SessionModule } from './Module';
 import { BrokenFight } from './BrokenFight';
 import { OffEcho } from './OffEcho';
-import { BossFlags } from './BossFlags';
 import { NoEffect } from './NoEffect';
 import { RowArms, type RowArmsEvents } from './RowArms';
 import { AttackLast, type Reattack } from './AttackLast';
@@ -537,8 +536,6 @@ export class AutoCombat implements SessionModule {
   private readonly noEffect = new NoEffect();
   /** What a monster row says to fight it with, at an opening. */
   private readonly rowArms: RowArms;
-  /** Bosses the server said this character is flagged for and cannot fight yet. */
-  private readonly flags = new BossFlags();
   /**
    * Rounds counted **since the last look**, for `refreshRounds`.
    *
@@ -825,7 +822,6 @@ export class AutoCombat implements SessionModule {
     this.cannotBackstabWith.clear();
     this.noEffect.reset();
     this.rowArms.reset();
-    this.flags.reset();
     this.spell.reset();
     this.last.reset();
     this.sentAttack = null;
@@ -1255,16 +1251,14 @@ export class AutoCombat implements SessionModule {
       /*
        * `You cannot engage the ancient dragon again so soon! (42m remaining)`
        * opens no fight and spends nothing, and the same attack earns the same
-       * line until the flag ends. The monster is declined for the time stated,
-       * and so is every other of its name: the flag is on the type.
+       * line until the flag ends. The tracker marks the monster petrified off
+       * this line (`parse/personalSpawns.ts`) after this hears it, so the
+       * state held here is marked first: the next attack is decided below.
        */
-      case 'boss-flagged':
       case 'attack-forbidden': {
         const target = block.groups['target'];
-        const left = readTimeLeft(block.groups['left'] ?? '');
-        if (target === undefined || left === null) return;
-        this.flags.heard(target, left, Date.now());
-        if (block.type === 'boss-flagged') return;
+        if (target === undefined) return;
+        if (this.state !== null) this.state = withPetrified(this.state, target);
         this.events.notice?.(
           t('automation.combat.bossFlagged', { target, left: block.groups['left'] ?? '' }),
           'boss-flag'
@@ -2132,10 +2126,7 @@ export class AutoCombat implements SessionModule {
    */
   private choose(state: CharacterState, mode: ChooseMode = 'weighed'): Choice | null {
     const crowd = mode === 'crowd';
-    const now = Date.now();
-    const mobs = state.room.occupants.filter(
-      (who) => canBeFought(who) && !this.flags.flagged(who.name, now)
-    );
+    const mobs = state.room.occupants.filter(canBeFought);
     if (mobs.length === 0) return null;
     const me = standingOf(state);
 

@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { Classifier, type BatchBlock } from '../Classifier';
 import type { Block } from '../../../shared/blocks';
+import { worldOf } from '../../world/__tests__/realmFile';
+import { play, type Step } from './CharacterTracker.harness';
 
 /*
  * The lines a realm with personal monster spawns, lootboxes and weekly quests
- * sends, from the realm's handoff to client developers (2026-12-06). There is
- * no capture until the test realm opens on 2026-12-20: every line here is the
- * handoff's own text, and each is checked against the wire then.
+ * sends, from the realm's handoff to client developers (2026-12-31). A line
+ * said to be off the wire is from The Experiment's logs on OCI; every other is
+ * the handoff's own text.
  */
 function read(text: string): Block | null {
   return new Classifier().classify({ seq: 1, at: 1, text, plain: text, terminator: 'newline' })
@@ -51,10 +53,136 @@ describe('a boss this character is flagged for', () => {
     expect(staged?.groups).toMatchObject({ target: 'lich king', left: '126s' });
   });
 
+  it('joins a mark the server folded at 80 columns', () => {
+    expect(
+      batches([
+        'You are marked by the death of the extraordinarily old ancient dragon and cannot',
+        'engage any stage for 6d 23h 14m.'
+      ])
+    ).toMatchObject([
+      {
+        type: 'boss-flagged',
+        groups: { target: 'extraordinarily old ancient dragon', left: '6d 23h 14m' }
+      }
+    ]);
+  });
+
+  /* The charge lines as the wire printed them: yang3, 2026-12-30 20:00:18; yin, 2026-12-28 04:39:09. */
   it('reads the respawn and the summon charges', () => {
     expect(typed('Natural kill! ancient dragon can respawn in 5h.')).toBe('boss-respawns');
-    expect(typed('You have earned a summoning charge. (2/3)')).toBe('summon-charge');
-    expect(typed('You expend a summoning charge. (1 remaining)')).toBe('summon-charge');
+    for (const line of [
+      'You have earned a summoning charge.',
+      'You have earned a summoning charge. (1/1)',
+      'You have earned a summoning charge. Spend one to start the timer again.'
+    ]) {
+      expect(read(line), line).toMatchObject({
+        type: 'summon-charge',
+        groups: { earned: 'earned' }
+      });
+    }
+    expect(read('You expend a summoning charge.  (1 remaining)')).toMatchObject({
+      type: 'summon-charge',
+      groups: { left: '1' }
+    });
+  });
+});
+
+/* What `spawns` prints, whole: the addendum's own examples (2026-12-31), not on the wire yet. */
+const SPAWNS = [
+  '',
+  'Active boss spawn flags:',
+  'ancient example dragon         2d 23h 59m',
+  'gravedigger                    5h',
+  '',
+  'Summon charge progress:',
+  '  Exp:                   146,763,984 to go',
+  '  Kills:                 2/5  (frozen)',
+  '  Next timed charge in:  Now! (ready, charge bank is full)',
+  '',
+  'Banked summon charges: 0/1',
+  'Total available summon charges: 3/5',
+  '',
+  '[HP=37/MA=6]:'
+];
+
+describe('the bosses and charges `spawns` lists', () => {
+  it('keeps every flag, the charges and what earns the next', () => {
+    const { spawns } = play(SPAWNS).current;
+    // The timer line has a boss line's shape and is not one.
+    expect(spawns?.flags.map(({ name }) => name)).toEqual([
+      'ancient example dragon',
+      'gravedigger'
+    ]);
+    expect(spawns?.charges).toEqual({
+      available: { have: 3, max: 5 },
+      banked: { have: 0, max: 1 },
+      progress: [
+        { source: 'Exp', value: '146,763,984 to go', note: null },
+        { source: 'Kills', value: '2/5', note: 'frozen' },
+        { source: 'Next timed charge in', value: 'Now!', note: 'ready, charge bank is full' }
+      ]
+    });
+    const spent = play([...SPAWNS, 'You expend a summoning charge.  (2 remaining)']).current;
+    expect(spent.spawns?.charges?.available).toEqual({ have: 2, max: 5 });
+  });
+
+  it('reads none flagged as none, and a realm without charges as having none', () => {
+    const { spawns } = play([
+      ...SPAWNS,
+      'You have no active boss spawn flags.',
+      '',
+      '[HP=37/MA=6]:'
+    ]).current;
+    expect(spawns).toMatchObject({ flags: [], charges: null });
+  });
+});
+
+describe('a flagged boss in the room', () => {
+  const graveyard = worldOf([{ m: 1, r: 1, n: 'Graveyard', x: {} }], {
+    v: 4,
+    mobs: [{ n: 'gravedigger', hp: 20, d: 'h' }]
+  });
+  const room = (also: string): string[] => [
+    'Graveyard',
+    `Also here: ${also}.`,
+    'Obvious exits: north'
+  ];
+  const petrified = (steps: Step[]): string[] =>
+    play(steps, graveyard)
+      .current.room.occupants.filter((who) => who.petrified)
+      .map((who) => who.name);
+  /* yang3, 2026-12-28 05:23:45: the mark carries the dead one's random word, the next has another. */
+  const MARK = 'You are marked by the death of the nasty gravedigger for 1h.';
+
+  it('is petrified as it walks in, before the room prints the tag', () => {
+    expect(
+      petrified([MARK, ...room('Brackle'), 'A fierce gravedigger walks in from the north!'])
+    ).toEqual(['fierce gravedigger']);
+  });
+
+  it('is petrified by a refused attack, and by what `spawns` lists', () => {
+    const refused = 'You cannot engage the fierce gravedigger again so soon! (223s remaining)';
+    expect(petrified([...room('fierce gravedigger'), refused])).toEqual(['fierce gravedigger']);
+    expect(petrified([...room('fierce gravedigger'), ...SPAWNS])).toEqual(['fierce gravedigger']);
+  });
+
+  /* Nothing is sent when a flag ends. */
+  it('can be fought again once its time runs out, or `spawns` no longer lists it', () => {
+    const refused = 'You cannot engage the gravedigger again so soon! (5s remaining)';
+    const held = [...room('gravedigger'), refused];
+    expect(petrified([...held, { wait: 4_000 }, '[HP=37/MA=6]:'])).toEqual(['gravedigger']);
+    expect(petrified([...held, { wait: 7_000 }, '[HP=37/MA=6]:'])).toEqual([]);
+    const none = ['You have no active boss spawn flags.', '', '[HP=37/MA=6]:'];
+    expect(petrified([...held, ...none])).toEqual([]);
+  });
+
+  it('has no flag once the room shows it without the tag', () => {
+    const { current } = play([MARK, ...room('gravedigger')], graveyard);
+    expect(current.room.occupants.some((who) => who.petrified)).toBe(false);
+    expect(current.spawns?.flags).toEqual([]);
+    expect(
+      play([MARK, ...room('gravedigger (Petrified)')], graveyard).current.spawns?.flags
+    ).toHaveLength(1);
   });
 });
 
@@ -115,6 +243,33 @@ describe('a lootbox', () => {
     ]) {
       expect(typed(line), line).toBe('lootbox-refused');
     }
+  });
+
+  it('is on the floor list from when it appears until it is emptied', () => {
+    const floor = (...lines: string[]): string[] =>
+      play([
+        'Graveyard',
+        'You notice gravestone here.',
+        'Obvious exits: north',
+        'A lootbox for Yang materializes on the ground!',
+        ...lines
+      ]).current.room.items.map((item) => item.name);
+    expect(floor('The lootbox for Yang remains.')).toEqual(['gravestone', 'lootbox for Yang']);
+    expect(floor('You have collected the lootbox for Yang.')).toEqual(['gravestone']);
+    expect(floor('The lootbox for Yang crumbles to dust, its contents lost forever.')).toEqual([
+      'gravestone'
+    ]);
+  });
+
+  /* Joined to the next room's floor, the box's contents were things to `get` off it. */
+  it('is not a floor listing when looked at', () => {
+    expect(
+      batches([
+        'You notice the following in the lootbox:',
+        'dragonscale hauberk, ring of the deep.',
+        'You notice short sword here.'
+      ])
+    ).toEqual([]);
   });
 
   it("reads another player's collect as theirs, off no floor", () => {
@@ -179,9 +334,6 @@ describe('a weekly quest', () => {
       'Weekly quest "Wolves at the Door": 10 wolf pelt - done.',
       'The weekly quest "Wolves at the Door" has ended. Your progress is lost.',
       'Your weekly buff has worn off: "Hunter\'s Luck".',
-      'You receive 2 platinum 50 gold.',
-      'You receive dragonscale hauberk.',
-      'You receive 3 x orange potion.',
       'You gain "Hunter\'s Luck" for 7 days.',
       'It replaces "Old Luck".'
     ]) {
@@ -190,7 +342,30 @@ describe('a weekly quest', () => {
   });
 
   it("leaves a trainer's `You receive the following:` to its own rule", () => {
-    expect(typed('You receive the following:')).not.toBe('weekly-quest');
+    expect(typed('You receive the following:')).not.toBe('user-rewarded');
+  });
+
+  /* yang3, 2026-12-28 02:20:44: no `You took` is printed for either. */
+  it('puts its reward in the purse and the pack', () => {
+    const { inventory } = play([
+      'You are carrying 1 platinum piece, 3 gold crowns, torch, minor healing potion',
+      'You have no keys.',
+      'Wealth: 10300 copper farthings',
+      'Encumbrance: 92/2640 - None [3%]',
+      '[HP=36/MA=14]:',
+      'You receive 5 platinum.',
+      'You receive 2 x minor healing potion.',
+      'You receive 1,500 silver 2 gold.',
+      'You receive dragonscale hauberk.'
+    ]).current;
+    expect(inventory.coins).toMatchObject({ platinum: 6, silver: 1500, gold: 5 });
+    expect(inventory.wealth).toBe(10_300 + 50_000 + 15_000 + 200);
+    // One row a copy, as a listing's are.
+    expect(inventory.items.map((item) => item.name)).toEqual([
+      'torch',
+      ...Array<string>(3).fill('minor healing potion'),
+      'dragonscale hauberk'
+    ]);
   });
 
   /* The server folds at 79 columns: yin, 02:09:05. */

@@ -14,13 +14,15 @@ import type { LeftBehindChange } from '../../shared/leftBehind';
 import { placeOf, withTaken } from '../../shared/stash';
 import { HOUR_MS } from '../../shared/values';
 import { roomAddress } from '../../shared/world';
+import { flagsEnded } from './personalSpawns';
 
 type Kept = Pick<CharacterState, 'stash' | 'corpses' | 'deathPiles' | 'heldLoot'>;
 
 /** What a new socket's state keeps of the old one's as it is: each replaces, never mutates. */
-export function carriedOver(s: CharacterState): Kept {
-  const { stash, corpses, deathPiles, heldLoot } = s;
-  return { stash, corpses, deathPiles, heldLoot };
+export function carriedOver(s: CharacterState): Kept & Pick<CharacterState, 'spawns'> {
+  const { stash, corpses, deathPiles, heldLoot, spawns } = s;
+  // A boss flag runs on with the character away, so the Bosses card still counts it.
+  return { stash, corpses, deathPiles, heldLoot, spawns };
 }
 
 /** The same four as the record holds them, read at `reset()`. */
@@ -72,16 +74,19 @@ export function pickedUp<S extends CharacterState>(s: S, item: string, count: nu
 /**
  * The state as committed at `at` after `before`, with each corpse's hours
  * started on the first move after its death and a corpse whose hours ran out
- * gone, a first inventory listing since a death taken off its pile, and each
- * of the record's facts that moved handed to it.
+ * gone, a first inventory listing since a death taken off its pile, a boss
+ * flag that has ended gone, and each of the record's facts that moved handed
+ * to it.
  */
 export function keepRecord(
   committed: CharacterState,
   before: CharacterState,
   belongings: BelongingsSink,
-  at: number
+  at: number,
+  world: Parameters<typeof flagsEnded>[3]
 ): CharacterState {
   let state = withCorpsesLeft(committed, at, tuning().corpse.hours * HOUR_MS);
+  state = flagsEnded(state, before, at, world);
   const { inventory } = state;
   if (inventory.listedAt !== null && inventory.listedAt !== before.inventory.listedAt) {
     const deathPiles = withPackListed(state.deathPiles, carried(inventory), inventory.listedAt);

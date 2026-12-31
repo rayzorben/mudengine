@@ -52,6 +52,7 @@ import { ladderInput, promisedRoom, spendsPromise } from './nameLine';
 import { RoomChain } from './roomChain';
 import { isSelf } from './self';
 import { confirmedBy } from './lastRoom';
+import { markFlagged } from './personalSpawns';
 
 /** What the wire observed about one thing, beside its name (`WorldGraph.buildItemEntity`). */
 export type ItemObservation = Parameters<WorldGraph['buildItemEntity']>[1];
@@ -72,6 +73,7 @@ export type RoomWorld = ResolveGraph &
     | 'buildMobEntity'
     | 'sourcesOf'
     | 'supply'
+    | 'mobAsPrinted'
   >;
 
 /** The command queue's readers a room block answers (`expectations.ts` keeps the queue). */
@@ -1132,7 +1134,12 @@ export class RoomTracker {
 
   /** Monsters that walked into this room, each answering as the row the room names (`asRowHere`). */
   private walkedIn(s: CharacterState, arrivals: readonly RoomOccupant[]): CharacterState {
-    return withArrivals(s, this.hydrate(arrivals, s));
+    return withArrivals(s, this.flagged(this.hydrate(arrivals, s), s));
+  }
+
+  /** Those that came in since the room was shown: no tag was printed for them, so a flag held is. */
+  private flagged(arrivals: RoomOccupant[], s: CharacterState): RoomOccupant[] {
+    return markFlagged(arrivals, s.spawns, s.updatedAt ?? Date.now(), this.world);
   }
 
   /**
@@ -1314,7 +1321,8 @@ export class RoomTracker {
     if (state.room.occupants.some((who) => mobKey(who.name) === key)) return state.room;
     const [entry] = this.classify([name], state.online);
     if (entry === undefined) return state.room;
-    return { ...state.room, occupants: [...state.room.occupants, ...this.hydrate([entry], state)] };
+    const here = this.flagged(this.hydrate([entry], state), state);
+    return { ...state.room, occupants: [...state.room.occupants, ...here] };
   }
 
   /**

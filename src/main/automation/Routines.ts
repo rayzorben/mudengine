@@ -50,6 +50,7 @@
 import { PartyListing, partyListingIntent } from './PartyListing';
 import { SelfLook } from './SelfLook';
 import { BriefLook } from './BriefLook';
+import type { RealmOption } from '../../shared/realmOptions';
 import type { RoomLook } from '../../shared/roomArt';
 import { taken, type CommandQueue } from './CommandQueue';
 import { t } from '../app/i18n';
@@ -85,6 +86,7 @@ const UNREAD: DecisionKind = 'enter-realm-unread';
 const STATLINE: DecisionKind = 'set-statline';
 const BOOK: DecisionKind = 'ask-spellbook';
 const CHART: DecisionKind = 'ask-exp-table';
+const SPAWNS: DecisionKind = 'ask-spawns';
 
 export interface RoutineEvents {
   notice?: NoticeSink;
@@ -106,6 +108,8 @@ export interface RoutineEvents {
   idle?(): boolean;
   /** Whether a move is unanswered (`CharacterTracker.pendingMoves`); absent reads as none (`ArrivalReread`). */
   moveInFlight?(): boolean;
+  /** What the realm menu listed under the realm chosen (`RealmMenu`); absent reads as nothing. */
+  realmOptions?(): readonly RealmOption[];
 }
 
 export class Routines implements SessionModule {
@@ -197,6 +201,8 @@ export class Routines implements SessionModule {
   private readonly statAll: StatAllAsk;
   /** Whether this session's own asks (`OWED_ON_ENTRY`) have been owed. */
   private entryOwed = false;
+  /** Whether this session's `spawns` has been owed. See `oweSpawns`. */
+  private spawnsOwed = false;
   /** `l <name>` on the way in until answered, for the portrait (todo 20261019-0931-01). See `SelfLook`. */
   private readonly selfLook: SelfLook;
   /** `l` once in a room shown without its description, for its picture. See `BriefLook`. */
@@ -257,6 +263,7 @@ export class Routines implements SessionModule {
     this.arrivals.reset();
     this.statAll.reset();
     this.entryOwed = false;
+    this.spawnsOwed = false;
     this.selfLook.reset();
     this.briefLook.reset();
     this.pause.reset();
@@ -401,6 +408,7 @@ export class Routines implements SessionModule {
     this.askUnread();
     if (this.config.enabled) {
       this.oweOnEntry();
+      this.oweSpawns();
       // An old listing waits for the fight to end; what is already owed does not.
       const aged = fightIsRunning(state) ? [] : this.aged.due(Date.now(), this.config.asks);
       if (aged.length > 0) this.stale.owe(aged, t('automation.routines.reasonAged'), 'aged-facts');
@@ -622,6 +630,15 @@ export class Routines implements SessionModule {
     this.stale.owe(owed, t('automation.routines.reasonAbilities'), 'ask-abilities');
   }
 
+  /** `spawns` once each session, on a realm whose menu lists personal monster spawns. */
+  private oweSpawns(): void {
+    if (this.spawnsOwed || !this.config.asks.spawns) return;
+    if (this.events.realmOptions?.().includes('Personal Monster Spawns') !== true) return;
+    this.spawnsOwed = true;
+    if (this.read.has('spawns')) return;
+    this.stale.owe(['spawns'], t('automation.routines.reasonSpawns'), SPAWNS);
+  }
+
   private askSpellbook(state: CharacterState): void {
     if (!this.config.enabled || !this.config.asks.spellbook) return;
     if (this.askedBook !== null) return;
@@ -731,8 +748,11 @@ export class Routines implements SessionModule {
      * in, and this is that same ask staying true rather than a new one nobody
      * chose.
      */
-    if (isStaleSentence(block.type))
-      this.stale.owe(staleAfter(block.type), this.whyStale(block.type));
+    if (!isStaleSentence(block.type)) return;
+    const facts = staleAfter(block.type);
+    // The boss flags are asked for by a setting of their own.
+    if (!facts.includes('spawns')) this.stale.owe(facts, this.whyStale(block.type));
+    else if (this.config.asks.spawns) this.stale.owe(facts, this.whyStale(block.type), SPAWNS);
   }
 
   /**
@@ -754,6 +774,10 @@ export class Routines implements SessionModule {
         return t('automation.routines.reasonStatsTrained');
       case 'light-refused':
         return t('automation.routines.reasonLightRefused');
+      case 'boss-flagged':
+        return t('automation.routines.reasonBossFlagged');
+      case 'summon-charge':
+        return t('automation.routines.reasonSummonCharge');
       default: {
         const never: never = type;
         return never;

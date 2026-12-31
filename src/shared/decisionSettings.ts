@@ -770,6 +770,7 @@ export const DECISION_SETTINGS = {
   'ask-abilities': ['automation.asks.abilities'],
   'ask-spellbook': ['automation.asks.spellbook'],
   'ask-exp-table': ['automation.asks.expTable'],
+  'ask-spawns': ['automation.asks.spawns'],
   'ask-sheet-buff': ['automation.asks.statsOnBuffEnding'],
   'aged-facts': [
     'automation.asks.inventoryMinutes',

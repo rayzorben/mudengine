@@ -323,6 +323,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheAsks(home, note, options.template, carried);
   statedTheExpTableAsk(home, note, options.template);
   statedTheItemUsesClock(home, note, options.template);
+  statedTheSpawnsAsk(home, note, options.template);
   theKillSwitchIsRelogAndPanic(home, note, options.template);
   statedRelogAndPanic(home, note, options.template);
   statedTheExtensionSwitches(home, note, options.template);
@@ -6582,6 +6583,25 @@ function statedTheItemUsesClock(
     stated.count === 1
       ? t('notices.migration.itemUsesClock.one', params)
       : t('notices.migration.itemUsesClock.many', params)
+  );
+}
+
+/**
+ * `automation.asks.spawns` (2026-12-31) into every file that states `asks:`
+ * without it, on as it ships, after `itemUsesMinutes` and with the template's
+ * paragraph. Idempotent, as `statedTheExpTableAsk` is.
+ */
+function statedTheSpawnsAsk(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const stated = statedAnAsk(home, template, 'spawns', 'itemUsesMinutes');
+  if (stated === null) return;
+  note(
+    stated.count === 1
+      ? t('notices.migration.spawnsAsk.one', stated)
+      : t('notices.migration.spawnsAsk.many', stated)
   );
 }
 

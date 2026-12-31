@@ -54,7 +54,8 @@ import { NO_BELONGINGS, type BelongingsSink, type KeptRoom } from '../../shared/
 import { bareName, learnedSlot, WORN_SLOT } from '../../shared/items';
 import { learnLoadout, type Loadout } from '../../shared/gear';
 import { freeLoadout } from '../../shared/gearLocks';
-import { placeOf, withHidden } from '../../shared/stash';
+import { lootboxMoved } from './lootboxes';
+import { personalSpawns } from './personalSpawns';
 import { carriedOver, keepRecord, pickedUp, recalledPlaces, withLeftBehind } from './record';
 import type { LeftBehindChange } from '../../shared/leftBehind';
 import { isWoundBand } from '../../shared/wounds';
@@ -924,7 +925,7 @@ export class CharacterTracker {
     if (this.state.combat.target !== before.combat.target)
       this.state = withTargetEntity(this.state, this.world);
     // The book, stash, corpses, death piles and lives, written down from the one commit point.
-    this.state = keepRecord(this.state, before, this.belongings, block.at);
+    this.state = keepRecord(this.state, before, this.belongings, block.at, this.world);
     return this.state !== before;
   }
 
@@ -1762,25 +1763,23 @@ export class CharacterTracker {
         );
       }
 
-      /*
-       * Hidden: out of the pack, and onto no list at all.
-       *
-       * `hid glov` answers `You hid padded gloves.` and the next `i` no longer
-       * carries them (captured live, 2026-08-26) — so this is a drop as far as
-       * the pack is concerned. It is *not* a drop as far as the room is
-       * concerned: a hidden item is exactly what `You notice` does not show,
-       * and putting it on the floor list would show an item nobody can pick up
-       * without a search that may well fail — the capture's own `sea` found
-       * nothing. Where it went is the stash record's (`shared/stash.ts`).
-       */
-      case 'user-hides': {
-        const item = g['item'];
-        if (!item) return null;
-        const hidden = figure(g['count']) ?? 1;
-        this.notePack(block.seq, item, false, hidden);
-        const stash = withHidden(s.stash, placeOf(s.room), item, hidden, block.at);
-        return { ...withoutItem(s, item, hidden), stash };
-      }
+      /* Hidden: out of the pack, onto the stash's record and no floor. */
+      case 'user-hides':
+        return this.ledger.hid(s, g, block);
+      /* A weekly quest's reward: coins into the purse, an item into the pack. */
+      case 'user-rewarded':
+        return this.ledger.rewarded(s, g, block.seq);
+      /* A lootbox comes to the room's floor list, and goes when it is emptied or crumbles. */
+      case 'lootbox-appears':
+      case 'user-collects-lootbox':
+      case 'lootbox-crumbles':
+        return lootboxMoved(s, block);
+      /* The bosses this character is flagged for, and its summon charges (`personalSpawns.ts`). */
+      case 'boss-flagged':
+      case 'attack-forbidden':
+      case 'summon-charge':
+      case 'boss-spawns':
+        return personalSpawns(s, block, rows ?? [], this.world);
       /*
        * A `Remove@Maint` item or a weekly quest's stack left the pack, onto no
        * floor: the server poofs it. Every one of them goes (`withoutEvery`).

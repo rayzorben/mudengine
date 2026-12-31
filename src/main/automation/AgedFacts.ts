@@ -37,7 +37,7 @@ export class AgedFacts {
   }
 }
 
-/** How old a fact may get; the `? exp` table changes only on a level, which `STALE_AFTER` owes. */
+/** How old a fact may get; the `? exp` table and the boss flags change by a sentence, which `STALE_AFTER` owes. */
 function refreshEvery(fact: StaleFact, asks: AsksConfig): number {
   switch (fact) {
     case 'pack':
@@ -49,6 +49,7 @@ function refreshEvery(fact: StaleFact, asks: AsksConfig): number {
     case 'abilities':
       return asks.abilities ? askEveryMs(asks.abilitiesMinutes) : Infinity;
     case 'chart':
+    case 'spawns':
       return Infinity;
     default: {
       const never: never = fact;

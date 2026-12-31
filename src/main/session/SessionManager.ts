@@ -800,7 +800,7 @@ export class SessionManager {
     const moveInFlight = (): boolean => this.tracker.pendingMoves > 0;
     this.routines = new Routines(automation, this.queue, {
       ...{ notice, onTheGround, portraits, roomLook: sink.roomLook, moveInFlight },
-      idle: () => !this.travel.goingSomewhere()
+      ...{ idle: () => !this.travel.goingSomewhere(), realmOptions: () => this.realmMenu.options }
     });
 
     // `abandon` is a loss: `close` reports `graceful` false, so the loop is held.
