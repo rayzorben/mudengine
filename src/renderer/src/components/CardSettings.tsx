@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Popup, { type MenuAnchor } from './Popup';
 import CardFontFields from './CardFontFields';
+import MapWalkedFields from './MapWalkedFields';
 import Select from './Select';
 import { HalfSwitch, Swatch, ThemePicks } from './ThemeSwatches';
 import {
@@ -293,6 +294,7 @@ export default function CardSettingsPopup({
               value={value.mapLegend ?? DEFAULT_MAP_LEGEND}
             />
           </label>
+          <MapWalkedFields onChange={onChange} theme={chosen ?? clientTheme} value={value} />
         </>
       )}
 

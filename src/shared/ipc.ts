@@ -21,6 +21,7 @@ import type { MapAsk, MapPiece } from './mapPiece';
 import type { GameMapAsk, GameMapWindow } from './gameMap';
 import type { HudThreshold } from './gameViewConfig';
 import type { RoutePage, RoutePages, WalkPages } from './routeLegs';
+import type { WalkedRoomsAnswer } from './walked';
 import type { RouteBox } from './routeBoxes';
 import type { Discovery } from './memory';
 import type { Find } from './finds';
@@ -862,6 +863,8 @@ export const Invoke = {
   walkPages: 'walk:pages',
   /** A page of the walk past the ones `walkPages` sent, when the pager turns to it. */
   walkPage: 'walk:page',
+  /** The rooms this character entered, from step `from` on, for the Map card's trail (`WalkedRoomsAnswer`). */
+  walkedRooms: 'world:walked',
   /** Walk a planned route. Returns why it could not start, or null. */
   walkRoute: 'walk:start',
   /**
@@ -1670,6 +1673,8 @@ export interface IpcApi {
    * has paged the walk again or the page is not there.
    */
   walkPage(session: SessionId, paging: number, index: number): Promise<RoutePage | null>;
+  /** The trail behind a character, from step `from` on. See `Invoke.walkedRooms`. */
+  walkedRooms(session: SessionId, from: number): Promise<WalkedRoomsAnswer>;
   /**
    * Walks the plan the panel is showing.
    *

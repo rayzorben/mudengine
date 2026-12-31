@@ -399,6 +399,7 @@ function MapView({
         builder={picture.marks !== undefined}
         layout={legend}
         plain={drawn && detail === 'plain'}
+        walked={picture.walker?.walked}
       />
     </div>
   );

@@ -65,6 +65,7 @@ const QUIET: ReadonlySet<string> = new Set([
   Invoke.loopLap,
   Invoke.walkPages,
   Invoke.walkPage,
+  Invoke.walkedRooms,
   Invoke.previewAreaSearch,
   Invoke.previewMobFind,
   Invoke.cashRunTokens,

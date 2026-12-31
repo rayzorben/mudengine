@@ -192,6 +192,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     routeBoxes: (session, route) => invoke(Invoke.routeBoxes, session, route),
     walkPages: (session) => invoke(Invoke.walkPages, session),
     walkPage: (session, paging, index) => invoke(Invoke.walkPage, session, paging, index),
+    walkedRooms: (session, from) => invoke(Invoke.walkedRooms, session, from),
     walkRoute: (session, route, run) => invoke(Invoke.walkRoute, session, route, run),
     startMoving: (session, loop, confirmed) => invoke(Invoke.startMoving, session, loop, confirmed),
     collectThenWalk: (session, items, route, run) =>

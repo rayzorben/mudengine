@@ -9588,6 +9588,33 @@ button.left-remove:hover {
   stroke-linejoin: round;
 }
 
+/*
+ * Where the character has been (`MapWalked`): `--lit` is how bright a piece
+ * is, from the trail's color down to the corridor's own.
+ */
+.map-walked {
+  pointer-events: none;
+}
+
+.map-walked line {
+  stroke: color-mix(in srgb, var(--map-walked) var(--lit), var(--map-walked-out));
+  stroke-linecap: round;
+}
+
+.map-walked rect {
+  fill: color-mix(in srgb, var(--map-walked) var(--lit), var(--map-walked-out));
+}
+
+/* Zoomed out, the areas step back so the trail is not one more ribbon among them. */
+.map-plan[data-walked='true'] > .map-glow,
+.map-plan[data-walked='true'] > .map-ribbons {
+  opacity: 0.22;
+}
+
+.map-plan[data-walked='true'] .map-room[data-hue]:not([data-kind='here']) > .map-shape {
+  opacity: 0.35;
+}
+
 /* The character's last rooms, its heading and its name. */
 .map-steps {
   pointer-events: none;
@@ -12316,6 +12343,23 @@ button.select > svg:last-child {
 .card-settings-field > button.select {
   padding: 4px 6px;
   width: 100%;
+}
+
+/* The trail's color, and the way back to the theme's beside it. */
+.card-settings-color {
+  align-items: center;
+  display: flex;
+  gap: 7px;
+}
+
+.card-settings-color > input[type='color'] {
+  background: none;
+  block-size: 24px;
+  border: 1px solid var(--ink-line);
+  border-radius: var(--r-control);
+  cursor: pointer;
+  inline-size: 44px;
+  padding: 2px;
 }
 
 .card-settings-field > input[type='number'] {

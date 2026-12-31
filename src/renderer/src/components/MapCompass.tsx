@@ -19,6 +19,7 @@ import BossBadge, { BossMark } from './BossBadge';
 import { CorpseKey, CorpseMark } from './CorpseMark';
 import { BentKey } from './MapBentKey';
 import { BuilderKeys, BuilderPins, BuilderWayLines } from './MapBuilderMarks';
+import { WalkedKey, WalkedLayer } from './MapWalked';
 import MapGlyph from './MapGlyph';
 import { NameFlag } from './MapWalker';
 import {
@@ -44,7 +45,8 @@ import {
   roomHandlers,
   trapPoints,
   type AwayPress,
-  type PictureProps
+  type PictureProps,
+  type WalkedTrail
 } from '../lib/mapPicture';
 import { revealed, tileSideAt, type RevealTiers } from '../lib/mapReveal';
 import { BOSS_STATES, type BossState } from '../lib/respawn';
@@ -157,6 +159,10 @@ export const CompassPicture = memo(function CompassPicture({
           ))}
       </g>
 
+      {walker !== null && walker.walked !== null && (
+        <WalkedLayer drawing={drawing} plain={plain} reveal={reveal} walked={walker.walked} />
+      )}
+
       {/* The ways out of the room stood in, lit. */}
       {sonar && (
         <g className="map-lit">
@@ -177,7 +183,7 @@ export const CompassPicture = memo(function CompassPicture({
       {marks !== undefined && <BuilderWayLines drawing={drawing} marks={marks} />}
 
       {/* Where the character came from: its last rooms, fading with age. */}
-      {sonar && steps.length > 0 && (
+      {sonar && steps.length > 0 && walker?.walked === null && (
         <g className="map-steps">
           {/* Not under the room stood in, which a walk back into it would otherwise mark. */}
           {steps.map((node, index) =>
@@ -578,7 +584,14 @@ function CornerAway({
  * the character walked. The builder's own keys replace the character's ring,
  * the route and the lap's stops, which its picture never draws.
  */
-export function CompassKeys({ builder }: { builder: boolean }) {
+export function CompassKeys({
+  builder,
+  walked
+}: {
+  builder: boolean;
+  /** The trail's color while it is drawn, whose key takes the footsteps' place; null while it is not. */
+  walked: Pick<WalkedTrail, 'color'> | null;
+}) {
   const lairKeys: Array<{ odds: SurvivalLevel | undefined; label: string }> = [
     { odds: 'safe', label: t('cards.map.legendLairSafe') },
     { odds: 'risky', label: t('cards.map.legendLairRisky') },
@@ -647,16 +660,20 @@ export function CompassKeys({ builder }: { builder: boolean }) {
             </svg>
             {t('cards.map.legendStop')}
           </span>
-          <span data-kind="steps">
-            <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
-              <g className="map-steps">
-                <circle cx="-3.6" cy="0" opacity="0.35" r="1.3" />
-                <circle cx="0" cy="0" opacity="0.6" r="1.3" />
-                <circle cx="3.6" cy="0" opacity="0.85" r="1.3" />
-              </g>
-            </svg>
-            {t('cards.map.legendSteps')}
-          </span>
+          {walked === null ? (
+            <span data-kind="steps">
+              <svg aria-hidden="true" className="key" viewBox="-6 -6 12 12">
+                <g className="map-steps">
+                  <circle cx="-3.6" cy="0" opacity="0.35" r="1.3" />
+                  <circle cx="0" cy="0" opacity="0.6" r="1.3" />
+                  <circle cx="3.6" cy="0" opacity="0.85" r="1.3" />
+                </g>
+              </svg>
+              {t('cards.map.legendSteps')}
+            </span>
+          ) : (
+            <WalkedKey color={walked.color} />
+          )}
         </>
       )}
       <span className="map-legend-group">{t('cards.map.legendGroupRooms')}</span>

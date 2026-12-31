@@ -45,7 +45,7 @@ function PhoneMap({ character, finds, load, search, goTo, onChosen, walk }: Phon
   // The character's name and last rooms; the phone's map always follows it, so there is no way back to press.
   const steps = useFootsteps(here, tuning().mapFootsteps);
   const walker = useMemo<Walker>(
-    () => ({ name: character.name, steps, home: null }),
+    () => ({ name: character.name, steps, home: null, walked: null }),
     [character.name, steps]
   );
   const empty = useMemo(

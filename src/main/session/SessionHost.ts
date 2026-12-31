@@ -45,6 +45,7 @@ import type { ExtensionDeps } from './extensionWiring';
 import type { LoadedExtension } from '../extensions/ExtensionLoader';
 import type { LayerWrite } from '../../shared/extensions';
 import { SessionManager } from './SessionManager';
+import { WalkedRooms } from './WalkedRooms';
 import { ArrivalReads, type ArrivalSources } from './ArrivalReads';
 import type { LegWorker } from './LegReads';
 import type { InternalConfig } from '../../shared/internal';
@@ -112,6 +113,8 @@ export interface SessionSlot {
   readonly backscroll: Backscroll;
   /** What each marked line in the backscroll is marked with now (todo 143). See `MarkBook`. */
   readonly marks: MarkBook;
+  /** The rooms it walked, for the Map card's trail. */
+  readonly walked: WalkedRooms;
   /**
    * Dialling this character back when a connection is *lost*. See `Reconnect`.
    *
@@ -646,6 +649,7 @@ export class SessionHost {
            * nothing else, and it is over half of a character's updates. The
            * session's modules are still told of each (`SessionManager.act`).
            */
+          slot.walked.seen(state, Date.now());
           if (slot.shown === null || saysMore(slot.shown, state)) {
             slot.shown = state;
             debug.characterState(state);
@@ -851,6 +855,7 @@ export class SessionHost {
         onProblem: (message) => this.options.notice({ session: id, message })
       }),
       marks,
+      walked: new WalkedRooms(),
       reconnect,
       lowLives,
       log: null,

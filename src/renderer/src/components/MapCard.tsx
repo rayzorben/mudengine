@@ -10,6 +10,7 @@ import { useFootsteps } from '../hooks/useFootsteps';
 import { useIdleReset } from '../hooks/useIdleReset';
 import { useRoomMarks } from '../hooks/useRoomMarks';
 import { useRoutePreview, type PickedRoom } from '../hooks/useRoutePreview';
+import { useWalked, type LoadWalked } from '../hooks/useWalked';
 import { useWalkPages, type LoadWalkPage } from '../hooks/useWalkPages';
 import { t } from '../lib/i18n';
 import { densityFor } from '../lib/mapView';
@@ -46,6 +47,8 @@ export interface MapCardProps extends CardChrome {
   walkPages(): Promise<WalkPages>;
   /** A page of that walk the first answer left out, as the pager turns to it. */
   walkPage: LoadWalkPage;
+  /** The rooms this character entered, for the trail behind it. See `useWalked`. */
+  walkedRooms: LoadWalked;
   /**
    * Where this character is headed, so the map can draw it.
    *
@@ -121,6 +124,7 @@ function MapCard({
   walk,
   walkPages,
   walkPage,
+  walkedRooms,
   ...chrome
 }: MapCardProps) {
   const [map, setMap] = useState<LocalMap>(EMPTY_MAP);
@@ -265,9 +269,10 @@ function MapCard({
   }, [clear, follow]);
   // The character the map follows: its name, its last rooms, and the way back to it.
   const steps = useFootsteps(here, tuning().mapFootsteps);
+  const walked = useWalked(walkedRooms, here, loop, chrome.settings?.value);
   const walker = useMemo<Walker>(
-    () => ({ name: character.name, steps, home: locate }),
-    [character.name, steps, locate]
+    () => ({ name: character.name, steps, home: locate, walked }),
+    [character.name, steps, locate, walked]
   );
   // The idle fold is the glyph's fold: a caret left in a field goes back to the terminal.
   const letGo = useCallback((): void => {

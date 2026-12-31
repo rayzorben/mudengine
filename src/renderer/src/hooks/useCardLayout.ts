@@ -3,6 +3,8 @@ import { useCallback, useMemo, useState } from 'react';
 import type { SessionId } from '@shared/ipc';
 import { isFontSize } from '@shared/config';
 import { isMapLegendLayout } from '@shared/map';
+import { isHexColour } from '@shared/colour';
+import { asWalkedMinutes } from '@shared/walked';
 import { isThemeId, type Appearance, type ThemeId } from '@shared/themes';
 import { isTalkLayout, isTalkStamp } from '@shared/talk';
 import { isStatsGraph, STATS_WINDOW_HOURS } from '@shared/tally';
@@ -583,6 +585,7 @@ function readSettings(value: unknown): Partial<Record<CardId, CardSettings>> {
     if (typeof raw !== 'object' || raw === null) continue;
     const found = raw as Record<string, unknown>;
     const theme = readCardTheme(found['theme']);
+    const minutes = asWalkedMinutes(found['mapWalkedMinutes']);
     const settings: CardSettings = {
       ...(typeof found['autoHide'] === 'boolean' ? { autoHide: found['autoHide'] } : {}),
       ...(theme === null ? {} : { theme }),
@@ -605,6 +608,9 @@ function readSettings(value: unknown): Partial<Record<CardId, CardSettings>> {
         ? { mapDensity: Math.max(0, Math.min(1, found['mapDensity'])) }
         : {}),
       ...(isMapLegendLayout(found['mapLegend']) ? { mapLegend: found['mapLegend'] } : {}),
+      ...(typeof found['mapWalked'] === 'boolean' ? { mapWalked: found['mapWalked'] } : {}),
+      ...(minutes === null ? {} : { mapWalkedMinutes: minutes }),
+      ...(isHexColour(found['mapWalkedColor']) ? { mapWalkedColor: found['mapWalkedColor'] } : {}),
       ...(isCount(found['findDays']) ? { findDays: found['findDays'] } : {}),
       ...((STATS_WINDOW_HOURS as readonly number[]).includes(found['statsHours'] as number)
         ? { statsHours: found['statsHours'] as number }

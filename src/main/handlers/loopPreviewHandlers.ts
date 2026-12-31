@@ -15,10 +15,10 @@ import type { WalkKind } from '../../shared/walk';
 import { roomAddress, type RoomId, type Route, type WorldRoom } from '../../shared/world';
 import type { CharacterState } from '../../shared/character';
 import { t } from '../app/i18n';
-import { nextTurn } from '../app/nextTurn';
 import { tuning } from '../app/tuning';
 import type { LoopRunner } from '../automation/LoopRunner';
 import type { Transport } from '../host/Host';
+import { plannedLap, type LapLeg } from '../session/plannedLap';
 
 /** What a preview reads of a session. */
 export interface LoopPreviewSession {
@@ -34,16 +34,7 @@ export interface LoopPreviewDeps {
   /** The session once its room is placed; undefined for one not connected. */
   placed(session: SessionId): Promise<LoopPreviewSession | undefined>;
   room(session: SessionId, room: RoomId): WorldRoom | undefined;
-  /**
-   * A lap's leg for this character, held to `ms` of this thread and past
-   * that planned on the route worker; a sentence where it cannot be.
-   */
-  lapLeg(
-    session: SessionId,
-    from: RoomId,
-    to: RoomId,
-    ms: number
-  ): Route | string | Promise<Route | string>;
+  lapLeg: LapLeg;
 }
 
 export function handleLoopPreview({ transport, placed, room, lapLeg }: LoopPreviewDeps): void {
@@ -99,41 +90,25 @@ function loopOf(manager: LoopPreviewSession, asked: unknown): Loop | null {
   return typeof asked === 'string' ? (manager.loopNamed(asked) ?? null) : asLoop(asked);
 }
 
-/** The lap leg by leg, a turn of the event loop each: a long loop is two dozen plans. */
+/** The lap as the panel's map draws it (`plannedLap`); null once a later ask took its place. */
 async function lapOf(
   manager: LoopPreviewSession,
   loop: Loop,
-  legOf: (from: RoomId, to: RoomId) => Route | string | Promise<Route | string>,
+  legOf: Parameters<typeof plannedLap>[2],
   superseded: () => boolean
 ): Promise<LoopLap | null> {
   const count = loop.stops.length;
   const bounce = loop.bounce === true;
   // There and back walks from an end, so it is drawn from the first stop to the last.
   const first = bounce ? 0 : manager.loops.joining(loop).stop;
+  const stops = loop.stops.map((_, at) => manager.loops.stopRoom(loop, (first + at) % count));
+  const placeOf = (at: number): number => ((first + at) % count) + 1;
   const lap: LoopLap = { steps: [], stops: [{ place: first + 1, at: 0 }], bounce, broken: null };
-  let from = manager.loops.stopRoom(loop, first);
-  if (from === null)
-    return { ...lap, broken: { place: first + 1, reason: t('app.loop.stopNotPlaced') } };
-  for (let leg = 1; leg < count + (bounce ? 0 : 1); leg += 1) {
-    const stop = (first + leg) % count;
-    const to = manager.loops.stopRoom(loop, stop);
-    if (to === null) {
-      return { ...lap, broken: { place: stop + 1, reason: t('app.loop.stopNotPlaced') } };
-    }
-    if (to !== from) {
-      await nextTurn();
-      if (superseded()) return null;
-      const route = await legOf(from, to);
-      // One asked for while this leg was out on the worker.
-      if (superseded()) return null;
-      if (typeof route === 'string' || route.blocked) {
-        const reason = typeof route === 'string' ? route : (route.reason ?? t('app.loop.noWay'));
-        return { ...lap, broken: { place: stop + 1, reason } };
-      }
-      lap.steps.push(...route.steps);
-    }
-    if (stop !== first) lap.stops.push({ place: stop + 1, at: lap.steps.length });
-    from = to;
+  for await (const leg of plannedLap(stops, bounce, legOf, superseded)) {
+    const place = placeOf(leg.to);
+    if ('refused' in leg) return { ...lap, broken: { place, reason: leg.refused } };
+    lap.steps.push(...leg.steps);
+    if (leg.to !== 0) lap.stops.push({ place, at: lap.steps.length });
   }
-  return lap;
+  return superseded() ? null : lap;
 }

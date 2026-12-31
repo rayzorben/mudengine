@@ -15,6 +15,7 @@ import { keepFocus } from './focus';
 import { t } from './i18n';
 import { tuning } from './tuning';
 import type { MapAway, MapDrawing, MapTrail } from '@shared/map';
+import type { WalkedLight } from '@shared/walked';
 import type { RoomId } from '@shared/world';
 import type { MapDetail } from './mapView';
 
@@ -115,6 +116,14 @@ export interface Walker {
   name: string | null;
   steps: readonly RoomId[];
   home: (() => void) | null;
+  /** Where it has been, drawn in place of the footsteps; null while the card's setting is off. */
+  walked: WalkedTrail | null;
+}
+
+/** The trail a map draws: how bright each room and corridor is, and a color picked over the theme's. */
+export interface WalkedTrail {
+  light: WalkedLight;
+  color: string | undefined;
 }
 
 /**

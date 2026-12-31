@@ -44,6 +44,7 @@ import { handleRoomSearch } from './handlers/roomSearchHandlers';
 import { handleRouteReads } from './handlers/routeReadHandlers';
 import { handleRouteBoxes } from './handlers/routeBoxHandlers';
 import { handleLoopPreview } from './handlers/loopPreviewHandlers';
+import { handleWalked } from './handlers/walkedHandlers';
 import {
   asRoomNicknames,
   refusedEntryName,
@@ -2705,12 +2706,14 @@ function registerIpc(): void {
     const answer = slot.manager.startLoop(parsed, run === true);
     return 'refused' in answer ? answer.refused : null;
   });
+  const lapLeg = lapLegOffThread((id) => host?.get(id)?.manager.lap, planOffThread, recordAction);
   handleLoopPreview({
     transport: platform.transport,
     placed: async (id) => (await placedFirst(id))?.manager,
     room: (id, room) => worldFor(id)?.byId(room),
-    lapLeg: lapLegOffThread((id) => host?.get(id)?.manager.lap, planOffThread, recordAction)
+    lapLeg
   });
+  handleWalked({ transport: platform.transport, slot: (id) => host?.get(id), lapLeg });
   /*
    * The loops whose lap walks through the room the character stands in. One
    * index per session over the shelf and the character's own loops, each leg

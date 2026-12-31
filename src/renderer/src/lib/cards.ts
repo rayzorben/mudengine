@@ -389,6 +389,12 @@ export interface CardSettings {
   mapDensity?: number;
   /** Map card: the key in the picture's corner, or a column beside it. See `MAP_LEGENDS`. */
   mapLegend?: MapLegendLayout;
+  /** Map card: draw where the character has been (`shared/walked.ts`). Off unless this says so. */
+  mapWalked?: boolean;
+  /** Map card: the minutes a room stays on that trail out of a loop. See `DEFAULT_WALKED_MINUTES`. */
+  mapWalkedMinutes?: number;
+  /** Map card: the trail's color as `#rrggbb`; absent is the theme's `--map-walked`. */
+  mapWalkedColor?: string;
   /**
    * Room card, Finds face: how many days back the log is shown, `0` for all.
    *

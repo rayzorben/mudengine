@@ -67,6 +67,7 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   routeBoxes: forward,
   walkPages: forward,
   walkPage: forward,
+  walkedRooms: forward,
   walkRoute: forward,
   collectThenWalk: forward,
   acquireItem: forward,

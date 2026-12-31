@@ -41,6 +41,7 @@ const main = [
   'src/main/handlers/routeReadHandlers.ts',
   'src/main/handlers/routeBoxHandlers.ts',
   'src/main/handlers/loopPreviewHandlers.ts',
+  'src/main/handlers/walkedHandlers.ts',
   'src/main/art/portraitFiles.ts',
   'src/main/peers/controlChannels.ts',
   'src/main/peers/sharedSettings.ts',

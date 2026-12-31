@@ -455,6 +455,10 @@
      the same pulled-back saturation everything else does. */
   --map-room: color-mix(in srgb, var(--text-lo) 26%, transparent);
   --map-room-edge: color-mix(in srgb, var(--text-lo) 55%, transparent);
+  /* The trail of where the character has been, unless the Map card picks a color. */
+  --map-walked: var(--marker);
+  /* What the trail dims into: a corridor's gray, opaque so two pieces meet with no darker spot. */
+  --map-walked-out: color-mix(in srgb, var(--text-lo) 30%, var(--ink-card));
   --map-link: color-mix(in srgb, var(--text-lo) 30%, transparent);
 
   /* Glass: the card fill, and the stronger one for a surface over a surface. */

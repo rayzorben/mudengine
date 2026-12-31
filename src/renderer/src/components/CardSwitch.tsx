@@ -166,6 +166,7 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
           search={ctx.searchRooms}
           walkPages={ctx.walkPages}
           walkPage={ctx.walkPage}
+          walkedRooms={ctx.walkedRooms}
           // This character's own route and lap, drawn over its own
           // neighbourhood — a pinned float belongs to somebody else.
           loop={view.loop}

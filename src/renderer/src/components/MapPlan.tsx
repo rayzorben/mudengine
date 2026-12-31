@@ -14,7 +14,7 @@ import { EdgeArrow } from './MapWalker';
 import Popup from './Popup';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
-import type { BuilderMarks, TeleportPress, Walker } from '../lib/mapPicture';
+import type { BuilderMarks, TeleportPress, WalkedTrail, Walker } from '../lib/mapPicture';
 import { revealAt } from '../lib/mapReveal';
 import { viewBoxFor, type Box, type MapDetail, type MapView, type RoomMarks } from '../lib/mapView';
 import {
@@ -253,6 +253,7 @@ function MapPlan({
             })
       }
       className="map-plan"
+      data-walked={walker !== null && walker.walked !== null}
       role="img"
       viewBox={viewBox}
     >
@@ -303,11 +304,14 @@ function MapPlan({
 export function MapLegend({
   builder = false,
   plain = false,
-  layout = DEFAULT_MAP_LEGEND
+  layout = DEFAULT_MAP_LEGEND,
+  walked = null
 }: {
   builder?: boolean;
   plain?: boolean;
   layout?: MapLegendLayout;
+  /** The trail the map draws, for its key (`CompassKeys`). */
+  walked?: WalkedTrail | null;
 }) {
   const [opened, setOpened] = useState<HTMLElement | null>(null);
   const close = useCallback(() => setOpened(null), []);
@@ -319,7 +323,7 @@ export function MapLegend({
         <span data-kind="plain" data-shown={plain ? 'true' : 'false'}>
           {t('cards.map.legendPlain')}
         </span>
-        <CompassKeys builder={builder} />
+        <CompassKeys builder={builder} walked={walked} />
       </div>
     );
   }
@@ -346,7 +350,7 @@ export function MapLegend({
           onDismiss={close}
           role="dialog"
         >
-          <CompassKeys builder={builder} />
+          <CompassKeys builder={builder} walked={walked} />
         </Popup>
       )}
     </div>

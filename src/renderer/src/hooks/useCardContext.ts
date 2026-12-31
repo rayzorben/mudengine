@@ -113,6 +113,8 @@ export interface CardContext {
   walkPages(): ReturnType<IpcApi['walkPages']>;
   /** A page of that walk the first answer left out. */
   walkPage(paging: number, index: number): ReturnType<IpcApi['walkPage']>;
+  /** The rooms this character entered from step `from` on, for the Map card's trail. */
+  walkedRooms(from: number): ReturnType<IpcApi['walkedRooms']>;
   /** The room pictures main holds, read and followed per character by the Room card. */
   roomArt: RoomArtApi;
   /** The art server's drawing of each character, read and followed by the Self card. */
@@ -283,6 +285,8 @@ export interface AddressedActions {
   walkPages(): ReturnType<IpcApi['walkPages']>;
   /** A page of that walk the first answer left out. */
   walkPage(paging: number, index: number): ReturnType<IpcApi['walkPage']>;
+  /** The rooms this character entered from step `from` on, for the Map card's trail. */
+  walkedRooms(from: number): ReturnType<IpcApi['walkedRooms']>;
   lookupName(query: string): ReturnType<IpcApi['lookup']>;
   loadQuests(): ReturnType<IpcApi['questBook']>;
   loadErrand(step: StepRef): ReturnType<IpcApi['questErrand']>;
@@ -343,6 +347,7 @@ export type CardApi = Pick<
   | 'routeBetween'
   | 'walkPages'
   | 'walkPage'
+  | 'walkedRooms'
   | 'roomArt'
   | 'onRoomArt'
   | keyof GameMapApi
@@ -579,6 +584,7 @@ export function useCardContext({
         routeBetween: (from, to) => api.routeBetween(sid, from, to),
         walkPages: () => api.walkPages(sid),
         walkPage: (paging, index) => api.walkPage(sid, paging, index),
+        walkedRooms: (from) => api.walkedRooms(sid, from),
         lookupName: (query) => api.lookup(sid, query),
         loadQuests: () => api.questBook(sid),
         loadErrand: (step) => api.questErrand(sid, step),
@@ -854,6 +860,7 @@ export function useCardContext({
         routeBetween: bound.routeBetween,
         walkPages: bound.walkPages,
         walkPage: bound.walkPage,
+        walkedRooms: bound.walkedRooms,
         // The bridge itself: the session is the card's, and the bridge never changes.
         roomArt: api,
         portraits: api,

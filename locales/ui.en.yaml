@@ -4581,6 +4581,8 @@ cards:
     # sit the way the exit runs, because the realm does not fit a flat map.
     legendBent: way out, bent to fit
     legendSteps: where you came from
+    # The trail of where the character has been, in place of the footsteps.
+    legendWalked: where you have been, brightest is latest
     legendBossDue: boss, should be up
     legendBossKilled: boss, killed, its clock running
     legendBossUnknown: boss, no kill on record
@@ -6114,6 +6116,12 @@ cards:
       legends:
         key: a button in the corner
         column: beside the map
+      walked: Show where you have been
+      walkedMinutes: Fade over (minutes)
+      # In a loop the minutes are not used: a lap is short, so it all stayed lit.
+      walkedLoopHint: In a loop, it fades over one lap instead.
+      walkedColor: Color
+      walkedColorTheme: Use theme color
     room:
       findDays: Show finds from the last (days)
       findDaysAll: all
