@@ -159,6 +159,11 @@ export const CARDS = [
    */
   { id: 'shops', label: t('cards.shops.title') },
   /*
+   * The bosses this realm's characters have seen or killed, and when each is
+   * back. Accumulated like the shops, and put away by default like them.
+   */
+  { id: 'bosses', label: t('cards.bosses.title') },
+  /*
    * The realm's quests, derived from its own text blocks — the realm has no
    * Quests table and never had one (`indexQuests.ts`).
    *
@@ -453,7 +458,8 @@ export const HIDES_WHEN_EMPTY: Partial<Record<CardId, boolean>> = {
   navigation: true,
   gang: false,
   banks: false,
-  shops: false
+  shops: false,
+  bosses: false
 };
 
 /**

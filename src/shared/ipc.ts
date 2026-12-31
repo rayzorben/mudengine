@@ -41,6 +41,7 @@ import type { ChosenWords } from './attackChoice';
 import type { WeeklyBook, WeeklyPlan } from './weeklies';
 import type { GearPick, GearTripPlan, GearTripProgress } from './gearTrip';
 import type { SellChoice, SellPick, SellRunPlan, SellRunProgress } from './sellRun';
+import type { Boss } from './bosses';
 import type { BossWarning } from './bossDue';
 import type { BlessItem } from './blessItems';
 import type { ScrollOffer } from './learning';
@@ -386,6 +387,8 @@ export interface AttachSnapshot {
   partyHold: PartyHold;
   /** The newest boss warning this launch, or null before any. See `BossWatch`. */
   bossDue: BossWarning | null;
+  /** The bosses this realm's characters have seen or killed. See `Push.bosses`. */
+  bosses: Boss[];
   /**
    * The Talk card's history — the conversation log's tail, oldest first, so a
    * restart restores the conversation instead of starting the card empty.
@@ -1562,6 +1565,8 @@ export const Push = {
   partyHold: 'session:party-hold',
   /** A boss this character killed, nearly back. See `BossWatch`. */
   bossDue: 'world:boss-due',
+  /** The bosses this realm's characters have seen or killed, whole. See `BossRecords`. */
+  bosses: 'world:bosses',
   /** How far `huntSearchAll` has got, as each lair's quick search finishes. See `HuntSearchProgress`. */
   huntSearch: 'hunt:search-progress'
 } as const;
@@ -2369,6 +2374,7 @@ export interface IpcApi {
   onSellRun(handler: (message: Addressed<SellRunProgress | null>) => void): () => void;
   onPartyHold(handler: (message: Addressed<PartyHold>) => void): () => void;
   onBossDue(handler: (message: Addressed<BossWarning>) => void): () => void;
+  onBosses(handler: (message: Addressed<Boss[]>) => void): () => void;
   onHuntSearch(handler: (message: Addressed<HuntSearchProgress>) => void): () => void;
   onConfig(handler: (snapshot: ConfigSnapshot) => void): () => void;
   onInternal(handler: (config: InternalConfig) => void): () => void;
@@ -2419,6 +2425,7 @@ export const PUSH_METHODS = [
   'onSellRun',
   'onPartyHold',
   'onBossDue',
+  'onBosses',
   'onHuntSearch',
   'onConfig',
   'onInternal',

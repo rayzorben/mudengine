@@ -2322,6 +2322,28 @@ tuning:
     # does not change when it was last seen.
     floorSeenRefreshMs: 60000
 
+    # The least experience a monster that does not attack on sight pays to be a
+    # boss. Shopkeepers and townsfolk have regen times too: the shipped worlds'
+    # pay 5 to 4,000, and their polite bosses 5,000 (giant river turtle,
+    # catoblepas) and up.
+    politeBossExp: 5000
+
+    # How many sightings and kills of one boss the realm's record keeps, newest
+    # first.
+    bossEventsKept: 8
+
+    # How long a boss still in sight keeps its last-seen time before it is
+    # moved on.
+    bossSeenRefreshMs: 60000
+
+    # A boss seen again in the same room within this long is the same sighting
+    # going on.
+    bossSameSightingMs: 1800000
+
+    # A boss listed in the room it died in this soon after is the room as it was
+    # before it fell; the shortest regen time is an hour.
+    bossFellMs: 120000
+
     # How many level walls are routed past on the way to one step: each wall
     # met raises the level to it and the step is routed again.
     questReachTries: 3
@@ -2765,6 +2787,10 @@ tuning:
     # the monster card's bell alike. 0.99 is about 10 minutes ahead of a
     # 17-hour boss (the user, 2026-12-14).
     bossWarnShare: 0.99
+
+    # How many of the bosses that should be up the Bosses card lists before
+    # Show more.
+    bossRowsShown: 6
 
     # How long a browser tab that lost its socket waits between tries at the
     # client. The first try is at once. Web mode only.

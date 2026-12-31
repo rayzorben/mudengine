@@ -81,6 +81,7 @@ const DEFAULT_AWAY: readonly CardId[] = [
   'inventory',
   'banks',
   'shops',
+  'bosses',
   'quests',
   'hunting',
   'gear',

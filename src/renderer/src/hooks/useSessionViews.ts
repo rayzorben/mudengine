@@ -10,6 +10,7 @@
 import type { GearTripProgress } from '@shared/gearTrip';
 import { NO_WEEKLIES, type WeeklyBook } from '@shared/weeklies';
 import type { SellRunProgress } from '@shared/sellRun';
+import type { Boss } from '@shared/bosses';
 import type { BossWarning } from '@shared/bossDue';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -153,6 +154,8 @@ export interface SessionView extends TalkBacklog {
   partyHold: PartyHold;
   /** The newest boss warning, or null before any. See `BossWatch`. */
   bossDue: BossWarning | null;
+  /** The bosses this realm's characters have seen or killed. See `src/shared/bosses.ts`. */
+  bosses: Boss[];
   /**
    * Whether this window's attach for the character has answered. Until then
    * the view holds only what was pushed; what is asked for a character
@@ -186,6 +189,7 @@ export const EMPTY_VIEW: SessionView = {
   sellRun: null,
   partyHold: NO_PARTY_HOLD,
   bossDue: null,
+  bosses: [],
   attached: false
 };
 
@@ -234,6 +238,7 @@ export type ViewFeeds = Pick<
   | 'onSellRun'
   | 'onPartyHold'
   | 'onBossDue'
+  | 'onBosses'
   | 'onAutomation'
   | 'onVerdict'
   | 'onAsks'
@@ -373,6 +378,7 @@ export function useSessionViews(
         sellRun: snapshot.sellRun,
         partyHold: snapshot.partyHold,
         bossDue: snapshot.bossDue,
+        bosses: snapshot.bosses,
         attached: true
       }));
     },
@@ -473,6 +479,9 @@ export function useSessionViews(
         patchView(id, (v) => ({ ...v, learned: payload }))
       ),
       feeds.onFinds(({ session: id, payload }) => patchView(id, (v) => ({ ...v, finds: payload }))),
+      feeds.onBosses(({ session: id, payload }) =>
+        patchView(id, (v) => ({ ...v, bosses: payload }))
+      ),
       feeds.onShops(({ session: id, payload }) => patchView(id, (v) => ({ ...v, shops: payload }))),
       feeds.onPartyHold(({ session: id, payload }) =>
         patchView(id, (v) => ({ ...v, partyHold: payload }))

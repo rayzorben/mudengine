@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import AutomationCard from './AutomationCard';
 import AutomationsCard from './AutomationsCard';
 import BanksCard from './BanksCard';
+import BossesCard from './BossesCard';
 import type { CardChrome } from './BentoCard';
 import CardFault from './CardFault';
 import CombatCard from './CombatCard';
@@ -383,6 +384,20 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
        */
       if (emptyCardHidden(chrome, id, character.banks.length > 0)) return null;
       return <BanksCard {...chrome} character={character} />;
+    case 'bosses':
+      // Put away by default, and kept when empty unless the gear says otherwise, like the vaults.
+      if (emptyCardHidden(chrome, id, view.bosses.length > 0)) return null;
+      return (
+        <BossesCard
+          {...chrome}
+          alertRules={ctx.alertRules}
+          bosses={view.bosses}
+          goToRoom={ctx.goToRoom}
+          inspect={ctx.inspect}
+          self={character.name}
+          session={ctx.session}
+        />
+      );
     case 'shops':
       // Put away by default, and kept when empty unless the gear says otherwise, like the vaults.
       if (emptyCardHidden(chrome, id, view.shops.length > 0)) return null;

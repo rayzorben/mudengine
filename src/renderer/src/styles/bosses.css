@@ -1,0 +1,315 @@
+/*
+ * The Bosses card (Ray, 2026-12-31, mockup A): a box a standing, on that
+ * standing's own ground, with its bosses as rows inside. The head over them is
+ * the monster card's regen row (`.mob-clock`). See `mudengine-ui` ›
+ * `parts/cards.md` › *The Bosses card*.
+ */
+.bosses-card .mob-clock {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.bosses-card .mob-clock-due > em {
+  color: var(--text-hi);
+  display: inline-block;
+}
+
+.bosses-card .mob-clock-due > em::first-letter,
+.boss-main > b::first-letter {
+  text-transform: uppercase;
+}
+
+.bosses-card .scroller {
+  container: bosses / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-gutter: stable;
+}
+
+.boss-group {
+  --boss: var(--text-lo);
+  background: color-mix(in srgb, var(--boss) var(--tone-weak), transparent);
+  border-radius: var(--r-control);
+  flex: 0 0 auto;
+  padding: 6px;
+}
+
+.boss-group[data-standing='alive'] {
+  --boss: var(--ok);
+}
+
+.boss-group[data-standing='down'] {
+  --boss: var(--accent);
+}
+
+.boss-group[data-standing='gone'] {
+  --boss: var(--pending);
+}
+
+.boss-group > h3 {
+  color: color-mix(in srgb, var(--boss) 60%, var(--text-hi));
+  font-size: var(--font-micro);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  margin: 0 4px 5px;
+  text-transform: uppercase;
+}
+
+.boss-group > h3 > span {
+  background: color-mix(in srgb, var(--boss) var(--tone), transparent);
+  border-radius: var(--r-chip);
+  letter-spacing: 0;
+  margin-left: 4px;
+  padding: 0 5px;
+}
+
+.boss-group > ul {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.boss-row {
+  background: color-mix(in srgb, var(--ink-void) 38%, transparent);
+  border-radius: var(--r-chip);
+  min-width: 0;
+}
+
+.boss-row:hover {
+  background: color-mix(in srgb, var(--boss) var(--tone-weak), transparent);
+}
+
+.boss-press,
+.boss-press:hover {
+  align-items: center;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 9px;
+  height: auto;
+  padding: 6px 8px;
+  text-align: left;
+  white-space: normal;
+  width: 100%;
+}
+
+.boss-press:focus-visible {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: calc(-1 * var(--focus-ring));
+}
+
+.boss-glyph {
+  height: 1.35em;
+  stroke: currentcolor;
+  width: 1.35em;
+}
+
+/* A crown on a filled disc for one to fight; a skull in the ring of its regen time for a dead one. */
+.boss-mark {
+  --ring-d: 34px;
+  align-items: center;
+  background: color-mix(in srgb, var(--pending) var(--tone), transparent);
+  border-radius: 50%;
+  color: var(--pending);
+  display: grid;
+  flex: 0 0 auto;
+  height: var(--ring-d);
+  justify-items: center;
+  width: var(--ring-d);
+}
+
+.boss-mark > * {
+  grid-area: 1 / 1;
+}
+
+/* `.ring` sets a diameter of its own. */
+.boss-mark > .ring {
+  --ring-d: inherit;
+}
+
+.boss-mark[data-ring='true'] {
+  background: none;
+  color: var(--boss);
+}
+
+.boss-group[data-standing='alive'] .boss-mark {
+  background: var(--ok);
+  color: var(--on-accent);
+}
+
+.boss-main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.boss-main > b {
+  color: var(--text-hi);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.boss-where,
+.boss-line {
+  font-size: var(--font-micro);
+}
+
+.boss-line {
+  color: var(--text-lo);
+}
+
+.boss-where > code {
+  background: color-mix(in srgb, var(--marker) var(--tone), transparent);
+  border-radius: var(--r-chip);
+  color: var(--text-hi);
+  font-family: var(--font-mono);
+  margin-left: 6px;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+
+.boss-figure {
+  align-items: flex-end;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.boss-figure > b {
+  color: var(--text-hi);
+  font-weight: 600;
+}
+
+.boss-group[data-standing='down'] .boss-figure > b {
+  font-size: calc(var(--font-ui) * 1.2);
+}
+
+.boss-group[data-standing='up'] .boss-figure > b {
+  color: var(--pending);
+}
+
+.boss-figure > em {
+  color: var(--text-lo);
+  font-size: var(--font-micro);
+  font-style: normal;
+}
+
+.boss-more {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--accent);
+  margin-top: 4px;
+}
+
+.boss-detail {
+  padding: 0 8px 8px;
+}
+
+.boss-log {
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.boss-log > li {
+  align-items: center;
+  background: color-mix(in srgb, var(--ink-void) 45%, transparent);
+  border-radius: var(--r-chip);
+  display: grid;
+  font-size: var(--font-micro);
+  gap: 0 8px;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  padding: 4px 8px;
+}
+
+.boss-log .icon,
+.boss-log .boss-glyph {
+  color: var(--ok);
+  height: 14px;
+  width: 14px;
+}
+
+.boss-log > [data-kind='killed'] .boss-glyph {
+  color: var(--danger);
+}
+
+.boss-log > [data-kind='gone'] .icon {
+  color: var(--pending);
+}
+
+.boss-log-room {
+  grid-column: 2 / -1;
+  grid-row: 2;
+}
+
+.boss-log small {
+  color: var(--text-lo);
+}
+
+.boss-log time {
+  color: var(--text-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+.boss-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.boss-acts > button {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* The narrowest rail: the mark gives its room to the words. */
+@container bosses (max-width: 24em) {
+  .boss-press {
+    gap: 7px;
+    padding: 5px 6px;
+  }
+
+  .boss-mark {
+    --ring-d: 26px;
+  }
+}
+
+/* Wide: two bosses a line, an open one across both with its log on one line each. */
+@container bosses (min-width: 44em) {
+  .boss-group > ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .boss-row[data-open='true'] {
+    grid-column: 1 / -1;
+  }
+
+  .boss-detail {
+    padding-left: 51px;
+  }
+
+  .boss-log > li {
+    grid-template-columns: 16px 12em minmax(0, 1fr) auto;
+  }
+
+  .boss-log-room {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}

@@ -80,7 +80,8 @@ function sources(find: () => AttachSlot | undefined) {
       made.push(`talk:${id}`);
       return NO_TALK_PAGE;
     },
-    bossDue: () => null
+    bossDue: () => null,
+    bosses: () => []
   };
   return { src, made, registered };
 }

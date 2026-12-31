@@ -68,6 +68,8 @@ function cardSentence(id: CardId): string {
       return t('help.cards.banks');
     case 'shops':
       return t('help.cards.shops');
+    case 'bosses':
+      return t('help.cards.bosses');
     case 'quests':
       return t('help.cards.quests');
     case 'hunting':

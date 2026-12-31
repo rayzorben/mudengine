@@ -43,6 +43,12 @@ export function shortDay(at: number): string {
   return SHORT_DAY.format(at);
 }
 
+/** `9:49 AM` today, `Dec 23, 9:49 AM` on any other day. */
+export function dayAndTime(at: number, now: number): string {
+  const time = timeOfDay(at);
+  return shortDay(at) === shortDay(now) ? time : `${shortDay(at)}, ${time}`;
+}
+
 /** A short wait counting up, `0:48` and `12:05`: the Party card's, where there is no room for `span`. */
 export function counted(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));

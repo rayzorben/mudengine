@@ -2924,6 +2924,24 @@ const TUNING_DEFAULTS = {
      */
     floorSeenRefreshMs: 60_000,
     /**
+     * The least experience a monster that does not attack on sight pays to be
+     * a boss (`realmBosses`). Shopkeepers and townsfolk have regen times too:
+     * the shipped worlds' pay 5 to 4,000, and their polite bosses 5,000
+     * (giant river turtle, catoblepas) and up.
+     */
+    politeBossExp: 5000,
+    /** How many sightings and kills of one boss the realm's record keeps (`BossBook`), newest first. */
+    bossEventsKept: 8,
+    /** How long a boss still in sight keeps its last-seen time before it is moved on. */
+    bossSeenRefreshMs: 60_000,
+    /** A boss seen again in the same room within this long is the same sighting going on. */
+    bossSameSightingMs: 1_800_000,
+    /**
+     * A boss listed in the room it died in this soon after is the room as it
+     * was before it fell; the shortest regen time is an hour.
+     */
+    bossFellMs: 120_000,
+    /**
      * How many level walls are routed past on the way to one step
      * (`questReach.ts`, todo 132): each wall met raises the level to it and
      * the step is routed again. MerchantCaptain's crate lies past a 40 and
@@ -3489,6 +3507,8 @@ const TUNING_DEFAULTS = {
      * Main and the window both read it, so it sits in `view`.
      */
     bossWarnShare: 0.99,
+    /** How many of the bosses that should be up the Bosses card lists before Show more. */
+    bossRowsShown: 6,
     /**
      * How long a browser tab that lost its socket waits between tries at the
      * client; the first try is at once. Web mode only; the desktop window has

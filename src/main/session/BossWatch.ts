@@ -43,8 +43,6 @@ export class BossWatch<W extends BossGraph> {
   private disposed = false;
   /** A pass still reading kills; the next waits rather than reading twice. */
   private checking: Promise<void> | null = null;
-  /** Each realm's bosses, read once per graph. */
-  private readonly bossesOf = new WeakMap<BossGraph, RealmBoss[]>();
   /** Per character, the kill each boss was last warned for, so one kill warns once. */
   private readonly warned = new Map<SessionId, Map<string, number>>();
   /** Per character, the newest warning, for a window attaching later. */
@@ -103,7 +101,8 @@ export class BossWatch<W extends BossGraph> {
     for (const id of this.deps.sessions()) {
       const world = this.deps.world(id);
       if (world === undefined) continue;
-      const bosses = this.bossesIn(world);
+      // One only a lair or a spell brings has no room to be back in.
+      const bosses = realmBosses(world).filter((boss) => boss.rooms.length > 0);
       if (bosses.length === 0) continue;
       let kills: ReadonlyMap<string, number>;
       try {
@@ -136,7 +135,7 @@ export class BossWatch<W extends BossGraph> {
       warned.set(key, killed);
       const warning: BossWarning = {
         name: boss.name,
-        rooms: [...boss.rooms],
+        rooms: boss.rooms.map((at) => at.room),
         killed,
         due,
         at: now
@@ -156,14 +155,6 @@ export class BossWatch<W extends BossGraph> {
         );
       }
     }
-  }
-
-  private bossesIn(world: BossGraph): RealmBoss[] {
-    const had = this.bossesOf.get(world);
-    if (had) return had;
-    const read = realmBosses(world);
-    this.bossesOf.set(world, read);
-    return read;
   }
 
   private warnedFor(id: SessionId): Map<string, number> {

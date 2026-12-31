@@ -7,8 +7,7 @@
  * recorded kill plus the clock. A boss's bell sits at the end (`MobBell`).
  * See `mudengine-ui` › `parts/tables.md`.
  */
-import Ring from './viz/Ring';
-import MobBell from './MobBell';
+import RegenRow from './RegenRow';
 import { useNow } from '../hooks/useNow';
 import type { BossBell } from '../lib/bossBell';
 import { hoursClockText, regenClockText, residentClockText } from '../lib/clockText';
@@ -93,34 +92,26 @@ export default function MobClock({
     limit
   ].filter((part): part is string => part !== null);
   return (
-    // The whole fight record on a hover: fights, kills and what a fight took.
-    <div className="mob-clock" title={fights === null ? undefined : foughtText(fights, now)}>
-      {respawn !== null && (
-        <span className="mob-clock-ring" data-share={respawn.share.toFixed(2)}>
-          <Ring arcs={[{ fraction: respawn.share, tone: 'accent' }]}>
-            {Math.floor(respawn.share * 100)}%
-          </Ring>
-        </span>
+    <RegenRow
+      bell={bell}
+      share={respawn?.share ?? null}
+      // The whole fight record on a hover: fights, kills and what a fight took.
+      title={fights === null ? undefined : foughtText(fights, now)}
+      what={parts.join(' · ')}
+    >
+      {respawn === null ? (
+        <>
+          {figure !== null && <b className="mob-clock-figure">{figure}</b>}
+          <em>{t('cards.reference.mob.respawnLabel')}</em>
+        </>
+      ) : respawn.due > now ? (
+        <>
+          <b>{clockText((respawn.due - now) / 1000)}</b>
+          <em>{t('cards.reference.mob.clock.untilBack')}</em>
+        </>
+      ) : (
+        <b>{t('cards.reference.mob.clock.due')}</b>
       )}
-      <div className="mob-clock-main">
-        <div className="mob-clock-due">
-          {respawn === null ? (
-            <>
-              {figure !== null && <b className="mob-clock-figure">{figure}</b>}
-              <em>{t('cards.reference.mob.respawnLabel')}</em>
-            </>
-          ) : respawn.due > now ? (
-            <>
-              <b>{clockText((respawn.due - now) / 1000)}</b>
-              <em>{t('cards.reference.mob.clock.untilBack')}</em>
-            </>
-          ) : (
-            <b>{t('cards.reference.mob.clock.due')}</b>
-          )}
-        </div>
-        <div className="mob-clock-what">{parts.join(' · ')}</div>
-      </div>
-      {bell !== null && <MobBell bell={bell} />}
-    </div>
+    </RegenRow>
   );
 }

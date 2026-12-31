@@ -1409,6 +1409,10 @@ notices:
       invalidFile: '{fileName} is not a room description record, so it starts empty.'
       readError: 'Could not read {fileName}: {message}'
       saveError: 'Could not save {fileName}: {message}'
+    bosses:
+      invalidFile: '{fileName} is not a record of bosses seen and killed, so it starts empty.'
+      readError: 'Could not read {fileName}: {message}'
+      saveError: 'Could not save {fileName}: {message}'
     floor:
       invalidFile: '{fileName} is not a record of items seen on the floor, so it starts empty.'
       readError: 'Could not read {fileName}: {message}'
@@ -2587,6 +2591,7 @@ help:
     alerts: What the client warned about, newest first.
     automation: What automation sent, fought or refused, and why.
     banks: What each bank this character used holds.
+    bosses: Every boss your characters have seen or killed in this realm, and when each is back.
     builder: The map to draw a loop on, a room at a time.
     combat: The fight in progress, and how the monster is holding up.
     extension: An installed extension's own page.
@@ -4057,6 +4062,54 @@ cards:
     banked: Banked
     unit: copper
     splitAria: Wealth and each bank
+  # The bosses this realm's characters have seen or killed (`BossesCard`).
+  bosses:
+    badge: '{count} known'
+    title: Bosses
+    none: No boss seen or killed yet. Each one you meet in this realm is listed here.
+    find: Find a boss or a room
+    # Under the countdown at the head of the card: the next boss back.
+    next: 'Next one back, at {time} · {room}'
+    noRoom: room not known
+    more: 'Show {count} more'
+    fewer: Show fewer
+    standing:
+      alive:
+        chip: seen alive
+        title: Seen alive
+      down:
+        chip: down
+        title: Down, coming back
+      gone:
+        chip: not there
+        title: Not there when you looked
+      up:
+        chip: should be up
+        title: Should be up
+    # A row's figure and the line under it. A boss found missing was killed by
+    # somebody else at a time nobody here saw, so it is back by then or sooner.
+    up: up
+    upSince: 'since {time}'
+    noKill: no kill yet
+    atLatest: at the latest
+    event:
+      seen: Seen
+      gone: Not there
+      killed: Killed
+      killedByYou: Killed by you
+      killedBy: 'Killed by {name}'
+    eventAgo: '{event} {ago}'
+    regenLabel: Regen time
+    regen: '{clock} after it is killed'
+    placingLabel: Appears
+    placing:
+      room: Lives in its room
+      command: Type '{say}' in its room once its regen time is up
+      lair: In several rooms, as one of the monsters of a lair
+      unknown: The world database does not say where
+    goThere: Go there
+    monsterCard: Monster card
+    copyRow: '{name}: {standing}, {figure}, {room}. {history}'
   shops:
     badge: '{count} shops'
     caption: Every shop's list in this realm

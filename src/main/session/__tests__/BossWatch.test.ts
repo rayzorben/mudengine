@@ -14,7 +14,13 @@ import type { WorldRoom } from '../../../shared/world';
 
 const queen = { name: 'dark-elf queen', regenHours: 17 } as unknown as MobEntity;
 const rooms: WorldRoom[] = [{ map: 1, room: 343, name: 'Royal Throne Room', exits: [], npcId: 1 }];
-const world = { everyRoom: () => rooms.values(), residentEntities: () => [queen] };
+const world = {
+  everyRoom: () => rooms.values(),
+  residentEntities: () => [queen],
+  mob: () => undefined,
+  mobById: () => undefined,
+  mobNames: () => []
+};
 
 const KILLED = 1_000_000;
 const DUE = KILLED + 17 * HOUR_MS;

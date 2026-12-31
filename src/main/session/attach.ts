@@ -74,6 +74,8 @@ export interface AttachSources {
   talk(session: SessionId): AttachSnapshot['talk'];
   /** The newest boss warning for the character (`BossWatch.last`). */
   bossDue(session: SessionId): AttachSnapshot['bossDue'];
+  /** The realm's bosses met so far (`BossRecords.rows`). */
+  bosses(session: SessionId): AttachSnapshot['bosses'];
 }
 
 /**
@@ -127,6 +129,7 @@ export async function attachSnapshot(
     sellRun: manager?.hostTrips.sale.progress ?? null,
     partyHold: manager?.moves.partyHold.current ?? NO_PARTY_HOLD,
     bossDue: slot ? sources.bossDue(session) : null,
+    bosses: slot ? sources.bosses(session) : [],
     talk: slot ? sources.talk(session) : NO_TALK_PAGE
   };
 }

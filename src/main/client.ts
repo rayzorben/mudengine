@@ -64,6 +64,7 @@ import { FindBook } from './world/FindBook';
 import { ShopBook } from './world/ShopBook';
 import { DescriptionBook } from './world/DescriptionBook';
 import type { RealmDescriptions } from '../shared/descriptions';
+import { BossBook } from './world/BossBook';
 import { FloorBook } from './world/FloorBook';
 import type { RealmFloor } from '../shared/floor';
 import { itemSeen } from './world/itemSeen';
@@ -75,7 +76,8 @@ import { WorldBook } from './world/WorldBook';
 import { SplitMemory } from './world/SplitMemory';
 import type { RealmMemory } from '../shared/memory';
 import { GearHabitBook } from './world/GearHabitBook';
-import { RealmLore, playedKey, playedStamp, realmKey } from './world/RealmLore';
+import { keptPerPlayed, type KeptKind } from './world/keptPerPlayed';
+import { RealmLore, realmKey } from './world/RealmLore';
 import { PlayerBook } from './world/PlayerBook';
 import { UnreadTally } from './session/UnreadTally';
 import { cureGates } from '../shared/spellcraft';
@@ -128,7 +130,7 @@ import { loadSpellMessages } from './world/SpellMessages';
 import { loadShippedSentences } from './world/ShippedSentences';
 import type { ShippedSentences } from '../shared/sentences';
 import { NO_REALM_PLAYERS, type RealmPlayers } from '../shared/players';
-import { NO_FIGHTS, type FightSink } from '../shared/fights';
+import { alsoTold, NO_FIGHTS, type FightSink } from '../shared/fights';
 import { writeBugReport } from './session/BugReport';
 import { FightLog } from './session/FightLog';
 import { HarmLog } from './session/HarmLog';
@@ -166,6 +168,7 @@ import { pageMapsOf, pieceNotes, pieceOf, type LairLevel } from './world/localMa
 import { killsFrom, mobResolver } from './session/mapKills';
 import { arrivalSources } from './session/arrivalSources';
 import { lapLegOffThread, routeOffThread } from './session/routeOffThread';
+import { BossRecords } from './session/BossRecords';
 import { BossWatch } from './session/BossWatch';
 import { MapPlacements } from './world/MapPlacements';
 import { WalkPaging } from './session/walkPaging';
@@ -784,6 +787,9 @@ function floorFor(id: SessionId): RealmFloor | undefined {
   };
 }
 
+/** When each realm's bosses were seen and killed, kept as `realmShops` is. */
+const realmBossBooks = new Map<string, BossBook>();
+
 /** The hunting planner's saved characters in each realm played on one world, kept as `realmShops` is. */
 const realmHuntPlans = new Map<string, HuntPlanBook>();
 
@@ -803,34 +809,10 @@ function realmStoreFor<T>(
   return () =>
     keptPerPlayed(
       open,
-      world,
-      playedBy(id),
-      (file, stamp) => new Store(file, stamp, (message) => announce('memory', message)),
-      kind
+      kind,
+      { world, played: playedBy(id), fileFor: (name) => home.state('memory', name) },
+      (file, stamp) => new Store(file, stamp, (message) => announce('memory', message))
     );
-}
-
-/** The stores kept per realm played, each its own file. */
-type KeptKind = 'finds' | 'shops' | 'descriptions' | 'floor' | 'hunt' | 'gear';
-
-/**
- * The store for one realm played on one world, opened on first use at
- * `memory/<kind>-<playedKey>.json` and stamped `world@played`, which is what
- * the todo 34 migration writes.
- */
-function keptPerPlayed<T>(
-  open: Map<string, T>,
-  world: string,
-  played: string,
-  create: (file: string, stamp: string) => T,
-  kind: KeptKind
-): T {
-  const key = playedKey(world, played);
-  const existing = open.get(key);
-  if (existing) return existing;
-  const store = create(home.state('memory', `${kind}-${key}.json`), playedStamp(world, played));
-  open.set(key, store);
-  return store;
 }
 
 function memoryFor(id: SessionId): WorldMemory | undefined {
@@ -897,6 +879,14 @@ const bossWatch = new BossWatch({
   publish: (id, warning) => windows.toAll(Push.bossDue, { session: id, payload: warning }),
   record: (id, text) => recordAction(id, 'boss', text),
   fault: (id, message) => announce('boss clock', message, 'warn', id)
+});
+/** What every character sees and kills of its realm's bosses, for the Bosses card. */
+const bossRecords = new BossRecords({
+  world: (id) => worldFor(id),
+  book: (id) => realmStoreFor(id, realmBossBooks, BossBook, 'bosses')?.(),
+  kills: (id, world) => killsFrom(fightLogs.get(id), world),
+  publish: (id, bosses) => windows.toAll(Push.bosses, { session: id, payload: bosses }),
+  record: (id, text) => recordAction(id, 'boss', text)
 });
 /**
  * The startup split of every old one-file fight log into segments (todo 13).
@@ -1921,7 +1911,7 @@ function createHost(): SessionHost {
     sentences,
     simulator: simulators ?? undefined,
     memoryFor: splitMemoryFor,
-    fightsFor,
+    fightsFor: (id) => alsoTold(fightsFor(id), (fight) => bossRecords.fought(id, fight)),
     // Read when asked: the log opens with the first fight and the realm can change.
     killsFor: (id) => async (names) => {
       const world = worldFor(id);
@@ -1973,6 +1963,7 @@ function createHost(): SessionHost {
       walkPaging.forget(id);
       laps.forget(id);
       bossWatch.forget(id);
+      bossRecords.forget(id);
       hunting?.forget(id);
       peers?.forget(id);
       saneDefaults().forget(id);
@@ -1986,8 +1977,12 @@ function createHost(): SessionHost {
       art?.rooms.observe(id, state);
       peers?.observe(id, state);
       saneDefaults().observe(id, state);
+      bossRecords.saw(id, state);
     },
-    blockSeen: (id, block) => art?.portraits.saw(id, block),
+    blockSeen: (id, block) => {
+      art?.portraits.saw(id, block);
+      bossRecords.heard(id, block);
+    },
     // Before the index is read it is taken to have the room, so no look is spent on one it has.
     roomArtShipped: (realm, map, room) =>
       art !== null && (!art.shipped.ready || art.shipped.drawingOf(realm, map, room) !== null),
@@ -2894,7 +2889,8 @@ function registerIpc(): void {
         shops: (id) => [...(shopsFor(id)?.all ?? [])],
         // The Talk card's history; asked only for a session that exists.
         talk: (id) => talkFor(id).backlog(),
-        bossDue: (id) => bossWatch.last(id)
+        bossDue: (id) => bossWatch.last(id),
+        bosses: (id) => bossRecords.rows(id)
       },
       session,
       // A short scroll up, drawn at once; the copy of the backscroll reads further (todo 120).
@@ -4294,6 +4290,12 @@ function settle(what: string, step: () => void): void {
   }
 }
 
+/** Writes out and lets go of one kind of record kept per realm. */
+function closeBooks(kind: string, books: Map<string, { close(): void }>): void {
+  for (const [realm, book] of books) settle(`${kind} ${realm}`, () => book.close());
+  books.clear();
+}
+
 /** Flush what is deferred, close what is open. Called once, on the way out. */
 function teardown(): void {
   // Said out loud, because by this point the window it would otherwise be
@@ -4324,24 +4326,15 @@ function teardown(): void {
   // not fired.
   memories.releaseAll(settle);
   // The realm-wide half, on the same deferred timer and for the same reason.
-  for (const [realm, memory] of realmMemories) {
-    settle(`memory realm ${realm}`, () => memory.close());
-  }
-  realmMemories.clear();
+  closeBooks('memory realm', realmMemories);
   // And what searching turned up and what each counter listed, the same way.
-  for (const [realm, finds] of realmFinds) settle(`finds ${realm}`, () => finds.close());
-  realmFinds.clear();
-  for (const [realm, shops] of realmShops) settle(`shops ${realm}`, () => shops.close());
-  realmShops.clear();
-  for (const [realm, habits] of realmGearHabits) settle(`gear ${realm}`, () => habits.close());
-  realmGearHabits.clear();
-  for (const [realm, rooms] of realmDescriptions)
-    settle(`descriptions ${realm}`, () => rooms.close());
-  realmDescriptions.clear();
-  for (const [realm, floor] of realmFloors) settle(`floor ${realm}`, () => floor.close());
-  realmFloors.clear();
-  for (const [realm, plans] of realmHuntPlans) settle(`hunt plans ${realm}`, () => plans.close());
-  realmHuntPlans.clear();
+  closeBooks('finds', realmFinds);
+  closeBooks('shops', realmShops);
+  closeBooks('gear', realmGearHabits);
+  closeBooks('descriptions', realmDescriptions);
+  closeBooks('floor', realmFloors);
+  closeBooks('bosses', realmBossBooks);
+  closeBooks('hunt plans', realmHuntPlans);
   // Same reason again: a fight that ended in the last two seconds is held on a
   // timer, and quitting is when that timer has not fired.
   for (const [id, log] of fightLogs) settle(`fights ${id}`, () => log.dispose());

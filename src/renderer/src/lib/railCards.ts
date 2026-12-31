@@ -80,6 +80,8 @@ const PREFERRED: Record<CardId, GridBox> = inCells({
   gear: { x: 29, y: 165, w: 20, h: 18 },
   // A five-column table, Carrying's width for the same reason.
   shops: { x: 0, y: 136, w: 29, h: 14 },
+  // The next one back, the find field and a group of three.
+  bosses: { x: 0, y: 150, w: 29, h: 27 },
   gang: { x: 29, y: 140, w: 20, h: 13 },
   // Two vaults and a total, which is more banking than most characters do.
   banks: { x: 29, y: 153, w: 20, h: 12 },

@@ -294,6 +294,7 @@ const api: WireApi = {
   onSellRun: (handler) => subscribe(Push.sellRun, handler),
   onPartyHold: (handler) => subscribe(Push.partyHold, handler),
   onBossDue: (handler) => subscribe(Push.bossDue, handler),
+  onBosses: (handler) => subscribe(Push.bosses, handler),
   onHuntSearch: (handler) => subscribe(Push.huntSearch, handler),
   onConfig: (handler) => subscribe(Push.config, handler),
   onInternal: (handler) => subscribe(Push.internal, handler),

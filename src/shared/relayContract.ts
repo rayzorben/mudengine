@@ -80,7 +80,12 @@ const loop = filledAs(NO_LOOP);
 const automation = filledAs(EMPTY_AUTOMATION);
 
 /** The snapshot's own fields a fresh session starts with, where a sharer's build may predate them. */
-const SNAPSHOT_EMPTY = { bossDue: null, partyHold: NO_PARTY_HOLD, weeklies: NO_WEEKLIES };
+const SNAPSHOT_EMPTY = {
+  bossDue: null,
+  bosses: [],
+  partyHold: NO_PARTY_HOLD,
+  weeklies: NO_WEEKLIES
+};
 
 const snapshot: Fill = (sent, filled) =>
   isRecord(sent)
@@ -322,6 +327,7 @@ const PUSH_FILLS: { readonly [K in keyof typeof Push]: Fill } = {
   sellRun: asSent,
   partyHold: filledAs(NO_PARTY_HOLD),
   bossDue: asSent,
+  bosses: asSent,
   huntSearch: asSent
 };
 

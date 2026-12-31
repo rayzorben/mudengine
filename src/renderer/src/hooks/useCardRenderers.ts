@@ -128,6 +128,7 @@ export function useCardRenderers({
       view.questSaid,
       view.weeklies,
       view.shops,
+      view.bosses,
       view.statsBase,
       view.talk,
       view.talkStart,
