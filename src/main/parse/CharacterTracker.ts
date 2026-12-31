@@ -113,9 +113,10 @@ import { notHere } from './notHere';
 import { sightJoined, withJoinedItems, withPackRows, withSpans, withTargetEntity } from './joins';
 import { attackAim, castAimedAt, occupantNamed } from '../../shared/aim';
 import { commandOf, type RereadClaim } from '../../shared/commands';
+import { castAnnounced } from '../../shared/spellcraft';
 import { wireItem, type ItemEntity } from '../../shared/entities';
 import { Company } from './company';
-import { claimedBy, engagedBy, swingingAtMe, threatenedBy, vouchedFor } from './engagements';
+import { othersFight, swingingAtMe, vouchedFor } from './engagements';
 import { keepCurrent } from './keepCurrent';
 import { leftRoom, toldOfSteps } from './steps';
 import { freshTally, pastimeOf, recalledTally, trackTally } from './tally';
@@ -1998,8 +1999,12 @@ export class CharacterTracker {
        * the character's own name is accepted as a third spelling of self
        * rather than found out the expensive way.
        */
-      case 'spell-cast':
-        return this.room.afterCast(s, this.effects.cast(s, g, block.at), g['caster']);
+      case 'spell-cast': {
+        const cast = this.room.afterCast(s, this.effects.cast(s, g, block.at), g['caster']) ?? s;
+        if (!castAnnounced(block)) return cast === s ? null : cast;
+        const upon = this.fight.castUpon(cast, g['caster'], g['target'], block.at);
+        return upon === s ? null : upon;
+      }
 
       /*
        * The per-spell onset sentence, printed the instant a buff lands. The own
@@ -2260,10 +2265,7 @@ export class CharacterTracker {
         // A party member's blow on a monster is what the leader is fighting;
         // a monster's blow on a member is the fight brought to the party; and
         // a stranger's blow on a monster is that monster spoken for.
-        const engaged = engagedBy(hit ?? s, g['attacker'], g['target'], block.at) ?? hit;
-        const threatened =
-          threatenedBy(engaged ?? s, g['attacker'], g['target'], block.at) ?? engaged;
-        return claimedBy(threatened ?? s, g['attacker'], g['target'], block.at) ?? threatened;
+        return othersFight(hit ?? s, g['attacker'], g['target'], block.at) ?? hit;
       }
 
       /*
@@ -2278,9 +2280,7 @@ export class CharacterTracker {
         let next = s;
         if (attacker) next = { ...next, room: this.room.withOccupant(next, attacker) };
         if (target) next = { ...next, room: this.room.withOccupant(next, target) };
-        next = engagedBy(next, attacker, target, block.at) ?? next;
-        next = threatenedBy(next, attacker, target, block.at) ?? next;
-        next = claimedBy(next, attacker, target, block.at) ?? next;
+        next = othersFight(next, attacker, target, block.at) ?? next;
         return next === s ? null : next;
       }
 
@@ -2296,11 +2296,11 @@ export class CharacterTracker {
         const target = g['target'];
         if (!attacker || !target) return null;
         // Aimed at somebody else it is still a fact about a party member's
-        // fight — theirs as attacker, or brought to them as target.
+        // fight, theirs as attacker or brought to them as target, and the
+        // monster is in this room, listed or not (a blind character's is not).
         if (!/^you$/i.test(target)) {
-          const engaged = engagedBy(s, attacker, target, block.at);
-          const threatened = threatenedBy(engaged ?? s, attacker, target, block.at) ?? engaged;
-          return claimedBy(threatened ?? s, attacker, target, block.at) ?? threatened;
+          const here = this.fight.monsterHere(s, target);
+          return othersFight(here, attacker, target, block.at) ?? (here === s ? null : here);
         }
         return this.fight.blowOnMe(s, block.at, attacker);
       }

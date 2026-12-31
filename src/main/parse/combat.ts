@@ -42,6 +42,8 @@ import {
 import type { HarmSink } from '../../shared/harm';
 import type { MobLore } from '../../shared/lore';
 import { magicResistance } from '../../shared/menace';
+import { mobListed } from '../../shared/mobRules';
+import { isAreaTarget } from '../../shared/partyEngaged';
 import {
   mobKey,
   firstAnswering,
@@ -59,7 +61,7 @@ import { anchorToBand, type WoundBand } from '../../shared/wounds';
 import { tuning } from '../app/tuning';
 import { leavesRoom } from './departs';
 import { harmOf, HarmLedger } from './harm';
-import { listedMobs, vouchedFor } from './engagements';
+import { listedMobs, othersFight, vouchedFor } from './engagements';
 import { LeftOff, type Resumed } from './leftOff';
 import { OwedAttacks } from './owed';
 import { Pursuit } from './pursuit';
@@ -725,9 +727,9 @@ export class FightTracker {
       struckOnce(ledger, striker, { kind: blowKind(this.heardLine), damage });
     if (!mine) {
       // Another's blow moves the gauge of the target or whatever the room lists.
-      const room = this.withMonster(s, attacker);
-      if (!judges(s, ledger.key)) return room === s.room ? null : { ...s, room };
-      return { ...s, room, combat: this.judged(s, s.combat, at) };
+      const here = this.monsterHere(s, attacker);
+      if (!judges(here, ledger.key)) return here === s ? null : here;
+      return { ...here, combat: this.judged(here, here.combat, at) };
     }
 
     const combat = struck(s.combat, at, { at: target });
@@ -783,20 +785,42 @@ export class FightTracker {
   }
 
   /**
-   * The room with the monster that landed a blow on somebody else in it.
+   * The state with a monster in the room that hit somebody else, or that
+   * somebody else moved to attack; the same state for any other name.
    *
-   * A monster's hit on another is a fact about this room as its miss is
+   * A blow between two others is a fact about this room as a miss is
    * (`player-misses`): tortured spirits come unannounced, and Rayzor rested
    * through four rounds of two of them on Yang because no listing had them
-   * (themajorbbs wire, 2026-12-10). Only what the realm names as a monster
-   * joins; a player is kept current by the room's own sentences.
+   * (themajorbbs wire, 2026-12-10). A blind character gets no listing at all:
+   * Yang stood by from `Yin moves to attack large mummy.` until the mummy
+   * swung (OCI, yang3, 2026-12-31 05:06:13). Only a monster joins; a player is
+   * kept current by the room's own sentences. The target of a landed blow is
+   * not read here: its name can lose its modifier (`small ghoul` as `ghoul`)
+   * or be a piece of the sentence (`rotworm's life is drained`).
    */
-  private withMonster(s: CharacterState, attacker: string | undefined): Room {
-    if (attacker === undefined) return s.room;
-    const room = this.sources.withOccupant(s, attacker);
-    const key = mobKey(attacker);
+  monsterHere(s: CharacterState, name: string | undefined): CharacterState {
+    if (name === undefined || isAreaTarget(name)) return s;
+    const room = this.sources.withOccupant(s, name);
+    if (room === s.room) return s;
+    const key = mobKey(name);
     const joined = room.occupants.find((who) => mobKey(who.name) === key);
-    return joined?.kind === 'mob' ? room : s.room;
+    return joined?.kind === 'mob' ? { ...s, room } : s;
+  }
+
+  /**
+   * MajorMUD's `<Name> moves to cast <spell> upon <target>.`: a monster it
+   * names is here and is the caster's fight, as with `moves to attack`. A
+   * blessing on a player is no fight and changes nothing.
+   */
+  castUpon(
+    s: CharacterState,
+    caster: string | undefined,
+    target: string | undefined,
+    at: number
+  ): CharacterState {
+    const here = this.monsterHere(s, target);
+    if (target === undefined || !mobListed(here.room.occupants, target)) return here;
+    return othersFight(here, caster, target, at) ?? here;
   }
 
   /**

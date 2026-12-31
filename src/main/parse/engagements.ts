@@ -2,7 +2,7 @@
  * Who a blow line says is fighting whom, past this character's own fight: the
  * attacker it names, held to what the client can vouch for (`vouchedFor`,
  * then `swingingAtMe` for the loose miss frame), and what a party member or a
- * stranger was seen fighting (`engagedBy`, `threatenedBy`, `claimedBy`) — pure
+ * stranger was seen fighting (`othersFight`) — pure
  * folds the blow cases in `CharacterTracker.reduce` call. Out of the tracker
  * with todo 723; `mudengine-wire` › `parts/combat.md`.
  */
@@ -219,6 +219,23 @@ export function threatenedBy(
       threatened: { ...s.party.threatened, [member.name]: { target: mob, at } }
     }
   };
+}
+
+/**
+ * One blow, or an opening, between two others: a member's fight, a threat to a
+ * member and a stranger's claim, each filed where it applies. Null when
+ * nothing changed.
+ */
+export function othersFight(
+  s: CharacterState,
+  attacker: string | undefined,
+  target: string | undefined,
+  at: number
+): CharacterState | null {
+  let next = engagedBy(s, attacker, target, at) ?? s;
+  next = threatenedBy(next, attacker, target, at) ?? next;
+  next = claimedBy(next, attacker, target, at) ?? next;
+  return next === s ? null : next;
 }
 
 /**

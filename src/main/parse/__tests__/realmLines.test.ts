@@ -218,8 +218,9 @@ describe('who is seen here', () => {
     expect(names(tracker)).toEqual([]);
     expect(read('Yang casts protection from evil on Yang!').type).toBe('spell-cast');
     expect(names(tracker)).toEqual(['Yang']);
+    // The announced cast puts its monster in the room too.
     read('Yang moves to cast turn undead upon tortured spirit.');
-    expect(names(tracker)).toEqual(['Yang']);
+    expect(names(tracker)).toEqual(['Yang', 'tortured spirit']);
   });
 
   // The positive control is the case above: the same line with Yang on the roster.

@@ -2895,6 +2895,29 @@ describe('what a party member was last seen fighting', () => {
     });
   });
 
+  /*
+   * A blind character is shown no `Also here:`. Yang stood out a round of each
+   * fight Yin opened, until the mummy itself swung (OCI, yang3, 2026-12-31
+   * 05:06:13), because the follower's assist needs the monster in the room.
+   */
+  it.each(['Soul moves to attack giant rat.', 'Soul moves to cast sunbolt upon giant rat.'])(
+    'puts the monster in a blind character’s room: %s',
+    (opening) => {
+      const tracker = play([...inParty, 'You are blind.', '[HP=33]:', opening]);
+      expect(tracker.current.afflictions.blind).toBe('yes');
+      expect(tracker.current.room.occupants).toContainEqual(
+        expect.objectContaining({ name: 'giant rat', kind: 'mob' })
+      );
+      expect(tracker.current.party.engaged['Soul']).toMatchObject({ target: 'giant rat' });
+    }
+  );
+
+  it('puts nobody in the room for an attack on everyone in it', () => {
+    const tracker = play([...inParty, 'Soul moves to attack everyone in the room.']);
+    expect(tracker.current.party.engaged['Soul']?.kind).toBe('room');
+    expect(tracker.current.room.occupants.filter((who) => who.kind === 'mob')).toEqual([]);
+  });
+
   it('ignores somebody outside the party, and a blow on this character', () => {
     const tracker = play([
       ...inParty,
