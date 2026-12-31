@@ -222,6 +222,18 @@ describe('resting in a lair with a short clock', () => {
     expect(sent).toEqual(['l n', 'l e']);
   });
 
+  it('does not step into a room too dark to see into', () => {
+    const auto = make();
+    auto.consider(hurtInTheLair(), true);
+    drain();
+    const dark = peeked(hurtInTheLair(), 'n', [], Date.now());
+    dark.peeked!.room.light = 'very dark';
+    auto.consider(dark, true);
+    auto.consider(hurtInTheLair(), true);
+    drain();
+    expect(sent).toEqual(['l n', 'l e']);
+  });
+
   /* rayzor, 2026-10-10: walked north into the lair and stepped on north to rest. */
   it('looks first into the room the character came from', () => {
     const auto = make();

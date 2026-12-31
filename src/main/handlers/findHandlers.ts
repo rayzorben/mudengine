@@ -41,12 +41,17 @@ export function handleFinds({ transport, session }: FindHandlerDeps): void {
     const asked = str(name, '');
     return asked === '' ? { refused: t('app.mobFind.invalid') } : loaded.find.preview(asked);
   });
-  handle(Invoke.findMob, (_caller, id: SessionId, name: unknown): string | null => {
-    const loaded = session(id);
-    if (loaded === undefined) return t('app.session.notConnected');
-    const asked = str(name, '');
-    return asked === '' ? t('app.mobFind.invalid') : loaded.find.start(asked, loaded.character());
-  });
+  handle(
+    Invoke.findMob,
+    (_caller, id: SessionId, name: unknown, lookFirst: unknown): string | null => {
+      const loaded = session(id);
+      if (loaded === undefined) return t('app.session.notConnected');
+      const asked = str(name, '');
+      return asked === ''
+        ? t('app.mobFind.invalid')
+        : loaded.find.start(asked, loaded.character(), lookFirst === true);
+    }
+  );
   handle(Invoke.listGangShops, (_caller, id: SessionId): string | null => {
     const loaded = session(id);
     if (loaded === undefined) return t('app.session.notConnected');

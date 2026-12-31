@@ -76,7 +76,8 @@ const api: WireApi = {
   searchArea: (session, radius, searches) =>
     ipcRenderer.invoke(Invoke.searchArea, session, radius, searches),
   previewMobFind: (session, name) => ipcRenderer.invoke(Invoke.previewMobFind, session, name),
-  findMob: (session, name) => ipcRenderer.invoke(Invoke.findMob, session, name),
+  findMob: (session, name, lookFirst) =>
+    ipcRenderer.invoke(Invoke.findMob, session, name, lookFirst),
   listGangShops: (session) => ipcRenderer.invoke(Invoke.listGangShops, session),
   sortGanghouse: (session) => ipcRenderer.invoke(Invoke.sortGanghouse, session),
   houseReport: (session) => ipcRenderer.invoke(Invoke.houseReport, session),

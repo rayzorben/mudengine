@@ -465,6 +465,12 @@ function withArrivals(s: CharacterState, arrivals: readonly RoomOccupant[]): Cha
   return { ...s, room: { ...s.room, occupants: [...s.room.occupants, ...arrivals] } };
 }
 
+/** The way a look was sent (`l n`), read off its own command; null where that names no direction. */
+function peekedWay({ command }: Expectation): Direction | null {
+  const target = command?.split(/\s+/)[1];
+  return target === undefined ? null : (MOVE_COMMANDS[target] ?? null);
+}
+
 /**
  * The rooms a block was considered against, and which one it took. Bounded
  * by `maxRoomCandidates`; past that, `Room.ambiguous` holds the count.
@@ -498,6 +504,8 @@ export class RoomTracker {
   private readonly chain = new RoomChain();
   /** Monsters whose arrival was printed ahead of a look's room. */
   private readonly lookArrivals = new LookArrivals();
+  /** The last room printed was looked into (`l n`), so the light line after it is that room's. */
+  private lookedInto = false;
 
   constructor(private readonly sources: RoomSources) {
     this.world = sources.world;
@@ -702,18 +710,15 @@ export class RoomTracker {
      * the *character's* room that must not change. This is `Room.coffee`'s
      * `wasLooking` guard, which returns before any of the room handling.
      */
+    this.lookedInto = expectation?.kind === 'peek';
     if (expectation?.kind === 'peek') {
       this.draft.discard();
       /*
        * Published as *another* room, never as this one: `RestAway` reads
-       * what stands next door before stepping there (todo 08). The
-       * direction is the peek's own command (`l n`), and a peek nothing
-       * can direct is published with none.
+       * what stands next door before stepping there (todo 08).
        */
-      const target = expectation.command?.split(/\s+/)[1];
-      const direction = target === undefined ? null : (MOVE_COMMANDS[target] ?? null);
       const here = this.walkedIn(s, this.lookArrivals.answered(expectation, room.occupants));
-      return { ...here, peeked: { direction, room, at } };
+      return { ...here, peeked: { direction: peekedWay(expectation), room, at } };
     }
 
     /*
@@ -1060,9 +1065,26 @@ export class RoomTracker {
   }
 
   /** `room-light`: a phrase annotating the room, or a blinding one standing for it. */
-  light(s: CharacterState, text: string | undefined): CharacterState | null {
+  light(s: CharacterState, text: string | undefined, at: number): CharacterState | null {
     const light = (text ?? null) as RoomLight | null;
     if (light === null) return null;
+
+    /*
+     * The room next door, not this one: `l n` into the dark is answered by the
+     * dark sentence alone, and into a dim room by the room and then its light
+     * (festus, OCI 2026-12-31 05:52; rayzormajor 16:59). Read as this room's,
+     * the character stood in the dark it had only looked into.
+     */
+    const looked = this.expect.head();
+    if (isBlinding(light) && looked?.kind === 'peek') {
+      this.expect.shift();
+      const room: Room = { ...emptyRoom(), light };
+      return { ...s, peeked: { direction: peekedWay(looked), room, at } };
+    }
+    if (!isBlinding(light) && this.lookedInto) {
+      if (s.peeked === null || s.peeked.room.light === light) return null;
+      return { ...s, peeked: { ...s.peeked, room: { ...s.peeked.room, light } } };
+    }
 
     if (!isBlinding(light)) {
       if (s.room.light === light) return null;

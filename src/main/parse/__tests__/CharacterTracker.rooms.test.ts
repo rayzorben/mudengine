@@ -1874,6 +1874,31 @@ describe('a dark room', () => {
     expect(t.current.room.light).toBe('barely visible');
     expect(t.pendingMoves).toBe(0);
   });
+
+  /* festus `l n` in the dark and rayzormajor `l e`, OCI logs, 2026-12-31. */
+  it('gives the light of a room looked into to that room, not to the one stood in', () => {
+    const here = ['[HP=62/KAI=4]:', 'Slimy Tunnel', 'Obvious exits: east'];
+    const dark = play([...here, { send: 'l e' }, "The room is very dark - you can't see anything"]);
+    expect(dark.current.room).toMatchObject({ name: 'Slimy Tunnel', light: null });
+    expect(dark.current.peeked).toMatchObject({
+      direction: 'e',
+      room: { name: null, light: 'very dark' }
+    });
+    expect(dark.pendingCount).toBe(0);
+
+    const dim = play([
+      ...here,
+      { send: 'l e' },
+      'White Marble Corridor',
+      'Obvious exits: north, east',
+      'The room is dimly lit'
+    ]);
+    expect(dim.current.room).toMatchObject({ name: 'Slimy Tunnel', light: null });
+    expect(dim.current.peeked?.room).toMatchObject({
+      name: 'White Marble Corridor',
+      light: 'dimly lit'
+    });
+  });
 });
 
 /*

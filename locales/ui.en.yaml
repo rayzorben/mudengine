@@ -10251,12 +10251,17 @@ automation:
     endedMissed: 'Area search stopped: the last {missed} rooms could not be searched.'
   mobFind:
     starting: 'Looking for {mob} in {rooms} lairs (about {steps} steps of walking).'
+    startingLook: 'Looking for {mob} in {rooms} lairs (about {steps} steps of walking), looking into each room before entering it.'
     found: 'Found {mob} in {room}.'
     foundHere: 'Found {mob}.'
+    foundAhead: 'Found {mob} in {room}, {direction} of here. Not entering.'
     notThere: '{mob} is not in {room} ({done} of {rooms}).'
     missedNoWay: 'Passed over {room}: no way there.'
     missed: 'Passed over {room}: {why}'
+    unseen: 'Could not see into {room}. It is not one of the lairs, so the walk goes on into it.'
     whyStopped: '{mob} is here'
+    whyStoppedAhead: '{mob} is in the next room, {room}'
+    whyUnseen: 'could not see into {room}, and the monster may be there'
     because: 'the player asked for {mob} to be found'
     refused: 'Not looking for {mob}: {why}'
     refusalSwitchedOff: automation is off
@@ -10278,6 +10283,7 @@ automation:
     endedRanAway: 'Find stopped: the character ran away.'
     endedAttacked: 'Find stopped: something attacked, and auto-combat is off.'
     endedNotFound: '{mob} was not in any of its lairs.'
+    endedUnseen: '{mob} was not found. It may be in a lair the client could not see into: {rooms}.'
     endedMissed: 'Find stopped: the last {missed} lairs could not be reached.'
   houseSort:
     starting: "Sorting the ganghouse: {rooms} rooms, {pinned} with a kind of gear each, nothing kept in {spare}. Nothing is put on for a room's damage until it is over."
@@ -11224,6 +11230,7 @@ automation:
     becauseStepped: 'stepped {direction} out of the lair to rest'
     notSafe: 'Not resting in {name}: {who} standing there.'
     monstersCame: 'Not stepping out to rest: a fight or a monster is here now.'
+    peekDark: '{name} is too dark to see into; not stepping into a room without seeing it.'
     peekUnanswered: Nothing described {name} in time; not stepping into a room without seeing it.
     stepping: 'Stepping {direction} into {name} to rest, out of the lair.'
     stepUnanswered: The step {direction} got no answer; resting where the character is.
@@ -11363,6 +11370,8 @@ automation:
     trapUnread: No party list or prompt came after the trap; walking on by the health last read.
     reasonParAfterTrap: what the trap took from the party
     reasonDisarm: disarming the trap into {stepName}
+    reasonLookAhead: looking into {stepName} before entering
+    lookAheadSkipped: 'Not looking into {stepName} first: a timed spell is running, and the walk only moves until it is out.'
     trapDisarmed: Disarmed the trap into {stepName}; walking on.
     disarmGaveUp: 'Not disarming the trap into {stepName}: {count} tries in a row failed, more
       than your Traps should miss. Walking through it instead.'
@@ -11734,6 +11743,11 @@ mobFind:
   whatHappens:
     'Walks to each lair in turn and stops in the first room the monster is in. What happens
     then is up to auto-combat and your monster rules. Stop ends the walk.'
+  lookFirst: Look into each room before entering it
+  whatHappensLook:
+    'Looks into every room on the way and stops in the room before the monster, without
+    entering. A lair it cannot see into, such as a dark one, is passed over. Each step takes one
+    more command. Stop ends the walk.'
   cancel: Cancel
   start: Find
 

@@ -354,7 +354,7 @@ function houseSortPlanner(parts: HostTripParts): HouseSortPlanner {
 
 /**
  * The find's planner: the round, the plan from where the character stands,
- * and whether the monster looked for is in the room, read off the occupants
+ * and whether the monster looked for is in a room, read off the occupants
  * the realm named (`RoomOccupant.mob`, hydrated once as the room completed).
  */
 export function mobFinderPlanner(parts: HostTripParts): MobFinderPlanner {
@@ -362,11 +362,13 @@ export function mobFinderPlanner(parts: HostTripParts): MobFinderPlanner {
   const { planParts, ...round } = roomRoundPlanner(parts);
   return {
     ...round,
+    walk: (route, look) =>
+      m().walker.start(route, m().tracker.current, { ...ERRAND_LEG, lookAhead: look }),
     stopWalk: (reason) => m().walker.stop(reason),
     plan: (name) => planMobFind(planParts, name),
     // By the realm's name for it; a monster the room did not hydrate is asked of the realm by its printed name.
-    present: (mob, state) =>
-      state.room.occupants.some(
+    present: (mob, occupants) =>
+      occupants.some(
         (who) => who.kind === 'mob' && (who.mob?.name ?? m().world?.mob(who.name)?.name) === mob
       )
   };

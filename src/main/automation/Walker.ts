@@ -82,6 +82,7 @@ import type { DecisionKind } from '../../shared/decisionSettings';
 import { Holds } from './walk/Holds';
 import { cannotSneakHere, SneakBeforeStep } from './walk/Sneak';
 import { DisarmBeforeStep } from './walk/Disarm';
+import { LookAhead, type StepLook } from './walk/LookAhead';
 import { LightBlessing } from './walk/LightBlessing';
 import { TrapMembers } from './walk/TrapMembers';
 import { TrapReads } from './walk/TrapReads';
@@ -161,6 +162,7 @@ export class Walker implements SessionModule {
   /** The `sn` before each step, and when not to ask (`walk/Sneak.ts`). */
   private readonly sneak: SneakBeforeStep;
   private readonly disarm: DisarmBeforeStep;
+  private readonly lookAhead: LookAhead; // the room ahead looked into before each step
   private readonly trapReads: TrapReads;
   private readonly hands: PartyHands;
   /**
@@ -176,22 +178,10 @@ export class Walker implements SessionModule {
    * the room arrives, so the newest entry named the room just left. See `CharacterTracker.trail`.
    */
   /**
-   * True while the walk in progress is one something else is narrating.
-   *
-   * A loop's legs are not news. The loop already says what it is doing — which
-   * loop, which stop, why it skipped one, why it stopped — and the walker
-   * saying `Walking 1 step to Newhaven, Narrow Road.` and `Arrived at
-   * Newhaven, Narrow Road.` under it puts two lines of chrome between every
-   * pair of the game's own, twice a stop, all evening. A player looping is not
-   * navigating; they are watching a fight happen in a room they already chose.
-   *
-   * Set from `start`, so it is a property of *this walk* rather than a
-   * question the walker asks about loops — the walker knows nothing about
-   * loops, which is what keeps a plain walk a plain walk. A route planned from
-   * the palette is loud, because there the walk *is* the thing that happened.
-   *
-   * Quiet is about the console, never the fact: `progress` and `ended` still
-   * carry it all, as `stop`'s own `quiet` does for combat.
+   * True while something else narrates this walk, set from `start`: a loop says
+   * which stop it walks to and why it stopped, so the walker's own `Walking`
+   * and `Arrived at` lines would be two more per stop. `progress` and `ended`
+   * still carry it all, as `stop`'s own `quiet` does for combat.
    */
   private quiet = false;
   /**
@@ -248,6 +238,7 @@ export class Walker implements SessionModule {
     this.sneak = new SneakBeforeStep(queue, events, cannotSneakHere, inFlight, this.clock);
     this.hands = new PartyHands(events, inFlight, this.clock);
     this.disarm = new DisarmBeforeStep(queue, events, inFlight, this.clock, this.hands);
+    this.lookAhead = new LookAhead(queue, events, inFlight, this.clock);
     this.offRounds = new OffRounds(this.stepTimes, this.clocks.rounds, events);
     this.followSettle = new FollowSettle(events);
     this.trapReads = new TrapReads(queue, events);
@@ -498,7 +489,8 @@ export class Walker implements SessionModule {
       resumeAfterLoss = true,
       kind = 'walk',
       offRounds = false,
-      startSaid = true
+      startSaid = true,
+      lookAhead = null
     }: {
       quiet?: boolean;
       asked?: boolean;
@@ -511,6 +503,8 @@ export class Walker implements SessionModule {
       offRounds?: boolean;
       /** False where the caller says the start line itself, once the combat switch has answered. */
       startSaid?: boolean;
+      /** Reads each room before the step into it, and may end the walk short of it. */
+      lookAhead?: StepLook | null;
     } = {}
   ): string | null {
     if (!this.config.enabled) return t('automation.walk.refusalDisabled');
@@ -646,6 +640,7 @@ export class Walker implements SessionModule {
     this.resumeAfterLoss = resumeAfterLoss;
     this.kind = kind;
     this.offRounds.begin(offRounds);
+    this.lookAhead.begin(lookAhead);
     /*
      * Asked for while a fight was running, so this walk's job is to leave it —
      * **but only when leaving is what ends the fight**.
@@ -892,6 +887,7 @@ export class Walker implements SessionModule {
      */
     if (this.holds.current === 'fight') return;
     this.holds.afterBlock();
+    this.lookAhead.onBlock(block);
 
     switch (block.type) {
       case 'direction-failed':
@@ -1013,6 +1009,7 @@ export class Walker implements SessionModule {
     if (this.holds.current === 'fight') return this.holds.resumeFromFight(state);
     // After the fight's hold and an escape's, which plan again from the room themselves.
     if (this.refusalLook.settle(state)) return;
+    if (this.lookAhead.settle(state)) return;
     // A monster in during an off-round wait, or before the queued step went (`StepRecall`).
     if (this.offRounds.monsterCameIn(state) || this.holds.cameIn()) return this.carryOn(state);
 
@@ -1462,7 +1459,7 @@ export class Walker implements SessionModule {
     if (fresh) this.barriers.forget();
     /*
      * Whatever must go ahead of the step, in its band (a search, a torch), on
-     * a fresh send. The disarm, then the sneak, on **every** send, asked of the
+     * a fresh send. The disarm, the look, the sneak, on **every** send, asked of the
      * state read again: a search sent above has broken stealth (todo 120).
      */
     const now = this.events.stateNow?.() ?? from;
@@ -1478,6 +1475,7 @@ export class Walker implements SessionModule {
     }
     const ready = this.events.stateNow?.() ?? now;
     if (ready !== undefined && this.disarm.ask(ready, this.config.movement)) return;
+    if (ready !== undefined && this.lookAhead.ask(ready)) return;
     if (ready !== undefined && this.sneak.ask(ready, this.config.movement)) return;
     /*
      * And where the realm's own spell will put the character, for an exit
@@ -1493,6 +1491,7 @@ export class Walker implements SessionModule {
     if (ready !== undefined) this.teleportBreak.before(step, ready);
     this.events.stepping?.(step.command, step.direction, step.to, moves ? cast : undefined);
     this.landings.sent();
+    this.lookAhead.sent();
     this.dispatch(step, step.command, t('automation.walk.reasonStepping', { stepName: step.name }));
   }
 

@@ -52,15 +52,20 @@ function parts() {
 describe('the find’s planner', () => {
   it('sees the monster by the realm’s name on the occupant, or asks the realm by the printed one', () => {
     const { planner } = parts();
-    expect(planner.present('gravedigger', inRoom([occupant('gravedigger', 'gravedigger')]))).toBe(
+    expect(
+      planner.present(
+        'gravedigger',
+        inRoom([occupant('gravedigger', 'gravedigger')]).room.occupants
+      )
+    ).toBe(true);
+    // The room did not hydrate it (a name several rows share): the printed name is asked of the realm.
+    expect(planner.present('gravedigger', inRoom([occupant('a gravedigger')]).room.occupants)).toBe(
       true
     );
-    // The room did not hydrate it (a name several rows share): the printed name is asked of the realm.
-    expect(planner.present('gravedigger', inRoom([occupant('a gravedigger')]))).toBe(true);
-    expect(planner.present('gravedigger', inRoom([occupant('giant rat', 'giant rat')]))).toBe(
-      false
-    );
-    expect(planner.present('gravedigger', inRoom([]))).toBe(false);
+    expect(
+      planner.present('gravedigger', inRoom([occupant('giant rat', 'giant rat')]).room.occupants)
+    ).toBe(false);
+    expect(planner.present('gravedigger', inRoom([]).room.occupants)).toBe(false);
   });
 
   it('stops the walker, names rooms, and turns the switch on for the walk', () => {

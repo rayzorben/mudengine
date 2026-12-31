@@ -1,10 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MobFinder, type MobFinderPlanner } from '../MobFinder';
-import { EMPTY_CHARACTER, type CharacterState, type RoomOccupant } from '../../../shared/character';
+import type { StepLook } from '../walk/LookAhead';
+import { t } from '../../app/i18n';
+import {
+  EMPTY_CHARACTER,
+  type CharacterState,
+  type Room,
+  type RoomOccupant
+} from '../../../shared/character';
 import type { SafetyDecision } from '../../../shared/automation';
 import type { MobFindPlan } from '../../../shared/mobFind';
-import type { RoomId, Route } from '../../../shared/world';
+import type { RoomId, Route, RouteStep } from '../../../shared/world';
 import { noticeLog, type NoticeLog } from './noticeLog';
 
 const state = (mobs: string[] = []): CharacterState => ({
@@ -74,7 +81,7 @@ const planner = (over: Partial<MobFinderPlanner> = {}): MobFinderPlanner => ({
   plan: () => PLAN,
   nameOf: (room) => `room ${room}`,
   // The monster's realm name is what the occupant carries; a bare name is not it.
-  present: (mob, state) => state.room.occupants.some((who) => who.name === mob),
+  present: (mob, occupants) => occupants.some((who) => who.name === mob),
   fightsBack: () => true,
   moveInFlight: () => false,
   walking: () => walking,
@@ -204,6 +211,70 @@ describe('finding a monster', () => {
     expect(walks).toEqual(['1/2']);
     finder.onCharacter(state());
     expect(walks).toEqual(['1/2', '1/4']);
+  });
+});
+
+/* Ray, 2026-12-31: look into each room, and do not enter the one the monster is in. */
+describe('a find that looks first', () => {
+  let look: StepLook | null;
+  const looking = (): MobFinder => {
+    look = null;
+    const finder = make({
+      walk: (route, asked) => {
+        walks.push(route.steps.at(-1)?.to ?? here);
+        walking = true;
+        look = asked;
+        return null;
+      }
+    });
+    finder.start('gravedigger', state(), true);
+    return finder;
+  };
+  /** The look into `to` answered: what the walk is told. */
+  const into = (to: RoomId, room: Room | null): string | null =>
+    look!({ to, name: `room ${to}`, direction: 'n' } as RouteStep, room);
+
+  it('hands the walk no look unless asked to', () => {
+    const asked: (StepLook | null)[] = [];
+    const finder = make({
+      walk: (_route, each) => {
+        asked.push(each);
+        return null;
+      }
+    });
+    finder.start('gravedigger', state());
+    expect(asked).toEqual([null]);
+  });
+
+  it('is over in the room before the monster, wherever on the way it stands', () => {
+    const finder = looking();
+    expect(into('1/2', state(['giant rat']).room)).toBeNull();
+    expect(finder.busy).toBe(true);
+    expect(into('1/3', state(['gravedigger']).room)).not.toBeNull();
+    expect(finder.busy).toBe(false);
+    expect(log.notices.at(-1)).toContain('room 1/3');
+    expect(decisions.at(-1)).toMatchObject({ acted: true });
+  });
+
+  it('walks into an unseen room on the way, and passes over a lair it cannot see into', () => {
+    const finder = looking();
+    expect(into('1/3', null)).toBeNull();
+    for (const _ of [1, 2]) {
+      const why = into('1/2', null);
+      expect(why).not.toBeNull();
+      walking = false;
+      finder.onWalkEnded(false, why, state());
+      finder.onCharacter(state());
+    }
+    // Planned again once, then the next lair.
+    expect(walks).toEqual(['1/2', '1/2', '1/4']);
+    // The last lair looked at: the end names the one it could not see into.
+    arrive(finder, '1/4');
+    finder.onCharacter(state());
+    expect(finder.busy).toBe(false);
+    expect(log.notices.at(-1)).toBe(
+      t('automation.mobFind.endedUnseen', { mob: 'gravedigger', rooms: 'room 1/2' })
+    );
   });
 });
 

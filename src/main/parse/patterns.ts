@@ -2138,7 +2138,7 @@ export const RULES: Rule[] = [
    * 12454–12456, where `n` got the short sentence and `l n` this one. Read as
    * a refused move, a player's look at a shut door stopped a walk.
    */
-  { type: 'peek-failed', pattern: /^The door is closed in that direction!/ },
+  { type: 'peek-failed', pattern: /^The (?<barrier>door) is closed in that direction!/ },
   { type: 'direction-failed', pattern: NO_EXIT },
   /*
    * The barrier is captured because the two `direction-failed` shapes are not

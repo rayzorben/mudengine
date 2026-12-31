@@ -1727,8 +1727,11 @@ export interface IpcApi {
   searchArea(session: SessionId, radius: number, searches: number): Promise<string | null>;
   /** What finding the monster named would walk: its lairs in order, or why there is no find. */
   previewMobFind(session: SessionId, name: string): Promise<MobFindPreview>;
-  /** Walk the monster's lairs until it is seen; why not, or null. */
-  findMob(session: SessionId, name: string): Promise<string | null>;
+  /**
+   * Walk the monster's lairs until it is seen; why not, or null. `lookFirst`
+   * looks into every room before entering it and stops in the room before.
+   */
+  findMob(session: SessionId, name: string, lookFirst: boolean): Promise<string | null>;
   /** Walk every gang house shop and `list` in each; why not, or null. */
   listGangShops(session: SessionId): Promise<string | null>;
   /** Sort the ganghouse the character stands in; why not, or null. */

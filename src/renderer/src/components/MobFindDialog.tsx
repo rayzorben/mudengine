@@ -4,6 +4,7 @@ import { clockText } from '@shared/clockText';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
 import { tuning } from '../lib/tuning';
+import { CheckField } from './FormField';
 import type { MobFindState } from '../hooks/useMobFind';
 import type { IpcApi, ProfileSummary } from '@shared/ipc';
 import type { MobFindPreview } from '@shared/mobFind';
@@ -31,6 +32,8 @@ export default function MobFindDialog({
   const [name, setName] = useState(find.name);
   const [preview, setPreview] = useState<MobFindPreview | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+  // Kept from one find to the next while the window is open.
+  const [lookFirst, setLookFirst] = useState(false);
   const first = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -64,7 +67,7 @@ export default function MobFindDialog({
   const found = preview !== null && !('refused' in preview) ? preview : null;
   const who = profiles.find((profile) => profile.id === session)?.name ?? session;
   const start = (): void => {
-    void api.findMob(session, name.trim()).then((why) => {
+    void api.findMob(session, name.trim(), lookFirst).then((why) => {
       if (why === null) close();
       else setRefused(why);
     });
@@ -124,7 +127,15 @@ export default function MobFindDialog({
           </p>
         )}
         {found?.combatOff === true && <p className="settings-warn">{t('mobFind.combatOff')}</p>}
-        <p className="settings-note">{t('mobFind.whatHappens')}</p>
+        <CheckField
+          checked={lookFirst}
+          label={t('mobFind.lookFirst')}
+          name="mobFind.lookFirst"
+          onChange={setLookFirst}
+        />
+        <p className="settings-note">
+          {lookFirst ? t('mobFind.whatHappensLook') : t('mobFind.whatHappens')}
+        </p>
         {refused !== null && <p className="settings-warn">{refused}</p>}
         <div className="reset-actions">
           <button className="quiet" onClick={close} onMouseDown={keepFocus} type="button">

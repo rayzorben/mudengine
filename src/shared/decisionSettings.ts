@@ -614,6 +614,10 @@ export const DECISION_SETTINGS = {
   },
   'area-search': ['automation.search.areaMaxSteps', 'automation.search.areaMaxSearches'],
   'mob-find': { exempt: 'the player asked for the monster to be found', since: '2026-10-22' },
+  'look-ahead-unseen': {
+    exempt: 'the player asked for each room to be looked into first',
+    since: '2026-12-31'
+  },
   'shop-catalog': {
     exempt: 'the player asked for every ganghouse shop to be listed',
     since: '2026-11-28'
@@ -866,6 +870,8 @@ const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'walk-sneak-after-fight',
   'sneak-followed',
   'search-unseen',
+  // The first room of a find is said; a dark cave would say every one.
+  'look-ahead-unseen',
   'walk-teleport-hold',
   'walk-refusal-unsent',
   'walk-step-overtaken',

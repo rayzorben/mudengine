@@ -2346,7 +2346,7 @@ export class CharacterTracker {
        * thirty seconds, because a target "in progress" refuses retaliation.
        */
       case 'room-light':
-        return this.room.light(s, g['light']);
+        return this.room.light(s, g['light'], block.at);
 
       /*
        * `You are blind.` — the same shape as the two blinding lights above,

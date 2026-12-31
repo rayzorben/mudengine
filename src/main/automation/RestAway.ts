@@ -14,6 +14,7 @@
  */
 import type { CommandQueue } from './CommandQueue';
 import { FollowersWait } from './FollowersWait';
+import { lookAnswer } from './lookAnswer';
 import { fightIsHere, restWouldBreak } from './Recovery';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -273,9 +274,16 @@ export class RestAway implements SessionModule {
       this.phase = { kind: 'idle' };
       return 'not-mine';
     }
-    const peeked = state.peeked;
-    if (peeked !== null && peeked.at >= since && peeked.direction === direction) {
-      const present = peeked.room.occupants.map((who) => who.name);
+    const seen = lookAnswer(state, direction, since);
+    if (seen === 'dark') {
+      // Nobody can say who is there: not proven safe, so not entered.
+      this.markTried(from, direction);
+      this.events.notice?.(t('automation.restAway.peekDark', { name }), AWAY);
+      this.phase = { kind: 'idle' };
+      return 'took-over';
+    }
+    if (seen !== null) {
+      const present = seen.occupants.map((who) => who.name);
       if (present.length === 0) {
         /*
          * A monster that moved in during the look: nothing steps out of a

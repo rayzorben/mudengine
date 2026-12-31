@@ -31,7 +31,8 @@ import { IDLE_WALK } from './walk';
  * (`ArrivalEstimate.underWay`): an older controller draws that one stretch
  * too long, which costs less than refusing it remote control. And on
  * 2026-12-30 when starting a loop took `run`: an older sharer walks to the
- * loop instead, fighting on the way.
+ * loop instead, fighting on the way. And on 2026-12-31 when finding a monster
+ * took `lookFirst`: an older sharer stops in the monster's room.
  */
 export const RELAY_CONTRACT = 1;
 
