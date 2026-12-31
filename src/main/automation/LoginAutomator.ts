@@ -258,9 +258,14 @@ export class LoginAutomator implements SessionModule {
      * the echo of an answer: Paradigm echoed `********` and then sent nothing
      * for seven hours (`logs/2026-10-06_00-27-14_rayzor.mudcap.jsonl`). Once
      * the realm is reached nothing more is owed; with no automated login
-     * nothing ever was, and the call finds nothing to pay.
+     * nothing ever was, and the call finds nothing to pay. A room's exits pay
+     * it too, since they end the login below: they are drawn before the first
+     * statline, which then paid nothing, and ten characters standing in the
+     * realm were hung up 15 s after each login (OCI, 2026-12-31).
      */
-    if (!this.done && endsAsPrompt(block)) this.events.prompted?.(block.text);
+    if (!this.done && (endsAsPrompt(block) || block.type === 'room-exits')) {
+      this.events.prompted?.(block.text);
+    }
     /*
      * The player asked to leave. A request, not the leaving: what it arms is
      * the reading of the menu that follows, which is the same menu the script
