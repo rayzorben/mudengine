@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AutoCombat, canStillHit } from '../AutoCombat';
 import { CommandQueue } from '../CommandQueue';
+import { LoopFight } from '../LoopFight';
 import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import { DEFAULT_CONFIG, type CombatConfig } from '../../../shared/config';
@@ -1070,6 +1071,34 @@ describe('one target until it is dead', () => {
     );
     drain();
     expect(sent).toEqual(['a wererat shaman']);
+  });
+});
+
+describe('a fight the lap waits for', () => {
+  /*
+   * Soul at Crimson Fortress, Entrance (OCI, 2026-12-27 03:27:16): 15 flaming
+   * zombies under a `never` row swinging, `inCombat` never set, and the lap
+   * held for 12 hours on a fight nothing fought.
+   */
+  it('does not hold the lap in a room of only never-attack monsters swinging', () => {
+    const zombies = ['big flaming zombie', 'small flaming zombie', 'fierce flaming zombie'];
+    const rules = zombies.map((name) => ({ mob: name, treat: 'never' as const }));
+    const swungAt = (occupants: RoomOccupant[]): CharacterState =>
+      state({
+        room: { ...EMPTY_CHARACTER.room, name: 'Crimson Fortress, Entrance', occupants },
+        combat: { ...EMPTY_CHARACTER.combat, attackers: [...zombies] }
+      });
+    const auto = make(combat({ engage: 'hostile', mobRules: rules }));
+    const held = (at: CharacterState): boolean => {
+      const fight = new LoopFight({ willFight: () => auto.wouldFight(at) }, Date.now, () => {});
+      const holds = fight.holds(at);
+      fight.forget();
+      return holds;
+    };
+    const only = zombies.map((name) => fighter(name, 80, [bite(5, 20)]));
+    // Positive control: one monster auto-combat attacks among them holds the lap.
+    expect(held(swungAt([...only, fighter('giant rat', 10, [bite(1, 4)])]))).toBe(true);
+    expect(held(swungAt(only))).toBe(false);
   });
 });
 

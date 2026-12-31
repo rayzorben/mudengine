@@ -127,7 +127,7 @@ import {
   type MobWaited,
   type RowNamed
 } from '../../shared/mobRules';
-import { freshSighting } from '../../shared/partyEngaged';
+import { freshSighting, partyFightHere } from '../../shared/partyEngaged';
 import type { MobEntity } from '../../shared/entities';
 import { sameItem } from '../../shared/items';
 import { heldWeapon } from '../../shared/hands';
@@ -908,15 +908,55 @@ export class AutoCombat implements SessionModule {
   }
 
   /**
-   * Whether this fights at all right now, for the walker's question of
-   * whether a fight around a route will end (2026-09-23, on review): acting,
-   * not stood down by a `break`, and either hitting back or engaging.
+   * Whether this fights in the room `state` shows, for the route's and the
+   * lap's question of whether a fight around them will end (2026-09-23, on
+   * review): acting, not stood down by a `break`, either hitting back or
+   * engaging, and with something here it fights (`fightsHere`).
    * `willFight` is about hitting back alone.
    */
-  get wouldFight(): boolean {
+  wouldFight(state: CharacterState): boolean {
     return (
-      this.acting && !this.stoodDown && (this.config.retaliate || this.config.engage !== 'none')
+      this.acting &&
+      !this.stoodDown &&
+      (this.config.retaliate || this.config.engage !== 'none') &&
+      this.fightsHere(state)
     );
+  }
+
+  /**
+   * Whether anything in this room is fought or will be. The switches alone
+   * held Soul for 12 hours at Crimson Fortress, Entrance (2026-12-27): 15
+   * flaming zombies under a `never` row went on swinging, nothing was hit
+   * back, and the lap waited for the fight to end.
+   *
+   * False only where every monster here is left for a reason that stands: a
+   * `never` or `friend` row on one swinging, and for the rest every refusal
+   * `choose` makes but a row's wait for health or mana. The character's own
+   * attack, an escape under way, a person swinging, the leader's or a
+   * member's fight and a room not read yet all answer yes, as they did.
+   */
+  private fightsHere(state: CharacterState): boolean {
+    if (state.inCombat || state.combat.target !== null || this.retreating) return true;
+    const swinging = [...state.combat.attackers, ...this.broken.owedIn(state)];
+    if (swinging.length === 0 && !state.room.occupants.some(canBeFought)) return true;
+    if (swinging.some((name) => this.answersBlow(state, name))) return true;
+    if (this.assistTarget(state) !== null || this.defendTarget(state) !== null) return true;
+    const { assistFreshMs } = tuning().combat;
+    if (partyFightHere(state, Date.now(), assistFreshMs, this.party.defendParty)) return true;
+    const opening = this.opensOn(state);
+    return opening !== null && (opening.target !== null || opening.waited !== undefined);
+  }
+
+  /**
+   * Whether a blow from `name` is one a fight answers: a monster hit back
+   * (`hitsBack`), and a person or a monster the room does not list, which no
+   * row can be read for. Without `retaliate` a listed monster is `choose`'s.
+   */
+  private answersBlow(state: CharacterState, name: string): boolean {
+    if (this.isPlayer(state, name)) return true;
+    const there = this.named(state, name);
+    if (this.config.retaliate) return hitsBack(mobRuleFor(this.config.mobRules, there));
+    return typeof there === 'string';
   }
 
   /** Whether a typed `break` still stands this down. */

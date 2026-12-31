@@ -896,7 +896,7 @@ export class SessionManager {
       ...{ passageAhead: (steps, state) => this.ahead.passage(steps, state), roomHurts },
       // Whether a fight here is one auto-combat will fight: the walk waits out
       // nothing else (`Holds.canEndAFight`), and never past an escape's move.
-      willFight: () => this.combat.wouldFight,
+      willFight: () => this.combat.wouldFight(this.tracker.current),
       escaping: () => this.travel.escapeUnanswered || this.travel.isRetreating(),
       // A light coming, which a walk waits on: asked, as both run after the walker.
       lightComing: (state) => this.light.couldReady(state),
@@ -1350,7 +1350,7 @@ export class SessionManager {
         ...{ locate: () => this.placing.locate(), roomHurts, signs },
         lapBegun: (roomName) => this.statsBaseline.lapBegun(roomName),
         wantsCombat: () => this.travel.combatOnForLap(),
-        willFight: () => this.combat.wouldFight,
+        willFight: () => this.combat.wouldFight(this.tracker.current),
         legRefused: (leg) => this.sink.legRefused?.(leg),
         ...lapTries(() => this.travel),
         arrivedAt: (stop) => this.stopArrival.arrived(stop),
