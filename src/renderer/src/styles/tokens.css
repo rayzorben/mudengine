@@ -520,7 +520,7 @@
      `^ 41` over it (Ray, 2026-12-29, mockup C). */
   --side-badge-d: 56px;
   --side-mark-d: 34px;
-  /* Words over and under a picture in the hidden column. A picture is dark in
+  /* Words over a picture in the hidden column. A picture is dark in
      every theme, so these do not follow the theme (Ray, 2026-12-30, mockup B). */
   --picture-ink: #0b0918;
   --picture-ok: #5fe87f;

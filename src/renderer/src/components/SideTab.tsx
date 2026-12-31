@@ -24,9 +24,8 @@ const KIND_ICON: Partial<Record<NonNullable<TabMark['kind']>, IconName>> = {
 };
 
 /**
- * The picture's cell. What lies over the picture, and the exp line under it,
- * are drawn only while the rail is closed to it, since the row beside it says
- * the same when open.
+ * The picture's cell. What lies over the picture is drawn only while the rail
+ * is closed to it, since the row beside it says the same when open.
  */
 export function SideTabFace({
   character: { name, level, waiting },

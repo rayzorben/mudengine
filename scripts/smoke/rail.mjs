@@ -706,7 +706,8 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
         (entry) =>
           entry.name !== null &&
           entry.name.text !== '' &&
-          entry.name.top >= entry.circle.y &&
+          // Its middle: the box starts higher, where the picture begins to fade.
+          entry.name.y >= entry.circle.y &&
           entry.name.top + entry.name.height <= entry.tab.top + entry.tab.height + 0.5
       ),
       "and each character's name is on its circle's lower half, inside its tab",
