@@ -520,6 +520,12 @@
      `^ 41` over it (Ray, 2026-12-29, mockup C). */
   --side-badge-d: 56px;
   --side-mark-d: 34px;
+  /* Words over and under a picture in the hidden column. A picture is dark in
+     every theme, so these do not follow the theme (Ray, 2026-12-30, mockup B). */
+  --picture-ink: #0b0918;
+  --picture-ok: #5fe87f;
+  --picture-danger: #ff8f98;
+  --picture-gold: #ffc53d;
   /* The hidden rail's column: the pictures and the rail's own padding. */
   --tab-column-w: calc(var(--side-badge-d) + var(--gap));
   /* The rail flown out over the console. Seen at this width 2026-12-28: "Level

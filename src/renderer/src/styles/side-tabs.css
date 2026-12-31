@@ -9,12 +9,12 @@
  */
 .tab-rail {
   --face-w: calc(var(--tab-column-w) - var(--gap));
-  --side-tab-h: max(var(--side-badge-d), 2 * var(--font-ui) + 18px);
+  /* 4px over the picture's width, for part of the exp line under it. */
+  --side-tab-h: calc(max(var(--side-badge-d), 2 * var(--font-ui) + 18px) + 4px);
   --side-small: calc(var(--font-ui) - 1px);
   /* The closed column is one width whatever the type's size, so its words stop growing here. */
   --column-font: min(var(--font-micro), 11px);
-  /* What the levels keep from the tile's edge. */
-  --tile-inset: 3px;
+  --exp-line-h: calc(var(--column-font) + 3px);
   --tile-gap: 6px;
   --group-gap: 14px;
   /* The row's inner end, which the grip takes. */
@@ -74,8 +74,8 @@
   content: '';
   position: absolute;
   z-index: 1;
-  inset: 0;
-  border-radius: var(--r-control);
+  inset: 0 0 var(--exp-line-h);
+  border-radius: var(--r-control) var(--r-control) 0 0;
   background: color-mix(in srgb, var(--danger) calc(2 * var(--tone)), transparent);
   box-shadow: inset 0 0 0 2px var(--danger);
   opacity: calc(1 - var(--rail-open));
@@ -140,9 +140,9 @@
 
 .tab-face > .char-badge {
   position: absolute;
-  inset: 0;
+  inset: 0 0 var(--exp-line-h);
   height: auto;
-  border-radius: var(--r-control);
+  border-radius: var(--r-control) var(--r-control) 0 0;
 }
 
 .tab.side-tab:is([data-phase='closed'], [data-phase='idle']) .char-badge {
@@ -189,20 +189,18 @@
 
 /* The hidden column's type. Text Mode sets 16px on every element, which these selectors outrank. */
 .tab-rail:is([data-side='left'], [data-side='right']) {
-  & .tab-face :is(.level-tag, .level-next, .column-name, .exp-pill) {
+  & .tab-face :is(.level-tag, .level-now, .level-next, .column-name, .exp-pill) {
     font-size: calc(var(--column-font) - 1px);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
     line-height: 13px;
   }
-  & .tab-face .level-tag {
-    font-size: var(--column-font);
-  }
-  & .tab-face .column-name {
+  & .tab-face .level-now {
+    font-size: calc(var(--column-font) + 3px);
+    letter-spacing: -0.05em;
     line-height: 15px;
   }
   & .tab-face .exp-pill {
-    font-size: calc(var(--column-font) - 2px);
-    line-height: 12px;
+    line-height: var(--exp-line-h);
   }
   & .tab-group .tab-group-short > span {
     font-size: calc(var(--column-font) - 1px);
@@ -213,67 +211,82 @@
 
 /* The picture fades out under the name. */
 .tab-face .column-name {
-  inset: auto 0 0;
-  padding-top: 14px;
+  inset: auto 0 var(--exp-line-h);
+  padding-top: 8px;
   overflow: hidden;
-  border-radius: 0 0 var(--r-control) var(--r-control);
   background: linear-gradient(
     transparent,
-    color-mix(in srgb, var(--ink-void) 88%, transparent) 55%
+    color-mix(in srgb, var(--picture-ink) 88%, transparent) 60%
   );
-  color: var(--text);
+  color: var(--pure-white);
+  font-weight: 700;
   text-align: center;
   text-overflow: ellipsis;
 }
 
 /* The level at the picture's top left, the one it can train to at its top right. */
 .tab-face .level-tag {
-  inset: var(--tile-inset) var(--tile-inset) auto;
+  /* `100` beside `^ 101` takes all of it. */
+  inset: 2px 2px auto;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  color: var(--group-hue, var(--text-lo-normal));
-  font-weight: 700;
-  text-shadow:
-    0 0 1px var(--ink-void),
-    0 0 2px var(--ink-void),
-    0 0 2px var(--ink-void),
-    0 0 4px var(--ink-void),
-    0 0 6px var(--ink-void);
+}
+
+/* Outlined, so it is read on any picture (Ray, 2026-12-30, mockup B a third smaller). */
+.tab-face .level-now {
+  color: var(--pure-white);
+  font-weight: 800;
+  paint-order: stroke fill;
+  text-shadow: 0 1px 2px var(--picture-ink);
+  -webkit-text-stroke: 3px var(--picture-ink);
 }
 
 .tab-face .level-next {
   display: inline-flex;
   align-items: center;
-  padding: 0 3px 0 1px;
-  border-radius: var(--r-chip);
-  background: var(--pending);
-  color: var(--on-accent);
-  text-shadow: none;
+  margin-top: 1px;
+  padding: 0 2px 0 1px;
+  border-radius: min(var(--r-chip), 4px);
+  background: var(--picture-gold);
+  box-shadow: 0 0 0 1px var(--picture-ink);
+  color: var(--picture-ink);
+  font-weight: 800;
 }
 
 .tab-face .level-next > .icon {
-  width: 0.9em;
-  height: 0.9em;
-  stroke-width: 3;
+  width: 0.8em;
+  height: 0.8em;
+  stroke-width: 4;
 }
 
-/* Behind its usual pace, or offline: quiet words over the name. */
+/* Every character's exp rate, on a line of its own under the picture (Ray, 2026-12-30). */
 .tab-rail .tab-face .exp-pill {
-  inset: auto 0 14px;
-  width: max-content;
-  margin-inline: auto;
-  padding: 0 4px;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--exp-line-h);
+  padding: 0;
   border: 0;
-  border-radius: var(--r-chip);
-  background: color-mix(in srgb, var(--ink-void) 86%, transparent);
-  color: var(--danger);
+  border-radius: 0 0 var(--r-control) var(--r-control);
+  background: var(--picture-ink);
+  color: var(--picture-ok);
+  font-weight: 700;
+}
+
+.tab-rail .tab-face .exp-pill:is([data-pace], [data-down]) {
+  color: var(--picture-danger);
+}
+
+.tab-rail .tab-face .exp-pill[data-known='false'] {
+  color: color-mix(in srgb, var(--pure-white) 75%, var(--picture-ink));
 }
 
 /* No exp at all is solid, as in the row. */
 .tab-rail .tab-face .exp-pill[data-pace='none'] {
-  background: var(--danger);
-  color: var(--on-accent);
+  background: var(--picture-danger);
+  color: var(--picture-ink);
 }
 
 /* The word alone fits the column. */

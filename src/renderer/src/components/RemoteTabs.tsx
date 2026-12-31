@@ -12,6 +12,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 
 import { PictureBadge } from './CharacterBadge';
 import { SideTabFace, SideTabText } from './SideTab';
+import TabExpPill, { type ExpView } from './TabExpPill';
 import TabSection from './TabSection';
 import HpTrack from './HpTrack';
 import Icon from './Icon';
@@ -37,7 +38,9 @@ export interface RemoteTabsProps {
   /** The roster's controlled characters (`SessionSummary.remote`). */
   opened: readonly SessionSummary[];
   /** Each session's state, as the rail holds it. */
-  views: Readonly<Record<SessionId, { readonly character: CharacterState } | undefined>>;
+  views: Readonly<
+    Record<SessionId, (ExpView & { readonly character: CharacterState }) | undefined>
+  >;
   active: SessionId;
   stacked: boolean;
   hp: VitalThresholds;
@@ -177,6 +180,8 @@ function RemoteTabs({
     ];
     const health = <HpTrack figures={stacked} hp={row.hp} hpMax={row.hpMax} thresholds={hp} />;
     const via = allVia === undefined && <span className="on">{viaOf(row)}</span>;
+    const view = row.session === null ? undefined : views[row.session];
+    const exp = view && <TabExpPill name={row.name} view={view} />;
     const close = row.session !== null && (
       <button
         aria-label={t('tabs.shared.closeAria', { name: row.name })}
@@ -217,7 +222,7 @@ function RemoteTabs({
       >
         {stacked ? (
           <>
-            <SideTabFace character={row}>
+            <SideTabFace character={row} exp={exp}>
               <PictureBadge
                 className={row.className}
                 name={row.name}
@@ -230,7 +235,12 @@ function RemoteTabs({
               hp={health}
               keys={<span className="tab-controls">{close}</span>}
               marks={marks}
-              note={via}
+              note={
+                <>
+                  {via}
+                  {row.connection === null && exp}
+                </>
+              }
               room={row.room}
             />
           </>

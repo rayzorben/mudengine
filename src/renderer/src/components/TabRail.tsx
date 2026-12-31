@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom';
 import AppMark from './AppMark';
 import CharacterBadge, { type PortraitApi } from './CharacterBadge';
 import ClosedCharacters from './ClosedCharacters';
-import ExpRatePill from './ExpRatePill';
 import TabGroups from './TabGroups';
 import HpTrack from './HpTrack';
 import Icon from './Icon';
@@ -13,6 +12,7 @@ import NewCharacterButton from './NewCharacterButton';
 import RemoteTabs, { type RemoteTabsApi } from './RemoteTabs';
 import AwayTabs from './AwayTabs';
 import { SideTabFace, SideTabText } from './SideTab';
+import TabExpPill, { type ExpView } from './TabExpPill';
 import TabKeys, { type TabKeysApi } from './TabKeys';
 import { useTabPlaces, type RailPanes, type TabPlacesApi } from '../hooks/useTabPlaces';
 import { useRemoteCharacters } from '../hooks/useRemoteCharacters';
@@ -21,9 +21,7 @@ import { reordered } from '../lib/reorder';
 
 import type { VitalsUiConfig } from '@shared/config';
 import type { ProfileSummary, SessionId, SessionSummary } from '@shared/ipc';
-import type { AutomationSnapshot } from '@shared/automation';
 import { paceBehind } from '@shared/expPace';
-import type { CombatTally } from '@shared/tally';
 import { TAB_KEYS } from '@shared/keys';
 import { keepFocus } from '../lib/focus';
 import { clientChord } from '../lib/platform';
@@ -45,12 +43,7 @@ import { connectionDown } from '@shared/types';
 export type RailSide = 'top' | 'left' | 'right';
 
 /** What the rail needs to know about a character it is not showing. */
-export interface RailView extends MarkedView {
-  /** The Stats card's baseline, so the portrait's exp/hr is the card's figure. */
-  statsBase: CombatTally | null;
-  /** Its exp against its usual pace, for the pill (`AutomationSnapshot.pace`). */
-  automation: Pick<AutomationSnapshot, 'pace'>;
-}
+export type RailView = MarkedView & ExpView;
 
 export interface TabRailProps extends TabKeysApi {
   sessions: SessionSummary[];
@@ -325,17 +318,7 @@ function TabRail({
                 {mentionLabel(view.unseen.mentions)}
               </span>
             );
-            const pill = (down: boolean): ReactNode =>
-              view !== undefined && (
-                <ExpRatePill
-                  baseline={view.statsBase}
-                  name={session.name}
-                  pace={view.automation.pace}
-                  tally={view.character.tally}
-                  ticking={phase === 'connected' && !down}
-                  down={down}
-                />
-              );
+            const pill = view && <TabExpPill name={session.name} view={view} />;
             const behind = view !== undefined && paceBehind(view.automation.pace);
             const keys = (health: ReactNode): ReactNode => (
               <TabKeys
@@ -419,10 +402,7 @@ function TabRail({
 
                   {stacked ? (
                     <>
-                      <SideTabFace
-                        character={character}
-                        pace={(behind || connectionDown(phase)) && pill(connectionDown(phase))}
-                      >
+                      <SideTabFace character={character} exp={pill}>
                         <CharacterBadge
                           api={api}
                           className={character.className}
@@ -441,7 +421,7 @@ function TabRail({
                         )}
                         mention={mentioned}
                         // Down, the mark says offline in the rate's place.
-                        note={!connectionDown(phase) && pill(false)}
+                        note={!connectionDown(phase) && pill}
                         room={view?.character.room.name ?? null}
                         title={title}
                       />
@@ -452,7 +432,7 @@ function TabRail({
                         <span className="name">{session.name}</span>
                         <LevelWaitingBadge {...character} />
                         {/* The pill only while behind; the row's own `offline` mark says that. */}
-                        {behind && pill(false)}
+                        {behind && !connectionDown(phase) && pill}
                         {/*
                           Then the two right-aligned facts, in this order: what the
                           character is doing, and which realm it is doing it on.

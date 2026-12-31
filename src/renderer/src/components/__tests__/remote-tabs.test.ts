@@ -7,6 +7,7 @@ import { t } from '../../lib/i18n';
 import type { RemoteCharacter } from '../../lib/remoteCharacters';
 import { EMPTY_CHARACTER } from '@shared/character';
 import { DEFAULT_CONFIG } from '@shared/config';
+import { UNKNOWN_PACE } from '@shared/expPace';
 import type { SessionId, SessionSummary } from '@shared/ipc';
 import { remoteSessionId } from '@shared/peerRelay';
 import { IDLE_CONNECTION } from '@shared/types';
@@ -127,7 +128,14 @@ describe('characters shared with this install on the tab rail', () => {
       active: id,
       sharers: [sharer('Brakkle', true)],
       opened: [summary('Brakkle')],
-      views: { [id]: { character } }
+      views: {
+        [id]: {
+          character,
+          state: IDLE_CONNECTION,
+          statsBase: null,
+          automation: { pace: UNKNOWN_PACE }
+        }
+      }
     });
     // One row, the session's, and it is the active tab.
     expect(

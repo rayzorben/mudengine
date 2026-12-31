@@ -24,17 +24,21 @@ const KIND_ICON: Partial<Record<NonNullable<TabMark['kind']>, IconName>> = {
 };
 
 /**
- * The picture's cell. What lies over the picture is drawn only while the rail
- * is closed to it, since the row beside it says the same in words when open.
+ * The picture's cell. What lies over the picture, and the exp line under it,
+ * are drawn only while the rail is closed to it, since the row beside it says
+ * the same when open.
  */
 export function SideTabFace({
   character: { name, level, waiting },
-  pace,
+  exp,
   children
 }: {
   character: SideTabCharacter;
-  /** The exp pill, only while it reports trouble. */
-  pace?: ReactNode;
+  /**
+   * The exp pill. A dash without one: a shared character nobody has opened, or
+   * one in a window of its own, whose state is sent to that window alone.
+   */
+  exp?: ReactNode;
   /** The picture. */
   children: ReactNode;
 }) {
@@ -44,7 +48,7 @@ export function SideTabFace({
       <span aria-hidden="true" className="column-only">
         {level !== null && (
           <span className="level-tag">
-            {level}
+            <span className="level-now">{level}</span>
             {waiting !== null && (
               <span className="level-next">
                 <Icon name={levelChevron(level, waiting)} />
@@ -54,7 +58,11 @@ export function SideTabFace({
           </span>
         )}
         <span className="column-name">{name}</span>
-        {pace}
+        {exp ?? (
+          <span className="exp-pill" data-known="false">
+            —
+          </span>
+        )}
       </span>
     </span>
   );
