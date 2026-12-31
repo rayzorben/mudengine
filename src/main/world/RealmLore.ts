@@ -26,6 +26,7 @@ import { rowNameOf } from '../../shared/mobs';
 import { learnRefill, type LearnedSpawns, type RefillTimed } from '../../shared/spawns';
 import type { RoundTally } from '../../shared/rounds';
 import { mobKey, type RoomId } from '../../shared/world';
+import type { SessionId } from '../../shared/ipc';
 import { errorMessage } from '../../shared/values';
 import { NoEffectBook, readNoEffectRow, type NoEffectRow } from './NoEffectBook';
 import { readRoundTally, RoundsBook } from './RoundsBook';
@@ -69,8 +70,12 @@ export interface RealmLoreOptions {
   file: string;
   /** How long to wait before writing after a change. */
   saveDelayMs?: number;
-  /** Reported when the file cannot be read or written. Never silent. */
-  notify?(message: string): void;
+  /**
+   * Reported when the file cannot be read or written, to every character
+   * (`session` null), and when a character's wire taught something, to that
+   * character alone: the record is the realm's and the line was printed to one.
+   */
+  notify?(message: string, session: SessionId | null): void;
 }
 
 interface LoreFile {
@@ -213,9 +218,15 @@ export class RealmLore {
    *
    * `played` is the realm the session plays (`realmName`), asked at each read:
    * refills and kill exp differ between two realms on one world file, and the
-   * menu can change it mid-connection (todo 34).
+   * menu can change it mid-connection (todo 34). `session` is who is told what
+   * it teaches.
    */
-  forRealm(realm: string, world: WorldGraph | undefined, played: () => string): RealmLoreView {
+  forRealm(
+    realm: string,
+    world: WorldGraph | undefined,
+    played: () => string,
+    session: SessionId | null = null
+  ): RealmLoreView {
     const key = realmKey(realm);
     const playing = (): string => playedKey(realm, played());
     // The realm's own row, so `large cave bear` is `cave bear` (`rowNameOf`).
@@ -243,7 +254,8 @@ export class RealmLore {
        * auto-combat went on attacking it. `rowNameOf` is that one rule, shared
        * now with the kill a quest step names.
        */
-      observeDeath: (name, text, at) => this.observeDeath(key, rowOf(name), text, at, known),
+      observeDeath: (name, text, at) =>
+        this.observeDeath(key, rowOf(name), text, at, known, session),
       isInstantSpell: (spell) => this.isInstant(key, spell),
       observeInstantSpell: (spell, at) => this.observeInstant(key, spell, at),
       forgetInstantSpell: (spell) => this.forgetInstant(key, spell),
@@ -390,7 +402,8 @@ export class RealmLore {
     name: string,
     text: string,
     at: number,
-    isRow: (name: string) => boolean
+    isRow: (name: string) => boolean,
+    session: SessionId | null
   ): void {
     const key = mobKey(name);
     const sentence = text.trim();
@@ -416,7 +429,10 @@ export class RealmLore {
     // A stale key going is a write, not a lesson: only a sentence this realm
     // did not already hold for this row is announced.
     if (known) return;
-    this.options.notify?.(t('notices.world.lore.deathLearned', { mob: key, text: sentence }));
+    this.options.notify?.(
+      t('notices.world.lore.deathLearned', { mob: key, text: sentence }),
+      session
+    );
   }
 
   private indexDeaths(realm: string): void {
@@ -437,8 +453,9 @@ export class RealmLore {
    * server prints for a spell is a fact about the world, not about who cast
    * it — and every learn and unlearn is said out loud, because a persisted
    * sentence that ends a shield is a decision somebody must be able to read.
+   * `session` is who is told: the character whose wire printed it.
    */
-  spellsFor(realm: string, shipped: SpellMessageBook): SpellLore {
+  spellsFor(realm: string, shipped: SpellMessageBook, session: SessionId | null = null): SpellLore {
     this.load();
     const key = realmKey(realm);
     let learned = this.spellBooks.get(key);
@@ -460,7 +477,10 @@ export class RealmLore {
         const name = spellKey(spell);
         table.set(name, { ...table.get(name), [kind]: { text, at } });
         this.schedule();
-        this.options.notify?.(t('notices.world.lore.spellLearned', { spell: name, kind, text }));
+        this.options.notify?.(
+          t('notices.world.lore.spellLearned', { spell: name, kind, text }),
+          session
+        );
       },
       unlearned: (spell, kind) => {
         const table = this.spells.get(key);
@@ -473,10 +493,11 @@ export class RealmLore {
         else table.set(name, rest);
         this.schedule();
         this.options.notify?.(
-          t('notices.world.lore.spellUnlearned', { spell: name, kind, text: gone.text })
+          t('notices.world.lore.spellUnlearned', { spell: name, kind, text: gone.text }),
+          session
         );
       },
-      effects: this.ledgerFor(key)
+      effects: this.ledgerFor(key, session)
     });
   }
 
@@ -509,15 +530,22 @@ export class RealmLore {
    * that will sit a character down or stand one up is a decision somebody
    * has to be able to read.
    */
-  private ledgerFor(realm: string): EffectLedger {
+  private ledgerFor(realm: string, session: SessionId | null): EffectLedger {
     return {
       seen: (text) => this.effects.get(realm)?.get(effectKey(text)) ?? null,
-      lasting: (text, lasting, at) => this.observeEffect(realm, text, lasting, at),
-      causes: (text, condition, verdict) => this.observeCause(realm, text, condition, verdict)
+      lasting: (text, lasting, at) => this.observeEffect(realm, text, lasting, at, session),
+      causes: (text, condition, verdict) =>
+        this.observeCause(realm, text, condition, verdict, session)
     };
   }
 
-  private observeEffect(realm: string, text: string, lasting: EffectLasting, at: number): void {
+  private observeEffect(
+    realm: string,
+    text: string,
+    lasting: EffectLasting,
+    at: number,
+    session: SessionId | null
+  ): void {
     const key = effectKey(text);
     const sentence = text.trim();
     if (key.length === 0) return;
@@ -535,9 +563,9 @@ export class RealmLore {
     // readers are found by reading the source, and a key built at runtime is
     // one `i18n-coverage.test.ts` cannot see.
     if (lasting === 'yes') {
-      this.options.notify?.(t('notices.world.lore.effectLasting', { text: sentence }));
+      this.options.notify?.(t('notices.world.lore.effectLasting', { text: sentence }), session);
     } else {
-      this.options.notify?.(t('notices.world.lore.effectPassing', { text: sentence }));
+      this.options.notify?.(t('notices.world.lore.effectPassing', { text: sentence }), session);
     }
   }
 
@@ -545,7 +573,8 @@ export class RealmLore {
     realm: string,
     text: string,
     condition: string,
-    verdict: CauseVerdict | null
+    verdict: CauseVerdict | null,
+    session: SessionId | null
   ): void {
     const key = effectKey(text);
     this.load();
@@ -568,11 +597,11 @@ export class RealmLore {
     this.schedule();
     const said = { text: held.text, condition };
     if (verdict === null) {
-      this.options.notify?.(t('notices.world.lore.effectCauseDropped', said));
+      this.options.notify?.(t('notices.world.lore.effectCauseDropped', said), session);
     } else if (verdict === 'confirmed') {
-      this.options.notify?.(t('notices.world.lore.effectCauseConfirmed', said));
+      this.options.notify?.(t('notices.world.lore.effectCauseConfirmed', said), session);
     } else {
-      this.options.notify?.(t('notices.world.lore.effectCauseSuspected', said));
+      this.options.notify?.(t('notices.world.lore.effectCauseSuspected', said), session);
     }
   }
 
@@ -747,7 +776,8 @@ export class RealmLore {
           t('notices.world.lore.readError', {
             file: this.options.file,
             message: errorMessage(error)
-          })
+          }),
+          null
         );
       }
       return;
@@ -774,7 +804,8 @@ export class RealmLore {
           t('notices.world.lore.parseSuspended', {
             fileName: path.basename(this.options.file),
             message: errorMessage(error)
-          })
+          }),
+          null
         );
       }
       return;
@@ -864,7 +895,9 @@ export class RealmLore {
    * ids are written back with the next save, so none runs twice.
    */
   private repair(parsed: RepairDocument): RepairDocument {
-    const { file, repaired, ran } = runRepairs(parsed, LORE_REPAIRS, this.options.notify);
+    const { file, repaired, ran } = runRepairs(parsed, LORE_REPAIRS, (why) =>
+      this.options.notify?.(why, null)
+    );
     this.repaired = repaired;
     if (ran) this.schedule();
     return file;
@@ -946,7 +979,8 @@ export class RealmLore {
       t('notices.world.lore.writeError', {
         file: this.options.file,
         message: errorMessage(error)
-      })
+      }),
+      null
     );
   }
 

@@ -685,11 +685,17 @@ export class EffectTracker {
   /**
    * A block's transition, read for causes. A death ends every effect and
    * condition in one line, which says nothing about which caused which, so
-   * what was half-learned goes with them instead (`leaveRealm`).
+   * what was half-learned goes with them instead (`leaveRealm`). `You are
+   * blind.` answering a look says the blindness is still on, and began at some
+   * earlier moment, so it does not show what began it.
    */
-  transition(type: Block['type'], before: CharacterState, after: CharacterState, at: number): void {
-    if (type === 'user-dies') this.leaveRealm();
-    else this.deduceCauses(before, after, at);
+  transition(
+    block: Pick<Block, 'type' | 'text' | 'at'>,
+    before: CharacterState,
+    after: CharacterState
+  ): void {
+    if (block.type === 'user-dies') this.leaveRealm();
+    else if (block.type !== 'room-unseen') this.deduceCauses(before, after, block.at, block.text);
   }
 
   /**
@@ -703,7 +709,10 @@ export class EffectTracker {
    * this is the whole of it:
    *
    * - a condition turns on, nothing named explains it, and an unnamed effect
-   *   is up — **suspected**;
+   *   is up — **suspected**. `printed`, the line that turned it on, explains it
+   *   where the table gives that line to a spell with the condition: `You are
+   *   blind!` is the mummy's breath, whatever else is up, and an effect
+   *   suspected before is **dropped**;
    * - the condition turns off in the same breath the effect ends —
    *   **confirmed**;
    * - the condition turns off while the effect is still up — the two are
@@ -715,7 +724,12 @@ export class EffectTracker {
    * (`RealmLore.ledgerFor`), because what a monster's spell does is a fact
    * about the world and not about who it landed on.
    */
-  deduceCauses(before: CharacterState, after: CharacterState, at: number): void {
+  deduceCauses(
+    before: CharacterState,
+    after: CharacterState,
+    at: number,
+    printed: string | null = null
+  ): void {
     // Nothing to read off a block that moved neither. Reference equality, as
     // the player fold's gate is: the reducer hands back the same list when it
     // changed nothing, and a status line arrives several times a second.
@@ -733,7 +747,15 @@ export class EffectTracker {
       const now = after.afflictions[condition];
       if (was === now) continue;
       if (now === 'yes') {
-        if (up.length === 0 || this.namedCause(after, condition)) continue;
+        if (up.length === 0) continue;
+        if (printed !== null && this.startsCondition(printed, condition)) {
+          for (const sentence of up) {
+            if (ledger.seen(sentence)?.causes?.[condition] !== 'suspected') continue;
+            ledger.causes(sentence, condition, null);
+          }
+          continue;
+        }
+        if (this.namedCause(after, condition)) continue;
         for (const sentence of up) {
           // A verdict is reached once. Re-suspecting what the wire already
           // confirmed would walk a finding backwards on every recurrence.
@@ -840,10 +862,17 @@ export class EffectTracker {
    * with the sentence `afflictionOnset` recognises.
    */
   private namedCause(s: CharacterState, condition: keyof Afflictions): boolean {
-    return s.buffs.some((buff) =>
-      buffNames(buff).some(
-        (name) => !isUnnamedEffect(name) && this.conditionsOf(name).includes(condition)
-      )
+    return s.buffs.some((buff) => this.anyNamedCauses(buffNames(buff), condition));
+  }
+
+  /** Whether a printed line is the start of a named spell known to cause a condition. */
+  private startsCondition(printed: string, condition: keyof Afflictions): boolean {
+    return this.anyNamedCauses(this.spellLore.match(printed.trim())?.starts ?? [], condition);
+  }
+
+  private anyNamedCauses(names: readonly string[], condition: keyof Afflictions): boolean {
+    return names.some(
+      (name) => !isUnnamedEffect(name) && this.conditionsOf(name).includes(condition)
     );
   }
 

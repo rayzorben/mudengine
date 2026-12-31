@@ -443,7 +443,7 @@ let peers: Peers | null = null;
 function createLore(): RealmLore {
   return new RealmLore({
     file: home.state('mob-lore.json'),
-    notify: (message) => announce('lore', message)
+    notify: (message, session) => announce('lore', message, 'warn', session)
   });
 }
 
@@ -533,7 +533,7 @@ function loreFor(id: SessionId): RealmLoreView {
   const world = worldFor(id);
   // Before the store exists there is nothing to learn from and nowhere to
   // learn to, which is the honest answer rather than a reason to throw.
-  return lore?.forRealm(world?.info.source ?? 'none', world, () => playedBy(id)) ?? NO_LORE;
+  return lore?.forRealm(world?.info.source ?? 'none', world, () => playedBy(id), id) ?? NO_LORE;
 }
 
 /**
@@ -550,7 +550,7 @@ function spellLoreFor(id: SessionId): SpellLore {
   const world = worldFor(id);
   const shipped = shippedSpellMessages(world);
   return (
-    lore?.spellsFor(world?.info.source ?? 'none', shipped) ??
+    lore?.spellsFor(world?.info.source ?? 'none', shipped, id) ??
     spellLoreOf(shipped, new SpellMessageBook())
   );
 }

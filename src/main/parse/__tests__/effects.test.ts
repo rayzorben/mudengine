@@ -48,7 +48,12 @@ const ROWS = [
   { spell: 'ward', start: 'You are warded!', stop: null },
   { spell: 'haste', start: 'You feel quick!', stop: null },
   { spell: 'flash', start: 'You are dazzled!', stop: null },
-  { spell: 'bless', start: 'You feel lucky!', stop: 'The effects of bless wear off!' }
+  { spell: 'bless', start: 'You feel lucky!', stop: 'The effects of bless wear off!' },
+  {
+    spell: 'breathes',
+    start: 'You are blind!',
+    stop: "The effects of the mummy's breath wears off!"
+  }
 ];
 
 /**
@@ -263,6 +268,7 @@ describe('the order the buffs spend what they are handed', () => {
 
   describe('an unnamed effect and a condition', () => {
     const SLIME = 'You are coated in slime.';
+    const BLESSED = 'Your weapon is blessed!';
     const coated = {
       ...character(),
       buffs: [{ spell: unnamedEffect(SLIME), by: null, appliedAt: T }]
@@ -276,6 +282,26 @@ describe('the order the buffs spend what they are handed', () => {
       const { log, effects } = rig();
       effects.deduceCauses(coated, blind(coated, 'yes'), T);
       expect(log).toEqual([`causes blind suspected "${SLIME}"`]);
+    });
+
+    // Yang and Yin, Paradigm 2026-12-31: `Your weapon is blessed!` was up when the mummy breathed.
+    it('is cleared of a condition whose own line a named spell prints', () => {
+      const blessed = {
+        ...coated,
+        buffs: [{ ...coated.buffs[0]!, spell: unnamedEffect(BLESSED) }]
+      };
+      const breath = { type: 'user-blinded', text: 'You are blind!', at: T } as const;
+      const fresh = rig();
+      fresh.effects.transition(breath, blessed, blind(blessed, 'yes'));
+      // The answer to a look, which restates a blindness that began earlier.
+      const look = { type: 'room-unseen', text: 'You are blind.', at: T } as const;
+      fresh.effects.transition(look, blessed, blind(blessed, 'yes'));
+      expect(fresh.log).toEqual([]);
+      const wrong = rig({
+        known: [{ text: BLESSED, at: T, lasting: 'yes', causes: { blind: 'suspected' } }]
+      });
+      wrong.effects.transition(breath, blessed, blind(blessed, 'yes'));
+      expect(wrong.log).toEqual([`causes blind null "${BLESSED}"`]);
     });
 
     it('is confirmed when the effect ends and the condition a breath later', () => {

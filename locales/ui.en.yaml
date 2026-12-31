@@ -1312,8 +1312,7 @@ notices:
         checked again.'
       effectCauseSuspected: '"{text}" may be causing {condition}. Nothing else active explains it.'
       effectCauseConfirmed: '"{text}" causes {condition}. The condition ended when the effect did.'
-      effectCauseDropped: '"{text}" does not cause {condition} after all. The condition started
-        without it.'
+      effectCauseDropped: '"{text}" does not cause {condition} after all.'
     spellMessages:
       readError: 'could not read the spell message table {file}: {message}'
       empty: the spell message table {file} is empty; buff endings are read from the standard

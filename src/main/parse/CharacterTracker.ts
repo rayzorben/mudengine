@@ -876,7 +876,7 @@ export class CharacterTracker {
     // Folded from the same place and for the same reason `trackPlayers` is: a
     // condition can move in any of a dozen cases, and this reads the
     // transition rather than any one of them. See `EffectTracker.transition`.
-    this.effects.transition(block.type, before, base, block.at);
+    this.effects.transition(block, before, base);
     const idle = !next && base === this.state && tally === this.state.tally;
     if (!idle) this.state = { ...base, tally, updatedAt: block.at };
     this.company.remember(known, block.type === 'room-exits');

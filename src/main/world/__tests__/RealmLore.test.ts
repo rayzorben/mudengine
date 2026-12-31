@@ -597,6 +597,19 @@ describe('the effects a realm could not name', () => {
     ).toBeNull();
   });
 
+  // Soul on MajorBBS was told what Yang's wire taught on Paradigm (2026-12-30).
+  it('tells only the character whose wire taught it', () => {
+    const told: Array<string | null> = [];
+    const realm = new RealmLore({
+      file,
+      saveDelayMs: 0,
+      notify: (_, session) => told.push(session)
+    });
+    realm.spellsFor('gmud.sqlite', shipped, 'yang').effects.lasting('You glow!', 'yes', 1);
+    realm.forRealm('gmud.sqlite', world, PLAYED, 'yin').observeDeath?.('grue', 'The grue dies.', 2);
+    expect(told).toEqual(['yang', 'yin']);
+  });
+
   it('drops a cause the wire contradicted rather than weakening it', () => {
     const realm = store();
     const effects = realm.spellsFor('gmud.sqlite', shipped).effects;
