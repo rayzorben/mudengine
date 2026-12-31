@@ -647,7 +647,10 @@ function blowOf(
  * strength adds nothing, and the `MaxDamage` gear may add is not seen, so a
  * figure carrying it is a floor.
  */
-function strengthBonus(strength: number | null, maxDamage: number): { low: number; high: number } {
+export function strengthBonus(
+  strength: number | null,
+  maxDamage: number
+): { low: number; high: number } {
   if (strength === null) return { low: 0, high: maxDamage };
   return {
     low: Math.max(0, Math.trunc((strength - 100) / 10)),

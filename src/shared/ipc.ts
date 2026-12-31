@@ -36,7 +36,7 @@ import type { RoomArtView } from './roomArt';
 import type { DebugRecord } from './debug';
 import type { UnreadLine } from './unread';
 import type { GearAction, Wearer } from './gear';
-import type { SlotGear } from './slotGear';
+import type { SlotListing } from './slotGear';
 import type { ChosenWords } from './attackChoice';
 import type { WeeklyBook, WeeklyPlan } from './weeklies';
 import type { GearPick, GearTripPlan, GearTripProgress } from './gearTrip';
@@ -2174,7 +2174,7 @@ export interface IpcApi {
    * realm puts there that this character can use, best first. Null for a word
    * that names no slot, or a realm with nothing loaded.
    */
-  slotGear(session: SessionId, slot: string): Promise<SlotGear | null>;
+  slotGear(session: SessionId, slot: string): Promise<SlotListing | null>;
   /**
    * The attack and opener a blank Attack Command and Opening Attack choose
    * for this character, from its class and race rows and its sheet (todo 47).

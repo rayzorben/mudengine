@@ -5865,10 +5865,12 @@ cards:
   slotPeek:
     acPerWeightTooltip: AC and DR together for every 100 of weight. Higher is more armour for the load.
     ariaLabel: What this character can wear in {slot}
+    attacksLabel: Attacks to rank by
     columnAc: AC
     columnAcPerWeight: AC/Wt
     columnDamage: Dmg
     columnDr: DR
+    columnFirst: Dmg/1st
     columnItem: Item
     columnLevel: Lvl
     columnPerRound: Dmg/round
@@ -5880,8 +5882,10 @@ cards:
       sharp: Sharp
     empty: Nothing in the world database for this slot that this character can use.
     findPlaceholder: Find an item
+    firstTooltip: Average damage in the first round, which has only whole swings, with your gear and stats. Before the target's armour and misses.
     method:
       attack: attack
+      backstab: backstab
       bash: bash
       smash: smash
     failed: Couldn't look this slot up.
@@ -5890,10 +5894,12 @@ cards:
     perRoundTooltip: Average damage a round before the target's armour and misses. Your own damage bonus and criticals are not counted.
     rankArmour: Best first by AC, then DR.
     rankBlow: Best first by average damage a blow. Damage a round can't be worked out on this realm yet.
+    rankFirst: Best first by first round damage, using the best of the attacks switched on.
     rankWeapon: Best first by damage a round with {method}.
     refused:
       one: "1 item for this slot is left out: this character can't use it."
       many: "{count} items for this slot are left out: this character can't use them."
+    roundTooltip: Average damage in each round after the first, with your gear and stats. Before the target's armour and misses. A backstab only opens a fight, so it is never counted here.
     slotTooltip: What this character can wear here, best first
     tableCaption: Items for {slot}
     unread: "This character's class, race, level or alignment isn't known yet, so some of these may be refused."

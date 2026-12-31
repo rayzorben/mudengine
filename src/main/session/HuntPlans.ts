@@ -36,6 +36,7 @@ import {
 } from '../../shared/huntRealm';
 import { savedChanges, type HuntSaved, type HuntSavedChange } from '../../shared/huntSaved';
 import { lapInReach } from '../../shared/huntSpots';
+import type { HuntPlayed } from '../../shared/weaponSwings';
 import { bestFirst, worthFullSearch } from '../../shared/huntWork';
 import { errorMessage } from '../../shared/values';
 import { roomAddress, type RoomId } from '../../shared/world';
@@ -207,6 +208,11 @@ export class HuntPlans implements HuntRater {
       realm.extra = extra;
       realm.extraKey = key;
     }
+    return this.dataOf(realm, built);
+  }
+
+  /** The tables with the loops and the extra last taken up, made once a stamp. */
+  private dataOf(realm: Realm, built: BuiltHunt): HuntData {
     if (realm.data?.stamp !== realm.stamp) {
       realm.data = {
         stamp: realm.stamp,
@@ -214,6 +220,20 @@ export class HuntPlans implements HuntRater {
       };
     }
     return realm.data.data;
+  }
+
+  /**
+   * The playing character over its realm's tables, for damage worked out with
+   * no lair in it (`weaponSwings`): no lap is planned for it. Null where the
+   * tables or the sheet are not read.
+   */
+  async played(): Promise<HuntPlayed | null> {
+    const realm = this.realmNow();
+    const built = realm === null ? null : await realm.built;
+    if (realm === null || built === null || this.disposed) return null;
+    const data = this.dataOf(realm, built);
+    const self = this.self(data, this.parts.character());
+    return self === null ? null : { data, self };
   }
 
   /**

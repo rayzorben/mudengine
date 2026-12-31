@@ -5,32 +5,42 @@
  *
  * A panel on `usePopoverFrame` like the other four, addressed at the character
  * whose listing it was. The list is main's (`world/slotGear.ts`): armour by AC
- * then DR, the weapon hand by damage a round with the character's attack. Each
- * name opens the realm's answer about it, which says where to get it.
+ * then DR, the weapon hand by the best opening round of the attacks switched on
+ * (`shared/weaponSwings.ts`). Each name opens the realm's answer about it, which
+ * says where to get it.
  */
 import { portalAt } from './portalAt';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import CardTable, { type Column } from './CardTable';
 import EntityNumber from './EntityNumber';
 import PopoverHead, { PopoverSizer } from './PopoverHead';
 import EntityName from './EntityName';
+import Icon from './Icon';
+import WeaponAttackPicks, { ATTACK_ICON, attackWord } from './WeaponAttackPicks';
 import { usePopoverFrame } from '../hooks/usePopoverFrame';
+import { useRemembered } from '../hooks/useRemembered';
 import { damageRangeText, perRoundText } from '../lib/figures';
 import { t } from '../lib/i18n';
 import type { PopoverAnchor } from '../lib/popover';
 import type { CharacterState } from '@shared/character';
 import type { SessionId } from '@shared/ipc';
 import { sameItem, type WeaponClass } from '@shared/items';
-import type { SwingMethod } from '@shared/prowess';
 import {
   armourPerWeight,
   meanBlow,
-  type SlotGear,
   type SlotGearRow,
+  type SlotListing,
   type SlotRanking
 } from '@shared/slotGear';
 import { errorMessage } from '@shared/values';
+import {
+  rankWeapons,
+  WEAPON_ATTACKS,
+  type BestSwing,
+  type BestSwings,
+  type WeaponAttack
+} from '@shared/weaponSwings';
 
 /** A slot word clicked, whose character's listing it was, and where. Fresh per click. */
 export interface SlotAsked {
@@ -43,26 +53,16 @@ export interface SlotQuickViewProps {
   asked: SlotAsked;
   /** The character asked about, for the row it is wearing now. */
   character: CharacterState;
-  load(session: SessionId, slot: string): Promise<SlotGear | null>;
+  load(session: SessionId, slot: string): Promise<SlotListing | null>;
   /** An item's name clicked: the realm's answer about it, replacing this panel. */
   inspect(name: string, anchor: HTMLElement): void;
   onDismiss(): void;
   returnFocus(): void;
 }
 
-function methodWord(method: SwingMethod): string {
-  switch (method) {
-    case 'attack':
-      return t('cards.slotPeek.method.attack');
-    case 'bash':
-      return t('cards.slotPeek.method.bash');
-    case 'smash':
-      return t('cards.slotPeek.method.smash');
-    default: {
-      const unhandled: never = method;
-      return String(unhandled);
-    }
-  }
+/** A row as listed: a weapon's best rounds beside it where they were worked out. */
+interface ListedRow extends SlotGearRow {
+  best: BestSwings | null;
 }
 
 /** MMUD Explorer's `1H Sharp`: hands, then what the blow does. */
@@ -77,7 +77,7 @@ function weaponTypeWord(weapon: WeaponClass): string {
 function rankedBy(ranking: SlotRanking): string {
   if (ranking.by === 'armour') return t('cards.slotPeek.rankArmour');
   return ranking.rounds
-    ? t('cards.slotPeek.rankWeapon', { method: methodWord(ranking.method) })
+    ? t('cards.slotPeek.rankWeapon', { method: attackWord(ranking.method) })
     : t('cards.slotPeek.rankBlow');
 }
 
@@ -90,7 +90,7 @@ export default function SlotQuickView({
   returnFocus
 }: SlotQuickViewProps) {
   // `failed` is the lookup going wrong, never a slot with nothing in it.
-  const [gear, setGear] = useState<SlotGear | null | 'pending' | 'failed'>('pending');
+  const [gear, setGear] = useState<SlotListing | null | 'pending' | 'failed'>('pending');
 
   useEffect(() => {
     let live = true;
@@ -126,9 +126,29 @@ export default function SlotQuickView({
     [character.inventory.items]
   );
   const answer = gear === 'pending' || gear === 'failed' ? null : gear;
+  // Kept as the ones switched off, so an attack learned later starts on.
+  const off = useRemembered(asked.session, 'slot-attacks-off', WEAPON_ATTACKS);
+  const swings = answer?.swings ?? null;
+  const offered = swings !== null && swings.attacks.length > 0 ? swings.attacks : null;
+  const chosen = useMemo((): readonly WeaponAttack[] => {
+    const on = offered?.filter((attack) => !off.has(attack)) ?? [];
+    return on.length > 0 ? on : (offered ?? []);
+  }, [offered, off]);
+  const toggle = (attack: WeaponAttack): void => {
+    // Every one offered is stored as off, so all are drawn on: this click leaves only its own off.
+    const stale = offered?.every((one) => off.has(one)) === true;
+    for (const one of offered ?? []) if (stale ? one !== attack : one === attack) off.toggle(one);
+  };
+  const rows = useMemo((): ListedRow[] => {
+    if (answer === null) return [];
+    if (swings === null || offered === null) {
+      return answer.rows.map((row) => ({ ...row, best: null }));
+    }
+    return rankWeapons(answer.rows, swings, chosen).map(({ row, best }) => ({ ...row, best }));
+  }, [answer, swings, offered, chosen]);
   const columns = useMemo(
-    () => (answer === null ? [] : columnsFor(answer.ranking, worn, inspect)),
-    [answer, worn, inspect]
+    () => (answer === null ? [] : columnsFor(answer.ranking, offered !== null, worn, inspect)),
+    [answer, offered, worn, inspect]
   );
 
   return portalAt(
@@ -156,6 +176,9 @@ export default function SlotQuickView({
           <div className="empty">{t('cards.slotPeek.noWorld')}</div>
         ) : (
           <>
+            {offered !== null && (
+              <WeaponAttackPicks chosen={chosen} offered={offered} toggle={toggle} />
+            )}
             <CardTable
               caption={t('cards.slotPeek.tableCaption', { slot: gear.slot })}
               className="slot-gear"
@@ -165,10 +188,13 @@ export default function SlotQuickView({
               keyOf={(row) => String(row.id)}
               name={`slot-${gear.ranking.by}`}
               returnFocus={returnFocus}
-              rows={gear.rows}
+              rowAttrs={(row) => (isWorn(worn, row) ? { 'data-worn': 'true' } : {})}
+              rows={rows}
               session={asked.session}
             />
-            <p className="quiet-note">{rankedBy(gear.ranking)}</p>
+            <p className="quiet-note">
+              {offered === null ? rankedBy(gear.ranking) : t('cards.slotPeek.rankFirst')}
+            </p>
             {gear.unread && <p className="quiet-note">{t('cards.slotPeek.unread')}</p>}
             {gear.refused > 0 && (
               <p className="quiet-note">
@@ -186,13 +212,30 @@ export default function SlotQuickView({
   );
 }
 
-/** The columns for how the slot ranks: armour's figures, or a weapon's. */
+const isWorn = (worn: readonly string[], row: SlotGearRow): boolean =>
+  worn.some((name) => sameItem(name, row.name));
+
+/** A weapon's round and the attack that makes it, by the glyph on that attack's switch. */
+function swingCell(swing: BestSwing | null, title: string): ReactNode {
+  if (swing === null) return null;
+  const word = attackWord(swing.attack);
+  return (
+    <span className="swing" title={`${word}: ${title}`}>
+      <Icon name={ATTACK_ICON[swing.attack]} />
+      <span className="sr-only">{word}</span>
+      <strong>{Math.round(swing.damage)}</strong>
+    </span>
+  );
+}
+
+/** The columns for how the slot ranks: armour's figures, or a weapon's, with its rounds by attack where `bySwing`. */
 function columnsFor(
   ranking: SlotRanking,
+  bySwing: boolean,
   worn: readonly string[],
   inspect: SlotQuickViewProps['inspect']
-): Column<SlotGearRow>[] {
-  const item: Column<SlotGearRow> = {
+): Column<ListedRow>[] {
+  const item: Column<ListedRow> = {
     id: 'item',
     label: t('cards.slotPeek.columnItem'),
     wide: true,
@@ -200,13 +243,11 @@ function columnsFor(
     cell: (row) => (
       <>
         <EntityName className="what" inspect={inspect} name={row.name} />
-        {worn.some((name) => sameItem(name, row.name)) && (
-          <span className="chip on">{t('cards.slotPeek.wornChip')}</span>
-        )}
+        {isWorn(worn, row) && <span className="chip on">{t('cards.slotPeek.wornChip')}</span>}
       </>
     )
   };
-  const number: Column<SlotGearRow> = {
+  const number: Column<ListedRow> = {
     id: 'number',
     label: t('entity.numberColumn'),
     name: t('entity.numberColumnLabel'),
@@ -214,13 +255,13 @@ function columnsFor(
     value: (row) => row.id,
     cell: (row) => <EntityNumber of={{ id: row.id }} />
   };
-  const level: Column<SlotGearRow> = {
+  const level: Column<ListedRow> = {
     id: 'level',
     label: t('cards.slotPeek.columnLevel'),
     numeric: true,
     value: (row) => row.minLevel
   };
-  const weight: Column<SlotGearRow> = {
+  const weight: Column<ListedRow> = {
     id: 'weight',
     label: t('cards.slotPeek.columnWeight'),
     numeric: true,
@@ -249,6 +290,32 @@ function columnsFor(
       }
     ];
   }
+  const round: Column<ListedRow> = {
+    id: 'round',
+    label: t('cards.slotPeek.columnPerRound'),
+    numeric: true,
+    value: (row) => row.perRound?.value ?? null,
+    cell: (row) =>
+      row.perRound === null ? null : (
+        <span title={t('cards.slotPeek.perRoundTooltip')}>{perRoundText(row.perRound.value)}</span>
+      )
+  };
+  const rounds: Column<ListedRow>[] = [
+    {
+      id: 'first',
+      label: t('cards.slotPeek.columnFirst'),
+      numeric: true,
+      value: (row) => row.best?.first?.damage ?? null,
+      cell: (row) => swingCell(row.best?.first ?? null, t('cards.slotPeek.firstTooltip'))
+    },
+    {
+      id: 'round',
+      label: t('cards.slotPeek.columnPerRound'),
+      numeric: true,
+      value: (row) => row.best?.round?.damage ?? null,
+      cell: (row) => swingCell(row.best?.round ?? null, t('cards.slotPeek.roundTooltip'))
+    }
+  ];
   return [
     item,
     number,
@@ -260,7 +327,8 @@ function columnsFor(
     },
     weight,
     {
-      id: 'damage',
+      // A column's id is its cells' class, and `.damage` is a bar's: it took the cell out of the row.
+      id: 'blow',
       label: t('cards.slotPeek.columnDamage'),
       numeric: true,
       // Sorted by the mean blow, drawn as the range the realm states.
@@ -273,17 +341,6 @@ function columnsFor(
       numeric: true,
       value: (row) => row.speed
     },
-    {
-      id: 'round',
-      label: t('cards.slotPeek.columnPerRound'),
-      numeric: true,
-      value: (row) => row.perRound?.value ?? null,
-      cell: (row) =>
-        row.perRound === null ? null : (
-          <span title={t('cards.slotPeek.perRoundTooltip')}>
-            {perRoundText(row.perRound.value)}
-          </span>
-        )
-    }
+    ...(bySwing ? rounds : [round])
   ];
 }

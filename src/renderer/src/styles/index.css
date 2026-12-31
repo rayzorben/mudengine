@@ -17498,6 +17498,40 @@ button.gear-tile[data-missing='true'] {
   overscroll-behavior: contain;
 }
 
+/* The switches a weapon list is ranked by, and the same glyph beside each
+   round, so a figure says which attack makes it in the width of one letter. */
+.weapon-attacks .chip,
+.slot-gear .swing {
+  align-items: center;
+  display: inline-flex;
+  gap: 4px;
+}
+
+.slot-gear .swing {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.slot-gear .swing strong {
+  color: var(--text-hi);
+}
+
+/* A glyph has no baseline of its own, so the figure beside it hung above the row's. */
+.slot-gear td {
+  vertical-align: middle;
+}
+
+/* The one worn now, found without reading for its chip, which a long name cuts off. */
+.slot-gear tr[data-worn] {
+  background: color-mix(in srgb, var(--ok) var(--tone), transparent);
+}
+
+/* A range or a type broken over two lines doubles the height of every row. */
+.slot-gear td.numeric,
+.slot-gear td.type {
+  white-space: nowrap;
+}
+
 /* Stated here as well as through the heading's own auto margin, so the badge
    does not sit where it does by accident of a rule about the title. */
 .popover-head .badge {

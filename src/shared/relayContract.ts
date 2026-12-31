@@ -271,7 +271,7 @@ const ANSWER_FILLS: { readonly [K in keyof typeof Invoke]: Fill } = {
   localMap: asSent,
   gameMap: asSent,
   roomBrief: asSent,
-  slotGear: asSent,
+  slotGear: filledAs({ swings: null }),
   chosenWords: asSent,
   wearer: asSent,
   lookup: asSent,

@@ -8,6 +8,7 @@
 import type { GearFigures } from './gearWeighing';
 import type { WeaponClass } from './items';
 import type { Reckoning, SwingMethod } from './prowess';
+import type { WeaponSwings } from './weaponSwings';
 
 /** How a slot's items are put in order. */
 export type SlotRanking =
@@ -62,6 +63,12 @@ export interface SlotGear {
    * refuses nothing, so the list may hold items the server will refuse.
    */
   unread: boolean;
+}
+
+/** The quick view's answer: the slot's items, and for the weapon hand what each weapon does with each attack. */
+export interface SlotListing extends SlotGear {
+  /** Null for armour, and where the realm's tables or the character's sheet are not read. */
+  swings: WeaponSwings | null;
 }
 
 /** A weapon's mean blow off its stated range: the tie-break and the Dmg column's sort. */

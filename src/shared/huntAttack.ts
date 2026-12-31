@@ -32,7 +32,7 @@ export interface HuntDamageOut {
   readonly needs?: number;
 }
 
-const ATTACK_TYPE: Readonly<Record<HuntSwing, HuntAttackType>> = {
+export const ATTACK_TYPE: Readonly<Record<HuntSwing, HuntAttackType>> = {
   punch: 1,
   kick: 2,
   jumpkick: 3,
@@ -40,7 +40,7 @@ const ATTACK_TYPE: Readonly<Record<HuntSwing, HuntAttackType>> = {
   bash: 6,
   smash: 7
 };
-const BACKSTAB: HuntAttackType = 4;
+export const BACKSTAB_TYPE: HuntAttackType = 4;
 
 /** Every way this sheet can hurt a monster, weapon first, then a Mystic's blows, then spells by number. */
 export function methodsFor(
@@ -124,7 +124,7 @@ export function surpriseOutput(D: HuntData, sheet: HuntSheet, mob: HuntTarget): 
   if (!sheet.weapon || !(sheet.classStealth || sheet.raceStealth)) return 0;
   const magic = mobAbil(mob, 28) || 0;
   if (magic > Math.max(0, sheet.hitMagic)) return 0;
-  const b = calculateAttack(D, sheet, BACKSTAB, mob.ac, mob.dr, mobDodge(D, mob), mob.bs || 0);
+  const b = calculateAttack(D, sheet, BACKSTAB_TYPE, mob.ac, mob.dr, mobDodge(D, mob), mob.bs || 0);
   // DEVIATION: Explorer credits the whole blow whether or not it lands; here it is weighed by its hit chance.
   return b ? (b.avgHit + b.extraHit) * (b.hitPct / 100) : 0;
 }

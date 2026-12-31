@@ -85,7 +85,7 @@ import { spellOptionOf } from '../shared/spellOption';
 import { DestinationBook, type RealmDestinations } from './world/DestinationBook';
 import { LoopHistory } from './session/LoopHistory';
 import { LearnedLoginFile } from './session/LearnedLoginFile';
-import { bareName, wornOfWord } from '../shared/items';
+import { bareName, WEAPON_WORN, wornOfWord } from '../shared/items';
 import { invokeChoices } from '../shared/invoke';
 import { handleGearSets } from './handlers/gearSetHandlers';
 import { NO_LOOKUP, nameAnswersTo, shopsNamedIn, unrouted } from '../shared/world';
@@ -179,6 +179,7 @@ import { themePackFile, type ShippedWorld } from '../shared/worlds';
 import { asHudThreshold, HUD_THRESHOLDS } from '../shared/gameViewConfig';
 import { roomBrief } from './world/roomBrief';
 import { slotGear, weighingOf } from './world/slotGear';
+import { weaponSwings } from '../shared/weaponSwings';
 import { asGearPicks } from '../shared/gearTrip';
 import { NOT_KEPT } from '../shared/hunting';
 import { playPlaced } from './session/Play';
@@ -3190,22 +3191,26 @@ function registerIpc(): void {
 
   /*
    * A slot's quick view: the realm's items for the slot a clicked word names,
-   * checked against this character and ranked by how it swings. See `slotGear`.
+   * checked against this character and ranked by how it swings. See `slotGear`,
+   * and `weaponSwings` for the weapon hand's figures by attack.
    */
-  handle(Invoke.slotGear, (_caller, session: SessionId, slot: unknown) => {
+  handle(Invoke.slotGear, async (_caller, session: SessionId, slot: unknown) => {
     const world = worldFor(session);
     const manager = host?.get(session)?.manager;
     if (!world || !manager || typeof slot !== 'string') return null;
     const worn = wornOfWord(slot);
     if (worn === null) return null;
     const { combat, magery, crits, rounds, family, verb } = manager.realmClass;
-    return slotGear(worn, world, {
+    const gear = slotGear(worn, world, {
       wearer: wearerIn(session),
       sheet: prowessSheetOf(manager.character, { combat, magery, crits, rounds }),
       family,
       attack: verb,
       weighing: weighingOf({ magery }, configFor(session).automation)
     });
+    const played = worn === WEAPON_WORN ? await hunting?.played(session) : null;
+    const ids = gear.rows.map((row) => row.id);
+    return { ...gear, swings: played ? weaponSwings(played, ids) : null };
   });
 
   /**

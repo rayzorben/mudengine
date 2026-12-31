@@ -15,6 +15,7 @@ import {
 } from '../../shared/huntPlan';
 import { NO_HUNT_REALM } from '../../shared/huntRealm';
 import { asHuntSaved, type HuntSaved } from '../../shared/huntSaved';
+import type { HuntPlayed } from '../../shared/weaponSwings';
 import { Invoke, Push, type Addressed, type SessionId } from '../../shared/ipc';
 import type { Transport } from '../host/Host';
 import type { Errands } from '../session/Errands';
@@ -59,6 +60,8 @@ export interface HuntHandlerDeps {
 export interface HuntChannels {
   /** A character rated at every lair place and loop, for its session's survey (`HuntRater`). */
   rated(id: SessionId, state: CharacterState): HuntRating;
+  /** The playing character as the simulator reads it (`HuntPlans.played`). */
+  played(id: SessionId): Promise<HuntPlayed | null>;
   /** Drops one character's planner, for a tab that closed. */
   forget(id: SessionId): void;
   dispose(): void;
@@ -153,6 +156,7 @@ export function handleHunting(deps: HuntHandlerDeps): HuntChannels {
 
   return {
     rated: (id, state) => (plansFor(id) ?? NO_HUNT_RATER).rated(state),
+    played: async (id) => (await plansFor(id)?.played()) ?? null,
     forget: (id) => {
       planners.get(id)?.dispose();
       planners.delete(id);
