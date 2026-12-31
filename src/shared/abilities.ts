@@ -666,8 +666,17 @@ export function poisonRefusesRest(
   family: 'greatermud' | 'majormud' | null
 ): boolean {
   if (family === null) return false;
-  if (family === 'majormud') return true;
+  if (restingSaysUnpoisoned(family)) return true;
   return holdsAbility(capabilities, IMMUNE_TO_POISON_ABILITY) !== true;
+}
+
+/**
+ * Whether `You are now resting.` says no poison is on the character: stock
+ * MajorMUD refuses every poisoned `rest`. On GreaterMUD an immune race rests
+ * while poisoned, so there a rest that begins says nothing.
+ */
+export function restingSaysUnpoisoned(family: 'greatermud' | 'majormud' | null): boolean {
+  return family === 'majormud';
 }
 
 /** `PerfectStealth`: `ActionFigure.cs` reads it for a sneak nothing notices. */

@@ -121,6 +121,7 @@ import { holdsMeditate } from '../../shared/abilities';
 import { roomAddress } from '../../shared/world';
 import type { SessionModule } from './Module';
 import { WornMaximums } from './WornMaximums';
+import { PoisonDoubt } from './PoisonDoubt';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 
 /**
@@ -304,6 +305,8 @@ export class Recovery implements SessionModule {
    * the character's situation, not a lesson about the realm.
    */
   private saidPoisoned = false;
+  /** When one `rest` asks the game whether a quiet poison is still there. */
+  private readonly poisonDoubt = new PoisonDoubt();
   /** The room a rest was refused in for its spell, said once per room. */
   private saidHurtsIn: string | null = null;
   /**
@@ -427,6 +430,7 @@ export class Recovery implements SessionModule {
     this.needed = null;
     this.refused.clear();
     this.saidPoisoned = false;
+    this.poisonDoubt.reset();
     this.saidHurtsIn = null;
     this.proposed = null;
     this.maximums.reset();
@@ -553,6 +557,7 @@ export class Recovery implements SessionModule {
      * next poisoning silent.
      */
     if (state.afflictions.poisoned !== 'yes') this.saidPoisoned = false;
+    this.poisonDoubt.note(state, Date.now());
 
     /*
      * Already down, and nothing sends it back up.
@@ -686,18 +691,27 @@ export class Recovery implements SessionModule {
        * state it cannot recover from and the player is the only one who can
        * change that.
        */
-      if (this.restIsPoisoned(state)) {
+      const now = Date.now();
+      // A poison that has taken no health for a while may be one whose wear-off
+      // line was missed: one `rest` goes, and the game's answer is the fact.
+      const asks = this.restIsPoisoned(state) && this.poisonDoubt.quiet(now);
+      if (this.restIsPoisoned(state) && !asks) {
         this.sayPoisoned(restKind);
         return;
       }
       // The regeneration spell waits with the rest: its retry clock starts at the offer.
       if (this.midChunk()) return;
       if (restWanted) this.events.beforeRest?.(state, this.config.restTo);
-      this.propose(
+      const queued = this.propose(
         'rest',
         restWanted ? t('automation.recovery.reasonHealth') : t('automation.recovery.reasonMana'),
         restKind
       );
+      if (asks && queued) {
+        this.poisonDoubt.asked(now);
+        const seconds = Math.round(tuning().rest.poisonQuietMs / 1000);
+        this.events.notice?.(t('automation.recovery.restPoisonCheck', { seconds }), restKind);
+      }
       return;
     }
 
@@ -996,9 +1010,10 @@ export class Recovery implements SessionModule {
     return this.events.chunk?.over() === false;
   }
 
-  private propose(command: string, reason: string, decision: DecisionKind): void {
+  /** True when the queue took it. */
+  private propose(command: string, reason: string, decision: DecisionKind): boolean {
     // Treated as a refused offer: nothing is on its way, and the chunk's last line asks again.
-    if (this.midChunk()) return;
+    if (this.midChunk()) return false;
     // The queue can ask `stillWanted` inside `offer`, so a drop there is noted from within it.
     let dropped = false;
     const offered = this.queue.offer({
@@ -1034,11 +1049,12 @@ export class Recovery implements SessionModule {
     });
     // Refused (a screen up, the link down, a word the realm lacks): nothing is
     // on its way, so nothing waits on it and the next line asks again.
-    if (!taken(offered) || dropped) return;
+    if (!taken(offered) || dropped) return false;
     // Asked. Nothing else is proposed until the status line says it worked, or
     // until the deadline says it never will — see `askedUntil`.
     this.askedUntil = Date.now() + tuning().rest.askedMs;
     // And a refusal inside that window is this verb's — see `proposed`.
     this.proposed = { command, until: this.askedUntil };
+    return true;
   }
 }

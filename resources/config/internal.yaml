@@ -1277,6 +1277,12 @@ tuning:
     # asked for again; cleared the moment the flag does arrive.
     askedMs: 3000
 
+    # How long a poison may take no health before one `rest` is sent to find
+    # out whether it has worn off. The game answers: the character rests, or
+    # the rest is refused and the wait starts again. Poison ticked every 30
+    # seconds on MajorBBS (2026-12-27).
+    poisonQuietMs: 90000
+
     # How long after a step a rest, and the look next door for one, waits for
     # the monsters that follow the character in. They walk in behind it: most
     # inside 100ms of the room, the rest about a second later (Festus on
@@ -2222,6 +2228,11 @@ tuning:
     # How long a loop's start waits for the route worker to plan the way
     # round it. Past this the loop is not started and a notice says so.
     lapPlanWaitMs: 60000
+
+    # How many times a loop's start is planned because the character moved
+    # while the last plan was made. After this many the loop is not started
+    # and a notice says so.
+    lapPlanMovedTries: 3
 
     # Converted realms kept on disk. Editing a realm leaves the old conversion
     # behind, which makes going back free and was unbounded until this.

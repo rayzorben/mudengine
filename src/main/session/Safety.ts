@@ -130,8 +130,12 @@ export class Safety implements SessionModule {
   private attendedSaid = false;
   /** Whether the wait on the heal before the run has been said this hold (`HealFirst`). */
   private healWaitSaid = false;
-  /** When the hang-up began to wait on the teleport, or null while it waits on none. */
-  private teleportWaited: number | null = null;
+  /**
+   * When the hang-up began to wait on the teleport, or on the run ahead of it,
+   * so the two together take `hangUp.afterRunSeconds`. `said` once the
+   * teleport's wait has been.
+   */
+  private teleportWaited: { readonly since: number; said: boolean } | null = null;
   /** Poison or disease taking health, which low health hangs up beside as beside a monster. */
   private readonly sick = new SickHarm();
   /**
@@ -449,12 +453,18 @@ export class Safety implements SessionModule {
         : whyStalker(state, stalker);
     const healthAlone = hurt && !company && stalker === null;
     // Health alone is a reason only beside a monster, in a fight or in a room that hurts (todo 01).
-    if (healthAlone && this.nothingHere(state, why)) return;
-    this.nothingHereSaid = null;
-    // MegaMUD's HangupNotAfk off, for health alone: company and a `hangup` row still go (todo 79).
-    if (healthAlone && this.playerIsHere(why)) return;
-    // And the heal a run for health waits on, which a player or a `hangup` row does not.
-    if (healthAlone && this.waitForTheHeal(why)) return;
+    const nothingHere = healthAlone && this.nothingHere(state, why);
+    if (!nothingHere) this.nothingHereSaid = null;
+    /*
+     * MegaMUD's HangupNotAfk off, for health alone: company and a `hangup` row
+     * still go (todo 79). And the heal a run for health waits on, which a
+     * player or a `hangup` row does not.
+     */
+    if (nothingHere || (healthAlone && (this.playerIsHere(why) || this.waitForTheHeal(why)))) {
+      // Held for another reason: a later run or teleport is waited for from its own start.
+      this.teleportWaited = null;
+      return;
+    }
     if (this.waitForTheRun(state, why)) return;
     if (this.waitForTheTeleport(state, why)) return;
     // Health alone: a player or a `hangup` row is a reason the run did not answer.
@@ -619,6 +629,7 @@ export class Safety implements SessionModule {
     if (this.runWaited === null) {
       const from = this.landingRead(state) === 'followed' ? this.gotOut.landing : null;
       this.runWaited = { since: now, landings: this.travel.landings, from };
+      this.teleportWaited ??= { since: now, said: false };
       const refused =
         from === null
           ? t('session.safety.hangUpAfterRun', { why })
@@ -638,11 +649,12 @@ export class Safety implements SessionModule {
   /**
    * Whether the hang-up waits for the teleport, which goes on the same line
    * and at the same health: unanswered, or held behind a move (`FleeGoto.due`).
-   * At most `hangUp.afterRunSeconds`, as for a run. A teleport that lands
-   * leaves a room with no monster; one refused, or unanswered in that time,
-   * leaves the hang-up to go. Rayzor's `break` and `sys go sil` went out in
-   * the second the socket closed, and neither they nor the `.@panic!` ahead
-   * of them reached the game (MajorBBS, 2026-12-28 07:01:56).
+   * At most `hangUp.afterRunSeconds` counted from the run's wait where one
+   * came first, so the hang-up is never later than the setting. A teleport
+   * that lands leaves a room with no monster; one refused, or unanswered in
+   * that time, leaves the hang-up to go. Rayzor's `break` and `sys go sil`
+   * went out in the second the socket closed, and neither they nor the
+   * `.@panic!` ahead of them reached the game (MajorBBS, 2026-12-28 07:01:56).
    */
   private waitForTheTeleport(state: CharacterState, why: string): boolean {
     if (!this.session.teleportDue(state)) {
@@ -650,9 +662,12 @@ export class Safety implements SessionModule {
       return false;
     }
     const now = Date.now();
-    const seconds = this.automationConfig.safety.hangUp.afterRunSeconds;
-    if (this.teleportWaited === null) {
-      this.teleportWaited = now;
+    const waited = (this.teleportWaited ??= { since: now, said: false });
+    const left = this.automationConfig.safety.hangUp.afterRunSeconds * 1000 - (now - waited.since);
+    if (left <= 0) return false;
+    if (!waited.said) {
+      waited.said = true;
+      const seconds = Math.ceil(left / 1000);
       const refused = t('session.safety.hangUpAfterTeleport', { why, seconds });
       this.session.notice(refused, HANG_UP);
       this.publisher.noteSafety({
@@ -663,7 +678,7 @@ export class Safety implements SessionModule {
         refused
       });
     }
-    return now - this.teleportWaited < seconds * 1000;
+    return true;
   }
 
   /** Why health is a reason: the share, and the poison or disease taking it where one is. */

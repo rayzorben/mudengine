@@ -46,6 +46,7 @@ import { lockLoadout } from '../../shared/gearLocks';
 import { withCorpse } from '../../shared/corpses';
 import { withDeath } from '../../shared/deathPile';
 import { diesWithoutCorpse, type RealmFamily } from '../../shared/realm';
+import { restingSaysUnpoisoned } from '../../shared/abilities';
 import { carried } from './record';
 import { keepSheet, readStatAll, statedBasis } from '../../shared/stated';
 import type { Block } from '../../shared/blocks';
@@ -181,9 +182,19 @@ export function healthStated(s: CharacterState, g: Groups): CharacterState | nul
 }
 
 /** `user-rests`: resting, meditating or `awake` (neither), as the sentence said. */
-export function rested(s: CharacterState, state: string | undefined): CharacterState {
+/**
+ * `user-rests`. A rest that begins on a realm that refuses every poisoned
+ * `rest` ends a poison whose wear-off line was not read, which would stop
+ * every later rest (`PoisonDoubt` tries the one that asks).
+ */
+export function rested(
+  s: CharacterState,
+  state: string | undefined,
+  family: RealmFamily | null
+): CharacterState {
+  const cured = state === 'resting' && restingSaysUnpoisoned(family);
   return {
-    ...s,
+    ...(cured ? (afflicted(s, 'poisoned', 'no') ?? s) : s),
     vitals: {
       ...s.vitals,
       resting: state === 'resting',

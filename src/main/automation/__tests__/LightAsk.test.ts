@@ -184,6 +184,21 @@ describe('asking the party for a light', () => {
     expect(asked).toEqual(['Soul']);
   });
 
+  /* `AutoLight` lights once a room and not after a refused `light`: a carried light never lit is no light. */
+  it('asks the party after all once the carried light has had its time and it is still dark', () => {
+    const ball = { ...wireItem('light ball'), kind: 'light' as const };
+    const carrying = dark({ inventory: { ...EMPTY_CHARACTER.inventory, items: [ball] } });
+    const ask = make();
+    ask.onCharacter(carrying);
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(carrying);
+    expect(asked).toEqual([]);
+    vi.advanceTimersByTime(askPartyAfterMs);
+    ask.onCharacter(carrying);
+    expect(asked).toEqual(['Soul']);
+    expect(notices).toContain(t('automation.light.askPartyOwnUnlit', { item: 'light ball' }));
+  });
+
   /* yang3 and yin, 2026-12-30 05:13:01 to 05:13:49: `/Yin @light` and `Yin
      telepaths: @light` in the same second, in each of four dark rooms. */
   it('does not ask a member back who asked for a light in the same dark rooms', () => {

@@ -22,6 +22,9 @@ import { REJOIN, type PartyRejoin } from './PartyRejoin';
 
 const INVITE: DecisionKind = 'party-autoinvite';
 
+/** Why a player standing here is not invited. */
+type Refusal = 'removed' | 'following' | 'waiting';
+
 export interface AutoInviteEvents {
   notice?: NoticeSink;
   /** Whether they were taken out of the party for good (`RemovedMembers`). */
@@ -33,6 +36,8 @@ export class AutoInvite {
   private here = new Set<string>();
   /** When each name, lower-cased, was last sent `invite`. */
   private readonly invitedAt = new Map<string, number>();
+  /** Why each name in the room, lower-cased, was last refused an invite, so it is said once. */
+  private readonly refused = new Map<string, Refusal>();
 
   constructor(
     private config: AutomationConfig,
@@ -48,12 +53,14 @@ export class AutoInvite {
   reset(): void {
     this.here = new Set();
     this.invitedAt.clear();
+    this.refused.clear();
   }
 
   onCharacter(state: CharacterState): void {
     const players = state.room.occupants.filter((who) => who.kind === 'player');
     const before = this.here;
     this.here = new Set(players.map((who) => who.name.toLowerCase()));
+    for (const key of this.refused.keys()) if (!this.here.has(key)) this.refused.delete(key);
     if (!this.config.enabled) return;
     for (const { name } of players) {
       const key = name.toLowerCase();
@@ -68,39 +75,48 @@ export class AutoInvite {
       if (!arrived && !owed) continue;
       if (!owed && !grantFor(this.config.remotes, key).autoInvite) continue;
       // Joined, or the listing already prints them `[Invited]`.
-      if (state.party.members.some((member) => member.name.toLowerCase() === key)) continue;
-      // A refusal is said on the state they appear in, not on each one after it.
-      const say: NoticeSink | undefined = arrived ? this.events.notice : undefined;
-      if (this.events.removed?.(name) === true) {
-        say?.(t('automation.remotes.autoInviteRemoved', { who: name }), 'party-removal-refused');
+      if (state.party.members.some((member) => member.name.toLowerCase() === key)) {
+        this.refused.delete(key);
         continue;
       }
-      this.invite(name, key, state, owed ? REJOIN : INVITE, say);
+      if (this.events.removed?.(name) === true) {
+        this.refuse(key, 'removed', 'party-removal-refused', () =>
+          t('automation.remotes.autoInviteRemoved', { who: name })
+        );
+        continue;
+      }
+      this.invite(name, key, state, owed ? REJOIN : INVITE);
     }
   }
 
-  private invite(
-    name: string,
-    key: string,
-    state: CharacterState,
-    decision: DecisionKind,
-    say: NoticeSink | undefined
-  ): void {
+  /**
+   * Says why `key` is not invited, once per stay in the room and reason. An
+   * owed member is looked at on every state, and each of those is the same
+   * refusal until they leave, join or the reason changes.
+   */
+  private refuse(key: string, why: Refusal, decision: DecisionKind, text: () => string): void {
+    if (this.refused.get(key) === why) return;
+    this.refused.set(key, why);
+    this.events.notice?.(text(), decision);
+  }
+
+  private invite(name: string, key: string, state: CharacterState, decision: DecisionKind): void {
     const leader = state.party.following;
     if (leader !== null) {
-      say?.(t('automation.remotes.autoInviteFollowing', { who: name, leader }), decision);
+      this.refuse(key, 'following', decision, () =>
+        t('automation.remotes.autoInviteFollowing', { who: name, leader })
+      );
       return;
     }
     const now = Date.now();
     const last = this.invitedAt.get(key);
     const again = tuning().remotes.inviteSeenAgainMs;
     if (last !== undefined && now - last < again) {
-      say?.(
+      this.refuse(key, 'waiting', decision, () =>
         t('automation.remotes.autoInviteWaiting', {
           who: name,
           seconds: Math.ceil((again - (now - last)) / 1000)
-        }),
-        decision
+        })
       );
       return;
     }

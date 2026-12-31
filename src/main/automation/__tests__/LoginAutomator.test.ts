@@ -809,6 +809,17 @@ describe('a pager that comes up on another prompt’s line', () => {
     expect(owed).toEqual([true, true, false]);
   });
 
+  /* A statline the client cannot read (a custom one, or none) must not leave the realm owed. */
+  it('takes a room’s exits as the realm too', () => {
+    const owed: boolean[] = [];
+    const login = new LoginAutomator(omniverse, queue, { realmOwed: (yes) => owed.push(yes) });
+    login.onBlock(block('prompt-menu', '[MAJORMUD]: '));
+    vi.advanceTimersByTime(50);
+    expect(owed).toEqual([true]);
+    login.onBlock(block('room-exits', 'Obvious exits: north, south'));
+    expect(owed).toEqual([true, false]);
+  });
+
   /* With automation off the login stops at the realm's menu, and that is no stall. */
   it('owes the realm nothing with automation off', () => {
     const owed: boolean[] = [];

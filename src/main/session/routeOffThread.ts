@@ -48,10 +48,17 @@ export function lapLegOffThread(
   to: RoomId,
   ms: number
 ) => Route | string | Promise<Route | string> {
+  // One per session, so two previews asking for the same leg share its plan.
+  const reads = new WeakMap<LapLegs, LapLegReads>();
   return (id, from, to, ms) => {
     const errands = errandsOf(id);
     if (errands === undefined) return t('app.session.notConnected');
-    const worker = { plan: plan(id), record: (text: string) => record(id, 'route', text) };
-    return new LapLegReads({ errands, worker }).leg(from, to, ms);
+    let legs = reads.get(errands);
+    if (legs === undefined) {
+      const worker = { plan: plan(id), record: (text: string) => record(id, 'route', text) };
+      legs = new LapLegReads({ errands, worker });
+      reads.set(errands, legs);
+    }
+    return legs.leg(from, to, ms);
   };
 }

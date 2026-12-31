@@ -27,6 +27,7 @@ import {
 import { NO_TALLY, type CombatTally } from '../../../shared/tally';
 import { statedNow } from '../../../shared/stated';
 import { play, realm, shipped } from './CharacterTracker.harness';
+import { rested } from '../sheet';
 
 /*
  * A condition is what the server has said, three ways: nobody has said,
@@ -2612,6 +2613,9 @@ describe("the realm's own poison", () => {
   it('reads the refused rest as the realm stating the poison', () => {
     const tracker = play(['[HP=37/180,MA=161/215]:', 'You are too sick to rest!']);
     expect(tracker.current.afflictions.poisoned).toBe('yes');
+    // And a rest that begins there says the poison is gone; GreaterMUD's immune race rests poisoned.
+    expect(rested(tracker.current, 'resting', 'greatermud').afflictions.poisoned).toBe('yes');
+    expect(rested(tracker.current, 'resting', 'majormud').afflictions.poisoned).toBe('no');
   });
 
   /* The ending is the spell table's, so it is tested against the shipped

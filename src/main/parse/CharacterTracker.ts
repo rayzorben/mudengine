@@ -1299,7 +1299,7 @@ export class CharacterTracker {
 
       /* `You are now resting.` arrives before the status line that carries the flag. */
       case 'user-rests':
-        return rested(s, g['state']);
+        return rested(s, g['state'], this.serverFamily);
 
       /*
        * This character died.

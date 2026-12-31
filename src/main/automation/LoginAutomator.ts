@@ -207,7 +207,7 @@ export class LoginAutomator implements SessionModule {
     this.owesRealm = false;
   }
 
-  /** True once a status line has been seen: the sequence is over. */
+  /** True once a status line or a room's exits have been seen: the sequence is over. */
   get complete(): boolean {
     return this.done;
   }
@@ -297,8 +297,10 @@ export class LoginAutomator implements SessionModule {
 
     // The status line means we are in the realm. Nothing further to answer, and
     // continuing to match prompts in game would be a way to send `P` at a
-    // conversation that happens to look like a menu.
-    if (block.type === 'status-line') {
+    // conversation that happens to look like a menu. A room's exits say the
+    // same where the statline is one this client cannot read (a custom line,
+    // or none): unread, the realm stayed owed and a healthy login was hung up.
+    if (block.type === 'status-line' || block.type === 'room-exits') {
       this.done = true;
       return;
     }

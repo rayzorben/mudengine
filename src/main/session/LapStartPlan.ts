@@ -41,9 +41,6 @@ interface Hold {
   readonly timer: NodeJS.Timeout;
 }
 
-/** How often a start is planned again because the character moved meanwhile, before it is refused. */
-const MOVED_TRIES = 3;
-
 const KIND = 'loop-advance';
 
 export class LapStartPlan {
@@ -138,7 +135,7 @@ export class LapStartPlan {
         return;
       }
       // The steps were planned from a room since left: planned again from here.
-      if (tries + 1 >= MOVED_TRIES) {
+      if (tries + 1 >= tuning().world.lapPlanMovedTries) {
         this.parts.notice(t('session.loop.planMoved', { loopName: lap.name }), KIND);
         return;
       }

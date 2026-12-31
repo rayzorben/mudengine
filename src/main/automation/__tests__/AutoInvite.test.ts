@@ -157,6 +157,25 @@ describe('inviting a player marked Invite When Seen', () => {
     expect(sent).toEqual(['invite Brakkle']);
   });
 
+  /* An owed member already in the room is looked at on every state: its refusal is said, once. */
+  it('says once why an owed member standing here is not invited, and again when they come back', () => {
+    const it = new AutoInvite(
+      config([]),
+      queue,
+      { owesInvite: (name) => name === 'Brakkle' },
+      { notice: (line) => said.push(line) }
+    );
+    const refusal = t('automation.remotes.autoInviteFollowing', { who: 'Brakkle', leader: 'Yang' });
+    // In the room before he was owed: no state here is his arrival.
+    it.onCharacter(state(1, [occupant('Brakkle')], { members: ['Brakkle'] }));
+    for (let i = 0; i < 3; i += 1)
+      it.onCharacter(state(1, [occupant('Brakkle')], { following: 'Yang' }));
+    expect(said).toEqual([refusal]);
+    it.onCharacter(state(1, [], { following: 'Yang' }));
+    it.onCharacter(state(1, [occupant('Brakkle')], { following: 'Yang' }));
+    expect(said).toEqual([refusal, refusal]);
+  });
+
   it('invites nobody while following, and says so', () => {
     const it = make();
     it.onCharacter(state(1, [occupant('Soul')], { following: 'Yang' }));

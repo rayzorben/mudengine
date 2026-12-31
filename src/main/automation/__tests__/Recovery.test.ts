@@ -368,6 +368,36 @@ describe('resting while poisoned', () => {
     expect(said.filter((line) => line === t('automation.recovery.restPoisoned'))).toHaveLength(1);
   });
 
+  /*
+   * The poison's wear-off line is the only thing that clears the flag. One
+   * missed would stop every rest until a reconnect, so a poison that takes no
+   * health for `rest.poisonQuietMs` is asked about with one `rest`.
+   */
+  it('tries one rest, and says so, once the poison has taken no health for a while', () => {
+    const said: string[] = [];
+    const recovery = onGreaterMud(health({ restBelow: 0.5 }), said);
+    const quiet = tuning().rest.poisonQuietMs;
+    const check = t('automation.recovery.restPoisonCheck', { seconds: quiet / 1000 });
+    recovery.onCharacter(state({ hp: 30, hpMax: 100, ...poisoned() }));
+    // A tick of the poison late in the wait starts the wait again.
+    vi.advanceTimersByTime(quiet - 1000);
+    recovery.onCharacter(state({ hp: 20, hpMax: 100, ...poisoned() }));
+    vi.advanceTimersByTime(quiet - 1000);
+    recovery.onCharacter(state({ hp: 20, hpMax: 100, ...poisoned() }));
+    drain();
+    expect(sent).toEqual([]);
+    vi.advanceTimersByTime(1000);
+    recovery.onCharacter(state({ hp: 20, hpMax: 100, ...poisoned() }));
+    drain();
+    expect(sent).toEqual(['rest']);
+    expect(said.filter((line) => line === check)).toHaveLength(1);
+    // Refused, so still poisoned: no second rest until the same time has gone by again.
+    vi.advanceTimersByTime(tuning().rest.askedMs);
+    recovery.onCharacter(state({ hp: 20, hpMax: 100, ...poisoned() }));
+    drain();
+    expect(sent).toEqual(['rest']);
+  });
+
   /* The positive control: the same character, once the poison is stated gone. */
   it('rests the moment the poison is no longer stated', () => {
     const recovery = onGreaterMud(health({ restBelow: 0.5 }));

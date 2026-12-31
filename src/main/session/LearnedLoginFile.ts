@@ -67,10 +67,12 @@ export class LearnedLoginFile implements LearnedLoginRecord {
       return;
     }
     /*
-     * Rows learned at a line that says nothing are taken out and the file is
-     * written without them: yangmajor's Enter at `********` put two logins
-     * into QWK-mail (2026-12-25, 2026-12-27). Counted, not quoted, since what
-     * was typed at a password's echo may be a password.
+     * The file is the player's, so it is checked as it is read: a row whose
+     * prompt has no letter or digit is never a login answer's prompt, and is
+     * taken out and the file written without it. yangmajor's Enter at
+     * `********` put two logins into QWK-mail (2026-12-25, 2026-12-27).
+     * Counted, not quoted, since what was typed at a password's echo may be a
+     * password.
      */
     const { record, dropped } = withoutWordless(parsed);
     this.held = record;

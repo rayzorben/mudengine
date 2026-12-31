@@ -8610,7 +8610,7 @@ session:
     planMoved: '{loopName} was not started: you kept moving while the way round it was planned.'
     planPassed: '{loopName} was not started: you were already on the move once the way round it was
       planned.'
-    legUnanswered: the route worker gave no answer in {seconds} seconds
+    legUnanswered: the way round was not planned in {seconds} seconds
     stoppedForLoop: you started a loop
     stoppedForRoute: you asked for a route
     stoppedLeftRealm: you left the realm
@@ -10710,6 +10710,8 @@ automation:
       well, so nobody was asked for one.'
     askPartyOwnLight: 'It is still too dark to see here, and nobody was asked for a light (@light):
       {item} in your inventory would light the room.'
+    askPartyOwnUnlit: 'It is still too dark to see here and {item} has not been lit, so the party is
+      asked for a light (@light) after all.'
   lightAhead:
     because: rooms on the lap are too dark to see in
     buying: 'Dark rooms on the lap: {dark}, and nothing in your inventory lights them. Buying {item}
@@ -11228,6 +11230,10 @@ automation:
     # character that cannot rest and has no cure set cannot recover at all.
     restPoisoned: This realm does not let a poisoned character rest. Set a poison cure in the Spells
       settings, or cure it by hand.
+    # The poison's wear-off line may have been missed: one `rest` asks the game.
+    restPoisonCheck:
+      'The poison has taken no health for {seconds} seconds: trying one rest to see whether it has
+      worn off.'
     # The room's own spell takes more than a rest gives back (todo 20261021-1200-01).
     restHurts:
       'Not resting here: {spell} hurts in this room and nothing carried stops it. Move out of

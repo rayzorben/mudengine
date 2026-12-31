@@ -1587,6 +1587,14 @@ const TUNING_DEFAULTS = {
      */
     askedMs: 3000,
     /**
+     * How long a stated poison may take no health before one `rest` is sent
+     * to ask the game whether it is still there (`PoisonDoubt`). The answer
+     * is the game's: `You are now resting.` or the refusal. Three of the
+     * poison's ticks, which came 30 s apart (Rayzor on MajorBBS, 2026-12-27
+     * 18:45 to 18:49: 37, 25, 13, -4).
+     */
+    poisonQuietMs: 90_000,
+    /**
      * How long after a step a rest, and the look next door for one, waits for
      * the monsters that follow the character in (`FollowersWait`). Measured on
      * the lines `into the room from` within five seconds of a step's `Obvious
@@ -2808,6 +2816,12 @@ const TUNING_DEFAULTS = {
      * client's worker planned in a week took 5.8 s (2026-12-25).
      */
     lapPlanWaitMs: 60_000,
+    /**
+     * How many times a loop's start is planned because the character moved
+     * while the last plan was made, before the start is refused
+     * (`LapStartPlan`). Unmeasured: no start in the logs has moved twice.
+     */
+    lapPlanMovedTries: 3,
     /**
      * Converted realms kept on disk. Editing a realm leaves the old conversion
      * behind, which makes going back free and was unbounded until this.

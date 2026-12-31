@@ -5,7 +5,8 @@
  * `@version` named this client telepathed `@light`. The time runs across the
  * dark rooms a leader walks the character through (2026-12-11). One member at
  * a time, the next after `askPartyAgainMs`, each once until the character is
- * in another room. Nobody while a carried light would be lit, and no member
+ * in another room. Nobody while a carried light would be lit, for one more
+ * `expiresMs` in which it can be, and no member
  * whose own `@light` was heard in these rooms (2026-12-30). A telepath, since
  * a say breaks stealth. Under `movement.provideLight` and the master switch.
  * Composed by `Remotes`. `mudengine-automation` › parts/remotes.md.
@@ -42,8 +43,8 @@ interface Stretch {
   saidNobody: boolean;
   /** Members whose own `@light` was heard in these rooms, by `playerKey`: in the dark with no light. */
   inTheDarkToo: Set<string>;
-  /** Whether the line about this character's own light has been said. */
-  saidOwn: boolean;
+  /** The carried light waited for, since when, and whether the wait was given up; said once each. */
+  own: { item: string; since: number; gaveUp: boolean } | null;
 }
 
 export class LightAsk implements SessionModule {
@@ -78,7 +79,7 @@ export class LightAsk implements SessionModule {
       askedFrom: room,
       saidNobody: false,
       inTheDarkToo: new Set(),
-      saidOwn: false
+      own: null
     };
     const stretch = this.stretch;
     const { expiresMs, askPartyAgainMs } = tuning().light;
@@ -126,8 +127,8 @@ export class LightAsk implements SessionModule {
   /**
    * Whether a light this character carries would be lit for the room, so the
    * party is not asked: Yang asked Rayzor 346 times with 23 to 40 light balls
-   * in its inventory (MajorBBS, 2026-12-24 to -31). Said once for the dark
-   * rooms, since `AutoLight` has had `expiresMs` to light it by now.
+   * in its inventory (MajorBBS, 2026-12-24 to -31). Said once for each light
+   * in the dark rooms, since `AutoLight` has had `expiresMs` to light it by now.
    */
   private carriesItsOwn(state: CharacterState, stretch: Stretch): boolean {
     const choice = lightChoiceAt(
@@ -137,12 +138,23 @@ export class LightAsk implements SessionModule {
       this.config.movement.lightDimRooms
     );
     if (choice.kind !== 'ready') return false;
-    if (!stretch.saidOwn) {
-      stretch.saidOwn = true;
-      const said = t('automation.light.askPartyOwnLight', { item: choice.light.name });
-      this.events.notice?.(said, ASK_LIGHT);
+    const item = choice.light.name;
+    const now = this.now();
+    if (stretch.own?.item !== item) {
+      stretch.own = { item, since: now, gaveUp: false };
+      this.events.notice?.(t('automation.light.askPartyOwnLight', { item }), ASK_LIGHT);
     }
-    return true;
+    /*
+     * `AutoLight` lights once a room, and not at all after the game refuses a
+     * `light` until an inventory is read. A light that has had its time again
+     * and left the rooms dark is not coming: the party is asked after all.
+     */
+    if (now - stretch.own.since < tuning().light.expiresMs) return true;
+    if (!stretch.own.gaveUp) {
+      stretch.own.gaveUp = true;
+      this.events.notice?.(t('automation.light.askPartyOwnUnlit', { item }), ASK_LIGHT);
+    }
+    return false;
   }
 
   /** With a party, in a room the server will not describe and a light could still read. */
