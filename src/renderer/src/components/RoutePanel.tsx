@@ -691,7 +691,7 @@ export default function RoutePanel({
       // The lap walks its own leg, so the whole way starts the loop; a step
       // pressed short of the stop is still a walk.
       if (forLoop !== null && plan === shown) {
-        forLoop.start();
+        forLoop.start(run);
         onClose();
         return;
       }
@@ -832,11 +832,10 @@ export default function RoutePanel({
       const prefix = prefixTo(shown, index);
       onPeek(room, at, settled, {
         walk: () => walk(prefix),
-        // A loop's leg has no *Run it* in the head, so no *run here* either.
-        run: forLoop === null ? () => walk(prefix, true) : null
+        run: () => walk(prefix, true)
       });
     },
-    [forLoop, onPeek, shown, walk]
+    [onPeek, shown, walk]
   );
 
   /** Whether a fare over the share is still waiting on the reader's answer. */
@@ -880,7 +879,7 @@ export default function RoutePanel({
   useHotkeys(
     open && walkable && shown !== null
       ? [
-          ...(forLoop === null ? [{ ...CLIENT_KEYS.runRoute, run: () => walk(shown, true) }] : []),
+          { ...CLIENT_KEYS.runRoute, run: () => walk(shown, true) },
           { ...CLIENT_KEYS.walkRoute, run: () => walk(shown) },
           { ...CLIENT_KEYS.routeView, run: nextView }
         ]
@@ -1420,24 +1419,29 @@ export default function RoutePanel({
                       turned off first and left off — turn off, go.
                       `type="button"` because Enter is *Walk it*, and not
                       `.primary` because the panel spends its one filled
-                      control on that. */}
-                        {forLoop === null && (
-                          <button
-                            className="route-run"
-                            disabled={!walkable}
-                            onClick={() => walk(shown, true)}
-                            title={t('cards.route.runTooltip')}
-                            type="button"
-                          >
-                            {shown.chances === undefined
+                      control on that. For a loop it starts the lap, which
+                      fights from the loop's first room. */}
+                        <button
+                          className="route-run"
+                          disabled={!walkable}
+                          onClick={() => walk(shown, true)}
+                          title={
+                            forLoop === null
+                              ? t('cards.route.runTooltip')
+                              : t('cards.route.runToLoopTooltip', { loopName: forLoop.loopName })
+                          }
+                          type="button"
+                        >
+                          {forLoop !== null
+                            ? t('cards.route.runToLoopButton')
+                            : shown.chances === undefined
                               ? t('cards.route.runButton')
                               : shown.chances.run === null
                                 ? t('cards.route.runButtonUnread')
                                 : t('cards.route.runButtonChance', {
                                     percent: percent(shown.chances.run)
                                   })}
-                          </button>
-                        )}
+                        </button>
                         {/* The one filled control in this panel, per §3.3: walking
                       is the action, everything else here is reading. */}
                         {/* Also the form's default action, so Enter walks it. */}
@@ -1448,12 +1452,15 @@ export default function RoutePanel({
                           title={
                             forLoop === null
                               ? t('cards.route.walkTooltip')
-                              : t('cards.route.startLoopTooltip', { roomName: forLoop.at.name })
+                              : t('cards.route.walkToLoopTooltip', {
+                                  loopName: forLoop.loopName,
+                                  roomName: forLoop.at.name
+                                })
                           }
                           type="submit"
                         >
                           {forLoop !== null
-                            ? t('cards.route.startLoopButton', { loopName: forLoop.loopName })
+                            ? t('cards.route.walkToLoopButton')
                             : shown.chances === undefined
                               ? t('cards.route.walkButton')
                               : shown.chances.walk === null
@@ -1543,9 +1550,7 @@ export default function RoutePanel({
                         unfolded,
                         onToggleRun: toggleRun,
                         walkHere: (index) => walk(prefixTo(shown, index)),
-                        // A loop's leg has no *Run it* in the head, so no *run here* either.
-                        runHere:
-                          forLoop === null ? (index) => walk(prefixTo(shown, index), true) : null,
+                        runHere: (index) => walk(prefixTo(shown, index), true),
                         // Nothing walks the way a gate keeps the character off, any part of it.
                         disabled: !steppable,
                         onPeek: (room, at) => peek(room, at, false),

@@ -63,7 +63,8 @@ export function lapWalk(
   state: CharacterState,
   route: Route,
   kind: WalkKind,
-  whileFighting: boolean
+  whileFighting: boolean,
+  offRounds: boolean
 ): string | null {
   return walker.start(route, state, {
     quiet: true,
@@ -80,6 +81,8 @@ export function lapWalk(
      * walked out over its coins. Not where nothing fights (2026-11-26).
      */
     whileFighting,
+    // A run to the loop times its steps to the rounds, as *Run it* does.
+    offRounds,
     // Planned again from wherever the character is when it is back, as after a fight.
     resumeAfterLoss: false,
     // And as the loop planned it, however the walker comes to re-plan it.

@@ -78,6 +78,7 @@ import { LoopArrival, type ArrivalPlanner } from './LoopArrival';
 import { LoopFight, type LoopFightEvents } from './LoopFight';
 import { LapPassing, type Passing, type PassingFigures } from './LapPassing';
 import { LoopStay } from './LoopStay';
+import { wantsEmptyRoom } from './walk/RoomCommands';
 import { BossKnock, type KnockWalk } from './BossKnock';
 import { RefillLaps } from './RefillLaps';
 import { StopClocks } from './StopClocks';
@@ -177,8 +178,11 @@ export interface LoopPlanner {
     kind: WalkKind,
     avoided: ReadonlySet<RoomId>
   ): Route | string | LegPlanning;
-  /** Hand a route to the walker, re-planned as `kind`. Returns the walker's refusal, or null. */
-  walk(route: Route, kind: WalkKind, whileFighting: boolean): string | null;
+  /**
+   * Hand a route to the walker, re-planned as `kind`, its steps timed to the
+   * rounds with `offRounds`. Returns the walker's refusal, or null.
+   */
+  walk(route: Route, kind: WalkKind, whileFighting: boolean, offRounds: boolean): string | null;
   /** End the leg being walked where the character stands, for `reason`; its `ended` still comes. */
   standStill(reason: string): void;
   /** Whether the character stands on the lap's own leg from `from` to `to`, planned by distance. */
@@ -504,6 +508,10 @@ export class LoopRunner implements SessionModule {
    * or play, or null while it is still walking out to it. See `beginLap`.
    */
   private lapBegunAt: number | null = null;
+  /** The player ran to the loop: until it is reached (`beginLap`), nothing on the way in is fought. */
+  private runsIn = false;
+  /** The room a run to the loop fights in, since the way on works only with no monster there. */
+  private clearingIn: RoomId | null = null;
   /** The last room `beginIfOnLoop` found off this loop; forgotten with `stopRooms`. */
   private offTheLoopIn: RoomId | null = null;
   /**
@@ -678,10 +686,15 @@ export class LoopRunner implements SessionModule {
     return true;
   }
 
-  /** Start looping, as `run` where the caller reserved one. Returns a refusal, or null once it is running. */
-  start(loop: Loop, state: CharacterState, run = this.reserveRun()): string | null {
+  /**
+   * Start looping, as `run` where the caller reserved one, running the way to
+   * the loop with `runsIn`. Returns a refusal, or null once it is running.
+   */
+  start(loop: Loop, state: CharacterState, run = this.reserveRun(), runsIn = false): string | null {
     if (state.phase !== 'in-game') return t('automation.loops.refusalNotInRealm');
     this.run = run;
+    this.runsIn = runsIn;
+    this.clearingIn = null;
     this.loop = loop;
     this.stopRooms = this.roomsOf(loop);
     this.passing.reset();
@@ -981,6 +994,7 @@ export class LoopRunner implements SessionModule {
     this.stoppedIn = null;
     this.startedAt = null;
     this.lapBegunAt = null;
+    this.runsIn = false;
     this.expAtStart = null;
     this.rateSince = null;
     this.expected = null;
@@ -1123,6 +1137,7 @@ export class LoopRunner implements SessionModule {
       reason: this.heldForParty ? null : this.reason,
       startedAt: this.startedAt,
       lapBegunAt: this.lapBegunAt,
+      ...(this.runsIn ? { runsIn: true } : {}),
       expAtStart: this.expAtStart
     };
   }
@@ -1151,6 +1166,7 @@ export class LoopRunner implements SessionModule {
     this.reason = lap.reason;
     this.startedAt = lap.startedAt;
     this.lapBegunAt = lap.lapBegunAt;
+    this.runsIn = lap.runsIn === true;
     this.expAtStart = lap.expAtStart;
     this.offline = true;
     this.waiting = lap.running;
@@ -1681,10 +1697,19 @@ export class LoopRunner implements SessionModule {
       this.events.legRefused?.(refusedLegOf(this.planner.hereNow(), stop.room, kind, route));
     }
     if (needs.kind === 'refused') return this.fail(needs.why);
+    // A run to the loop leaves every fight but this one: the way on works only once it is won.
+    const next = route.steps[0];
+    if (this.runsIn && this.fighting && next !== undefined && wantsEmptyRoom(next)) {
+      this.clearingIn = next.from;
+      this.events.wantsCombat?.();
+      this.waiting = true;
+      return null;
+    }
     const refused = this.planner.walk(
       route,
       kind,
-      this.events.willFight?.() === false || this.leavesFight()
+      this.events.willFight?.() === false || this.leavesFight(),
+      this.runsIn
     );
     if (refused !== null) {
       /*
@@ -1824,6 +1849,7 @@ export class LoopRunner implements SessionModule {
   private beginLap(roomName = this.stopName()): boolean {
     if (this.lapBegunAt !== null) return false;
     this.lapBegunAt = this.now();
+    this.runsIn = false;
     this.events.lapBegun?.(roomName ?? t('automation.loops.fallbackStop'));
     this.events.wantsCombat?.();
     return true;
@@ -1944,7 +1970,7 @@ export class LoopRunner implements SessionModule {
   private knockWalk(room: RoomId, name: string): KnockWalk {
     const leg = this.planner.routeTo({ name, at: asRoomReference(room) }, 'lap', this.avoided);
     if (stillPlanning(leg)) return { kind: 'planning' };
-    const refused = typeof leg === 'string' ? leg : this.planner.walk(leg, 'lap', false);
+    const refused = typeof leg === 'string' ? leg : this.planner.walk(leg, 'lap', false, false);
     return refused === null ? { kind: 'walking' } : { kind: 'refused', why: refused };
   }
 
@@ -1992,10 +2018,17 @@ export class LoopRunner implements SessionModule {
   /**
    * Whether the fight around the lap no longer holds it: a stay's clock has
    * come round, and the character still stands in the stay's room. A fight
-   * met once out of that room is the lap's own again.
+   * met once out of that room is the lap's own again. Nor does any fight on a
+   * run to the loop, the one it was pressed in included.
    */
   private leavesFight(): boolean {
-    return this.stay.leavesFight(this.now(), this.planner.hereNow());
+    return this.runsOutOfFight() || this.stay.leavesFight(this.now(), this.planner.hereNow());
+  }
+
+  /** Whether a run to the loop leaves the fight here: every one but in a room it must clear to go on. */
+  private runsOutOfFight(): boolean {
+    if (!this.runsIn) return false;
+    return this.clearingIn === null || this.clearingIn !== this.planner.hereNow();
   }
 
   /** The dwell timer fired. A fight in progress keeps holding the loop. */
@@ -2096,7 +2129,10 @@ export class LoopRunner implements SessionModule {
     // Never in a room on a timer (`keepsMoving`), and a lap held coming in goes on.
     // Nor in a room the loop never rests in (`rest: never`): the lap walks on to rest elsewhere.
     const restless = this.options.restRefusedAt(this.planner.hereNow());
-    const short = !keepsMoving(state) && stillFor(vital, state.vitals, this.health, was, margin);
+    // Nor in a fight a run to the loop leaves: it rests once nothing swings, as *Run it* does.
+    const leaving = this.runsOutOfFight() && fightIsRunning(state);
+    const short =
+      !leaving && !keepsMoving(state) && stillFor(vital, state.vitals, this.health, was, margin);
     // Nor in a room that takes health: Cretin's lap waited 52 s in the Silver River, never
     // resting, while the river took 109 hit points (2026-12-24).
     const hurts = short ? this.hurtsHere(state) : null;
@@ -2132,7 +2168,11 @@ export class LoopRunner implements SessionModule {
      * (todo 20), so the notice says resting only in a room with nothing else in it.
      */
     const beside = monstersHere(state);
-    if (hurts !== null) {
+    if (leaving) {
+      // Health and mana are let go together, health first: said once, for the last.
+      if (vital === 'mana' || !this.drained)
+        this.events.notice?.(t('automation.loops.runningOnHurt'), 'loop-vitals-hold');
+    } else if (hurts !== null) {
       // Let go because the room hurts, said above: nothing is mended.
     } else if (vital === 'health') {
       this.events.notice?.(
@@ -2571,7 +2611,10 @@ export class LoopRunner implements SessionModule {
       state,
       loop,
       this.options,
-      onLeg && leg !== null ? { onLeg: true, runs: leg.runs } : { onLeg: false }
+      // `runsIn` is asked live: a run to the loop ends where the loop begins, mid-leg.
+      onLeg && leg !== null
+        ? { onLeg: true, runs: leg.runs, runsIn: this.runsIn }
+        : { onLeg: false }
     );
   }
 

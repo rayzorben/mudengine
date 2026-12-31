@@ -29,12 +29,11 @@ import { asRoomReference, type RoomId } from '@shared/world';
 
 /**
  * A step of a plan on screen, as the route list offers it: walk the plan only
- * as far as this room, or run it there (null where the plan cannot be run, as
- * when it is a loop's leg).
+ * as far as this room, or run it there.
  */
 export interface PlannedHere {
   walk(): void;
-  run: (() => void) | null;
+  run(): void;
 }
 
 export interface SlideOutSlot {

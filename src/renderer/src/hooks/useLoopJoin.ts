@@ -1,7 +1,7 @@
 /**
  * A loop picked in the Loops modal, shown before it starts: the route panel
- * opens on the stop the lap joins, with the leg it would walk, and its press
- * starts the loop. Standing in a stop already, the loop starts at once, as
+ * opens on the stop the lap joins, with the leg it would walk, and *Walk to
+ * Loop* or *Run to Loop* starts it. Standing in a stop already, the loop starts at once, as
  * it always did.
  *
  * See `mudengine-ui` › `parts/map.md`, *The route panel shows the way to a
@@ -17,8 +17,8 @@ export interface LoopJoinInputs {
   api: Pick<IpcApi, 'loopJoin' | 'loopLap'>;
   /** The character on screen, whose loop it is. */
   session: SessionId;
-  /** Starts the loop (`useMovement`). */
-  runChosenLoop(choice: LoopChoice): void;
+  /** Starts the loop, running to it with `run` (`useMovement`). */
+  runChosenLoop(choice: LoopChoice, run: boolean): void;
   openToJoin(joining: LoopJoining): void;
   /** A sentence into one character's console. */
   say(session: SessionId, message: string): void;
@@ -31,7 +31,7 @@ export function useLoopJoin({ api, session, runChosenLoop, openToJoin, say }: Lo
   shown.current = session;
   return useCallback(
     (choice: LoopChoice) => {
-      const start = () => runChosenLoop(choice);
+      const start = (run: boolean) => runChosenLoop(choice, run);
       const loop = choice.kind === 'by-name' ? choice.name : choice.loop;
       const loopName = choice.kind === 'by-name' ? choice.name : choice.loop.name;
       void api
@@ -56,7 +56,7 @@ export function useLoopJoin({ api, session, runChosenLoop, openToJoin, say }: Lo
           if ('unshown' in join && join.unshown !== null) {
             say(session, t('loops.joinUnshown', { reason: join.unshown }));
           }
-          start();
+          start(false);
         });
     },
     [api, session, runChosenLoop, openToJoin, say]

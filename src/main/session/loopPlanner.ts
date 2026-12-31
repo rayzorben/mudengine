@@ -50,8 +50,8 @@ export function loopPlanner(parts: LoopPlannerParts): LoopPlanner {
   return {
     routeTo: (stop, kind, avoided) => stopLeg({ tracker, errands, leg }, stop, kind, avoided),
     onLeg: (from, to) => errands.standsOnLeg(from, to),
-    walk: (route, kind, whileFighting) =>
-      lapWalk(walker, tracker.current, route, kind, whileFighting),
+    walk: (route, kind, whileFighting, offRounds) =>
+      lapWalk(walker, tracker.current, route, kind, whileFighting, offRounds),
     // Quiet: the lap says why it holds, and hears the leg end through `onWalkEnded`.
     standStill: (reason) => walker.stop(reason, true),
     moveInFlight: parts.moveInFlight,

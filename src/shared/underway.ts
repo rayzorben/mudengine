@@ -27,6 +27,8 @@ export interface CarriedLap {
   startedAt: number | null;
   /** When the lap was reached after the player last started it; see `LoopRunner.beginLap`. */
   lapBegunAt: number | null;
+  /** The player ran to the loop and it is not reached yet, so the way in is still run. */
+  runsIn?: boolean;
   expAtStart: number | null;
 }
 
@@ -162,7 +164,8 @@ function sameLapPlace(a: CarriedLap, b: CarriedLap): boolean {
     a.forward === b.forward &&
     a.laps === b.laps &&
     a.leftFrom === b.leftFrom &&
-    a.lapBegunAt === b.lapBegunAt
+    a.lapBegunAt === b.lapBegunAt &&
+    a.runsIn === b.runsIn
   );
 }
 
@@ -227,6 +230,7 @@ function asLap(value: unknown): CarriedLap | null {
     reason: typeof value['reason'] === 'string' ? value['reason'] : null,
     startedAt: clock(value['startedAt']),
     lapBegunAt: clock(value['lapBegunAt']),
+    ...(value['runsIn'] === true ? { runsIn: true } : {}),
     expAtStart: clock(value['expAtStart'])
   };
 }

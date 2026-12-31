@@ -3906,18 +3906,19 @@ export class Travel implements SessionModule {
   /**
    * A lap the player asked for, once a raft it does without is dropped
    * (`RaftDrop`). A trip's own lap (a hunt, an item) goes to `startLoop`:
-   * the way it is for may want the raft after.
+   * the way it is for may want the raft after. `runsIn` is *Run to Loop*.
    */
-  startAskedLoop(loop: Loop): MovementStart {
+  startAskedLoop(loop: Loop, runsIn = false): MovementStart {
+    const go = (): MovementStart => this.startLoop(loop, this.loops.reserveRun(), runsIn);
     const start = (): void => {
       // Whatever set off while the raft was dropped keeps the character (one movement at a time).
       const next = this.session.movement().moving
         ? { refused: t('automation.drop.raftLoopPassed', { loopName: loop.name }) }
-        : this.startLoop(loop);
+        : go();
       if ('refused' in next) this.session.notice(next.refused, 'loop-advance');
     };
     const ahead = lapAhead(this.errands, loop, this.loops.joining(loop).stop);
-    if (!this.raft.beforeLap(loop.name, ahead, start)) return this.startLoop(loop);
+    if (!this.raft.beforeLap(loop.name, ahead, start)) return go();
     // The lap before its leg, whose ending a running one counts as a stop it could not reach.
     const why = t('session.loop.stoppedForLoop');
     if (this.loops.progress.status === 'running') this.loops.stop(why);
@@ -3938,8 +3939,9 @@ export class Travel implements SessionModule {
    *
    * `run` is the lap's number (`LoopRunner.reserveRun`), kept through a start
    * held for a stopper, so its asker can tell its lap from one started meanwhile.
+   * `runsIn` runs the way to the loop: nothing is fought until it is reached.
    */
-  startLoop(loop: Loop, run = this.loops.reserveRun()): MovementStart {
+  startLoop(loop: Loop, run = this.loops.reserveRun(), runsIn = false): MovementStart {
     if (this.walker.walking) this.walker.stop(t('session.loop.stoppedForLoop'));
     // Both destinations the walk was owed die with it: the shop it was going
     // to and the route it was shopping on behalf of are about a journey the
@@ -3957,7 +3959,7 @@ export class Travel implements SessionModule {
      */
     const lap = this.lapSteps(loop);
     const again = (): void => {
-      const next = this.startLoop(loop, run);
+      const next = this.startLoop(loop, run, runsIn);
       if ('refused' in next) this.session.notice(next.refused, 'loop-advance');
     };
     /*
@@ -3975,7 +3977,7 @@ export class Travel implements SessionModule {
     if (outfitted.kind === 'refused') return { refused: outfitted.why };
     if (outfitted.kind === 'held') return { started: true };
     const refused = this.autoRest.around('loop', () =>
-      this.loops.start(loop, this.tracker.current, run)
+      this.loops.start(loop, this.tracker.current, run, runsIn)
     );
     if (refused !== null) return { refused };
     this.walker.forgetWay(); // a stopped route's line goes when a lap is planned

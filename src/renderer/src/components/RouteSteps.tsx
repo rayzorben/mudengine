@@ -23,9 +23,9 @@ export interface RouteStepsProps {
   onPick(index: number | null): void;
   unfolded: ReadonlySet<number>;
   onToggleRun(start: number): void;
-  /** Walk, or run, only as far as a step. Null `run` where there is no *Run it* (a loop's leg). */
+  /** Walk, or run, only as far as a step. */
   walkHere(index: number): void;
-  runHere: ((index: number) => void) | null;
+  runHere(index: number): void;
   disabled: boolean;
   onPeek(room: RoomId, at: Element): void;
   onPeekEnd: (() => void) | undefined;
@@ -219,17 +219,15 @@ export default function RouteSteps({
           the whole point of this one is that it walks somewhere else.
         */
         <>
-          {runHere !== null && (
-            <button
-              className="step-walk"
-              disabled={disabled}
-              onClick={() => runHere(index)}
-              title={t('cards.route.runHereTooltip', { roomName: step.name })}
-              type="button"
-            >
-              {t('cards.route.runHereButton')}
-            </button>
-          )}
+          <button
+            className="step-walk"
+            disabled={disabled}
+            onClick={() => runHere(index)}
+            title={t('cards.route.runHereTooltip', { roomName: step.name })}
+            type="button"
+          >
+            {t('cards.route.runHereButton')}
+          </button>
           <button
             className="step-walk"
             disabled={disabled}

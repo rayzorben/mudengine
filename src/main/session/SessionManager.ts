@@ -2999,8 +2999,8 @@ export class SessionManager {
   }
 
   /** A lap the player asked for. See `Travel.startAskedLoop`. */
-  startLoop(loop: Loop): MovementStart {
-    return this.travel.startAskedLoop(loop);
+  startLoop(loop: Loop, runsIn = false): MovementStart {
+    return this.travel.startAskedLoop(loop, runsIn);
   }
 
   /** The decision trace, for a renderer that mounted mid-session. See `Publisher.automation`. */

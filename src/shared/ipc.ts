@@ -1822,11 +1822,12 @@ export interface IpcApi {
   /**
    * Walk a loop handed over whole, without filing it anywhere.
    *
-   * Resolves to a refusal, or null, like every other loop control.
+   * Resolves to a refusal, or null, like every other loop control. `run`
+   * fights nothing on the way to the loop, and fights from its first room.
    */
-  runLoop(session: SessionId, loop: Loop): Promise<string | null>;
-  /** Start a named loop from `automation.loops`. Resolves to a refusal, or null. */
-  startLoop(session: SessionId, name: string): Promise<string | null>;
+  runLoop(session: SessionId, loop: Loop, run?: boolean): Promise<string | null>;
+  /** Start a named loop from `automation.loops`, `run` as for `runLoop`. Resolves to a refusal, or null. */
+  startLoop(session: SessionId, name: string, run?: boolean): Promise<string | null>;
   /**
    * The loops this character started by name, newest first, that are still in
    * its options, at most `tuning.records.recentLoopsShown`.

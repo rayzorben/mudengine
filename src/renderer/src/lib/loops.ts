@@ -59,7 +59,8 @@ export interface LoopJoining {
   route: Route;
   /** The lap itself, for the map: asked once the panel is open. Null where it cannot be planned. */
   lap(): Promise<LoopLap | null>;
-  start(): void;
+  /** Starts it; `run` fights nothing on the way to the loop. */
+  start(run: boolean): void;
 }
 
 /** One loop as the modal draws it. */

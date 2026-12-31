@@ -6063,9 +6063,12 @@ cards:
     runButtonUnread: Run it (?%)
     walkButtonUnread: Walk it (?%)
     runTooltip: Walk this route with auto-combat off, and turn it back on when you arrive (Alt R)
-    # A loop picked in the Loops modal: the press starts it, and the lap walks this way in.
-    startLoopButton: Start {loopName}
-    startLoopTooltip: Walk to {roomName} and loop from there (Enter or Alt G)
+    # A loop picked in the Loops modal: either press starts it, and the lap takes this way in.
+    walkToLoopButton: Walk to Loop
+    walkToLoopTooltip: Walk to {roomName} and start {loopName} there (Enter or Alt G)
+    runToLoopButton: Run to Loop
+    runToLoopTooltip: Start {loopName} with no fighting on the way; auto-combat is on again when you
+      reach the loop (Alt R)
   session:
     encoding: Encoding
     grid: Grid
@@ -10498,6 +10501,8 @@ automation:
     passingCheapOne: '{name} ({perHour} an hour)'
     passingCheapAtMost: '{name} (at most {perHour} an hour)'
     runningLeg: 'Running to {stop}: nothing is fought, rested or looted until it is reached.'
+    runningIn: 'Running to {loopName}: nothing is fought or looted until the loop is reached.'
+    runningOnHurt: Attacked while resting on the run to the loop, so it runs on.
     leavingForClockEarly: '{stop} is back in {minutes} min, so the loop leaves now to be there just after.'
     clockFromKill: 'The fight log has {stop} last killed at {killed}, so its regen is due at {due}.'
     refillEmpty: '{stop} was empty with its regen up or nearly up, so the loop looks again in {seconds} s.'

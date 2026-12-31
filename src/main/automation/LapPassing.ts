@@ -1,6 +1,6 @@
 /*
  * How a running lap passes a room by without stopping: any room of a leg the
- * loop runs (`Loop.runToBosses`), a room the loop walks straight through
+ * loop runs (`Loop.runToBosses`) or the player's run to the loop, a room the loop walks straight through
  * (`Loop.passThrough`), or one on a leg whose every monster pays under the
  * loop's line (`Loop.passBelow`, `payingUnder`). Each is the session's
  * move-only state there. Said once each time the lap goes into one. A room
@@ -35,11 +35,16 @@ export interface PassingFigures {
 
 export type Passing =
   | { kind: 'run'; stop: string }
+  | { kind: 'run-in'; loop: string }
   | { kind: 'through' }
   | { kind: 'cheap'; monsters: readonly PaidUnder[] };
 
-/** Where the lap stands against its leg: off one, or on one, where `runs` names the stop the loop runs the leg to; null where it is walked. */
-export type LegPlace = { onLeg: false } | { onLeg: true; runs: string | null };
+/**
+ * Where the lap stands against its leg: off one, or on one, where `runs` names
+ * the stop the loop runs the leg to, null where it is walked, and `runsIn` is
+ * the player's run to the loop, not reached yet.
+ */
+export type LegPlace = { onLeg: false } | { onLeg: true; runs: string | null; runsIn: boolean };
 
 export class LapPassing {
   /** The last state answered, since the session asks several times a line. */
@@ -82,9 +87,11 @@ export class LapPassing {
     const key =
       passing?.kind === 'run'
         ? `run|${passing.stop}`
-        : here === null || (passing === null && !clears)
-          ? null
-          : `${here}|${passing?.kind ?? 'clears'}`;
+        : passing?.kind === 'run-in'
+          ? passing.kind
+          : here === null || (passing === null && !clears)
+            ? null
+            : `${here}|${passing?.kind ?? 'clears'}`;
     if (key !== null && key !== this.said) {
       const room = state.room.name ?? here ?? '';
       notice?.(
@@ -108,6 +115,7 @@ export class LapPassing {
     options: Pick<StopOptions, 'passesThrough'>,
     leg: LegPlace
   ): Passing | null {
+    if (leg.onLeg && leg.runsIn) return { kind: 'run-in', loop: loop.name };
     if (leg.onLeg && leg.runs !== null) return { kind: 'run', stop: leg.runs };
     if (options.passesThrough(roomAddress(state.room))) return { kind: 'through' };
     const line = loop.passBelow;
@@ -120,6 +128,8 @@ export class LapPassing {
     switch (passing.kind) {
       case 'run':
         return t('automation.loops.runningLeg', { stop: passing.stop });
+      case 'run-in':
+        return t('automation.loops.runningIn', { loopName: passing.loop });
       case 'through':
         return t('automation.loops.passingThrough', { room });
       case 'cheap':
@@ -142,5 +152,6 @@ export class LapPassing {
 }
 
 function sameLeg(a: LegPlace, b: LegPlace): boolean {
-  return a.onLeg === b.onLeg && (!a.onLeg || !b.onLeg || a.runs === b.runs);
+  if (!a.onLeg || !b.onLeg) return a.onLeg === b.onLeg;
+  return a.runs === b.runs && a.runsIn === b.runsIn;
 }

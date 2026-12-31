@@ -29,7 +29,9 @@ import { IDLE_WALK } from './walk';
  * goes away; a controller opens only a sharer on the same one. Left alone on
  * 2026-12-24 when the estimate's first stretch became the whole of it
  * (`ArrivalEstimate.underWay`): an older controller draws that one stretch
- * too long, which costs less than refusing it remote control.
+ * too long, which costs less than refusing it remote control. And on
+ * 2026-12-30 when starting a loop took `run`: an older sharer walks to the
+ * loop instead, fighting on the way.
  */
 export const RELAY_CONTRACT = 1;
 

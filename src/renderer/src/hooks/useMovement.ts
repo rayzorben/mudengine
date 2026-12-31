@@ -42,7 +42,7 @@ export interface Movement {
   stopMoving(): void;
   startLoop(name: string): void;
   reverseLoop(): void;
-  runChosenLoop(choice: LoopChoice): void;
+  runChosenLoop(choice: LoopChoice, run: boolean): void;
   /** The question asked, or null while nothing has been. */
   wandered: Wandered | null;
   /** Leave the movement stopped where it was. */
@@ -99,12 +99,12 @@ export function useMovement({ api, session, returnFocus, say }: MovementInputs):
    * their data as well as a loop that did not walk.
    */
   const runChosenLoop = useCallback(
-    (choice: LoopChoice) => {
+    (choice: LoopChoice, run: boolean) => {
       const name = choice.kind === 'by-name' ? choice.name : choice.loop.name;
       const asked =
         choice.kind === 'by-name'
-          ? api.startLoop(session, choice.name)
-          : api.runLoop(session, choice.loop);
+          ? api.startLoop(session, choice.name, run)
+          : api.runLoop(session, choice.loop, run);
       void asked.then((refused) => {
         sayRefusal(session)(refused);
         if (refused === null) say(t('loops.started', { loopName: name }), session);

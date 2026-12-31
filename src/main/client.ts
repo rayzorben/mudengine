@@ -2658,7 +2658,7 @@ function registerIpc(): void {
         stops: loop.stops.length
       })) ?? []
   );
-  handle(Invoke.startLoop, async (_caller, session: SessionId, name: unknown) => {
+  handle(Invoke.startLoop, async (_caller, session: SessionId, name: unknown, run: unknown) => {
     if (typeof name !== 'string') return t('app.loop.invalidName');
     // Found before the wait: a name that is no loop is not worth an `rm`.
     if (!host?.get(session)) return t('app.session.notConnected');
@@ -2668,7 +2668,7 @@ function registerIpc(): void {
     if (!slot) return t('app.session.notConnected');
     // Through the manager: one movement at a time, so a lap starting takes the
     // character off whatever route it was walking, out loud.
-    const answer = slot.manager.startLoop(loop);
+    const answer = slot.manager.startLoop(loop, run === true);
     if ('refused' in answer) return answer.refused;
     loopHistoryFor(session).remember(loop.name);
     return null;
@@ -2697,12 +2697,12 @@ function registerIpc(): void {
    * this is the runner's own shape rather than a new capability. Parsed, not
    * trusted: it crossed the wire.
    */
-  handle(Invoke.runLoop, async (_caller, session: SessionId, loop: unknown) => {
+  handle(Invoke.runLoop, async (_caller, session: SessionId, loop: unknown, run: unknown) => {
     const parsed = asLoop(loop);
     if (parsed === null) return t('app.loop.invalidLoop');
     const slot = await placedFirst(session);
     if (!slot) return t('app.session.notConnected');
-    const answer = slot.manager.startLoop(parsed);
+    const answer = slot.manager.startLoop(parsed, run === true);
     return 'refused' in answer ? answer.refused : null;
   });
   handleLoopPreview({

@@ -326,6 +326,87 @@ describe("a stop's rooms the lap treats apart", () => {
     expect(said.filter((text) => text.startsWith('Running to'))).toHaveLength(1);
   });
 
+  /* Run to Loop (Ray, 2026-12-30): out of the fight it is pressed in, past what
+     is met on the way, over a relaunch, and the loop's own rooms are fought in. */
+  it('runs the way to the loop and fights from its first room', () => {
+    let at: RoomId = '1/2';
+    const legs: boolean[][] = [];
+    const over = {
+      hereNow: () => at,
+      onLeg: () => at === '1/5',
+      walk: (_route: Route, _kind: string, whileFighting: boolean, offRounds: boolean) => {
+        legs.push([whileFighting, offRounds]);
+        return null;
+      }
+    };
+    const loop: Loop = { name: 'Ring', stops: [{ room: 'Arena' }, { room: 'Road' }] };
+    const inRoom = (number: number): CharacterState => {
+      at = `1/${number}`;
+      return state({ inCombat: true, room: { ...state().room, map: 1, number, name: 'Hall' } });
+    };
+    const first = new LoopRunner(planner(over).planner, { willFight: () => true });
+    // The control: walked, the fight is waited out.
+    first.start(loop, inRoom(2));
+    expect(legs).toEqual([]);
+    first.start(loop, inRoom(2), first.reserveRun(), true);
+    expect(legs).toEqual([[true, true]]);
+    expect(first.runsThrough(inRoom(3))).toBe(true);
+
+    const carried = asUnderway(JSON.parse(JSON.stringify({ lap: first.place }))).lap!;
+    const next = new LoopRunner(planner(over).planner, { willFight: () => true });
+    next.carry(carried);
+    next.noteOnline();
+    next.onCharacter(inRoom(3));
+    expect(legs).toHaveLength(2);
+    expect(next.runsThrough(inRoom(4))).toBe(true);
+    const reached = inRoom(5);
+    next.onCharacter(reached);
+    expect(next.runsThrough(reached)).toBe(false);
+    expect(next.place?.runsIn).toBeUndefined();
+  });
+
+  it('on a run to the loop, rests when nothing swings and runs on when something does', () => {
+    const { planner: p, walked } = planner({ hereNow: () => '1/2' });
+    const runner = new LoopRunner(p, { willFight: () => true });
+    runner.configure({ ...DEFAULT_CONFIG.automation.health, restBelow: 0.5, restTo: 0.8 });
+    const hurt = (inCombat: boolean): CharacterState =>
+      state({ inCombat, vitals: { ...state().vitals, hp: 30, hpMax: 100 } });
+    // Pressed in a fight under the floor, it leaves.
+    runner.start(bossRing, hurt(true), runner.reserveRun(), true);
+    expect(walked).toHaveLength(1);
+    runner.onCharacter(hurt(false));
+    expect(runner.progress.hold).toBe('health');
+    runner.onWalkEnded(false, 'held', hurt(false));
+    expect(walked).toHaveLength(1);
+    runner.onCharacter(hurt(true));
+    expect(walked).toHaveLength(2);
+  });
+
+  it('on a run to the loop, wins the fight in a room it can leave only when empty', () => {
+    const empty: Route = {
+      steps: [
+        {
+          from: '1/2',
+          to: '1/3',
+          direction: 'portal',
+          command: 'go portal',
+          name: 'Portal',
+          requirement: { kind: 'text', raw: 'go portal', gates: [{ kind: 'empty-room' }] },
+          dark: false
+        }
+      ],
+      cost: 1,
+      blocked: false
+    };
+    const { planner: p, walked } = planner({ hereNow: () => '1/2', routeTo: () => empty });
+    const runner = new LoopRunner(p, { willFight: () => true });
+    runner.start(bossRing, state({ inCombat: true }), runner.reserveRun(), true);
+    runner.onCharacter(state({ inCombat: true }));
+    expect(walked).toEqual([]);
+    runner.onCharacter(state());
+    expect(walked).toEqual(['Portal']);
+  });
+
   /* Soul back from a reconnect (2026-12-20): the throne room's locked door was
      planned before the st asked on entry answered, and the stop was skipped. */
   describe('a leg blocked only by what has not been read yet', () => {
