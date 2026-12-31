@@ -111,7 +111,7 @@ export interface WalkPricing {
 /** The traveller's functions a walk is priced by. */
 export type WalkFunctions = Pick<
   Traveller,
-  'danger' | 'runDeath' | 'lairDamage' | 'hazard' | 'shareOfHealth'
+  'danger' | 'runDeath' | 'unseen' | 'lairDamage' | 'hazard' | 'shareOfHealth'
 >;
 
 export function walkFunctions(pricing: WalkPricing): WalkFunctions {
@@ -134,7 +134,11 @@ export function walkFunctions(pricing: WalkPricing): WalkFunctions {
     // And the chance of dying running past it, where its fight has run (todo 23).
     ...(run === null
       ? {}
-      : { runDeath: (room: WorldRoom, from: RoomId) => run(room, from)?.death ?? null }),
+      : {
+          runDeath: (room: WorldRoom, from: RoomId) => run(room, from)?.death ?? null,
+          // And the chance a sneak gets past it, for a lair whose fight has not run.
+          unseen: (room: WorldRoom, from: RoomId) => run(room, from)?.unseen ?? 0
+        }),
     /*
      * And the same figure before the division, in hit points, for the
      * walker's rest before a trap. Uncapped: a reserve shaded by how sure the

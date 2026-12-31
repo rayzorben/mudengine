@@ -47,6 +47,7 @@ export function levelsOnly(traveller: Traveller): Traveller {
   const {
     danger: _danger,
     runDeath: _runDeath,
+    unseen: _unseen,
     lairDamage: _lairDamage,
     hazard: _hazard,
     ...rest

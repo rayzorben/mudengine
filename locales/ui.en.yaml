@@ -5875,6 +5875,7 @@ cards:
     hazardSlight: under 1% of your health each
     hazardUnread: this client cannot read what it does
     hazardSummons: it may summon something
+    hazardMoves: it can move you somewhere else
     hazardSpell: 'Or be under: {spellList}'
     # A passage the way in puts a timed spell on you for (todo 104): the answer
     # is to keep moving, or to wear what stops it where the walk outlasts it.
@@ -5895,6 +5896,9 @@ cards:
       that leads to another spell. So what the room does to you is unknown, and the router treats it
       as a risk instead of as free. This does not mean the room is dangerous; it means the client
       cannot tell."
+    stepMoves: can move you
+    stepMovesTitle: The game's script for this room can move you somewhere else. The way weighed for
+      danger and cost goes round it where it can.
     stepSummons: summons
     stepSummonsTitle: The game's script for this room can put a monster in it, like a lair, so the
       router avoids it the same way. The percentage is how strongly it avoids the room, not measured

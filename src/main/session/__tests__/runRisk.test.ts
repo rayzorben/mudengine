@@ -171,6 +171,12 @@ describe('the risk of running a route', () => {
     const seer = { ...hostile(0), abilities: [[57, 100]] } as unknown as MobEntity;
     const seen = parts({ movement: { sneak: true }, ...holding(seer) }, sheet);
     expect(runRiskOf(ROUTE, seen).death).toBeCloseTo(0.044);
+    // And before its fight has run, for the router to take off the lair's pass share.
+    const unrun = { passOdds: (): Odds => ({ kind: 'unrun' }) };
+    const lair = ROOMS.get('17/4')!;
+    const past = (from: RunRiskParts) => lairRunner({ ...from, ...unrun })(lair, '17/3');
+    expect(past(sneaking)).toMatchObject({ unseen: 1 });
+    expect(past(seen)).toMatchObject({ death: null, unseen: 0 });
   });
 
   /* A plan asks each room from every door into it, in every search (Festus, 2026-12-11). */

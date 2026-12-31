@@ -448,7 +448,10 @@ export interface LairPass {
  * *clearing* a monster takes — its blows for the rounds needed to kill it —
  * and a route is not a fight: walking in and out costs one round (`rounds`,
  * `tuning.world.passRounds`) of the blows of whatever is awake and attacks on
- * sight. So this is the worst such monster's `menace.perRound`, as many
+ * sight. So this is the worst such monster's `menace.passing` (no hold
+ * counted for longer than a minute, and no fear: the constrictor's 1,500-tick hold
+ * priced the Abandoned Temple at 252 full bars of a level 42 Mystic who ran
+ * through it for 8 hit points, 2026-12-31), as many
  * times as the lair holds at once (`WorldLair.max`): a lair of four rats
  * costs a round of four rats, a lair of one boss a round of the boss, and a
  * lair that mixes them is priced as if it were full of the worst — the
@@ -473,7 +476,7 @@ export function lairPassage(
   let worst: number | null = null;
   for (const [index, verdict] of verdicts.entries()) {
     if (verdict.menace === null || attacks(index) === false) continue;
-    if (worst === null || verdict.menace.perRound > worst) worst = verdict.menace.perRound;
+    if (worst === null || verdict.menace.passing > worst) worst = verdict.menace.passing;
   }
   if (worst === null) return null;
   return worst * Math.max(1, held ?? 1) * Math.max(1, rounds);

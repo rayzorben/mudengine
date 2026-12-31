@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { WorldGraph, dangerPenalty, runPenalty } from '../WorldGraph';
+import { WorldGraph } from '../WorldGraph';
+import { dangerPenalty, runPenalty } from '../roomRisk';
 import type { Traveller } from '../WorldGraph';
 import type { Direction, WorldRoom } from '../../../shared/world';
 import { describeBlock, hazardAvoided, itemsWanted, lairsAlong } from '../../../shared/world';
@@ -1041,6 +1042,20 @@ describe('what waits in a room prices the way through it', () => {
     expect(through.steps[0]).toMatchObject({ danger: 1.2, deadly: true });
     // Nothing gated stood on a shorter way, so nothing is claimed to be needed.
     expect(through.blocks).toBeUndefined();
+  });
+
+  /* Yang, level 42 and sneaking, was kept out of the Abandoned Temple as certain death (2026-12-31). */
+  it('charges a sneaking character a lair less the sneaks that hold', () => {
+    const only = makeWorld(twoWays().filter((room) => room['r'] !== 3 && room['r'] !== 5));
+    const through = (unseen: number) =>
+      only.route(roomId(1, 1), roomId(1, 4), { danger: lairs(2), unseen: () => unseen });
+    expect(through(0).steps[0]).toMatchObject({ danger: 2, deadly: true });
+    const past = through(0.75);
+    expect(past.steps[0]?.danger).toBe(0.5);
+    expect(past.steps[0]?.deadly).toBeUndefined();
+    expect(past.cost).toBe(2 + dangerPenalty(0.5));
+    // A sneak that always holds is a lair weighed at nothing, not one unweighed.
+    expect(through(1).steps[0]).toMatchObject({ danger: 0, lair: true });
   });
 
   it('prices an unknown lair as nothing, never as a wall', () => {

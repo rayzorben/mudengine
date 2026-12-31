@@ -337,6 +337,28 @@ describe('weighing a room', () => {
     expect(rankByMenace(cheaper)).toEqual([1, 0]);
   });
 
+  /* The Abandoned Temple's constrictor, 1,500 ticks: 252 full bars a pass (Yang, 2026-12-31). */
+  it('prices a long hold for a minute, and fear not at all, for a character walking past', () => {
+    const held = (duration: number, ability = 74) =>
+      weighRoom(
+        [
+          fighter(100, [blow()], {
+            casts: [{ spell: 66, chance: 0.5, level: 1 }],
+            spells: { 66: { ...HOLD, duration, abilities: [[ability, 0]] } }
+          })
+        ],
+        unread,
+        weights
+      )[0]!;
+    expect(held(1500).passing).toBeCloseTo(held(20).passing);
+    expect(held(20).passing).toBeGreaterThan(held(20).blows);
+    // The order to fight in still counts the whole hold.
+    expect(held(1500).perRound).toBeGreaterThan(held(20).perRound * 10);
+    const afraid = held(20, 60);
+    expect(afraid.hazards).toContain('afraid');
+    expect(afraid.passing).toBeCloseTo(afraid.blows);
+  });
+
   it('multiplies a spell that reaches everybody in the room', () => {
     const [caster] = weighRoom(
       [
@@ -533,10 +555,37 @@ describe('which to hit first', () => {
   it('puts what the realm cannot weigh first, and keeps the given order among equals', () => {
     expect(
       rankByMenace([
-        { perRound: 2, blows: 2, onDeath: 0, hp: 10, weight: 0.2, hazards: [], wide: false },
+        {
+          perRound: 2,
+          blows: 2,
+          passing: 2,
+          onDeath: 0,
+          hp: 10,
+          weight: 0.2,
+          hazards: [],
+          wide: false
+        },
         null,
-        { perRound: 5, blows: 5, onDeath: 0, hp: 10, weight: 0.5, hazards: [], wide: false },
-        { perRound: 5, blows: 5, onDeath: 0, hp: 10, weight: 0.5, hazards: [], wide: false }
+        {
+          perRound: 5,
+          blows: 5,
+          passing: 5,
+          onDeath: 0,
+          hp: 10,
+          weight: 0.5,
+          hazards: [],
+          wide: false
+        },
+        {
+          perRound: 5,
+          blows: 5,
+          passing: 5,
+          onDeath: 0,
+          hp: 10,
+          weight: 0.5,
+          hazards: [],
+          wide: false
+        }
       ])
     ).toEqual([1, 2, 3, 0]);
   });

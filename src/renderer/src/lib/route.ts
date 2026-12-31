@@ -72,6 +72,8 @@ export function stepDanger(
 ): { kind: 'deadly' } | { kind: 'lair' | 'road'; percent: number } | null {
   if (step.danger === undefined) return null;
   if (step.deadly === true) return { kind: 'deadly' };
+  // Weighed at nothing: a sneak that always gets past.
+  if (step.danger === 0) return null;
   return {
     kind: step.lair === true ? 'lair' : 'road',
     percent: Math.max(1, Math.round(step.danger * 100))

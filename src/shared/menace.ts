@@ -147,6 +147,13 @@ export interface Menace {
   perRound: number;
   /** Of `perRound`, the plain blows. */
   blows: number;
+  /**
+   * `perRound` for a character walking past rather than fighting: no spell is
+   * counted for longer than `lastingTicks`, and nothing for fear, which only
+   * sends the character out of the room, or for its death. What the router
+   * prices a lair by (`lairPassage`).
+   */
+  passing: number;
   /** Once, when it dies. Already amortised into `perRound`; kept for the readout. */
   onDeath: number;
   /** Its own health to work from — the high end, as `WorldMob.hp` is. */
@@ -576,14 +583,16 @@ const NOTHING: Hazard = { harm: 0, kinds: [], wide: false };
  * slowed or afraid character is priced per *round* of the duration, and the
  * two clocks differ: effect ticks are three seconds and rounds are five.
  * Confusion and fear state a percentage per action or tick and are scaled by
- * it; the rest are in force for as long as the effect holds.
+ * it; the rest are in force for as long as the effect holds. `past` prices
+ * it for a character walking past (`Menace.passing`).
  */
 function hazardOf(
   spell: WorldSpell | undefined,
   level: number,
   unit: number,
   player: MenacePlayer,
-  weights: MenaceWeights
+  weights: MenaceWeights,
+  past = false
 ): Hazard {
   if (spell === undefined) return NOTHING;
   const wide = reachesRoom(spell);
@@ -591,8 +600,9 @@ function hazardOf(
   const [low, high] = scaledPower(spell, level, 'mob');
   const mean = (low + high) / 2;
   const ticks = scaledDuration(spell, level, 'mob');
-  const rounds = roundsOf(ticks);
-  const applications = 1 + Math.min(ticks, Math.max(0, weights.lastingTicks));
+  const lasting = Math.min(ticks, Math.max(0, weights.lastingTicks));
+  const rounds = roundsOf(past ? lasting : ticks);
+  const applications = 1 + lasting;
   const { resist } = magicResistance(spell, player.magicRes);
   // A percentage the ability states, else the spell's own power.
   const chance = (value: number): number =>
@@ -628,7 +638,7 @@ function hazardOf(
         if (!onItself) add('slowed', weights.slowed * unit * rounds);
         break;
       case HAZARD_ABILITY.fear:
-        if (!onItself) add('afraid', weights.afraid * unit * rounds * chance(value));
+        if (!onItself && !past) add('afraid', weights.afraid * unit * rounds * chance(value));
         break;
       case HAZARD_ABILITY.summon:
         // Whoever the spell names, the ally arrives in this room.
@@ -736,7 +746,7 @@ function rowPerRound(
   unit: number,
   player: MenacePlayer,
   weights: MenaceWeights
-): { perRound: number; blows: number; kinds: Set<HazardKind>; wide: boolean } {
+): { perRound: number; blows: number; passing: number; kinds: Set<HazardKind>; wide: boolean } {
   const kinds = new Set<HazardKind>();
   let wide = false;
   const take = (hazard: Hazard, scale: number): number => {
@@ -755,13 +765,16 @@ function rowPerRound(
   }
   blows *= swings;
   let perRound = blows;
+  let passing = blows;
   for (const slot of spellSlots(profile, (attack) => blowLands(attack, player))) {
-    perRound += take(
-      hazardOf(spells[slot.spell], slot.level, unit, player, weights),
-      slot.perRound
+    const spell = spells[slot.spell];
+    perRound += take(hazardOf(spell, slot.level, unit, player, weights), slot.perRound);
+    passing += Math.max(
+      0,
+      hazardOf(spell, slot.level, unit, player, weights, true).harm * slot.perRound
     );
   }
-  return { perRound, blows, kinds, wide };
+  return { perRound, blows, passing, kinds, wide };
 }
 
 /** How often a melee row's blow lands and does damage, against this character. */
@@ -846,11 +859,13 @@ export function weighRoom(
   return mobs.map((mob) => {
     if (mob.profiles === undefined) return null;
     const spells = mob.spells ?? {};
-    let worst = { perRound: 0, blows: 0, kinds: new Set<HazardKind>(), wide: false };
+    let worst = { perRound: 0, blows: 0, passing: 0, kinds: new Set<HazardKind>(), wide: false };
+    let passing = 0;
     const against = facing(player, mob);
     for (const row of mob.profiles) {
       const weighed = rowPerRound(row, spells, unit, against, weights);
       if (weighed.perRound > worst.perRound) worst = weighed;
+      passing = Math.max(passing, weighed.passing);
     }
     const death =
       mob.deathSpell === undefined
@@ -865,6 +880,7 @@ export function weighRoom(
     return {
       perRound,
       blows: worst.blows,
+      passing,
       onDeath: death.harm,
       hp,
       weight: perRound / hp,

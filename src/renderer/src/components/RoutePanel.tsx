@@ -6,6 +6,7 @@ import { stepWords } from '../lib/stepWords';
 import ClearField from './ClearField';
 import PlanFights from './PlanFights';
 import FareAsk from './FareAsk';
+import { HazardChip } from './HazardChip';
 import PassageChip from './PassageChip';
 import PortalAsk from './PortalAsk';
 import Icon from './Icon';
@@ -45,7 +46,6 @@ import { useRoomSearch } from '../hooks/useRoomSearch';
 import { useLoopLap } from '../hooks/useLoopLap';
 import { useRouteBoxes, type LoadRouteBoxes } from '../hooks/useRouteBoxes';
 import RoomMatches from './RoomMatches';
-import { healthShareWords } from '../lib/healthShare';
 import { t } from '../lib/i18n';
 import type { MapAway, MapLoader } from '@shared/map';
 import { pathOf } from '@shared/walk';
@@ -289,8 +289,8 @@ export default function RoutePanel({
    *
    * A plan refused for items the engine planned fetched is never on screen
    * itself: it opens on that way (`openingWay`), the fetch a step of it.
-   * Null until the reader picks: the panel opens on the most direct way
-   * where there is one (the user, 2026-12-10), and the plan is then a pick.
+   * Null until the reader picks: `openingWay` says which way is shown first,
+   * and any other is then a pick.
    */
   const [asked, setChosen] = useState<Way | null>(null);
   const chosen: Way = useMemo(
@@ -1326,35 +1326,7 @@ export default function RoutePanel({
                             corridor={hazard.corridor}
                           />
                         ) : (
-                          <span
-                            className={hazard.unread || hazard.summons ? 'chip warn' : 'chip bad'}
-                            key={hazard.spell}
-                            title={
-                              hazard.needsSpell.length > 0
-                                ? t('cards.route.hazardSpell', {
-                                    spellList: hazard.needsSpell.join(', ')
-                                  })
-                                : undefined
-                            }
-                          >
-                            {[
-                              hazard.rooms === 1
-                                ? t('cards.route.hazardRooms.one', { spellName: hazard.spell })
-                                : t('cards.route.hazardRooms.many', {
-                                    spellName: hazard.spell,
-                                    roomCount: hazard.rooms
-                                  }),
-                              hazard.unread
-                                ? t('cards.route.hazardUnread')
-                                : hazard.summons && hazard.share === null
-                                  ? t('cards.route.hazardSummons')
-                                  : hazard.share === null
-                                    ? null
-                                    : healthShareWords(hazard.share)
-                            ]
-                              .filter((part) => part !== null)
-                              .join(' · ')}
-                          </span>
+                          <HazardChip key={hazard.spell} hazard={hazard} />
                         )
                       )}
                       {/* A loop's leg is the lap's to walk: neither the tick

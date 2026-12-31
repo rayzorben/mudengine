@@ -3600,12 +3600,13 @@ export interface RouteStep {
   hazard?: number;
   /**
    * Why `hazard` is a discouragement rather than a figure: the chain could
-   * not be followed, or it can summon something. A step wearing this draws
+   * not be followed, it can summon something, or it moves the character
+   * somewhere else, which is priced as a wall. A step wearing this draws
    * the word, not the share — `2%` beside a room whose spell nobody could
    * read was read as a lair figure (todo 01). Absent where the share is a
    * damage the realm states.
    */
-  hazardKind?: 'unread' | 'summons';
+  hazardKind?: 'moves' | 'unread' | 'summons';
   /**
    * The step that hands the character to a dice roll: after it, where they are
    * standing is not a fact anybody has.

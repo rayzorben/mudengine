@@ -86,8 +86,8 @@ describe('the cards the ways are offered on', () => {
     const deadly = route([step('Pit', { lair: true, danger: 1, deadly: true })], { chances });
     const cards = wayCards(route(road(5), { chances, another: route(road(7)), direct: deadly }));
     expect(cards.map((card) => [card.way, card.level, card.survives])).toEqual([
-      ['direct', 'deadly', 0.9],
       ['plan', 'safe', 0.9],
+      ['direct', 'deadly', 0.9],
       // A way whose fights have not run is unknown, never safe.
       ['another', null, null]
     ]);

@@ -133,7 +133,10 @@ function followsOf(mobs: readonly MobEntity[], state: StandingState): number | n
 }
 
 /** What a run past a room comes to: a `RunLair` less the room, which every room of the same monsters shares. */
-export type RunPast = Pick<RunLair, 'rounds' | 'death'>;
+export type RunPast = Pick<RunLair, 'rounds' | 'death'> & {
+  /** The chance a sneak keeps the room's lair from seeing the character; 0 for wanderers. */
+  unseen: number;
+};
 
 /**
  * A run past one lair, or a room's wanderers, stepping into `room` from
@@ -296,6 +299,7 @@ export function lairRunner(parts: RunRiskParts): LairRunner {
     const known = answers.get(others);
     if (known !== undefined) return known;
     let rounds = 0;
+    let unseen = 0;
     let death: number | null = 0;
     for (const each of read) {
       if (each.fought !== undefined) {
@@ -304,6 +308,7 @@ export function lairRunner(parts: RunRiskParts): LairRunner {
         continue;
       }
       const hidden = sneaks && !each.seen ? sneakHolds(stealth, others) : 0;
+      if (room.lair !== undefined) unseen = hidden;
       const got = each.rounds * (1 - hidden);
       rounds += each.chance * got;
       if (got <= 0) continue;
@@ -315,7 +320,7 @@ export function lairRunner(parts: RunRiskParts): LairRunner {
       // Each is the one met on this pass, so the deaths add at their chances.
       death = lost === null || death === null ? null : death + each.chance * lost;
     }
-    const answer: RunPast = { rounds, death: death === null ? null : Math.max(0, death) };
+    const answer: RunPast = { rounds, unseen, death: death === null ? null : Math.max(0, death) };
     answers.set(others, answer);
     return answer;
   };
@@ -332,7 +337,9 @@ export function runRiskOf(route: Route, parts: RunRiskParts): RunRisk {
     const room = parts.world.byId(step.to);
     if (room === undefined) return [];
     const past = run(room, step.from);
-    return past === null ? [] : [{ room: roomId(room.map, room.room), name: step.name, ...past }];
+    if (past === null) return [];
+    const { rounds, death } = past;
+    return [{ room: roomId(room.map, room.room), name: step.name, rounds, death }];
   });
   return { death: runDeath(lairs), lairs };
 }

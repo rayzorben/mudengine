@@ -421,6 +421,16 @@ describe('the order a step fetches its items in', () => {
       hazard: (room) => (graph.hazardOf(room) === null ? null : 0.02)
     });
 
+    it('says a room can move the character only where nothing in the pack stops it', () => {
+      const graph = desertWorld();
+      const kinds = (keys: number[]) =>
+        graph
+          .route('1/1', '1/7', { ...priced(graph), keys })
+          .steps.flatMap((step) => step.hazardKind ?? []);
+      expect(kinds([])).toContain('moves');
+      expect(kinds([1180])).toEqual(kinds([]).filter((kind) => kind !== 'moves'));
+    });
+
     it('buys what stops a spell on the way, and says the way is safe with it', () => {
       const graph = desertWorld();
       const planned = graph.planStep(

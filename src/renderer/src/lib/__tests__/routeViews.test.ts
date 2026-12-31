@@ -126,12 +126,22 @@ describe('the way a plan opens on', () => {
       expect(openingWay(refused({ unlocks: keyed, direct }))).toBe('direct');
     });
 
-    it('is that way where it fetches a key first', () => {
-      const fetching = route([step('Shop'), step('Gate')], {
-        fewest: true,
-        needs: [{ id: 1, name: 'bone key' }]
-      });
-      expect(openingWay(route(long, { direct: fetching }))).toBe('direct');
+    /* Ray, 2026-12-31: Yang sent for a king crab claw, with the Abandoned Temple open to it. */
+    it('is not that way where it fetches an item and the plan needs none', () => {
+      const needs = [{ id: 1289, name: 'king crab claw' }];
+      const fetching = route([step('Sandbar'), step('Lagoon')], { fewest: true, needs });
+      expect(openingWay(route(long, { direct: fetching }))).toBe('plan');
+      expect(openingWay(refused({ unlocks: keyed, direct: fetching }))).toBe('direct');
+      // The plan is expected to kill the character, and the way with the claw is not.
+      const deadly = [step('Temple', { deadly: true }), step('Road'), step('Road')];
+      expect(openingWay(route(deadly, { direct: fetching }))).toBe('direct');
+    });
+
+    /* Ray, 2026-12-31: 95 steps over Crystal Lake shown before 102 by the road. */
+    it('is not that way where its rooms kill the character or move it somewhere else', () => {
+      const lair = route([step('Crystal Lake', { deadly: true })]);
+      expect(openingWay(route(long, { direct: lair }))).toBe('plan');
+      expect(openingWay(route([...lair.steps, ...long], { direct: lair }))).toBe('direct');
     });
 
     it('is not a refused or empty way', () => {

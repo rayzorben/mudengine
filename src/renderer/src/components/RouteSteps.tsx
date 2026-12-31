@@ -8,6 +8,7 @@
 import Icon from './Icon';
 import { commandsOf, gateWord, runsOf, stepDanger, stepSignature } from '../lib/route';
 import { keepFocus } from '../lib/focus';
+import { hazardKindWords } from '../lib/hazardWords';
 import { t } from '../lib/i18n';
 import type { RoomId, RouteStep } from '@shared/world';
 
@@ -38,6 +39,7 @@ export interface RouteStepsProps {
  */
 export function StepChips({ step }: { step: RouteStep }) {
   const gate = gateWord(step);
+  const words = step.hazardKind === undefined ? null : hazardKindWords(step.hazardKind);
   return (
     <>
       {/* A gated step is shown, not hidden: the player decides whether a door
@@ -79,30 +81,20 @@ export function StepChips({ step }: { step: RouteStep }) {
       decides is at the head. A discouragement — a chain nobody could read,
       a summons — is the word, never the share it was priced at: `2%` beside
       a room whose spell is unread was read as a lair figure. */}
-      {step.hazard !== undefined && (
-        <span
-          className={step.hazardKind === undefined ? 'chip bad' : 'chip warn'}
-          /* The two words that are a *discouragement* rather than a figure say
-             so on hover: neither is a reading that the room is dangerous, and
-             `unread` in particular is the absence of a reading — which is not
-             what the word says on its own (todo 01). */
-          title={
-            step.hazardKind === 'unread'
-              ? t('cards.route.stepUnreadTitle')
-              : step.hazardKind === 'summons'
-                ? t('cards.route.stepSummonsTitle')
-                : undefined
-          }
-        >
-          {step.hazardKind === 'unread'
-            ? t('cards.route.stepUnread')
-            : step.hazardKind === 'summons'
-              ? t('cards.route.stepSummons')
-              : step.hazard * 100 < 1
-                ? t('cards.route.stepSlight')
-                : t('cards.route.stepHazard', { percent: Math.round(step.hazard * 100) })}
-        </span>
-      )}
+      {step.hazard !== undefined &&
+        (words === null ? (
+          <span className="chip bad">
+            {step.hazard * 100 < 1
+              ? t('cards.route.stepSlight')
+              : t('cards.route.stepHazard', { percent: Math.round(step.hazard * 100) })}
+          </span>
+        ) : (
+          /* On hover, what the word means: neither *unread* nor *summons* is a
+             reading that the room is dangerous (todo 01). */
+          <span className={words.chip} title={words.title}>
+            {words.step}
+          </span>
+        ))}
       {/* And the lair the router priced this step by. The head says how many
       and names the worst; **this is where the reader finds out which rooms
       they are**, which is the half that was missing — a count at the top of

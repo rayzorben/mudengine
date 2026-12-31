@@ -235,16 +235,16 @@ export function areasBetween(steps: readonly RouteStep[], cuts: readonly number[
  * planned its items fetched first, that way (`Route.unlocks`), so the fetch
  * is read as a step of a way and not as a refusal.
  *
- * It is the opening whatever it crosses (the user, 2026-12-10: the most
- * direct way all of the time), a way or place the player keeps out of too:
- * its steps wear the word, its card says what it crosses, and the way round
- * is another card (`wayCards`).
+ * A way or place the player keeps out of does not change that: its steps wear
+ * the word, and the way round is another card (`wayCards`). It gives way only
+ * to a plan that is safer or needs no item (`directStands`).
  */
 export function openingWay(route: Route | null): Way {
   if (route === null) return 'plan';
-  if (opensDirect(route)) return 'direct';
-  const keyed = route.blocked ? route.unlocks : undefined;
-  return keyed !== undefined && !keyed.blocked && keyed.steps.length > 0 ? 'keyed' : 'plan';
+  const keyed = route.blocked && walks(route.unlocks) ? route.unlocks : undefined;
+  const planned = keyed ?? (walks(route) ? route : undefined);
+  if (walks(route.direct) && directStands(route.direct, planned)) return 'direct';
+  return keyed === undefined ? 'plan' : 'keyed';
 }
 
 /**
@@ -271,10 +271,32 @@ export function named(items: ReadonlyArray<{ name: string }>): string {
   return items.map((item) => item.name).join(', ');
 }
 
-/** Whether the panel opens on the plan's most direct way (`openingWay`). */
-function opensDirect(route: Route): boolean {
-  const direct = route.direct;
-  return direct !== undefined && !direct.blocked && direct.steps.length > 0;
+/** Whether a way is there to walk. */
+function walks(route: Route | undefined): route is Route {
+  return route !== undefined && !route.blocked && route.steps.length > 0;
+}
+
+/**
+ * Whether the most direct way is opened on over the planned one (Ray,
+ * 2026-12-31). Not where more of its rooms are `deadly`, as one whose spell
+ * moves the character somewhere else is too: 95 steps over Crystal Lake
+ * against 102 by the road. Nor where it fetches an item and the plan, no
+ * worse, needs none: the king crab's claw against running through the
+ * Abandoned Temple.
+ */
+function directStands(direct: Route, planned: Route | undefined): boolean {
+  if (planned === undefined) return true;
+  const [ofDirect, ofPlan] = [deadlyRooms(direct), deadlyRooms(planned)];
+  if (ofDirect !== ofPlan) return ofDirect < ofPlan;
+  return !fetchesFirst(direct) || fetchesFirst(planned);
+}
+
+function deadlyRooms(route: Route): number {
+  return route.steps.filter((step) => step.deadly === true).length;
+}
+
+function fetchesFirst(route: Route): boolean {
+  return (route.needs?.length ?? 0) > 0;
 }
 
 /** The word most rooms of a leg carry, the first of equals. */
@@ -341,7 +363,8 @@ export interface HealthPoint {
  * full first when under `tuning().routeRestShare`. Running passes lairs with
  * combat off, so a lair costs it a chance of dying (`runDeath`) rather than
  * health, which `runDeathAlong` adds up. A lair nobody weighed has no figure
- * to take, so the line leaves it out and the view says how many there are.
+ * to take, so the line leaves it out and the view says how many there are; one
+ * whose fight has not run counts a sneak that holds, as its price does.
  */
 export function healthAlong(steps: readonly RouteStep[], running: boolean): HealthPoint[] {
   const restBelow = tuning().routeRestShare;

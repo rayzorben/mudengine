@@ -49,6 +49,7 @@ function menace(perRound: number, hp: number): Menace {
   return {
     perRound,
     blows: perRound,
+    passing: perRound,
     onDeath: 0,
     hp,
     weight: perRound / hp,
@@ -415,6 +416,7 @@ describe('lairPassage', () => {
         : {
             perRound,
             blows: perRound,
+            passing: perRound,
             onDeath: 0,
             hp: 100,
             weight: perRound / 100,

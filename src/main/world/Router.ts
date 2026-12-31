@@ -23,6 +23,8 @@ import { hurts, hurtsWithout, roomsEntered } from './navigation/stoppers';
 import { hitWalls } from './navigation/castChain';
 import { RealmJoins } from './RealmJoins';
 import { TravellerKept } from './travellerKept';
+import { dangerPenalty, pastUnseen, roomRisk, runBesidePass, stepIsDeadly } from './roomRisk';
+import { hazardKindOf } from '../../shared/hazardKind';
 import type { PortalExit, RoomIndex } from './RoomIndex';
 import { listedAbilityName } from '../../shared/abilities';
 import type { Alignment } from '../../shared/alignment';
@@ -330,7 +332,8 @@ export interface Traveller {
    * the sheet unread, a monster the arithmetic cannot price.
    *
    * A pass, not a fight: the room appraisal's cost is what *clearing* the
-   * room takes (`menace.perRound × rounds` per monster), and priced by that
+   * room takes (`menace.perRound × rounds` per monster, where a pass takes
+   * `menace.passing`), and priced by that
    * every lair a level-11 character walks past on the way to the Black
    * Mountains is a wall — the route goes round through three maps and a
    * keyed door to save five of them. Walking through costs one round of
@@ -352,6 +355,12 @@ export interface Traveller {
    * `danger` prices those. `runPenalty` turns it into route cost.
    */
   runDeath?: (room: WorldRoom, from: RoomId) => number | null;
+  /**
+   * The chance a sneak from `from` keeps a room's lair from seeing the
+   * character, which its `danger` is charged less by where the fight has not
+   * run (`runDeath` counts the sneak itself). Absent is none.
+   */
+  unseen?: (room: WorldRoom, from: RoomId) => number;
   /**
    * The same pass in hit points — `danger` before the division. Carried onto
    * the step (`RouteStep.lairDamage`) for the walker's rest before a trap,
@@ -727,6 +736,7 @@ interface Pricing {
   readonly danger: RoomAnswers<number | null> | null;
   readonly hazard: RoomAnswers<number | null> | null;
   readonly runDeath: MoveAnswers<number | null> | null;
+  readonly unseen: Traveller['unseen'];
 }
 
 /** `Traveller.forcing` absent: every barrier switch is the walker's to spend. */
@@ -1065,101 +1075,6 @@ function gatedShut(
 ): Exclude<Way, 'pass' | 'unknown'> | null {
   const way = wayOf(requirement, traveller);
   return way === null || way === 'pass' || way === 'unknown' ? null : way;
-}
-
-/**
- * What a lair costs to route through, from what one pass is expected to take.
- *
- * A share of the health the character has now (`Traveller.danger`), priced
- * `dangerCost × share / (1 − share)`: the traveller's `dangerCost` for a pass
- * that takes half the bar, a tenth of that for a tenth, and a price that
- * climbs without bound as a pass approaches the whole bar — so the step from
- * *dangerous* to *deadly* is a slope and not a cliff, and a room just short
- * of `deadlyShare` is never nearly free. At `deadlyShare` and above it is a
- * wall — `wallCost`, never null, because a room the character is expected to
- * die in is still the only way there sometimes, and refusing outright would
- * hide that route rather than price it. Unknown costs nothing: an unread
- * sheet must not turn every lair in the realm into a wall.
- *
- * The old price was `dangerCost` per whole bar, forty, linear, with the wall
- * at one: a pass expected to take 99% of the bar cost thirty-nine steps and
- * one expected to take all of it cost a hundred thousand, and with the
- * lair's figure being the cost of *clearing* it rather than crossing it,
- * every lair on a level-11 character's way to the Black Mountains was the
- * second kind. The router then minimised the count of walls and nothing
- * else, and chose a keyed door and 472 steps to save five of them.
- */
-export function dangerPenalty(
-  share: number | null,
-  ceiling: number = tuning().world.wallCost,
-  dangerCost: number = routePrices(undefined).dangerCost
-): number {
-  if (share === null || !Number.isFinite(share) || share <= 0) return 0;
-  const { deadlyShare } = tuning().world;
-  if (share >= deadlyShare) return ceiling;
-  // Capped at the ceiling, so a share just under `deadlyShare` never prices
-  // above the room that reached it.
-  const remaining = Math.max(1 - share, 1e-6);
-  return Math.min(ceiling, Math.round((dangerCost * share) / remaining));
-}
-
-/**
- * Whether a room's run figure stands beside its pass share rather than for it
- * (todo 25). A lair's run is the lair's whole fight, so it replaces the share
- * once run; a room with no lair is run on its group's wanderers, while the
- * share is the monsters the wire timed walking in (`roadPass`), two facts.
- */
-function runBesidePass(room: WorldRoom): boolean {
-  return room.lair === undefined;
-}
-
-/**
- * Whether a step is one the character is expected to die on: a run past it at
- * `deadlyRun`, or its pass's share at `deadlyShare` where the run does not
- * stand for it (`runBesidePass`); or a room spell taking the whole bar. The
- * facts are different and what they mean for the reader is the same one.
- */
-function stepIsDeadly(
-  runDeath: number | null,
-  danger: number | null,
-  hazard: number | null,
-  beside: boolean
-): boolean {
-  const { deadlyRun, deadlyShare } = tuning().world;
-  const run = runDeath !== null && runDeath >= deadlyRun;
-  const pass = (beside || runDeath === null) && (danger ?? 0) >= deadlyShare;
-  return run || pass || (hazard ?? 0) >= deadlyShare;
-}
-
-/** What a room's run and pass cost a step (`runPenalty`), taken together as `runBesidePass` says. */
-function roomRisk(
-  room: WorldRoom,
-  death: number | null,
-  share: () => number | null,
-  dangerCost: number
-): number {
-  if (!runBesidePass(room)) return runPenalty(death, death === null ? share() : null, dangerCost);
-  return (death === null ? 0 : runPenalty(death, null)) + runPenalty(null, share(), dangerCost);
-}
-
-/**
- * What a lair costs to route past, priced as a run (todo 23): the chance of
- * dying on it, `runDeathCost × death / (1 − death)`, up to `nearWallCost`.
- * **Never a wall** (the user, 2026-10-07): a run that likely kills is dear
- * enough that any way round it is taken, and the only way there is still
- * planned with its chance on the button. Where the fight has not run, the
- * pass's share prices it on `dangerPenalty`'s slope under the same ceiling.
- */
-export function runPenalty(
-  death: number | null,
-  share: number | null,
-  dangerCost: number = routePrices(undefined).dangerCost
-): number {
-  const { nearWallCost, runDeathCost } = tuning().world;
-  if (death === null) return dangerPenalty(share, nearWallCost, dangerCost);
-  if (!Number.isFinite(death) || death <= 0) return 0;
-  const remaining = Math.max(1 - death, 1e-6);
-  return Math.min(nearWallCost, Math.round((runDeathCost * death) / remaining));
 }
 
 /** The moves a wait of spell ticks would have walked: each at `walk.passageTickMs` over `world.walkedStepMs`. */
@@ -2361,6 +2276,15 @@ export class Router {
     );
   }
 
+  /** The word a step into `room` wears for what is left of its spell with this pack (`hazardsAlong`). */
+  private hazardWord(room: WorldRoom, traveller: Traveller): Pick<RouteStep, 'hazardKind'> {
+    const stated = this.index.hazardOf(room, traveller, traveller.ward);
+    if (stated === null) return {};
+    const left = hazardCarried(stated, traveller.keys, this.wardsUp(stated, traveller));
+    const hazardKind = hazardKindOf(left);
+    return hazardKind === undefined ? {} : { hazardKind };
+  }
+
   /** Whether an item in the pack casts what stops this spell hurting (`RouteHazard.wardHeld`). */
   private wardHeld(hazard: SpellHazard, traveller: Traveller): boolean {
     const cast = wardsCarried(hazard, traveller.keys, (spell) => this.index.itemsCasting(spell));
@@ -2633,7 +2557,9 @@ export class Router {
       sought: ofRoom(traveller.sought),
       danger: ofRoom(traveller.danger),
       hazard: ofRoom<number | null>(traveller.hazard),
-      runDeath: run === undefined ? null : (memo?.ofMove(run, realm) ?? new MoveAnswers(run, realm))
+      runDeath:
+        run === undefined ? null : (memo?.ofMove(run, realm) ?? new MoveAnswers(run, realm)),
+      unseen: traveller.unseen
     };
   }
 
@@ -3418,7 +3344,12 @@ export class Router {
     const risk =
       weighed === null
         ? 0
-        : roomRisk(weighed, death, () => pricing.danger?.at(entered) ?? null, dangerCost);
+        : roomRisk(
+            weighed,
+            death,
+            () => pastUnseen(pricing.danger?.at(entered) ?? null, weighed, from, pricing.unseen),
+            dangerCost
+          );
     /*
      * And what the room itself does to whoever stands in it. Priced on the
      * same slope as a lair and for the same reason — the step from
@@ -3952,7 +3883,7 @@ export class Router {
       const arriving = drawn.scatter === undefined ? destination : undefined;
       // The figure the step was priced by, so the panel can say what waits
       // there rather than only what the walk costs in total.
-      const danger =
+      const pass =
         arriving === undefined || traveller.danger === undefined
           ? null
           : traveller.danger(arriving);
@@ -3968,6 +3899,11 @@ export class Router {
         arriving === undefined || traveller.runDeath === undefined
           ? null
           : traveller.runDeath(arriving, prev);
+      // Less the sneak only where the pass is what the step was priced by (`roomRisk`).
+      const danger =
+        arriving === undefined || runDeath !== null
+          ? pass
+          : pastUnseen(pass, arriving, prev, traveller.unseen);
       steps.unshift({
         from: prev,
         to: cursor,
@@ -3999,7 +3935,8 @@ export class Router {
         // whether a torch is worth lighting, and `dark` alone cannot say.
         ...(arriving?.light !== undefined && arriving.light < 0 ? { light: arriving.light } : {}),
         ...(arriving?.lair !== undefined ? { lair: true as const } : {}),
-        ...(danger !== null && danger > 0 ? { danger } : {}),
+        // A lair a sneak always gets past costs nothing, which is weighed and not unknown.
+        ...(danger !== null && (danger > 0 || arriving?.lair !== undefined) ? { danger } : {}),
         ...(lairDamage !== null && lairDamage > 0 ? { lairDamage } : {}),
         ...(runDeath !== null ? { runDeath } : {}),
         // And what the room itself does to whoever stands in it, by the same
@@ -4007,7 +3944,7 @@ export class Router {
         ...(hazard !== null && hazard > 0 ? { hazard } : {}),
         // And the word, where the share is a discouragement and not a figure.
         ...(hazard !== null && hazard > 0 && arriving !== undefined
-          ? hazardWordOf(this.index.hazardOf(arriving, traveller, traveller.ward))
+          ? this.hazardWord(arriving, traveller)
           : {}),
         /*
          * **Either of them reaching the wall makes the step deadly.** It was
@@ -4448,14 +4385,6 @@ export class Router {
     this.landingReachable = seen;
     return seen;
   }
-}
-
-/** `RouteStep.hazardKind` for a spell priced on nothing the realm states. */
-function hazardWordOf(hazard: SpellHazard | null): { hazardKind?: 'unread' | 'summons' } {
-  if (hazard === null || hazard.damage !== undefined) return {};
-  if (hazard.unread === true) return { hazardKind: 'unread' };
-  if (hazard.summons === true) return { hazardKind: 'summons' };
-  return {};
 }
 
 /**
