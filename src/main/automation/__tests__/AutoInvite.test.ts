@@ -15,7 +15,7 @@ import {
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 
 const AGAIN = DEFAULT_INTERNAL.tuning.remotes.inviteSeenAgainMs;
-const NOTHING_OWED = { owesInvite: (): boolean => false };
+const NOTHING_OWED = { owesInvite: (): boolean => false, listedAway: (): boolean => false };
 
 const occupant = (name: string, kind: RoomOccupant['kind'] = 'player'): RoomOccupant => ({
   name,
@@ -149,7 +149,7 @@ describe('inviting a player marked Invite When Seen', () => {
     const it = new AutoInvite(
       config([]),
       queue,
-      { owesInvite: (name) => owed.has(name.toLowerCase()) },
+      { ...NOTHING_OWED, owesInvite: (name) => owed.has(name.toLowerCase()) },
       { notice: (line) => said.push(line) }
     );
     it.onCharacter(state(1, [occupant('Yang'), occupant('Brakkle')]));
@@ -162,7 +162,7 @@ describe('inviting a player marked Invite When Seen', () => {
     const it = new AutoInvite(
       config([]),
       queue,
-      { owesInvite: (name) => name === 'Brakkle' },
+      { ...NOTHING_OWED, owesInvite: (name) => name === 'Brakkle' },
       { notice: (line) => said.push(line) }
     );
     const refusal = t('automation.remotes.autoInviteFollowing', { who: 'Brakkle', leader: 'Yang' });

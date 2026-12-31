@@ -323,6 +323,7 @@ export interface TravelParts {
     | 'ask'
     | 'away'
     | 'leftBehind'
+    | 'listedAway'
     | 'outForGood'
     | 'takeBack'
     | 'removed'
@@ -779,7 +780,10 @@ export class Travel implements SessionModule {
         this.queue.enqueue(
           inviteIntent(who, t('session.comeBack.inviteReason', { who }), COMEBACK)
         ),
-      awaitJoin: (who) => this.partyWait.pace(who, false, 'invited'),
+      awaitJoin: (who) => {
+        // One the realm still lists prints no join line: the wait for them `away` is what holds.
+        if (!this.remotes.listedAway(who)) this.partyWait.pace(who, false, 'invited');
+      },
       rooms: () => this.automationConfig.party.comebackRooms,
       notice: (message, decision) => this.session.notice(message, decision)
     });

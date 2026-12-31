@@ -1,13 +1,14 @@
 /**
  * Which joined members have been seen standing with this character since
- * they joined. A follower moves with its leader on every step whatever room
- * it is in, and one that cannot is dropped from the party with `<Name> is no
- * longer following you.` (`Exits.cs`, `TryMoveThroughExit`), so a member
- * once seen here is with the leader until it leaves the party. The room
+ * they joined. On GreaterMUD a follower that cannot move is dropped from the
+ * party with `<Name> is no longer following you.` (`Exits.cs`,
+ * `TryMoveThroughExit`), so a member once seen here is with the leader until
+ * it leaves; stock MajorMUD can leave one and still list it, which
+ * `MemberStranded` finds. The room
  * cannot say so: the follower's arrival prints after the leader's room and
  * prompt (Rayzor's `go hole`, 2026-10-31), and a sneaking follower's never
  * prints (Cretin behind Festus, 2026-11-27). A name the listing holds but no
- * room has ever shown is somewhere else. Read by `PartyRegroup`; see
+ * room has ever shown is somewhere else. Read by those two; see
  * `mudengine-automation` › parts/remotes.md.
  */
 import { partyMembers, standingHere, type CharacterState } from '../../shared/character';

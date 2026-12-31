@@ -241,6 +241,7 @@ function travel(
     },
     remotes: {
       leftBehind: vi.fn(),
+      listedAway: () => false,
       outForGood: vi.fn(),
       takeBack: vi.fn(),
       removed: () => false,

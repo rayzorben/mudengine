@@ -42,7 +42,7 @@ export class AutoInvite {
   constructor(
     private config: AutomationConfig,
     private readonly queue: CommandQueue,
-    private readonly rejoin: Pick<PartyRejoin, 'owesInvite'>,
+    private readonly rejoin: Pick<PartyRejoin, 'owesInvite' | 'listedAway'>,
     private readonly events: AutoInviteEvents = {}
   ) {}
 
@@ -74,8 +74,9 @@ export class AutoInvite {
        */
       if (!arrived && !owed) continue;
       if (!owed && !grantFor(this.config.remotes, key).autoInvite) continue;
-      // Joined, or the listing already prints them `[Invited]`.
-      if (state.party.members.some((member) => member.name.toLowerCase() === key)) {
+      // Joined, or the listing already prints them `[Invited]`; not one the realm left behind and still lists.
+      const listed = state.party.members.some((member) => member.name.toLowerCase() === key);
+      if (listed && !this.rejoin.listedAway(name)) {
         this.refused.delete(key);
         continue;
       }

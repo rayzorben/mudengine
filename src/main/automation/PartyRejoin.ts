@@ -7,7 +7,7 @@
  * once they are in the room); one who hung up is also `away`, which the lap
  * waits on, until a party list prints them joined, and one who quit is not
  * (the user, 2026-11-02). A member left behind is owed as a hangup is
- * (`behind`); following, the leader is owed a `join` when
+ * (`behind`, or `stranded` while the realm still lists them); following, the leader is owed a `join` when
  * they invite (`AutoJoin`). Either is owed for `party.reinviteMinutes`. What
  * it keeps rides in the character's record (`CarriedParty`), so this
  * character's own hangup, or a relaunch, owes the whole party.
@@ -19,6 +19,7 @@ import type { Block } from '../../shared/blocks';
 import { joinedMembers, type CharacterState } from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
+import type { RoomId } from '../../shared/world';
 import type { CarriedMember, CarriedParty, PartyCarrier } from '../../shared/underway';
 
 export const REJOIN: DecisionKind = 'party-rejoin';
@@ -47,6 +48,11 @@ export class PartyRejoin implements PartyCarrier {
   private readonly members = new Map<string, CarriedMember>();
   /** The members whose last way out was a hangup read here, by lower-cased name. */
   private readonly hangups = new Set<string>();
+  /**
+   * Members away whom the realm still lists in the party, by lower-cased name
+   * (`stranded`): a party list that prints them is no sign they are back.
+   */
+  private readonly stillListed = new Set<string>();
   /** Following: the leader. Never set while `members` holds anybody. */
   private leader: CarriedMember | null = null;
   /** Members, or the leader, just told to have stopped following, by lower-cased name. */
@@ -88,6 +94,7 @@ export class PartyRejoin implements PartyCarrier {
   carry(party: CarriedParty | null, underway: boolean): void {
     this.members.clear();
     this.hangups.clear();
+    this.stillListed.clear();
     this.leader = null;
     this.leaving.clear();
     this.panicked = null;
@@ -145,10 +152,40 @@ export class PartyRejoin implements PartyCarrier {
     const known = this.members.get(key(who));
     if (this.leader !== null || minutes <= 0 || (known !== undefined && this.owed(known))) return;
     const name = known?.name ?? who;
-    this.members.set(key(who), { name, droppedAt: this.now(), quit: false });
-    this.hangups.delete(key(who));
+    this.owe(name);
     this.events.notice?.(t('automation.party.memberBehind', { member: name, minutes }), REJOIN);
     this.write();
+  }
+
+  /**
+   * Leading, `who` did not come along and stands at `at`, and the realm still
+   * lists them (`MemberStranded`). Owed and waited for as one left behind is,
+   * until an invite to them is answered: stock MajorMUD printed `You have
+   * invited Yang to follow you.` with Yang still listed, no join line, and Yang
+   * came along on the next step (MajorBBS, 2026-12-31 19:45:17).
+   */
+  stranded(who: string, at: RoomId): void {
+    const minutes = this.config.party.reinviteMinutes;
+    const known = this.members.get(key(who));
+    if (this.leader !== null || minutes <= 0 || (known !== undefined && this.owed(known))) return;
+    this.owe(known?.name ?? who);
+    this.stillListed.add(key(who));
+    this.events.notice?.(
+      t('automation.party.memberStranded', { member: who, address: at, minutes }),
+      REJOIN
+    );
+    this.write();
+  }
+
+  /** Whether `who` is away and still listed: their row in the party is no reason not to invite them. */
+  listedAway(who: string): boolean {
+    return this.stillListed.has(key(who)) && this.owesInvite(who);
+  }
+
+  /** `name` was left behind now, by no hangup of theirs. */
+  private owe(name: string): void {
+    this.members.set(key(name), { name, droppedAt: this.now(), quit: false });
+    this.hangups.delete(key(name));
   }
 
   /**
@@ -189,6 +226,7 @@ export class PartyRejoin implements PartyCarrier {
     const names = [...this.members.values()].map((member) => member.name);
     if (this.leader !== null) names.push(this.leader.name);
     this.members.clear();
+    this.stillListed.clear();
     this.leader = null;
     this.leaving.clear();
     this.panicked = null;
@@ -207,6 +245,7 @@ export class PartyRejoin implements PartyCarrier {
     for (const name of names) {
       moved = this.members.delete(key(name)) || moved;
       this.leaving.delete(key(name));
+      this.stillListed.delete(key(name));
     }
     if (moved) this.write();
   }
@@ -235,6 +274,7 @@ export class PartyRejoin implements PartyCarrier {
   onBlock(block: Block): void {
     if (block.type === 'party-left') this.partyLeft(block.groups);
     else if (block.type === 'party-joined') this.joined(block.groups['player']);
+    else if (block.type === 'party-invited') this.invitedBack(block.groups['player']);
     else if (block.type === 'player-disconnects') this.lost(block.groups['player'], 'hangup');
     // A quit is owed as a hangup is: a player leaves the realm to train and comes back (the user, 2026-11-02).
     else if (block.type === 'player-exits') this.lost(block.groups['player'], 'quit');
@@ -250,6 +290,7 @@ export class PartyRejoin implements PartyCarrier {
     if (following !== null) {
       moved ||= this.members.size > 0 || this.leader?.name !== following || !this.inIt(this.leader);
       this.members.clear();
+      this.stillListed.clear();
       this.leader = { name: following, droppedAt: null, quit: false };
       this.leaving.clear();
     } else {
@@ -262,10 +303,16 @@ export class PartyRejoin implements PartyCarrier {
       // The party list is the authority: somebody in the party it no longer
       // prints left by a line this client did not read. One the link dropped
       // is stamped by then (`lost`) and stays owed.
-      if (this.listed) moved = this.prune(new Set(joined.map(({ name }) => key(name)))) || moved;
+      if (this.listed) {
+        const listed = new Set(joined.map(({ name }) => key(name)));
+        moved = this.prune(listed) || moved;
+        // Dropped after all: from here a listing that prints them means they joined.
+        for (const name of this.stillListed) if (!listed.has(name)) this.stillListed.delete(name);
+      }
       for (const { name } of joined) {
         const known = this.members.get(key(name));
         if (known !== undefined && known.name === name && this.inIt(known)) continue;
+        if (this.listedAway(name)) continue;
         // One a hangup or a quit took out is back when a party list prints them, not on the join line alone.
         if (known !== undefined && !this.inIt(known) && !this.listed) {
           this.askList();
@@ -296,7 +343,12 @@ export class PartyRejoin implements PartyCarrier {
   private partyLeft(groups: Readonly<Record<string, string | undefined>>): void {
     const { player, leader } = groups;
     // `<Name> is no longer following you.`: they left, or their hangup follows it.
-    if (player !== undefined) this.memberLeft(player);
+    if (player !== undefined) {
+      // The realm's own drop of a member already owed: still owed, and a join is what brings them back.
+      const owed = this.listedAway(player) && groups['removed'] === undefined;
+      this.stillListed.delete(key(player));
+      if (!owed) this.memberLeft(player);
+    }
     if (leader === undefined || this.leader === null || key(this.leader.name) !== key(leader))
       return;
     if (!this.leaderTeleported(this.leader.name)) {
@@ -308,6 +360,8 @@ export class PartyRejoin implements PartyCarrier {
 
   private lost(who: string | undefined, how: Gone): void {
     if (who === undefined) return;
+    // Gone from the realm: a listing that prints them, or an invite answered, is a new follow.
+    if (this.stillListed.delete(key(who))) this.askList();
     const now = this.now();
     const minutes = this.config.party.reinviteMinutes;
     const left = this.justLeft(who, now) ?? this.leaderGoneUnsaid(who, now);
@@ -341,6 +395,16 @@ export class PartyRejoin implements PartyCarrier {
   private joined(who: string | undefined): void {
     const member = who === undefined ? undefined : this.members.get(key(who));
     if (member !== undefined && this.owed(member)) this.askList();
+  }
+
+  /** `You have invited <Name> to follow you.` to a member still listed: they come along again. */
+  private invitedBack(who: string | undefined): void {
+    if (who === undefined || !this.listedAway(who)) return;
+    const name = this.members.get(key(who))?.name ?? who;
+    this.stillListed.delete(key(who));
+    this.members.set(key(who), { name, droppedAt: null, quit: false });
+    this.events.notice?.(t('automation.party.strandedBack', { member: name }), REJOIN);
+    this.write();
   }
 
   /** A member stopped following: gone, unless their hangup or quit is read within `leaderDroppedMs`. */
@@ -403,6 +467,7 @@ export class PartyRejoin implements PartyCarrier {
     for (const [name, member] of this.members) {
       if (this.inIt(member) || this.owed(member)) continue;
       this.members.delete(name);
+      this.stillListed.delete(name);
       moved = true;
       if (minutes > 0)
         this.events.notice?.(

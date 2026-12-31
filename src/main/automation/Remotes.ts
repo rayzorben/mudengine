@@ -125,7 +125,7 @@ import { t } from '../app/i18n';
 import { CLIENT_NAME, CLIENT_VERSION } from '../app/version';
 import { bareName, countedLabel } from '../../shared/items';
 import { playerKey, type PlayerRecord } from '../../shared/players';
-import type { CommandQueue } from './CommandQueue';
+import { taken, type CommandQueue } from './CommandQueue';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { RemoteAnswers } from './RemoteAnswers';
 import { answerUnknown, namesAPlayer, type UnknownRemoteDeps } from './UnknownRemote';
@@ -152,6 +152,7 @@ import {
   uninviteIntent,
   type PartyRegroupEvents
 } from './PartyRegroup';
+import { MemberStranded } from './MemberStranded';
 import { PartyRejoin, REJOIN } from './PartyRejoin';
 import { RemovedMembers } from './RemovedMembers';
 import { partyListingIntent } from './PartyListing';
@@ -551,6 +552,8 @@ export class Remotes implements SessionModule {
   private readonly whereAsks = new WhereAsks();
   /** Leading, a member owed back and not in the room asked `@where`. See `MemberWhere`. */
   private readonly memberWhere: MemberWhere;
+  /** Leading, a listed member who did not come along on a step. See `MemberStranded`. */
+  private readonly memberStranded: MemberStranded;
   /** Leading the party through a room's own command, and waiting for it. See `PartyRegroup`. */
   private readonly regroup: PartyRegroup;
   /** `@join` to somebody invited who has not joined, until they do. See `InviteFollowUp`. */
@@ -627,6 +630,11 @@ export class Remotes implements SessionModule {
       ask: (who) => this.send(who, 'where', undefined, REJOIN),
       online: (who) => events.peer?.(who)?.online === true,
       lastSeen: (who) => events.peer?.(who)?.lastRoom ?? null
+    });
+    this.memberStranded = new MemberStranded(config, this.rejoin, {
+      notice,
+      ask: (who) => this.send(who, 'where', undefined, REJOIN),
+      listParty: () => taken(queue.offer(partyListingIntent(this.config, REJOIN, Date.now())))
     });
     this.autoJoin = new AutoJoin(config, queue, this.rejoin, { notice });
     this.autoRank = new AutoRank(config, queue, { notice });
@@ -722,6 +730,7 @@ export class Remotes implements SessionModule {
     this.rejoin.configure(config);
     this.rejoinAsk.configure(config);
     this.memberWhere.configure(config);
+    this.memberStranded.configure(config);
     this.autoJoin.configure(config);
     this.autoRank.configure(config);
     this.autoInvite.configure(config);
@@ -769,6 +778,11 @@ export class Remotes implements SessionModule {
     const left = dropped || (joinedMember(state, who) === undefined && this.leftLately(who));
     if (!left) return;
     this.rejoin.behind(who);
+  }
+
+  /** Whether `who` is away and the realm still lists them (`PartyRejoin.listedAway`). */
+  listedAway(who: string): boolean {
+    return this.rejoin.listedAway(who);
   }
 
   /** Whether `who` left the party within `leftPartyMs` (`PartyLeavers`). */
@@ -875,6 +889,7 @@ export class Remotes implements SessionModule {
     if (block.type === 'party-joined') this.removals.back(block.groups['player'] ?? '');
     this.rejoin.onBlock(block);
     this.memberWhere.onBlock(block);
+    this.memberStranded.onBlock(block);
     this.invites.onBlock(block, state);
     this.leaderDoors.onBlock(block, state);
     this.hands.onBlock(block, state);
@@ -1245,6 +1260,7 @@ export class Remotes implements SessionModule {
     this.invites.onCharacter(state);
     this.rejoin.onCharacter(state);
     this.rejoinAsk.onCharacter(state);
+    this.memberStranded.onCharacter(state);
     this.memberWhere.onCharacter(state);
     this.autoRank.onCharacter(state);
     this.autoInvite.onCharacter(state);
@@ -1407,6 +1423,7 @@ export class Remotes implements SessionModule {
     if (at === null) return;
     this.events.placed?.(from, at, where.name);
     this.memberWhere.answered(from, at, state);
+    this.memberStranded.answered(from, at);
   }
 
   /** Whether where `who` stands is still being asked (`MemberWhere.unsettled`). */
@@ -1458,6 +1475,7 @@ export class Remotes implements SessionModule {
     this.rejoinAsk.reset();
     this.whereAsks.reset();
     this.memberWhere.reset();
+    this.memberStranded.reset();
     this.autoJoin.reset();
     this.autoRank.reset();
     this.autoInvite.reset();
