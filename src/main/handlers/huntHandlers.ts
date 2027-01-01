@@ -18,7 +18,7 @@ import { asHuntSaved, type HuntSaved } from '../../shared/huntSaved';
 import type { HuntPlayed } from '../../shared/weaponSwings';
 import { Invoke, Push, type Addressed, type SessionId } from '../../shared/ipc';
 import type { Transport } from '../host/Host';
-import type { Errands } from '../session/Errands';
+import type { HuntReach } from '../session/Errands';
 import { HuntPlans } from '../session/HuntPlans';
 import type { SessionLaps } from '../session/sessionLaps';
 import { LearnedExtra } from '../session/huntExtra';
@@ -35,7 +35,7 @@ import { t } from '../app/i18n';
 /** What of a session its planner reads. */
 export interface HuntSession {
   readonly character: CharacterState;
-  readonly reach: Pick<Errands, 'reachNow' | 'reachKey' | 'travellerNow' | 'huntLearned'>;
+  readonly reach: HuntReach;
 }
 
 export interface HuntHandlerDeps {
@@ -102,6 +102,7 @@ export function handleHunting(deps: HuntHandlerDeps): HuntChannels {
             : learned.of(tables, session.reach.huntLearned());
         },
         character: () => now()?.character ?? EMPTY_CHARACTER,
+        knowsSmash: () => now()?.reach.knowsSmash() ?? false,
         reach: {
           reachNow: (from) => now()?.reach.reachNow(from) ?? new Map(),
           reachKey: () => now()?.reach.reachKey() ?? '',

@@ -88,6 +88,8 @@ export interface HuntPlansParts {
   /** What the session learned of its realm while playing: rooms timed refilling, and refills timed. */
   extra(tables: BuiltHunt): HuntExtra;
   character(): CharacterState;
+  /** Whether a smash was seen to land or `abil` lists it (`Errands.knowsSmash`). */
+  knowsSmash(): boolean;
   reach: {
     /** Every room the character can walk to from `from` as it stands (`Errands.reachNow`). */
     reachNow(from: RoomId): ReadonlyMap<RoomId, number>;
@@ -586,7 +588,7 @@ export class HuntPlans implements HuntRater {
       data,
       start,
       {},
-      factsOfCharacter(state)
+      factsOfCharacter(state, this.parts.knowsSmash())
     );
     if (state.name === null || char.cls === null || !canPrice(char)) return null;
     return { name: state.name, char, gear, found, missing };

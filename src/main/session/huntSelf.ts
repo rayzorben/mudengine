@@ -22,7 +22,8 @@ function rowOf(attack: StatedAttack | undefined): HuntStatedRow | null {
   return { accuracy: attack.accuracy, min: attack.damage.min, max: attack.damage.max };
 }
 
-export function factsOfCharacter(state: HuntSelfState): HuntSheetFacts {
+/** `knowsSmash`: a smash was seen to land or `abil` lists it (`SmashWatch`), for a realm with no `st a`. */
+export function factsOfCharacter(state: HuntSelfState, knowsSmash = false): HuntSheetFacts {
   const { progress, vitals, inventory } = state;
   // `stated`: the `stat all` sheet computed from what is worn and up now, less what the load has since moved.
   const stated = statedNow(state);
@@ -65,7 +66,7 @@ export function factsOfCharacter(state: HuntSelfState): HuntSheetFacts {
         ? { ...attack, quick: attacks?.attack?.quickCrits ?? null, crits }
         : null,
     // A table read to its end says which rows it printed; short of that, nothing says.
-    smashRow: printed?.smash ?? null,
+    smashRow: printed?.smash ?? (knowsSmash ? true : null),
     backstabRow: printed?.backstab ?? null,
     martial: [rowOf(attacks?.punch), rowOf(attacks?.kick), rowOf(attacks?.jumpkick)],
     // `inventory.items` once a listing has landed (`listedAt`); `equipped` is worn, wielded or lit.

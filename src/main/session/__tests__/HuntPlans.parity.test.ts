@@ -39,6 +39,7 @@ describe("the hunting planner's evaluate, hydrated", () => {
       throw new Error(message);
     });
     const plans = new HuntPlans({
+      knowsSmash: () => false,
       runner: slices,
       file: () => file,
       laps: () => Promise.resolve(laps),

@@ -31,6 +31,7 @@ import { tuning } from '../app/tuning';
 import type { SessionModule } from '../automation/Module';
 import { RealmSpeed } from '../automation/RealmSpeed';
 import { RoundCount } from '../automation/RoundCount';
+import { SmashWatch } from './SmashWatch';
 import type { KeyedWay } from '../automation/AutoKeys';
 import type { RestAwayPlanner } from '../automation/RestAway';
 import type { WardSources } from '../automation/Wards';
@@ -365,6 +366,12 @@ export interface ErrandsSession {
   notice: NoticeSink;
 }
 
+/** What the hunting planner asks of a character's session. */
+export type HuntReach = Pick<
+  Errands,
+  'reachNow' | 'reachKey' | 'travellerNow' | 'huntLearned' | 'knowsSmash'
+>;
+
 export class Errands implements SessionModule {
   private readonly world: ErrandsWorld | undefined;
   /** The attack fought with, typed or chosen (todo 47), and the opener as typed. */
@@ -381,6 +388,8 @@ export class Errands implements SessionModule {
   private readonly speed = new RealmSpeed();
   /** The character's own casts and swings a round, counted into the realm's lore. */
   private readonly rounds: RoundCount;
+  /** Whether this character has been seen to smash, kept in its record. */
+  readonly smash: SmashWatch;
   /** What the realm's rounds measured, for the class every sheet is built with. */
   private readonly measuredRounds: () => ReturnType<RoundLore['measuredRounds']>;
   /** The doors and hidden exits the walk opened, inside their close timers (todo 62). */
@@ -507,6 +516,7 @@ export class Errands implements SessionModule {
       fighting: () => this.tracker.current.combat.target,
       spellIn: (line) => this.spellIn(line)
     });
+    this.smash = new SmashWatch(() => this.session.notice(t('session.smashLearned')));
     this.words = fightWords({
       combat: () => this.automationConfig.combat,
       current: () => this.tracker.current,
@@ -667,6 +677,7 @@ export class Errands implements SessionModule {
     this.clocks.reset();
     this.speed.reset();
     this.rounds.reset();
+    this.smash.reset();
     this.openedWays.reset();
   }
 
@@ -687,10 +698,11 @@ export class Errands implements SessionModule {
     this.speed.useKept(kept);
   }
 
-  /** Every block, changed state or not: a round read for the realm's speed, and counted. */
-  onBlock(block: Pick<Block, 'type' | 'at' | 'groups'>): void {
+  /** Every block, changed state or not: a round read for the realm's speed, and counted, and a smash seen to land. */
+  onBlock(block: Pick<Block, 'type' | 'at' | 'groups'>, answering: string | null): void {
     this.speed.onBlock(block);
     this.rounds.onBlock(block);
+    this.smash.onBlock(block, answering);
   }
 
   /** The realm's name of the book's spell a landed cast's line names, the longest name first; null for none. */
@@ -2794,6 +2806,11 @@ export class Errands implements SessionModule {
     return sneakersHere(state, (className) =>
       holdsAbility(capabilitiesOf(rowOf(className), null), CLASS_STEALTH_ABILITY)
     );
+  }
+
+  /** Smash is learned in play, so no row grants it: seen to land, or listed by `abil`. */
+  knowsSmash(): boolean {
+    return this.smash.knows(this.tracker.current);
   }
 
   /** What a monster's blow or cast is measured against (`menacePlayerOf`). */

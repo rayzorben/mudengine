@@ -60,6 +60,7 @@ import {
 } from '../../shared/underway';
 import { asQuestWatched, NOTHING_WATCHED, type QuestWatchedSink } from '../../shared/questWatched';
 import type { QuestWatched } from '../../shared/quests';
+import type { SmashSink } from '../../shared/smashKnown';
 import { asWeeklies, NO_WEEKLIES, type WeekliesSink, type WeeklyBook } from '../../shared/weeklies';
 import { combatTallyFault, settleClocks, type CombatTally } from '../../shared/tally';
 import { NO_VITAL_RANGES } from '../../shared/vitalRange';
@@ -126,6 +127,8 @@ interface BelongingsFile {
   abilities?: AbilitySums;
   /** The quest ranks watched, by counter id. Parsed by `asQuestWatched`; absent is none. */
   questWatched?: unknown;
+  /** A smash was seen to land (`SmashWatch`). Absent is never. */
+  knowsSmash?: boolean;
   /** The Adventurer's Board and this character's weekly quests. Parsed by `asWeeklies`; absent is none. */
   weeklies?: unknown;
   /**
@@ -167,6 +170,7 @@ export class Belongings
     BelongingsSink,
     UnderwaySink,
     QuestWatchedSink,
+    SmashSink,
     WeekliesSink,
     SortLoadSink,
     HouseReportSink
@@ -186,6 +190,7 @@ export class Belongings
   /** Null is *never read*, never "the realm counts none". See the sink. */
   private abilities: AbilitySums | null = null;
   private questWatched: QuestWatched = NOTHING_WATCHED;
+  private knowsSmash = false;
   private weeklies: WeeklyBook = NO_WEEKLIES;
   /** Null is *never read*. See `recallIdentity`. */
   private identity: CharacterIdentity | null = null;
@@ -387,6 +392,16 @@ export class Belongings
     this.schedule();
   }
 
+  recallSmash(): boolean {
+    return this.knowsSmash;
+  }
+
+  rememberSmash(): void {
+    if (this.suspended || this.knowsSmash) return;
+    this.knowsSmash = true;
+    this.schedule();
+  }
+
   recallWeeklies(): WeeklyBook {
     return this.weeklies;
   }
@@ -481,6 +496,7 @@ export class Belongings
     this.houseReport = null;
     this.abilities = null;
     this.questWatched = NOTHING_WATCHED;
+    this.knowsSmash = false;
     this.weeklies = NO_WEEKLIES;
     this.identity = null;
     this.stats = null;
@@ -703,6 +719,7 @@ export class Belongings
     // Absent is *never read*, and stays null — the spellbook's rule.
     this.abilities = file.abilities ?? null;
     this.questWatched = asQuestWatched(file.questWatched);
+    this.knowsSmash = file.knowsSmash ?? false;
     this.weeklies = asWeeklies(file.weeklies);
     this.identity = file.identity ?? null;
     this.stats = file.stats ?? null;
@@ -787,6 +804,7 @@ export class Belongings
       // Omitted while never read, so the absence survives the round trip.
       ...(this.abilities !== null ? { abilities: this.abilities } : {}),
       ...(Object.keys(this.questWatched).length > 0 ? { questWatched: this.questWatched } : {}),
+      ...(this.knowsSmash ? { knowsSmash: true } : {}),
       ...(this.weeklies.seen ? { weeklies: this.weeklies } : {}),
       ...(this.identity !== null ? { identity: this.identity } : {}),
       ...(this.stats !== null ? { stats: this.stats } : {}),
@@ -972,6 +990,7 @@ function belongingsFault(value: unknown): string | null {
   if (!optional(file.houseReport, isHouseReport)) return 'houseReport';
   if (!optional(file.huntRates, isHuntRates)) return 'huntRates';
   if (!optional(file.abilities, isAbilitySums)) return 'abilities';
+  if (!optional(file.knowsSmash, (value) => typeof value === 'boolean')) return 'knowsSmash';
   if (!optional(file.identity, isIdentity)) return 'identity';
   if (file.stats !== undefined) {
     const fault = faultWithin('stats', statsRecordFault(file.stats));

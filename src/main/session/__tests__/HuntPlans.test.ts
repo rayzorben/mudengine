@@ -90,6 +90,7 @@ function planner(over: Partial<HuntPlansParts> = {}) {
   const progress: HuntSearchProgress[] = [];
   const book = { saved: NO_HUNT_SAVED, save: (saved: HuntSaved) => void (book.saved = saved) };
   const plans = new HuntPlans({
+    knowsSmash: () => false,
     runner,
     file: () => 'paradigm',
     laps: () => Promise.resolve([]),

@@ -8632,6 +8632,7 @@ errors:
     unplaced: a YAML error
 # What a session reports: connection, walking, safety, memory.
 session:
+  smashLearned: A smash landed, so this character knows smash. The weapon list and the hunting card include it.
   # Under a timed spell the way in cast (todo 104): said once going in and
   # once coming out, because every routine stands down in between.
   corridor:

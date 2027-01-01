@@ -102,7 +102,7 @@ import { acknowledges, saysNoExit, type Block } from '../../shared/blocks';
 import { joinedMembers, type CharacterState, type SessionPhase } from '../../shared/character';
 import { wireItem } from '../../shared/entities';
 import type { WorldGraph } from '../world/WorldGraph';
-import { Errands, type LapLegs, type LegOptions, type RouteReads } from './Errands';
+import { Errands, type HuntReach, type LapLegs, type LegOptions, type RouteReads } from './Errands';
 import { Claims, type SettledBy } from './Claims';
 import { Fumbles } from './Fumbles';
 import { Locating } from './Locating';
@@ -2297,8 +2297,8 @@ export class SessionManager {
     if (belongings !== this.belongings) this.carryOver.leave(this.belongings);
     this.belongings = belongings;
     this.leftBehind.reset(); // A removal undone later would go into this record.
-    for (const it of [this.statsBaseline, this.questWatch, this.weeklyWatch])
-      it.useStore(belongings);
+    const stores = [this.statsBaseline, this.questWatch, this.weeklyWatch, this.errands.smash];
+    for (const it of stores) it.useStore(belongings);
     this.tracker.forgetBelongings();
     this.forgetPlayers = players.subscribe((batch) => {
       if (this.tracker.absorbPlayers(batch)) this.publisher.players();
@@ -2518,7 +2518,7 @@ export class SessionManager {
     this.extensions.onBlock(block);
     this.charges.onBlock(block); // First: the cash run and the use read the count it takes.
     for (const each of [this.hostTrips, this.areaSearch, this.errands, this.tasks]) {
-      each.onBlock(block);
+      each.onBlock(block, this.answering);
     }
     for (const each of [this.corpse, this.owed, this.deaths]) each.onBlock(block);
     /*
@@ -2953,7 +2953,7 @@ export class SessionManager {
   }
 
   /** Where the character can walk as it stands, and what decides it, for the hunting planner (`HuntPlans`). */
-  get reach(): Pick<Errands, 'reachNow' | 'reachKey' | 'travellerNow' | 'huntLearned'> {
+  get reach(): HuntReach {
     return this.errands;
   }
 
@@ -3021,7 +3021,7 @@ export class SessionManager {
     this.tracker.forgetBelongings();
     this.routines.characterForgotten(this.tracker.current);
     this.statsBaseline.useStore(this.belongings);
-    for (const it of [this.questWatch, this.leftBehind]) it.reset();
+    for (const it of [this.questWatch, this.leftBehind, this.errands.smash]) it.reset();
     this.publishCharacter();
     this.sink.notice(t('session.reset.forgotten'));
     return true;
