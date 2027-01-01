@@ -81,6 +81,7 @@ function rig(config: AutomationConfig = settings()) {
     escapeUnanswered: false,
     landings: 0,
     leavingHarm: false,
+    followedIn: () => false,
     teleportSent: vi.fn(),
     teleportRefused: vi.fn(),
     teleportLanded: vi.fn()
@@ -455,6 +456,22 @@ describe('FleeGoto', () => {
       }),
       'teleport'
     );
+  });
+
+  it('goes instead of a run, and lets one go once the realm has not answered it', () => {
+    const { flee, tracker, leave } = rig(settings({}, { cooldownMs: 3000 }));
+    expect(flee.insteadOfRun(tracker.current)).toBe(true);
+    flee.consider(tracker.current);
+    leave();
+    expect(flee.insteadOfRun(tracker.current)).toBe(true);
+    vi.advanceTimersByTime(3000);
+    expect(flee.insteadOfRun(tracker.current)).toBe(false);
+    // Given up, the run keeps its turn for the cooldown before the teleport goes again.
+    vi.advanceTimersByTime(tuning().session.retreatPatienceMs);
+    flee.consider(tracker.current);
+    expect(flee.insteadOfRun(tracker.current)).toBe(false);
+    vi.advanceTimersByTime(3000);
+    expect(flee.insteadOfRun(tracker.current)).toBe(true);
   });
 
   /*

@@ -2,9 +2,9 @@
  * The last-ditch escape below `retreat` (todo 813): the realm's own teleport,
  * the literal `safety.fleeGoto.command` the realm's `server.yaml` states (a
  * character may state its own; stated nowhere, the family's town teleport,
- * `townTeleportOf`), sent in the emergency band under a fight or a blow once the
- * walked escape has had its word, and not while a run that landed is still
- * clear (`runLanding`). The fight is broken off on the sent clock until the
+ * `townTeleportOf`), sent in the emergency band under a fight or a blow in place
+ * of another run, and not while a run that landed is still clear
+ * (`runLanding`). The fight is broken off on the sent clock until the
  * answer (`Travel.teleportSent`): a new room is the landing, a refusal echoed
  * against it is kept for the connection, a death or leaving the realm drops
  * it, silence gives it up. In a fight it goes behind `break`. `inParty` off
@@ -69,6 +69,7 @@ export interface FleeGotoParts {
   readonly travel: Pick<
     Travel,
     | 'escapeUnanswered'
+    | 'followedIn'
     | 'leavingHarm'
     | 'landings'
     | 'teleportSent'
@@ -174,18 +175,19 @@ export class FleeGoto implements SessionModule {
   }
 
   /**
-   * Below its floor in a fight, under a blow or in a room that hurts, after the walked escape has had its word.
-   * Called after `Travel.considerEscape` on the same line, so an escape it
-   * just proposed is already unanswered here, and the teleport waits for it.
+   * Below its floor in a fight, under a blow or in a room that hurts.
+   * Called after `Travel.considerEscape` on the same line, which proposes no
+   * run where this is `due`; a run still unanswered is waited for.
    */
   consider(state: CharacterState): void {
     const automation = this.session.config();
-    if (!this.switchedOn(state, automation)) return;
     const now = Date.now();
+    // Ahead of the switch: turned off meanwhile, an unanswered one would hold the walk for good.
     if (this.awaiting !== null) {
       this.giveUpIfLate(now);
       return;
     }
+    if (!this.switchedOn(state, automation)) return;
     this.readLanding(state, automation);
     const harmed = this.roomHazards.hurtsHere(state) !== null;
     if (!this.dangerHere(state, harmed, now)) {
@@ -231,18 +233,34 @@ export class FleeGoto implements SessionModule {
     return this.refusal(state, automation, this.command(automation)) === null;
   }
 
+  /**
+   * Whether no run is sent on `state` because the teleport goes instead
+   * (`Travel.considerEscape`). A teleport unanswered past the run's own
+   * `cooldownMs` no longer keeps the run back: the realm answers one in under
+   * a second, and silence must not hold a character in the fight.
+   */
+  insteadOfRun(state: CharacterState): boolean {
+    if (this.awaiting === null) return this.due(state);
+    return Date.now() - this.awaiting.at < this.session.config().safety.retreat.cooldownMs;
+  }
+
   /** The switch, automation and the realm: nothing below is weighed without all three. */
   private switchedOn(state: CharacterState, automation: AutomationConfig): boolean {
     return automation.safety.fleeGoto.enabled && automation.enabled && state.phase === 'in-game';
   }
 
   /**
-   * A fight, a room that hurts every tick, or a monster here that swung
-   * lately. A run with auto-combat off is never a fight on the state: each
+   * A fight, a room that hurts every tick, a monster here that swung lately,
+   * or one that followed the last run in, swung or not. A run with auto-combat off is never a fight on the state: each
    * room clears the attackers, and the monster that follows only walks in.
    */
   private dangerHere(state: CharacterState, harmed: boolean, now: number): boolean {
-    return harmed || fightIsRunning(state) || this.signs.monsterSwung(now, state);
+    return (
+      harmed ||
+      fightIsRunning(state) ||
+      this.signs.monsterSwung(now, state) ||
+      this.travel.followedIn(state)
+    );
   }
 
   /** The health under the teleport's floor and the run's, off the ground and out of cooldown; else null. */
@@ -542,6 +560,8 @@ export class FleeGoto implements SessionModule {
     const waiting = this.awaiting;
     if (waiting === null || now <= waiting.deadline) return;
     this.awaiting = null;
+    // The cooldown runs from here, so a run has its turn before the same teleport goes again.
+    this.lastAsked = now;
     this.travel.teleportRefused(waiting.at);
     const seconds = Math.round(tuning().session.retreatPatienceMs / 1000);
     this.session.notice(

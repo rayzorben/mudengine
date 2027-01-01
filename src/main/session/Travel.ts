@@ -394,6 +394,11 @@ export interface TravelSession {
    * `followed` is the next run at once.
    */
   hangUpAfterRun(state: CharacterState): AfterRun | null;
+  /** The teleport (`FleeGoto`): whether it goes instead of a run, and asked when the heal before them ran out of time. */
+  teleport(): {
+    insteadOfRun(state: CharacterState): boolean;
+    consider(state: CharacterState): void;
+  };
   /** The hang-up asked again, after the run, when the heal before them ran out of time (`HealFirst`). */
   askHangUp(state: CharacterState): void;
   /** A step out of an unplaced room, where the realm has no locate word (`PlacingStep`). */
@@ -730,9 +735,10 @@ export class Travel implements SessionModule {
     this.healFirst = new HealFirst({
       heal: parts.heal,
       round: parts.castRound,
-      // As `act()` asks them: the run, then the hang-up, which a caught run leaves to go.
+      // As `act()` asks them: the run, the teleport, then the hang-up, which a caught run leaves to go.
       lapse: () => {
         this.considerEscape(this.tracker.current);
+        this.session.teleport().consider(this.tracker.current);
         this.session.askHangUp(this.tracker.current);
       }
     });
@@ -2085,6 +2091,17 @@ export class Travel implements SessionModule {
      * next status line — which is what the answer arrives with — asks again.
      */
     if (this.tracker.pendingMoves > 0) return;
+    /*
+     * At or below the teleport's floor the teleport goes, not another run: it
+     * never crosses a run still unanswered, so a run sent first each time a
+     * monster followed kept it back. A hordeling followed Rayzor through four
+     * runs at 73 of 195, under a floor of 40%, and killed him (MajorBBS,
+     * 2027-01-01 20:41:22). Where the teleport cannot go, the run does.
+     */
+    if (this.session.teleport().insteadOfRun(state)) {
+      this.healFirst.drop();
+      return;
+    }
 
     const fraction = healthFraction(state);
     const hurt = fraction !== null && fraction <= safety.belowHealth;
@@ -2124,7 +2141,7 @@ export class Travel implements SessionModule {
   }
 
   /** Whether a monster that may attack on its own walked in behind the last run (`gotOut`). */
-  private followedIn(state: CharacterState): boolean {
+  followedIn(state: CharacterState): boolean {
     const { mobRules } = this.automationConfig.combat;
     if (this.gotOut.read(state, mobRules) !== 'followed') return false;
     const standing = standingOf(state);

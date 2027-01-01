@@ -325,6 +325,7 @@ function travel(
     notice: (message) => void notices.push(message),
     decided: (decision) => void decisions.push(decision),
     hangUpAfterRun: overrides.hangUpAfterRun ?? (() => null),
+    teleport: () => ({ insteadOfRun: () => false, consider: () => {} }),
     askHangUp: overrides.askHangUp ?? (() => {}),
     stepToBePlaced: overrides.stepToBePlaced ?? (() => undefined),
     findRoom: overrides.findRoom ?? (() => 'spent'),

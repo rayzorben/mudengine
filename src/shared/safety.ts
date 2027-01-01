@@ -154,8 +154,8 @@ export type AfterRun = 'followed' | 'caught';
  *
  * Off by default. On GreaterMUD `sys` is a sysop's tool (`SysCommand.cs:196`);
  * a player is answered `Your command had no effect.`, read as a refusal.
- * Never above `retreat.belowHealth` while the retreat is on: the walked escape
- * has the first word. See `FleeGoto`.
+ * Never above `retreat.belowHealth` while the retreat is on; at or below its
+ * own line it goes in place of a run. See `FleeGoto`.
  */
 export interface FleeGotoConfig {
   enabled: boolean;

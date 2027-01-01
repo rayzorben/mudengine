@@ -7410,7 +7410,7 @@ settings:
     safeHavenLabel: Safe Room
     safeHavenPlaceholder: Newhaven, Town Gates 1/2150
     fleeGotoLabel: Auto-Teleport
-    fleeGotoHint: Sends the teleport command mid-fight below this, once running has had its chance.
+    fleeGotoHint: Sends the teleport command mid-fight at or below this, instead of running.
     fleeGotoResumeLabel: Resume Loop After Teleport
     fleeGotoResumeHint:
       After a teleport lands, the loop waits for mana as well as health before walking

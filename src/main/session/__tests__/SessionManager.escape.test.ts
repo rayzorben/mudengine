@@ -931,6 +931,52 @@ describe('the run goes before the hang-up', () => {
 });
 
 /*
+ * Rayzor on MajorBBS, 2027-01-01 20:41:22: under both the run's line and the
+ * teleport's, with a hordeling following into each room, the run went four times
+ * and `sys go sil` never went.
+ */
+describe('the teleport goes before another run', () => {
+  it('teleports where a run lands under the teleport line with the monster behind it', async () => {
+    const { sink, notices } = collect();
+    const { safety } = DEFAULT_CONFIG.automation;
+    manager = build(sink, {
+      automation: {
+        ...DEFAULT_CONFIG.automation,
+        enabled: true,
+        idle: { ...DEFAULT_CONFIG.automation.idle, enabled: false },
+        onEnterRealm: [],
+        rules: [],
+        safety: {
+          ...safety,
+          retreat: { ...safety.retreat, enabled: true, belowHealth: 0.45 },
+          fleeGoto: { ...safety.fleeGoto, enabled: true, belowHealth: 0.4, command: 'sys go sil' },
+          hangUp: { ...safety.hangUp, enabled: false }
+        }
+      }
+    });
+    underWay(manager);
+    await manager.connect({ host: '127.0.0.1', port, encoding: 'cp437' });
+    const socket = await client();
+    const sent = wire(socket);
+    socket.write('Health: 195/195 [100%]\r\n');
+    socket.write('Black Wasteland\r\nAlso here: hordeling.\r\nObvious exits: east, south\r\n');
+    socket.write('*Combat Engaged*\r\nThe hordeling rips you for 10 damage!\r\n');
+    await until(() => manager!.character.combat.blows > 0);
+    socket.write('[HP=85]:\r\n');
+    await until(() => /\be\r\n/.test(sent()));
+
+    socket.write('The hordeling rips you for 12 damage!\r\n[HP=73]:\r\n');
+    // Another name: two unplaced rooms of one name do not read as a landing.
+    socket.write('Blackened Hollow\r\nObvious exits: north, west\r\n');
+    socket.write('hordeling moves into the room from the west.\r\n[HP=73]:\r\n');
+
+    await until(() => /\bsys go sil\r\n/.test(sent()));
+    expect(sent()).not.toMatch(/\b[nw]\r\n/);
+    expect(notices.filter(composes(RUNNING))).toHaveLength(1);
+  });
+});
+
+/*
  * An escape *holds* the lap, and then the character is finally allowed to sit
  * down.
  *

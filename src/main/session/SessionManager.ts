@@ -800,6 +800,7 @@ export class SessionManager {
     const moveOnly = (state: CharacterState): boolean =>
       this.passage.over(state) !== null || this.travel.movesOnly(state);
     const moveInFlight = (): boolean => this.tracker.pendingMoves > 0;
+    const teleportDue = (state: CharacterState): boolean => this.fleeGoto.due(state);
     this.routines = new Routines(automation, this.queue, {
       ...{ notice, onTheGround, portraits, roomLook: sink.roomLook, moveInFlight },
       ...{ idle: () => !this.travel.goingSomewhere(), players: () => this.tracker.players },
@@ -858,7 +859,7 @@ export class SessionManager {
       // A replan (a fight moved the character) and a refetch need the realm, the purse, the refusals.
       replan: (to, kind, without) => this.travel.replan(to, kind, without),
       fetchAgain: (...asked) => this.travel.fetchAgain(...asked),
-      ...{ moveOnly, teleportDue: (state: CharacterState) => this.fleeGoto.due(state) },
+      ...{ moveOnly, teleportDue },
       locate: () => this.placing.locateForWalk(), // An unplaced landing (`WalkerEvents.locate`).
       /*
        * What the realm says opens a step, and where it is pulled. Answered here
@@ -1393,7 +1394,7 @@ export class SessionManager {
         dropTyped: (died) => this.dropTyped(died),
         fled,
         keepFled: (entries) => this.belongings.rememberFled(entries),
-        ...{ moveOnly, driven: () => this.extensions.driving },
+        ...{ moveOnly, driven: () => this.extensions.driving, teleport: () => this.fleeGoto },
         hangUpAfterRun: (state) => this.safety.afterRun(state),
         askHangUp: (state) => this.safety.considerHangingUp(state),
         stepToBePlaced: () => this.placing.step(),
@@ -1534,8 +1535,7 @@ export class SessionManager {
     const safetySession = {
       config: () => this.automationConfig,
       disconnect: (by: ConnectionEnd) => this.disconnect(by),
-      ...{ family: () => this.vocabulary.family, notice },
-      teleportDue: (state: CharacterState) => this.fleeGoto.due(state)
+      ...{ family: () => this.vocabulary.family, notice, teleportDue }
     };
     this.safety = new Safety(safetyParts, safetySession);
     this.rowOverrides = new RowOverrides(automation, { notice });
@@ -2705,7 +2705,7 @@ export class SessionManager {
       this.remotes.onCharacter(state);
       this.travel.watchParty(state);
       this.travel.beforeWalkTick(state);
-      // Then running away, walked and then the realm's teleport (todo 813): both free.
+      // Then running away, walked or by the realm's teleport (todo 813): both free.
       this.travel.considerEscape(state);
       this.fleeGoto.consider(state);
       this.travel.leaveHurtingRoom(state);

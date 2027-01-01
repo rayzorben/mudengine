@@ -632,10 +632,10 @@ describe('which way out', () => {
   });
 
   /*
-   * Rayzor on MajorBBS, 2026-12-11 08:57:21: two blows in one round took him
-   * under the run's floor and the teleport's together. `e` went, the room it
-   * landed in printed no monster, and `sys go sil` went on the next status
-   * line with his attack still on, out of the party with his healer.
+   * Rayzor on MajorBBS, 2026-12-11 08:57:21: `e` went, the room it landed in
+   * printed no monster, and under the teleport's floor `sys go sil` went on
+   * the next status line with his attack still on, out of the party with his
+   * healer.
    */
   it('does not teleport from a room a run landed in with no monster, until health falls there', async () => {
     const { sink, notices } = collect();
@@ -660,9 +660,10 @@ describe('which way out', () => {
     socket.write('*Combat Engaged*\r\n');
     await until(() => manager!.character.inCombat);
 
-    socket.write('[HP=27]:\r\n');
+    // Under the run's line and above the teleport's, which goes in place of a run.
+    socket.write('[HP=40]:\r\n');
     await until(() => /\bs\r\n/.test(seen()));
-    socket.write('Middle Road\r\nObvious exits: north, south\r\n[HP=27]:\r\n');
+    socket.write('[HP=27]:\r\nMiddle Road\r\nObvious exits: north, south\r\n[HP=27]:\r\n');
     await until(() =>
       notices.some(
         composes('session.safety.teleportNot', { refused: t('session.safety.runGotOut') })

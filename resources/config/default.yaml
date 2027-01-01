@@ -2911,8 +2911,8 @@ automation:
       safeHavenRoom: ''
 
     # The last-ditch escape, below the retreat: the realm's own teleport, sent
-    # mid-fight once the walk out has had its turn. Never above retreat's
-    # belowHealth while the retreat is on, and never across its move.
+    # mid-fight in place of another run. Never above retreat's belowHealth
+    # while the retreat is on, and never across a run still unanswered.
     #
     # The command is written out literally because every realm spells it its
     # own way -- GreaterMUD `sys go 1 297`, stock MajorMUD `sys go sil`.
