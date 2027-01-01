@@ -46,7 +46,8 @@ export const PRIORITY = {
    * Looking at a player standing in this room, and the reprint asked for when
    * something walks in, and a light handed to a member who asked for one
    * (`LightGiver`). Above walking, so the look is answered, and the give lands,
-   * in the room the player was seen in rather than in the next one.
+   * in the room the player was seen in rather than in the next one. A raft's
+   * `drop` too (`RaftDrop`): below walking, a walk's next step always went first.
    */
   look: 55,
   /**

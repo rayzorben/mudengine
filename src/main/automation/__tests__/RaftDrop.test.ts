@@ -6,6 +6,7 @@ import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
 import { blockOf } from '../../../shared/__tests__/blocks';
 import { PERFECT_STEALTH_ABILITY } from '../../../shared/abilities';
+import { PRIORITY } from '../../../shared/automation';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import type { SupplyItem } from '../../../shared/packConfig';
 import type { RouteStep } from '../../../shared/world';
@@ -40,6 +41,8 @@ function rig() {
     loot: [] as string[],
     free: true,
     moving: false,
+    /** Whether the queue sends what it is offered, or holds it. */
+    sends: true,
     state: { ...structuredClone(EMPTY_CHARACTER), phase: 'in-game' } as CharacterState
   };
   const judge = vi.fn(() => Promise.resolve(on.judged));
@@ -48,6 +51,7 @@ function rig() {
     queue: {
       offer: (intent) => {
         sent.push(intent);
+        if (on.sends) intent.onSent?.();
         return 'queued';
       },
       cancel
@@ -215,19 +219,39 @@ describe('a raft dropped to sneak', () => {
   });
 });
 
-describe('a drop that never went out', () => {
-  it('is asked for afresh once it has expired behind the walk, and not once it was sent', async () => {
+describe('a drop on a walk that keeps moving', () => {
+  it('goes from the next room, ahead of the step, when a step went out while it was judged', async () => {
     const r = rig();
     r.on.ahead = LAP;
+    r.drop.onCharacter(r.on.state);
+    r.on.here = null;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(r.judge).toHaveBeenCalledTimes(1);
+    expect(r.sent).toEqual([]);
+    expect(r.notices).toEqual([]);
+    r.on.here = '3/597';
+    await r.tick();
+    expect(r.commands()).toEqual(['drop log raft']);
+    expect(PRIORITY[r.sent[0]!.priority]).toBeGreaterThan(PRIORITY.movement);
+    expect(r.judge).toHaveBeenCalledTimes(1);
+  });
+
+  it('is offered until it is sent, and said only then', async () => {
+    const r = rig();
+    Object.assign(r.on, { ahead: LAP, sends: false });
     await r.tick();
     expect(r.sent).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(tuning().drop.expiresMs);
+    expect(r.notices).toEqual([]);
+    r.on.sends = true;
     await r.tick();
     expect(r.sent).toHaveLength(2);
-    r.sent[1]!.onSent?.();
-    await vi.advanceTimersByTimeAsync(tuning().drop.expiresMs);
+    expect(r.notices).toEqual([t('automation.drop.raftToSneak', { item: 'log raft' })]);
     await r.tick();
     expect(r.sent).toHaveLength(2);
+    // The server threw it away: offered again.
+    r.sent[1]!.onFumbled?.();
+    await r.tick();
+    expect(r.sent).toHaveLength(3);
   });
 });
 

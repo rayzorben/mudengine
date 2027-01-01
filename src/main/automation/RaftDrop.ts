@@ -109,6 +109,14 @@ interface Judged {
   until: number;
 }
 
+/** A raft nothing ahead needs, until its `drop` has gone out. */
+interface Cleared {
+  ahead: WayAhead;
+  reason: string;
+  /** The rooms walked since may answer differently, so it is judged again after this. */
+  until: number;
+}
+
 /** Why a raft stays, and whether that holds for as long as the way does. */
 interface Kept {
   words: string;
@@ -135,8 +143,13 @@ export class RaftDrop implements SessionModule {
   private readonly looked = new Map<number, string>();
   /** The room last read for `used`. */
   private stoodIn: RoomId | null = null;
-  /** Each raft's `drop` not sent yet and when it expires (a walk's steps go first), judged afresh then. */
-  private readonly unsent = new Map<number, number>();
+  /**
+   * The rafts judged needless and not dropped yet. A walk sends its next step
+   * while one is judged, and nothing is dropped with a move unanswered, so the
+   * `drop` goes from the next room, ahead of the step out of it: Yang's was
+   * taken back ten times in 95 s (OCI, 2027-01-01).
+   */
+  private readonly cleared = new Map<number, Cleared>();
   /** Each raft kept and why, said once until it leaves the pack. */
   private readonly said = new Set<string>();
 
@@ -166,7 +179,7 @@ export class RaftDrop implements SessionModule {
     this.release();
     this.owedTo = null;
     this.judged.clear();
-    this.unsent.clear();
+    this.cleared.clear();
     this.parts.queue.cancel((intent) => intent.coalesceKey?.startsWith(COALESCE) === true);
     if (hold === null) return;
     this.parts.notice(t('automation.drop.raftLoopOff', { loopName: hold.loop, reason }), KIND);
@@ -224,11 +237,6 @@ export class RaftDrop implements SessionModule {
       for (const raft of rafts) if (this.parts.reads.protects(raft, [here])) this.used.add(raft.id);
       this.stoodIn = here;
     }
-    for (const [raft, until] of this.unsent) {
-      if (Date.now() < until) continue;
-      this.judged.delete(raft);
-      this.unsent.delete(raft);
-    }
     const { enabled, drop, sneak } = this.parts.settings();
     if (!enabled || busyHere(state)) return;
     // With PerfectStealth `sn` never rolls, so a raft costs nothing (`SneakGiveUp`).
@@ -267,6 +275,7 @@ export class RaftDrop implements SessionModule {
     reason: string
   ): void {
     const { reads } = this.parts;
+    if (this.dropCleared(raft)) return;
     const key = [raft.copies, ahead.key].join('|');
     const last = this.judged.get(raft.id);
     if (last?.key === key && Date.now() < last.until) return;
@@ -286,13 +295,27 @@ export class RaftDrop implements SessionModule {
         this.keep(raft, kept.words);
         return;
       }
-      // Asked a moment ago: the way may have moved on, and is judged afresh.
-      if (!this.stillAhead(raft, ahead)) {
-        this.judged.delete(raft.id);
-        return;
-      }
-      this.drop(raft, reason, () => this.stillAhead(raft, ahead));
+      const until = Date.now() + tuning().drop.raftAgainMs;
+      this.cleared.set(raft.id, { ahead, reason, until });
+      this.dropCleared(raft);
     });
+  }
+
+  /**
+   * The `drop` of a raft judged needless, offered again until it is sent.
+   * False where there is none, or the way has moved on and is to be judged afresh.
+   */
+  private dropCleared(raft: CarriedRaft): boolean {
+    const cleared = this.cleared.get(raft.id);
+    if (cleared === undefined) return false;
+    const { ahead, reason, until } = cleared;
+    if (Date.now() >= until || !this.stillAhead(raft, ahead)) {
+      this.cleared.delete(raft.id);
+      this.judged.delete(raft.id);
+      return false;
+    }
+    if (this.mayDrop(raft)) this.drop(raft, reason, () => this.stillAhead(raft, ahead));
+    return true;
   }
 
   /** Whether the character is still on the way judged, with none of the raft's water on what is left of it. */
@@ -358,22 +381,27 @@ export class RaftDrop implements SessionModule {
 
   /**
    * One copy by its bare name, which every server reads. Whether the queue
-   * took it; `stillFree` is asked again as the line goes.
+   * took it; `stillFree` is asked again as the line goes. Above walking, so it
+   * goes ahead of the step out of this room, and said once it has gone.
    */
   private drop(raft: CarriedRaft, reason: string, stillFree: () => boolean): boolean {
-    const until = Date.now() + tuning().drop.expiresMs;
-    // Before the offer, which sends at once where the queue is idle.
-    this.unsent.set(raft.id, until);
-    this.parts.notice(reason, KIND);
+    const cleared = this.cleared.get(raft.id);
     const offered = this.parts.queue.offer({
       command: `drop ${raft.name}`,
-      priority: 'probe',
+      priority: 'look',
       coalesceKey: `${COALESCE}${raft.id}`,
-      expiresAt: until,
+      expiresAt: Date.now() + tuning().drop.expiresMs,
       reason,
       decision: KIND,
       stillWanted: () => stillFree() && this.mayDrop(raft),
-      onSent: () => void this.unsent.delete(raft.id)
+      onSent: () => {
+        this.cleared.delete(raft.id);
+        this.parts.notice(reason, KIND);
+      },
+      // Thrown away by the server, so it is still to go.
+      onFumbled: () => {
+        if (cleared !== undefined) this.cleared.set(raft.id, cleared);
+      }
     });
     if (taken(offered)) return true;
     this.keep(raft, t('automation.drop.raftRefused', { item: raft.name, why: offered }));
@@ -421,7 +449,7 @@ export class RaftDrop implements SessionModule {
     this.owedTo = null;
     this.judged.clear();
     this.looked.clear();
-    this.unsent.clear();
+    this.cleared.clear();
     this.stoodIn = null;
   }
 }
