@@ -7,6 +7,7 @@ import { useCallback } from 'react';
 
 import type { Inspect } from './EntityName';
 import ReferencePopover, { type Asked, type ReferencePopoverProps } from './ReferencePopover';
+import type { PopoverAnchor } from '../lib/popover';
 import type { PaletteLookups } from '../hooks/usePaletteLookups';
 import { askLine } from '@shared/asking';
 
@@ -20,6 +21,8 @@ export interface PaletteLookupProps extends Pick<
   /** Sends a line to the game, or null while the character is not in it. */
   ask: ((command: string) => void) | null;
   chooseOnMap(map: number, room: number): void;
+  /** The player card on a player seen wearing the item. */
+  onPlayer(name: string, anchor: PopoverAnchor): void;
 }
 
 export default function PaletteLookup({
@@ -28,6 +31,7 @@ export default function PaletteLookup({
   row,
   ask,
   chooseOnMap,
+  onPlayer,
   ...detail
 }: PaletteLookupProps) {
   const { lookUpIn, dismissLookup } = row;
@@ -46,6 +50,15 @@ export default function PaletteLookup({
     [dismissLookup, id, chooseOnMap]
   );
 
+  // And so does a player's card, opened first: it hangs where the name was.
+  const openPlayer = useCallback(
+    (name: string, anchor: PopoverAnchor) => {
+      onPlayer(name, anchor);
+      dismissLookup(id);
+    },
+    [dismissLookup, id, onPlayer]
+  );
+
   return (
     <ReferencePopover
       {...detail}
@@ -55,6 +68,7 @@ export default function PaletteLookup({
       onAsk={ask === null ? null : (word) => ask(askLine(asked.name, word))}
       onDismiss={onDismiss}
       onName={onName}
+      onPlayer={openPlayer}
       onRoom={onRoom}
     />
   );

@@ -17,6 +17,7 @@ import {
   flattenLookup,
   type ReferenceEntry
 } from '../lib/reference';
+import type { PopoverAnchor } from '../lib/popover';
 import { useListNavigation } from '../hooks/useListNavigation';
 import type { RealmFamily } from '@shared/character';
 import { t } from '../lib/i18n';
@@ -46,6 +47,8 @@ export interface ReferenceCardProps extends CardChrome {
    * monsters in an item's `Dropped by` row. Null leaves them as text.
    */
   onName?: Inspect | null;
+  /** Open the player card on a player seen wearing an item. Null leaves the name as text. */
+  onPlayer?: ((name: string, anchor: PopoverAnchor) => void) | null;
   /** This character's supplies list and the write. See `ReferenceDetailProps`. */
   supplies?: SupplyList | null;
   /** This character's monster rules, for a monster's Settings face. See `ReferenceDetailProps`. */
@@ -102,6 +105,7 @@ function ReferenceCard({
   realm = null,
   onRoom = null,
   onName = null,
+  onPlayer = null,
   supplies = null,
   rules = null,
   alertRules = null,
@@ -180,6 +184,7 @@ function ReferenceCard({
             entry={chosen}
             level={level}
             onName={onName}
+            onPlayer={onPlayer}
             onRoom={onRoom}
             realm={realm}
             referred={found.referred}

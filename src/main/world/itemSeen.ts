@@ -6,15 +6,10 @@
  */
 import { isCash, type Logged } from '../../shared/finds';
 import type { FloorSeen } from '../../shared/floor';
-import { sameItem } from '../../shared/items';
 import type { Shelf } from '../../shared/shops';
 import type { ItemSeen } from '../../shared/itemSeen';
 import type { WorldItem } from '../../shared/world';
-
-/** What the join reads of the realm; `WorldGraph` is one. */
-export interface SeenWorld {
-  itemIdNamed(name: string): number | null;
-}
+import { itemMatcher, type SeenWorld } from './itemMatch';
 
 /** The three records, as their stores hand them out. */
 export interface SeenRecords {
@@ -23,14 +18,7 @@ export interface SeenRecords {
   finds: readonly Logged[];
 }
 
-/**
- * Each item's sightings, by its row; an item seen nowhere has no key.
- *
- * A recorded name is the item when it is the same spelling, or when the
- * realm's index settles it to the item's row (a plural the index confirms,
- * `Catalogue.itemIdNamed`). Several rows sharing a name each get the same
- * sightings, since the wire never said which row was lying there.
- */
+/** Each item's sightings, by its row (`itemMatcher`); an item seen nowhere has no key. */
 export function itemSeen(
   items: readonly Pick<WorldItem, 'id' | 'name'>[],
   records: SeenRecords,
@@ -38,18 +26,7 @@ export function itemSeen(
 ): Record<number, ItemSeen[]> {
   const out: Record<number, ItemSeen[]> = {};
   if (items.length === 0) return out;
-  // A record of thousands of rows repeats its names; each is matched once.
-  const matched = new Map<string, number[]>();
-  const idsFor = (name: string): number[] => {
-    const kept = matched.get(name);
-    if (kept !== undefined) return kept;
-    const row = world.itemIdNamed(name);
-    const ids = items
-      .filter((item) => sameItem(name, item.name) || row === item.id)
-      .map((item) => item.id);
-    matched.set(name, ids);
-    return ids;
-  };
+  const idsFor = itemMatcher(items, world);
   const add = (name: string, seen: ItemSeen): void => {
     for (const id of idsFor(name)) (out[id] ??= []).push(seen);
   };

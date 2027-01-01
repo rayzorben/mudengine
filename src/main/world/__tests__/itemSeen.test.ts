@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { Logged } from '../../../shared/finds';
 import type { FloorSeen } from '../../../shared/floor';
 import type { Shelf } from '../../../shared/shops';
-import { itemSeen, type SeenWorld } from '../itemSeen';
+import type { SeenWorld } from '../itemMatch';
+import { itemSeen } from '../itemSeen';
 
 const PIKE = { id: 40, name: 'golden pike' };
 

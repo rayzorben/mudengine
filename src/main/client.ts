@@ -67,7 +67,7 @@ import type { RealmDescriptions } from '../shared/descriptions';
 import { BossBook } from './world/BossBook';
 import { FloorBook } from './world/FloorBook';
 import type { RealmFloor } from '../shared/floor';
-import { itemSeen } from './world/itemSeen';
+import { itemSightings } from './world/itemSightings';
 import type { RealmFinds } from '../shared/finds';
 import type { GearHabits } from '../shared/gearSwaps';
 import type { RealmShops } from '../shared/shops';
@@ -3304,14 +3304,15 @@ function registerIpc(): void {
     const book = found.items.length > 0 ? rarityBook(world) : null;
     const rarity: Record<number, ItemRarity> = {};
     for (const item of found.items) if (book !== null) rarity[item.id] = book.of(item.id);
-    // And where this client has seen each one, from the realm's own records.
-    const seen = itemSeen(
+    // And where this client has seen each one, and on whom, from the realm's own records.
+    const sightings = itemSightings(
       found.items,
       {
         floor: floorFor(session)?.all ?? [],
         shelves: shopsFor(session)?.all ?? [],
         finds: findsFor(session)?.all ?? []
       },
+      host?.get(session)?.manager.players ?? {},
       world
     );
     // And each one this character can wear, beside what it wears in the slot.
@@ -3334,7 +3335,7 @@ function registerIpc(): void {
       ...(Object.keys(verdicts).length > 0 ? { verdicts } : {}),
       ...(Object.keys(rowPeace).length > 0 ? { rowPeace } : {}),
       ...(Object.keys(rarity).length > 0 ? { rarity } : {}),
-      ...(Object.keys(seen).length > 0 ? { seen } : {}),
+      ...sightings,
       ...(Object.keys(beside).length > 0 ? { beside } : {}),
       ...(Object.keys(blocked).length > 0 ? { blocked } : {})
     };

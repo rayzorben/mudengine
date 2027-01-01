@@ -18,7 +18,7 @@ import PopoverHead, { PopoverSizer } from './PopoverHead';
 import type { RealmFamily } from '@shared/character';
 import type { MonsterRuleDoor } from '../lib/monsterRule';
 import type { AlertRule } from '@shared/notifications';
-import { LOOKUP_PANEL, overlayRoot, type PopoverSpot } from '../lib/popover';
+import { LOOKUP_PANEL, overlayRoot, type PopoverAnchor, type PopoverSpot } from '../lib/popover';
 import { usePopoverFrame } from '../hooks/usePopoverFrame';
 import { t } from '../lib/i18n';
 import type { ShopPlace, WorldLookup } from '@shared/world';
@@ -76,6 +76,8 @@ export interface ReferencePopoverProps {
    * means the one thing on screen.
    */
   onName?: Inspect | null;
+  /** Open the player card, in place of this panel. See `ReferenceDetailProps`. */
+  onPlayer?: ((name: string, anchor: PopoverAnchor) => void) | null;
   /** This character's supplies list and the write. See `ReferenceDetailProps`. */
   supplies?: SupplyList | null;
   /** This character's monster rules, for a monster's Settings face. See `ReferenceDetailProps`. */
@@ -117,6 +119,7 @@ export default function ReferencePopover({
   realm = null,
   onRoom = null,
   onName = null,
+  onPlayer = null,
   onDismiss,
   supplies = null,
   rules = null,
@@ -249,6 +252,7 @@ export default function ReferencePopover({
             level={level}
             onAsk={onAsk}
             onName={onName}
+            onPlayer={onPlayer}
             onResize={onResize}
             onRoom={onRoom}
             raceNames={raceNames}

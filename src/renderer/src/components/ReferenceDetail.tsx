@@ -23,10 +23,12 @@ import type { RealmFamily } from '@shared/character';
 import { classesListed } from '@shared/gear';
 import { MAGERY } from '@shared/prowess';
 import { GivenBy, SoldBy } from './ReferenceSources';
-import { SeenIn } from './ReferenceSeen';
+import SeenFace from './ReferenceSeen';
 import { BesideCards } from './ReferenceBeside';
 import SpellLearning from './SpellLearning';
-import type { ItemSeen } from '@shared/itemSeen';
+import type { ItemSeen, ItemWorn } from '@shared/itemSeen';
+import { roomsSeen } from '../lib/itemSightings';
+import type { PopoverAnchor } from '../lib/popover';
 import type { ShopPlace, WorldClass, WorldItem, WorldRace, WorldSpell } from '@shared/world';
 import type { ItemRarity } from '@shared/rarity';
 import {
@@ -155,10 +157,13 @@ function ItemDetail({
   item,
   rarity,
   seen,
+  worn,
+  level,
   realm,
   names,
   shopPlaces,
   onRoom,
+  onPlayer,
   onResize,
   supplies,
   onAcquire,
@@ -169,16 +174,20 @@ function ItemDetail({
   item: WorldItem;
   rarity: ItemRarity | null;
   seen: readonly ItemSeen[];
+  worn: readonly ItemWorn[];
+  level: number | null;
   realm: RealmFamily | null;
   names: EffectNames;
   shopPlaces: Record<string, ShopPlace>;
   onRoom: ((map: number, room: number) => void) | null;
+  onPlayer: ((name: string, anchor: PopoverAnchor) => void) | null;
   onResize: (() => void) | null;
   supplies: SupplyList | null;
   onAcquire: AcquireItem | null;
 }) {
+  const sightings = roomsSeen(seen) + worn.length;
   const faces = itemFaces(item, {
-    seen,
+    sightings,
     rarity,
     acquirable: onAcquire !== null,
     supplied: supplies !== null
@@ -196,115 +205,123 @@ function ItemDetail({
   return (
     <>
       {faces.length > 1 && (
-        <ItemFaceTabs face={face} faces={faces} onFace={setPicked} ways={waysToGet(item, seen)} />
+        <ItemFaceTabs
+          counts={{ get: waysToGet(item), seen: sightings }}
+          face={face}
+          faces={faces}
+          onFace={setPicked}
+        />
       )}
-      <dl className="readout" data-face={face}>
-        {face === 'stats' && (
-          <>
-            {item.weapon && <WeaponRows weapon={item.weapon} />}
-            {item.armour && <ArmourRows armour={item.armour} />}
-            <EffectRows names={names} pairs={effectPairs(item)} realm={realm} table="item" />
-            {item.uses !== undefined && (
-              <>
-                <dt>{t('cards.reference.item.usesLabel')}</dt>
-                {/* `-1` is the realm saying for ever, drawn as a word. */}
-                <dd>{usesText(item.uses)}</dd>
-              </>
-            )}
-            <AllowedRow
-              hint={t('cards.reference.item.allowedClassesHint')}
-              ids={classesListed(item)}
-              label={t('cards.reference.item.allowedClassesLabel')}
-              onName={names.onName}
-              table={names.classNames}
+      {face === 'seen' ? (
+        <SeenFace
+          level={level}
+          onPlayer={onPlayer}
+          onResize={onResize}
+          onRoom={onRoom}
+          seen={seen}
+          worn={worn}
+        />
+      ) : (
+        <dl className="readout" data-face={face}>
+          {face === 'stats' && (
+            <>
+              {item.weapon && <WeaponRows weapon={item.weapon} />}
+              {item.armour && <ArmourRows armour={item.armour} />}
+              <EffectRows names={names} pairs={effectPairs(item)} realm={realm} table="item" />
+              {item.uses !== undefined && (
+                <>
+                  <dt>{t('cards.reference.item.usesLabel')}</dt>
+                  {/* `-1` is the realm saying for ever, drawn as a word. */}
+                  <dd>{usesText(item.uses)}</dd>
+                </>
+              )}
+              <AllowedRow
+                hint={t('cards.reference.item.allowedClassesHint')}
+                ids={classesListed(item)}
+                label={t('cards.reference.item.allowedClassesLabel')}
+                onName={names.onName}
+                table={names.classNames}
+              />
+              <AllowedRow
+                hint={t('cards.reference.item.allowedRacesHint')}
+                ids={item.races}
+                label={t('cards.reference.item.allowedRacesLabel')}
+                onName={names.onName}
+                table={names.raceNames}
+              />
+              {rarity !== null && <RarityBand rarity={rarity} />}
+            </>
+          )}
+          {face === 'get' && (
+            <>
+              {onAcquire !== null && (
+                <>
+                  <dt>{t('cards.reference.item.acquireLabel')}</dt>
+                  <dd>
+                    <button
+                      className="lookup"
+                      onClick={() => onAcquire({ id: item.id, name: item.name })}
+                      title={t('cards.reference.item.acquireTitle')}
+                      type="button"
+                    >
+                      {t('cards.reference.item.acquireButton')}
+                    </button>
+                  </dd>
+                </>
+              )}
+              {item.shops && item.shops.length > 0 && (
+                <>
+                  <dt>{t('cards.reference.item.soldByLabel')}</dt>
+                  <SoldBy onRoom={onRoom} places={shopPlaces} shops={item.shops} />
+                </>
+              )}
+              {item.mobs && item.mobs.length > 0 && (
+                <>
+                  <dt>{t('cards.reference.item.droppedByLabel')}</dt>
+                  <RealmNames names={item.mobs} onName={names.onName} />
+                </>
+              )}
+              {item.from && item.from.length > 0 && (
+                <>
+                  <dt>{t('cards.reference.item.givenByLabel')}</dt>
+                  <GivenBy from={item.from} onName={names.onName} onRoom={onRoom} />
+                </>
+              )}
+              {item.placed !== undefined && (
+                <>
+                  <dt title={t('cards.reference.item.placedHint')}>
+                    {item.placed.fixed === true
+                      ? t('cards.reference.item.placedFixedLabel')
+                      : t('cards.reference.item.placedLabel')}
+                  </dt>
+                  <PlacesIn
+                    choose={placedChoose}
+                    more={item.placed.more}
+                    onResize={onResize}
+                    onRoom={onRoom}
+                    spawns={item.placed.groups}
+                  />
+                </>
+              )}
+              {rarity !== null && <RaritySources rarity={rarity} />}
+              {item.price !== undefined && (
+                <>
+                  <dt>{t('cards.room.shop.columnPrice')}</dt>
+                  <dd>{t('cards.reference.item.priceNote', { price: item.price })}</dd>
+                </>
+              )}
+            </>
+          )}
+          {face === 'auto' && supplies !== null && (
+            <SupplyControl
+              name={item.name}
+              places={shopPlaces}
+              shops={item.shops ?? []}
+              supplies={supplies}
             />
-            <AllowedRow
-              hint={t('cards.reference.item.allowedRacesHint')}
-              ids={item.races}
-              label={t('cards.reference.item.allowedRacesLabel')}
-              onName={names.onName}
-              table={names.raceNames}
-            />
-            {rarity !== null && <RarityBand rarity={rarity} />}
-          </>
-        )}
-        {face === 'get' && (
-          <>
-            {onAcquire !== null && (
-              <>
-                <dt>{t('cards.reference.item.acquireLabel')}</dt>
-                <dd>
-                  <button
-                    className="lookup"
-                    onClick={() => onAcquire({ id: item.id, name: item.name })}
-                    title={t('cards.reference.item.acquireTitle')}
-                    type="button"
-                  >
-                    {t('cards.reference.item.acquireButton')}
-                  </button>
-                </dd>
-              </>
-            )}
-            {item.shops && item.shops.length > 0 && (
-              <>
-                <dt>{t('cards.reference.item.soldByLabel')}</dt>
-                <SoldBy onRoom={onRoom} places={shopPlaces} shops={item.shops} />
-              </>
-            )}
-            {item.mobs && item.mobs.length > 0 && (
-              <>
-                <dt>{t('cards.reference.item.droppedByLabel')}</dt>
-                <RealmNames names={item.mobs} onName={names.onName} />
-              </>
-            )}
-            {item.from && item.from.length > 0 && (
-              <>
-                <dt>{t('cards.reference.item.givenByLabel')}</dt>
-                <GivenBy from={item.from} onName={names.onName} onRoom={onRoom} />
-              </>
-            )}
-            {item.placed !== undefined && (
-              <>
-                <dt title={t('cards.reference.item.placedHint')}>
-                  {item.placed.fixed === true
-                    ? t('cards.reference.item.placedFixedLabel')
-                    : t('cards.reference.item.placedLabel')}
-                </dt>
-                <PlacesIn
-                  choose={placedChoose}
-                  more={item.placed.more}
-                  onResize={onResize}
-                  onRoom={onRoom}
-                  spawns={item.placed.groups}
-                />
-              </>
-            )}
-            {seen.length > 0 && (
-              <>
-                <dt title={t('cards.reference.item.seen.hint')}>
-                  {t('cards.reference.item.seen.label')}
-                </dt>
-                <SeenIn onResize={onResize} onRoom={onRoom} seen={seen} />
-              </>
-            )}
-            {rarity !== null && <RaritySources rarity={rarity} />}
-            {item.price !== undefined && (
-              <>
-                <dt>{t('cards.room.shop.columnPrice')}</dt>
-                <dd>{t('cards.reference.item.priceNote', { price: item.price })}</dd>
-              </>
-            )}
-          </>
-        )}
-        {face === 'auto' && supplies !== null && (
-          <SupplyControl
-            name={item.name}
-            places={shopPlaces}
-            shops={item.shops ?? []}
-            supplies={supplies}
-          />
-        )}
-      </dl>
+          )}
+        </dl>
+      )}
     </>
   );
 }
@@ -646,6 +663,8 @@ export interface ReferenceDetailProps {
    * — the monsters in `Dropped by`. Null leaves them as text.
    */
   onName?: Inspect | null;
+  /** Open the player card on a player seen wearing an item. Null leaves the name as text. */
+  onPlayer?: ((name: string, anchor: PopoverAnchor) => void) | null;
   /**
    * That the detail has become a different size on its own account — a spawn
    * group opened into its rooms.
@@ -713,6 +732,7 @@ export default function ReferenceDetail({
   shopPlaces = {},
   onRoom = null,
   onName = null,
+  onPlayer = null,
   onResize = null,
   onAsk = null,
   supplies = null,
@@ -771,9 +791,12 @@ export default function ReferenceDetail({
           key={entry.item.id}
           rarity={entry.rarity}
           seen={entry.seen}
+          worn={entry.worn}
+          level={level}
           names={names}
           onResize={onResize}
           onRoom={onRoom}
+          onPlayer={onPlayer}
           realm={realm}
           shopPlaces={shopPlaces}
           supplies={supplies}

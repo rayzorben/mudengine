@@ -8,20 +8,21 @@ import type { ItemFace } from '../lib/itemFaces';
 const FACE_WORD: Record<ItemFace, () => string> = {
   stats: () => t('cards.reference.item.faces.stats'),
   get: () => t('cards.reference.item.faces.get'),
+  seen: () => t('cards.reference.item.faces.seen'),
   auto: () => t('cards.reference.item.faces.auto')
 };
 
-/** The faces of an item's answer (`FaceTabs`); the Get face carries how many ways it lists. */
+/** The faces of an item's answer (`FaceTabs`); Get and Seen carry how many rows they list. */
 function ItemFaceTabs({
   faces,
   face,
-  ways,
+  counts,
   onFace
 }: {
   faces: readonly ItemFace[];
   face: ItemFace;
-  /** How many ways to get one the Get face lists; none is drawn for zero. */
-  ways: number;
+  /** How many ways, and sightings, a face lists; none is drawn for zero. */
+  counts: Partial<Record<ItemFace, number>>;
   onFace(face: ItemFace): void;
 }) {
   return (
@@ -30,8 +31,7 @@ function ItemFaceTabs({
       faces={faces.map((each) => ({
         id: each,
         label: FACE_WORD[each](),
-        note:
-          each === 'get' && ways > 0 ? <span className="item-face-count">{ways}</span> : undefined
+        note: counts[each] ? <span className="item-face-count">{counts[each]}</span> : undefined
       }))}
       onFace={onFace}
     />

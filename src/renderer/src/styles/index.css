@@ -17069,7 +17069,13 @@ button.gear-tile[data-missing='true'] {
   margin-left: 5px;
 }
 
+/* On the chosen crumb's solid hue the quiet ink cannot be read, so it takes the crumb's own. */
+.crumb[data-active='true'] > .item-face-count {
+  color: inherit;
+}
+
 .card[data-card-size='small'] .reference-detail > .readout,
+.card[data-card-size='small'] .reference-detail > .item-seen,
 .card[data-card-size='small'] .reference-detail > .item-faces,
 .card[data-card-size='small'] .reference-detail > .mob-pane > .readout,
 .card[data-card-size='small'] .reference-detail > .reference-beside {
@@ -17258,16 +17264,189 @@ button.gear-tile[data-missing='true'] {
  * sentence; this is a *sentence per entry* — a verb, a monster, the words, a
  * room — so two of them run together would read as one act with two places in
  * it. A block per handover, and the whole thing wraps, on the panel's measured
- * width. The places an item was seen are one sighting per line for the same
- * reason.
+ * width.
  */
 .reference-detail .item-given,
-.reference-detail .item-rarity,
-.reference-detail .item-seen {
+.reference-detail .item-rarity {
   display: flex;
   flex-direction: column;
   gap: 2px;
   line-height: 1.5;
+}
+
+/*
+ * An item's Seen face (`ReferenceSeen`): a tile for the rooms and one for the
+ * players, each its count over its newest and the switch to its list, then
+ * rows of two lines with the age on the right. Ray, 2027-01-01, mockup A.
+ */
+.item-seen-tiles {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 8px;
+}
+
+.item-seen-tile {
+  --seen-hue: var(--accent);
+
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  border: 0;
+  box-shadow: none;
+  color: var(--text);
+  display: grid;
+  gap: 1px;
+  height: auto;
+  line-height: 1.4;
+  padding: 7px 10px;
+  text-align: left;
+}
+
+.item-seen-tile[data-tab='players'] {
+  --seen-hue: var(--marker);
+}
+
+.item-seen-tile[aria-selected='true'] {
+  background: color-mix(in srgb, var(--seen-hue) var(--tone-strong), transparent);
+}
+
+.item-seen-tile > span:first-child {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.item-seen-tile b {
+  color: var(--text-hi);
+  font-size: 1.3em;
+  font-variant-numeric: tabular-nums;
+}
+
+.item-seen-tile svg {
+  color: var(--seen-hue);
+  flex: 0 0 auto;
+}
+
+.item-seen-tile > span:last-child,
+.item-seen-sub,
+.item-seen-row > time,
+.item-seen-name > span:last-child:not(:first-child) {
+  color: var(--text-lo);
+  font-size: 0.92em;
+}
+
+.item-seen > .chip.pick {
+  box-shadow: none;
+  height: auto;
+  margin-bottom: 4px;
+  padding: 3px 8px;
+}
+
+.item-seen-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item-seen-row {
+  --player-level: 28px;
+
+  align-items: center;
+  border-radius: var(--r-control);
+  column-gap: 9px;
+  display: grid;
+  grid-template-columns: var(--player-level) minmax(0, 1fr) auto;
+  line-height: 1.4;
+  padding: 4px 6px 4px 4px;
+}
+
+.item-seen-row:hover {
+  background: color-mix(in srgb, var(--text-lo) 7%, transparent);
+}
+
+.item-seen-row > :first-child {
+  grid-row: 1 / span 2;
+}
+
+/* A player whose gang nobody has stated is one line, level with the square. */
+.item-seen-row:not(:has(> .item-seen-sub)) > * {
+  grid-row: 1 / span 2;
+}
+
+.item-seen-glyph {
+  --seen-hue: var(--ok);
+
+  background: color-mix(in srgb, var(--seen-hue) var(--tone), transparent);
+  border-radius: var(--r-chip);
+  color: var(--seen-hue);
+  display: grid;
+  height: var(--player-level);
+  place-items: center;
+}
+
+.item-seen-glyph[data-where='shop'] {
+  --seen-hue: var(--pending);
+}
+
+.item-seen-glyph[data-where='search'] {
+  --seen-hue: var(--accent);
+}
+
+.item-seen-name {
+  align-items: baseline;
+  display: flex;
+  gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* How many rooms share the name. */
+.item-seen-name > .item-seen-rooms {
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  border-radius: var(--r-chip);
+  padding: 0 6px;
+}
+
+/* The name is the last thing to shorten, so what follows it is cut first. */
+.item-seen-name > :first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-seen-name > span:last-child:not(:first-child) {
+  flex: 0 100 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-seen-row > time {
+  font-variant-numeric: tabular-nums;
+}
+
+.item-seen-sub {
+  grid-column: 2 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The rooms behind one name wrap: each number is its own way there. */
+.item-seen-sub[data-rooms] {
+  display: flex;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  gap: 0 8px;
+  white-space: normal;
+}
+
+.item-seen-more {
+  background: color-mix(in srgb, var(--text-lo) var(--tone-weak), transparent);
+  border: 0;
+  box-shadow: none;
+  color: var(--accent);
+  margin-top: 6px;
+  width: 100%;
 }
 
 /* The time to one copy leads each source, in the figures' register, so the column reads down. */

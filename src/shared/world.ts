@@ -9,7 +9,7 @@
  * in the renderer.
  */
 import type { ItemRarity } from './rarity';
-import type { ItemSeen } from './itemSeen';
+import type { ItemSeen, ItemWorn } from './itemSeen';
 import type { WornBeside } from './wornBeside';
 import type { EquipBlock } from './gear';
 import { asGates, judge, type AbilityBounds, type Gate, type GateFacts } from './gates';
@@ -2005,6 +2005,8 @@ export interface WorldLookup {
   rarity?: Record<number, ItemRarity>;
   /** Where this client saw each item named, by row, newest first (`main/world/itemSeen.ts`). */
   seen?: Record<number, ItemSeen[]>;
+  /** Who wore each item named at the last look at them, by row, newest first (`main/world/itemWorn.ts`). */
+  worn?: Record<number, ItemWorn[]>;
   /** Each item named this character can wear, beside what it wears in the slot, by row. */
   beside?: Record<number, WornBeside>;
   /** What stops this character using each item named it cannot use, by row (`equipBlock`). */

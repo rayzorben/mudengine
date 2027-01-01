@@ -19,7 +19,7 @@ import type { MobLoreEntry } from '@shared/lore';
 import type { ItemRarity } from '@shared/rarity';
 import type { RowPeace } from '@shared/mobRules';
 import type { Verdict } from '@shared/verdict';
-import type { ItemSeen } from '@shared/itemSeen';
+import type { ItemSeen, ItemWorn } from '@shared/itemSeen';
 import type { WornBeside } from '@shared/wornBeside';
 import type {
   MobPlaces,
@@ -55,6 +55,8 @@ export type ReferenceEntry =
       item: WorldItem;
       rarity: ItemRarity | null;
       seen: readonly ItemSeen[];
+      /** Who wore it at the last look at them, newest first. */
+      worn: readonly ItemWorn[];
       /** Beside what the character wears in the slot; null where it cannot wear it. */
       beside: WornBeside | null;
       /** What stops the character using it; null where nothing known does. */
@@ -83,6 +85,7 @@ export function flattenLookup(found: WorldLookup): ReferenceEntry[] {
       item,
       rarity: found.rarity?.[item.id] ?? null,
       seen: found.seen?.[item.id] ?? [],
+      worn: found.worn?.[item.id] ?? [],
       beside: found.beside?.[item.id] ?? null,
       blocked: found.blocked?.[item.id] ?? null
     })),

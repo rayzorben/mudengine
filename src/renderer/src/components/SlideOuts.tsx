@@ -25,6 +25,7 @@ import { openRoomAt } from '../hooks/useRouteOpeners';
 import type { SlideOutSlot } from '../hooks/useSlideOuts';
 import type { HuntApi } from '../lib/huntPlanStore';
 import { t } from '../lib/i18n';
+import type { PopoverAnchor } from '../lib/popover';
 import { standingOf, type CharacterState } from '@shared/character';
 import type { RemotesConfig } from '@shared/config';
 import type { IpcApi, SessionId } from '@shared/ipc';
@@ -74,7 +75,13 @@ export default function SlideOuts({
 }: SlideOutsProps) {
   const { asked, flyout, gangFlyout, peek, slotAsked, hunt, dismissAsked } = slot;
   const goToRoom = useCallback((room: string) => openRoomAt(room, chooseOnMap), [chooseOnMap]);
-  const { peekRoom } = slot;
+  const { peekRoom, selectPlayer } = slot;
+  // The lookups ask the shown character's realm, so a player in one is the shown character's too.
+  const shown = slot.rules.session;
+  const onPlayer = useCallback(
+    (name: string, anchor: PopoverAnchor) => selectPlayer(shown, name, anchor),
+    [selectPlayer, shown]
+  );
   const shares = useShares(api, flyout?.session ?? null);
   const peekExit = useCallback((room: RoomId, at: Element) => peekRoom(room, at, true), [peekRoom]);
 
@@ -118,6 +125,7 @@ export default function SlideOuts({
           lookup={lookup}
           ask={character.phase === 'in-game' ? ask : null}
           chooseOnMap={chooseOnMap}
+          onPlayer={onPlayer}
           realm={character.realm}
           supplies={supplies}
           rules={slot.rules}
@@ -145,6 +153,7 @@ export default function SlideOuts({
             away with no way to say which Escape means.
           */
           onName={slot.inspect}
+          onPlayer={onPlayer}
           onRoom={(map, room) => {
             dismissAsked();
             chooseOnMap(map, room);

@@ -5386,13 +5386,20 @@ cards:
         sayRooms:
           one: '{say} in {room} and 1 other room'
           many: '{say} in {room} and {count} other rooms'
-      # Where this client has seen one (the realm's floors, shop lists and
-      # searches), newest first, each with how long ago.
+      # The Seen tab: the rooms this client has seen one in (the realm's floors,
+      # shop lists and searches) and the players seen wearing one, newest first.
       seen:
-        label: Seen in
-        hint: 'Where you have seen one in this realm, newest first: lying on the floor, on a shop
-          list, or found by searching.'
-        ago: ' · {ago}'
+        rooms:
+          one: room
+          many: rooms
+          hint: 'Where you have seen one in this realm: lying on the floor, on a shop list, or found
+            by searching.'
+        players:
+          one: player
+          many: players
+          hint: Who was wearing one when a character of yours last looked at them.
+        newest: 'newest {ago}'
+        none: none seen
         floor: on the floor
         firstTitle: First seen {ago}
         shop: 'for {price}'
@@ -5400,7 +5407,12 @@ cards:
         search:
           one: found by searching
           many: found by searching, {count} times
-        showAll: Show all {count}
+        sameName: '{count} rooms'
+        lookedTitle: Last looked at {ago}
+        online: 'Online {count}'
+        onlineHint: Only list the players who are online
+        showAllRooms: Show all {count} rooms
+        showAllPlayers: Show all {count} players
         showFewer: Show fewer
       shopPlaces: (in {count} places)
       shopRouteTitle: Plan a route to {room}
@@ -5410,11 +5422,12 @@ cards:
       allowedClassesHint: Only these classes may use it.
       allowedRacesLabel: Races
       allowedRacesHint: Only these races may use it.
-      # The item's faces: what it is and does, every way to get one, and what
-      # the client does with it unasked.
+      # The item's faces: what it is and does, every way to get one, where and on
+      # whom it was seen, and what the client does with it unasked.
       faces:
         stats: Stats
         get: Get
+        seen: Seen
         auto: Auto
       # The strip of facts over the faces. A restriction of more than two
       # classes or races is a count; the Stats face names them.

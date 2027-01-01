@@ -4045,10 +4045,10 @@ const TUNING_DEFAULTS = {
      */
     paletteFoundRows: 12,
     /**
-     * How many places an item's lookup lists under *Seen in* before the rest
+     * How many rooms, or players, an item's Seen tab lists before the rest
      * wait behind a control, newest first.
      */
-    itemSeenRows: 8,
+    itemSeenRows: 5,
     /**
      * How many bars or points the Combat Stats card's rate graph draws across
      * its window, whatever the window is. Two dozen is what its width holds

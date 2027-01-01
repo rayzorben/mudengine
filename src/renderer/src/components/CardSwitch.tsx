@@ -583,6 +583,7 @@ function cardBody(id: CardId, ctx: CardContext): ReactNode {
             is what a control bound to nowhere should be.
           */
           onName={ctx.inspect ?? null}
+          onPlayer={ctx.chooseOnMap === null ? null : ctx.selectPlayer}
           onRoom={ctx.chooseOnMap}
           realm={character.realm}
           supplies={ctx.chooseOnMap === null ? null : ctx.supplies}

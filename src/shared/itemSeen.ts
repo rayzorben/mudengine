@@ -17,3 +17,14 @@ export type ItemSeen =
       quantity: number | null;
     }
   | { where: 'search'; room: RoomId; roomName: string; at: number; seen: number };
+
+/** A player who was wearing the item at the last look at them (`WorldLookup.worn`). */
+export interface ItemWorn {
+  name: string;
+  /** When that look was. */
+  at: number;
+  level: number | null;
+  className: string | null;
+  gang: string | null;
+  online: boolean;
+}
