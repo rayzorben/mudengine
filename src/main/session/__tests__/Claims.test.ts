@@ -4,6 +4,7 @@ import { t } from '../../app/i18n';
 import { setTuning } from '../../app/tuning';
 import { Claims } from '../Claims';
 import { CommandQueue, type Intent } from '../../automation/CommandQueue';
+import { REREAD_ROOM } from '../../../shared/commands';
 import { DEFAULT_CONFIG } from '../../../shared/config';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 
@@ -244,6 +245,36 @@ describe('Claims.settle', () => {
     );
     claims.settle('tick');
     expect(notices).toEqual([t('session.walk.landedUnasked', { command: 'sys go sil' })]);
+  });
+
+  /*
+   * MajorBBS answers `touch crystal` with a sentence and no room, and from a
+   * dark room nothing asked for one: Rayzor sent it again from the landing for
+   * five hours (`2027-01-01_03-27-29_rayzormajor.log`, 10:12:19).
+   */
+  it('asks for the room with one Enter when a move is written off', () => {
+    const sent: Intent[] = [];
+    const lapsed = [{ command: 'touch crystal', moved: true }];
+    const claims = new Claims(
+      {
+        tracker: {
+          takeSettledByLocate: () => [],
+          takeLateWords: () => [],
+          staleProbe: () => null,
+          expireStaleClaims: () => lapsed.splice(0),
+          pendingMoves: 0,
+          locateRefused: () => []
+        },
+        queue: { offer: (intent) => (sent.push(intent as Intent), 'queued') },
+        combat: { noteMovePending: () => undefined },
+        search: { movesSettled: () => undefined },
+        vocabulary: { locateWord: null }
+      },
+      { notice: () => undefined }
+    );
+    claims.settle('tick');
+    claims.settle('tick');
+    expect(sent.map((intent) => intent.command)).toEqual([REREAD_ROOM]);
   });
 
   it('says a room came too late to be the way a typed word led', () => {

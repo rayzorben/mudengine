@@ -118,4 +118,25 @@ describe.skipIf(world === null)('a room command that draws', () => {
     feed(...CAVES, 'Obvious exits: northeast, southeast, southwest', PROMPT);
     expect(placed(tracker)).toBe('9/1298');
   });
+
+  // MajorBBS, `2027-01-01_03-27-29_rayzormajor.log` 10:12:19: the landing was never printed.
+  it('places the far side of a crystal from an Enter after the touch was written off', () => {
+    const { tracker, feed, say } = feeder(world!);
+    feed('Location: 7,1530', PROMPT);
+    expect(placed(tracker)).toBe('7/1530');
+    // The unnatural darkness a fight left.
+    tracker.observeReread();
+    feed("The room is pitch black - you can't see anything", PROMPT);
+    hintStep(tracker, 'touch crystal', 'portal', '7/1008');
+    say('touch crystal');
+    feed('You touch the crystal and your entire body freezes for a second!', PROMPT);
+    expect(tracker.expireStaleClaims(Date.now() + 60_000)).toHaveLength(1);
+    // Still dark: the Enter says nothing of where this is, and no landing is made of it.
+    tracker.observeReread();
+    feed("The room is pitch black - you can't see anything", PROMPT);
+    expect(placed(tracker)).not.toBe('7/1008');
+    tracker.observeReread();
+    feed('Luxurious Room', 'Also here: Yang, Dhelvanen.', 'Obvious exits: northeast', PROMPT);
+    expect(placed(tracker)).toBe('7/1008');
+  });
 });

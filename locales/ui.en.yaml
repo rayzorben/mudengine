@@ -9266,6 +9266,7 @@ session:
       move waits.'
     claimSettledByLocate: The game answered a later question before "{command}", so that step is not
       coming. Treating the room the game named as where you are.
+    lapsedReason: looking at the room again, since the last move was never answered
     probeReason: a step went unanswered; asking where you are tells a slow game from a lost step
     readSettledByLocate: The game answered a later question before "{command}", so that re-read is
       not coming. Nothing was held up by it.
@@ -11604,6 +11605,7 @@ automation:
     reasonMemberLook: looking for {who} before the lock is picked or bashed
     reasonLanded: asking for the room a teleport landed in, which the realm did not print
     reasonNoExit: looking at the room, since the game says there is no exit that way
+    reasonFailed: looking at the room again, since the last command failed
     # A portal left from a pitch-black room is not nudged: nothing in a dark reprint
     # tells the Enter's answer from the landing (todo 808).
     noNudgeUnseen: 'No Enter after {command}: the room is too dark to tell its reprint from

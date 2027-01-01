@@ -19,6 +19,7 @@ import {
   type QueueRefusal
 } from '../automation/CommandQueue';
 import type { CharacterTracker } from '../parse/CharacterTracker';
+import { askWhenNoneOwed } from './landingAsk';
 import type { Vocabulary } from './Vocabulary';
 
 /** Where the claims are kept, who asks, who is told a step is owed, and the word that asks. */
@@ -237,6 +238,13 @@ export class Claims {
         t('session.walk.readLapsedSeveral', { count: bareReads, seconds: this.staleMoveSeconds })
       );
     }
+    /*
+     * A move written off may have moved the character with no room printed:
+     * Rayzor touched the crystal in the dark, landed, and sent the command
+     * again from the far side 1,151 times (OCI, 2027-01-01).
+     */
+    if (lapsed.some((lost) => lost.moved))
+      askWhenNoneOwed(this.tracker, this.queue, t('session.walk.lapsedReason'));
     this.combat.noteMovePending(this.tracker.pendingMoves > 0);
     // A write-off changes nothing on the character, so no status line follows to start the search.
     if (movesOwed && this.tracker.pendingMoves === 0) this.search.movesSettled();

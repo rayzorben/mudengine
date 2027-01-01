@@ -210,7 +210,7 @@ import { NO_HUNT_RATER, type HuntRater } from './huntRater';
 import type { SessionSink } from './SessionSink';
 import { ResetWatch } from './ResetWatch';
 import { hintStep } from './stepHint';
-import { askLanding } from './landingAsk';
+import { askUnprintedRoom } from './landingAsk';
 
 /**
  * Silence after which a partial line is released as one.
@@ -2595,7 +2595,7 @@ export class SessionManager {
     if (this.tracker.takeSheetRequest()) this.routines.askSheet();
     // Likewise a prompt that stopped fitting what `pro` said the line was.
     if (this.tracker.takeStatlineRequest()) this.routines.askProfile();
-    askLanding(this.tracker, this.queue); // A portal that printed no room, whoever sent it.
+    askUnprintedRoom(block, this.tracker, this.queue); // A portal or a failed command, whoever sent it.
     // A pack listing restates the purse, so a requested deposit is composed from it here, after
     // `apply` made `current` the listing's own figure (`AutoDeposit`). A token's uses are read off it.
     if (batch?.type === 'user-inventory') {

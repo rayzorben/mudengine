@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Intent } from '../../automation/CommandQueue';
-import { askLanding } from '../landingAsk';
+import { Classifier } from '../../parse/Classifier';
+import { CharacterTracker } from '../../parse/CharacterTracker';
+import { actsOf, applyAct, readLine } from '../../parse/lineActs';
+import { askAfterFailure, askLanding } from '../landingAsk';
 import type { UnseenLanding } from '../../parse/expectations';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { REREAD_ROOM } from '../../../shared/commands';
@@ -16,7 +19,7 @@ import { NUDGE_KEY } from '../../../shared/walk';
  */
 function rig(landedUnseen: UnseenLanding | null, current: CharacterState = EMPTY_CHARACTER) {
   const sent: Intent[] = [];
-  const queue = { enqueue: vi.fn((intent: Intent) => sent.push(intent) > 0) };
+  const queue = { offer: vi.fn((intent: Intent) => (sent.push(intent), 'queued' as const)) };
   return { tracker: { landedUnseen, current }, queue, sent };
 }
 
@@ -78,5 +81,32 @@ describe('askLanding', () => {
       expect(sent).toHaveLength(1);
       expect(sent[0]).toMatchObject({ command: REREAD_ROOM, coalesceKey: NUDGE_KEY });
     }
+  });
+});
+
+describe('askAfterFailure', () => {
+  it('reads the room again after a refused room command, and never behind a move owed', () => {
+    const classifier = new Classifier();
+    const tracker = new CharacterTracker();
+    const { queue, sent } = rig(null);
+    let seq = 0;
+    const feed = (text: string): void => {
+      seq += 1;
+      const line = { seq, at: Date.now(), text, plain: text, terminator: 'newline' as const };
+      for (const act of actsOf(readLine(classifier, line))) {
+        applyAct(tracker, act);
+        if ('block' in act) askAfterFailure(act.block, tracker, queue);
+      }
+    };
+    feed('[HP=100]:');
+    tracker.hintTeleport('go manhole', 1, 2);
+    tracker.observeCommand('go manhole');
+    expect(tracker.pendingMoves).toBe(1);
+    feed('You cannot do that right now!');
+    expect(tracker.pendingMoves).toBe(0);
+    expect(sent.map((intent) => intent.command)).toEqual([REREAD_ROOM]);
+    // Still queued when the next move goes out: dropped at the send (todo 808).
+    tracker.observeCommand('n');
+    expect(sent[0]?.stillWanted?.()).toBe(false);
   });
 });
