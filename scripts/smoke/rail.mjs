@@ -1316,10 +1316,14 @@ const agree = (rows, pick) => Math.max(...rows.map(pick)) - Math.min(...rows.map
       )
     );
     const reset = await readUntil(grid, (now) => cellsOf(now, first)?.h === firstCells.h);
+    // A layout kept at another rail width is rounded at that width and again at
+    // this one, so the card may have stood a cell off its shipped width. A card
+    // at its shipped size has none written down (`keepSize`).
+    const kept = (await storedLayout())?.sizes;
     check(
-      cellsOf(reset, first)?.w === firstCells.w && cellsOf(reset, first)?.h === firstCells.h,
+      cellsOf(reset, first)?.h === firstCells.h && kept !== undefined && !(first in kept),
       'and a double-click on the grip puts the card back at its shipped size',
-      JSON.stringify(cellsOf(reset, first))
+      JSON.stringify({ before: firstCells, after: cellsOf(reset, first), kept: kept?.[first] })
     );
   }
 
