@@ -211,8 +211,8 @@ export class Holds {
    */
   private probeOwed = false;
   /**
-   * A spell onset that landed while this step was outstanding, epoch ms, or
-   * null.
+   * A spell onset, or `user-held`, that landed while this step was outstanding,
+   * epoch ms, or null.
    *
    * **The refusal the client could not name.** `ActionFigure
    * .CheckForHoldPerson` answers a held character's move by printing the
@@ -513,16 +513,19 @@ export class Holds {
   }
 
   /**
-   * A spell onset landed while the walk's own step is on the wire with
-   * nothing back, which is the only moment `Walker.onBlock` hands one over:
+   * A spell onset or a hold's fixed text (`user-held`) landed while the walk's own
+   * step is on the wire with nothing back, which is the only moment `Walker.onBlock` hands one over:
    * see `onsetAnsweredStep`.
    */
   noteOnset(block: Block): void {
     // Only where the realm cannot say what the sentence does: a `false` off
     // the named spells' rows is a blessing landing, not a refusal.
     if (this.events.spellsHold?.(splitSpells(block.groups['spells'])) === false) return;
+    // `user-held` states the hold itself, and a second sentence for the same
+    // step takes back nothing the first one said.
+    const stated = this.onsetAnsweredStep !== null && this.onsetHeld;
+    this.onsetHeld = stated || block.type === 'user-held';
     this.onsetAnsweredStep = block.at;
-    this.onsetHeld = false;
   }
 
   /**
@@ -533,7 +536,6 @@ export class Holds {
    */
   freed(state: CharacterState, command: string): boolean {
     if (this.onsetAnsweredStep === null) return false;
-    if (state.afflictions.held === 'yes') this.onsetHeld = true;
     if (!this.onsetHeld || state.afflictions.held !== 'no') return false;
     this.onsetAnsweredStep = null;
     this.heldSince = null;
@@ -600,6 +602,9 @@ export class Holds {
     // The step landed, so whatever was holding it is over and the next one
     // starts its own window — see `heldSince`.
     this.heldSince = null;
+    // Once the server has stated the hold, `afflictions.held` says when it ends. Left
+    // armed after a fight, `onsetAnsweredStep` would hold the step after the cure.
+    if (this.onsetHeld) this.onsetAnsweredStep = null;
     this.darkSince = null;
     this.floorHeld = false;
   }
@@ -1249,8 +1254,12 @@ export class Holds {
     return true;
   }
 
-  /** Every state, walking or not, for the beat after a fight and for who comes in (`StepRecall`). */
+  /**
+   * Every state, walking or not, for the beat after a fight, for who comes in
+   * (`StepRecall`), and for a hold stated while a fight has the walk (`freed`).
+   */
   noteRoom(state: CharacterState): void {
+    if (this.onsetAnsweredStep !== null && state.afflictions.held === 'yes') this.onsetHeld = true;
     this.sneaks.noteRoom(state);
     this.lightBlessing.noteRoom(state);
     this.recall.noteRoom(state);

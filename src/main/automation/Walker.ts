@@ -920,6 +920,8 @@ export class Walker implements SessionModule {
       case 'user-search-failed':
         this.barriers.onSearchAnswered(block);
         return;
+      // The hold's fixed text, with no spell named. It refuses the step as an onset does.
+      case 'user-held':
       case 'spell-onset': {
         // Only while this walk's own step is on the wire with nothing back (`Holds.onsetAnsweredStep`):
         // an onset at any other moment is an effect landing and refuses nothing.

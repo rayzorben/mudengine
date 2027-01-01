@@ -2331,6 +2331,52 @@ describe('waiting out a condition', () => {
     walk.dispose();
   });
 
+  /*
+   * Soul, MajorBBS 2027-01-01 05:37:12: a small undead priest's hold person
+   * swallowed the `n` of a run on the Great Pyramid's first floor. The server's
+   * `Your legs are paralyzed!` is no spell's onset, so Yang's cure sent nothing
+   * and the walk stopped eight seconds later.
+   */
+  it('sends the step again when `Your legs are paralyzed!` swallowed it and a cure ends it', async () => {
+    const { walk } = walkerWith({}, { willFight: () => false });
+    expect(walk.start(ROUTE, afflicted({}))).toBeNull();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(moves(sent)).toEqual(['e']);
+
+    walk.onBlock(block('user-held', {}));
+    walk.onCharacter({ ...afflicted({ held: 'yes' }), inCombat: true });
+    // `You can't seem to move anywhere!` answering the same step changes no state.
+    walk.onBlock(block('user-held', {}));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(moves(sent)).toEqual(['e']);
+
+    walk.onCharacter({ ...afflicted({ held: 'no' }), inCombat: true });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(moves(sent)).toEqual(['e', 'e']);
+    expect(walk.progress.status).toBe('walking');
+    walk.dispose();
+  });
+
+  it('goes on at once after a fight waited out while paralyzed, once cured', async () => {
+    const { walk, become } = walkerWith({}, { willFight: () => true });
+    expect(walk.start(ROUTE, afflicted({}))).toBeNull();
+    await vi.advanceTimersByTimeAsync(50);
+
+    walk.onBlock(block('user-held', {}));
+    const fighting = { ...afflicted({ held: 'yes' }), inCombat: true };
+    become(fighting);
+    walk.onCharacter(fighting);
+    expect(walk.progress.hold).toBe('fight');
+
+    const over = afflicted({ held: 'no' });
+    become(over);
+    walk.onCharacter(over);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(walk.progress.hold).toBeNull();
+    expect(moves(sent)).toEqual(['e', 'e']);
+    walk.dispose();
+  });
+
   // `You feel unlucky!` is five spells and one of them holds: never held, nothing ended.
   it('leaves the step alone where an onset was read and no hold ever was', async () => {
     const { walk } = walkerWith({}, { spellsHold: () => true });
