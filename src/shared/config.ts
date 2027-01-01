@@ -956,8 +956,8 @@ export interface CombatConfig {
  */
 export interface TalkConfig {
   /**
-   * Look at a player the first time this character sees them, to learn what
-   * they are wearing.
+   * Look at a player in the room, once a day each, to learn what they are
+   * wearing (`PlayerLooks`).
    *
    * **Off by default, and it must stay that way.** A look is a command from
    * the same budget walking and fighting spend from, and it is *visible*: the
@@ -966,8 +966,8 @@ export interface TalkConfig {
    * passed, which on a PvP realm is a way to be noticed by exactly the people
    * worth not being noticed by.
    *
-   * Once per person rather than per sighting: what somebody is wearing changes
-   * rarely, and the Player card stamps the answer with when it was true.
+   * Not per sighting: what somebody is wearing changes rarely, and the Player
+   * card stamps the answer with when it was true.
    */
   lookAtPlayers: boolean;
 }

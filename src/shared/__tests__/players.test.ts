@@ -25,6 +25,7 @@ const facts = (over: Partial<PlayerFacts> = {}): PlayerFacts => ({
   clientAt: null,
   equipment: null,
   equipmentAt: null,
+  lookedAt: null,
   lastRoom: null,
   lastRoomName: null,
   lastRoomAt: null,

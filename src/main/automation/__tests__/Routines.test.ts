@@ -6,6 +6,7 @@ import { t } from '../../app/i18n';
 import { DEFAULT_CONFIG, type AutomationConfig } from '../../../shared/config';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import { SET_STATLINE } from '../../../shared/statline';
+import { NO_PLAYERS, observe } from '../../../shared/players';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import type { DecisionKind } from '../../../shared/decisionSettings';
 import type { RealmOption } from '../../../shared/realmOptions';
@@ -927,16 +928,91 @@ describe('looking at the people in the room', () => {
     expect(sent.slice(0, 3)).toEqual(['prev', 'look yojimbo', 'e']);
   });
 
-  it('does not look at the same person twice, even after they come back', () => {
-    const { routines, queue } = looking();
-    routines.onPlayersHere(['Durnan']);
-    // Inside the shelf life, so the first look is still queued.
-    vi.advanceTimersByTime(5_000);
-    routines.onPlayersHere([]);
-    routines.onPlayersHere(['Durnan']);
-    // What somebody is wearing changes rarely, and the look announces this
-    // character to everybody standing there.
-    expect(looks(queue)).toHaveLength(1);
+  describe('once a day, counted from the look the game answered', () => {
+    const { lookAgainMs, unreadRetryMs, unreadRetries } = DEFAULT_INTERNAL.tuning.queue;
+
+    /** A queue that sends, and a registry a test answers a look into. */
+    const sending = () => {
+      const config: AutomationConfig = {
+        ...DEFAULT_CONFIG.automation,
+        enabled: true,
+        idle: { ...DEFAULT_CONFIG.automation.idle, enabled: false },
+        talk: { ...DEFAULT_CONFIG.automation.talk, lookAtPlayers: true },
+        pacing: { window: 1, minGapMs: 0, ackTimeoutMs: 1000 }
+      };
+      const sent: string[] = [];
+      const notices: string[] = [];
+      let players = NO_PLAYERS;
+      const queue = new CommandQueue(config, { send: (command) => sent.push(command) });
+      const routines = new Routines(config, queue, {
+        notice: (message) => notices.push(message),
+        onTheGround: () => false,
+        players: () => players
+      });
+      const answer = (name: string): void => {
+        players = observe(players, name, Date.now(), { lookedAt: Date.now() });
+      };
+      return { routines, queue, sent, notices, answer };
+    };
+
+    /*
+     * rayzor_cleric, 2026-12-31: `Qzyphus peeks in from the south!` queued a
+     * look, the room printed again without him dropped it, and when he stood
+     * there 24 seconds later he counted as looked at.
+     */
+    it('looks at somebody whose earlier look was dropped before it went', () => {
+      const { routines, queue, sent } = sending();
+      queue.enqueue({ command: 'aa orc', priority: 'combat' });
+      routines.onPlayersHere(['Qzyphus']);
+      routines.onPlayersHere([]);
+      vi.advanceTimersByTime(5_000);
+      expect(sent).toEqual(['aa orc']);
+
+      routines.onPlayersHere(['Qzyphus']);
+      vi.advanceTimersByTime(5_000);
+      expect(sent).toEqual(['aa orc', 'look qzyphus']);
+    });
+
+    it('looks again at somebody the game never answered about, then says it stops', () => {
+      const { routines, sent, notices } = sending();
+      routines.onPlayersHere(['Sable']);
+      vi.advanceTimersByTime(unreadRetryMs - 1_000);
+      routines.onPlayersHere(['Sable']);
+      expect(sent).toHaveLength(1);
+
+      for (let round = 0; round < unreadRetries + 3; round += 1) {
+        vi.advanceTimersByTime(unreadRetryMs);
+        // A party member is out of the list for a moment at each step.
+        routines.onPlayersHere([]);
+        routines.onPlayersHere(['Sable']);
+      }
+      expect(sent).toHaveLength(unreadRetries + 1);
+      expect(notices).toHaveLength(1);
+
+      // Gone a while, and back.
+      routines.onPlayersHere([]);
+      vi.advanceTimersByTime(unreadRetryMs);
+      routines.onPlayersHere(['Sable']);
+      expect(sent).toHaveLength(unreadRetries + 2);
+    });
+
+    it('leaves an answered player alone for a day, over a reconnect too, then looks again', () => {
+      const { routines, sent, answer } = sending();
+      routines.onPlayersHere(['Durnan']);
+      expect(sent).toEqual(['look durnan']);
+      answer('Durnan');
+
+      vi.advanceTimersByTime(lookAgainMs - 1_000);
+      routines.onPlayersHere([]);
+      routines.onPlayersHere(['Durnan']);
+      routines.reset();
+      routines.onPlayersHere(['Durnan']);
+      expect(sent).toHaveLength(1);
+
+      vi.advanceTimersByTime(1_000);
+      routines.onPlayersHere(['Durnan']);
+      expect(sent).toEqual(['look durnan', 'look durnan']);
+    });
   });
 
   it('gives a queued look a shelf life, so a held one is dropped rather than sent', () => {

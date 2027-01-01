@@ -802,7 +802,8 @@ export class SessionManager {
     const moveInFlight = (): boolean => this.tracker.pendingMoves > 0;
     this.routines = new Routines(automation, this.queue, {
       ...{ notice, onTheGround, portraits, roomLook: sink.roomLook, moveInFlight },
-      ...{ idle: () => !this.travel.goingSomewhere(), realmOptions: () => this.realmMenu.options }
+      ...{ idle: () => !this.travel.goingSomewhere(), players: () => this.tracker.players },
+      realmOptions: () => this.realmMenu.options
     });
 
     // `abandon` is a loss: `close` reports `graceful` false, so the loop is held.
@@ -2559,20 +2560,14 @@ export class SessionManager {
       this.routines.onWhoListing();
     }
 
+    this.publisher.publishAutomation();
+
+    const roomBefore = this.tracker.current.room;
+    const fed = applyAct(this.tracker, step);
     /*
-     * Everybody standing in this room, handed to the look routine — which does
-     * nothing at all unless `automation.talk.lookAtPlayers` is on.
-     *
-     * The **whole list**, not one name at a time, and that is the fix for a
-     * look going out at somebody who had left minutes earlier: the routine
-     * reconciles its queue against it, so a name that is no longer here is
-     * dropped rather than owed for ever. A listing is authoritative.
-     *
-     * Read from the room **after** the block was applied, unlike the roster
-     * catch-up above: this wants who is in the room *now*, and the occupant
-     * list is what the block just replaced. Players only, and never this
-     * character — looking at yourself is a different command with a different
-     * answer, and it is not what the setting asks for.
+     * Every player in this room, for `PlayerLooks`: the **whole list**, which
+     * is the authority on who is still here, so it is read once this block is
+     * applied. Never this character, whose own look is `SelfLook`'s.
      */
     this.routines.onPlayersHere(
       this.tracker.current.room.occupants
@@ -2581,10 +2576,6 @@ export class SessionManager {
         )
         .map((occupant) => occupant.name)
     );
-    this.publisher.publishAutomation();
-
-    const roomBefore = this.tracker.current.room;
-    const fed = applyAct(this.tracker, step);
     // Once applied: who hit whom, a bash's cost, an escape's answer (todos 06, 813).
     this.hangUp.observe(block, this.tracker.current);
     this.roomHazards.observe(block);

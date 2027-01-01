@@ -1236,6 +1236,14 @@ describe('looking at another player', () => {
     ]);
   });
 
+  // `A shadowy figure` prints no gear, and is still a look the game answered.
+  it('keeps when the game answered the look, gear or none', () => {
+    expect(play(LOOK).players['pherough']?.lookedAt).toBeGreaterThan(0);
+    const hidden = play(['[ Pherough Heretic ]', 'A shadowy figure', '[HP=334/KAI=27]:']);
+    expect(hidden.players['pherough']).toMatchObject({ equipment: null });
+    expect(hidden.players['pherough']?.lookedAt).toBeGreaterThan(0);
+  });
+
   /*
    * `(Weapon Hand)` is a two-word slot, and a single-word slot class dropped
    * four of the corpus's thirty-six blocks — losing the weapon, which is the
@@ -1511,6 +1519,7 @@ describe('what the realm remembers about a player', () => {
       clientAt: null,
       equipment: [{ name: 'gilded robes', slot: 'Torso' }],
       equipmentAt: 1_700_000_000_500,
+      lookedAt: null,
       lastRoom: null,
       lastRoomName: null,
       lastRoomAt: null,

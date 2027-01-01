@@ -760,10 +760,10 @@ automation:
 
   # What this character learns about the other people in the room.
   talk:
-    # Look at a player the first time this character sees them, to learn what
-    # they are wearing (the Player card). Off by default: a look costs a
-    # command, and the server tells the person they were looked at. Once per
-    # person, not per sighting.
+    # Look at each player in the room to learn what they are wearing (the
+    # Player card), and again once the last look is a day old. Off by default: a
+    # look costs a command, and the server tells the person they were looked
+    # at. A look by another of your characters on the realm counts.
     lookAtPlayers: false
 
   # The prompt is the one line the realm prints on every turn, and what it

@@ -142,6 +142,12 @@ export interface PlayerRecord {
   equipment: readonly WornItem[] | null;
   equipmentAt: number | null;
   /**
+   * When the game last answered a `look` at them, and null when none has been
+   * read. Apart from `equipmentAt` because a look at `A shadowy figure` is
+   * answered with no gear. `PlayerLooks` looks again once this is a day old.
+   */
+  lookedAt: number | null;
+  /**
    * The room they were last seen in, as `map/room`, and null when they have
    * been seen only somewhere this client could not resolve.
    */
@@ -242,6 +248,7 @@ export type PlayerFacts = Pick<
   | 'gangRank'
   | 'equipment'
   | 'equipmentAt'
+  | 'lookedAt'
   | 'lastRoom'
   | 'lastRoomName'
   | 'lastRoomAt'
@@ -374,6 +381,7 @@ export function newPlayer(name: string, at: number): PlayerRecord {
     gangRank: null,
     equipment: null,
     equipmentAt: null,
+    lookedAt: null,
     lastRoom: null,
     lastRoomName: null,
     lastRoomAt: null,
@@ -478,6 +486,8 @@ function same(before: PlayerRecord | undefined, after: PlayerRecord): boolean {
     before.className === after.className &&
     before.gangRank === after.gangRank &&
     sameEquipment(before.equipment, after.equipment) &&
+    before.equipmentAt === after.equipmentAt &&
+    before.lookedAt === after.lookedAt &&
     before.lastRoom === after.lastRoom &&
     before.lastRoomName === after.lastRoomName &&
     before.lastRoomAt === after.lastRoomAt &&
@@ -612,6 +622,7 @@ export function toFacts(record: PlayerFacts): PlayerFacts {
     clientAt: answeredAt(record),
     equipment: record.equipment,
     equipmentAt: record.equipmentAt,
+    lookedAt: record.lookedAt,
     lastRoom: record.lastRoom,
     lastRoomName: record.lastRoomName,
     lastRoomAt: record.lastRoomAt,
@@ -666,6 +677,7 @@ export function mergeFacts<T extends PlayerFacts>(base: T, incoming: PlayerFacts
     ...clientOf(base, incoming, pick),
     equipment: kit ? incoming.equipment : base.equipment,
     equipmentAt: kit ? incoming.equipmentAt : base.equipmentAt,
+    lookedAt: later(incoming.lookedAt, base.lookedAt) ? incoming.lookedAt : base.lookedAt,
     vitals: quoted ? incoming.vitals : base.vitals,
     vitalsAt: quoted ? incoming.vitalsAt : base.vitalsAt,
     lastRoom: placed ? incoming.lastRoom : base.lastRoom,
@@ -734,6 +746,7 @@ export function sameFacts(a: PlayerFacts, b: PlayerFacts): boolean {
     a.clientAt === b.clientAt &&
     sameEquipment(a.equipment, b.equipment) &&
     a.equipmentAt === b.equipmentAt &&
+    a.lookedAt === b.lookedAt &&
     sameVitals(a.vitals, b.vitals) &&
     a.vitalsAt === b.vitalsAt &&
     a.lastRoom === b.lastRoom &&
@@ -824,6 +837,7 @@ export function readFacts(value: unknown): PlayerFacts | null {
     clientAt: text(record['client']) === null ? null : stamp(record['clientAt']),
     equipment,
     equipmentAt: equipment === null ? null : equipmentAt,
+    lookedAt: stamp(record['lookedAt']),
     vitals,
     vitalsAt: vitals === null ? null : vitalsAt,
     lastRoom: storedRoom(record['lastRoom']),

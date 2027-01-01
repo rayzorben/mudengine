@@ -65,7 +65,7 @@ describe('the order a kit reaches out in', () => {
   it('teaches every slot a look at somebody else names, then files the kit against them', () => {
     const { log, company } = rig();
     const s = vaelor();
-    company.lookOpened(s, 'Soul', undefined);
+    company.lookOpened(s, 'Soul', undefined, T);
     expect(company.equipment(s, KIT, T)).toBeNull();
     expect(log).toEqual(['teach silver ring Finger', 'teach torch Readied']);
     expect(company.players['soul']?.equipment?.map((worn) => worn.name)).toEqual([
@@ -77,7 +77,7 @@ describe('the order a kit reaches out in', () => {
   it('teaches every slot of this character’s own kit before the pack remembers any', () => {
     const { log, company } = rig();
     const s = vaelor();
-    company.lookOpened(s, 'vaelor ', undefined);
+    company.lookOpened(s, 'vaelor ', undefined, T);
     const before = company.players;
     const after = company.equipment(s, KIT, T);
     expect(log).toEqual([
@@ -122,7 +122,7 @@ describe('the order a kit reaches out in', () => {
 
   it('reads a look at this character with no usable sentence as nothing known', () => {
     const { company } = rig();
-    const opened = company.lookOpened(vaelor(), 'Vaelor', undefined) ?? vaelor();
+    const opened = company.lookOpened(vaelor(), 'Vaelor', undefined, T) ?? vaelor();
     company.described(opened, { player: 'Vaelor', who: 'massive, muscular Nekojin Ranger' }, T);
     expect(company.equipment(opened, KIT, T)?.appearance).toEqual({
       gender: null,
@@ -133,9 +133,9 @@ describe('the order a kit reaches out in', () => {
 
   it('reads its own hidden look as nothing known, and nobody else’s', () => {
     const { company } = rig();
-    company.lookOpened(vaelor(), 'Soul', undefined);
+    company.lookOpened(vaelor(), 'Soul', undefined, T);
     expect(company.described(vaelor(), {}, T)).toBeNull();
-    company.lookOpened(vaelor(), 'Vaelor', undefined);
+    company.lookOpened(vaelor(), 'Vaelor', undefined, T);
     const hidden = company.described(vaelor(), {}, T);
     expect(hidden?.appearance).toEqual({ gender: null, hair: null, eyes: null });
     // What an earlier look said stands.

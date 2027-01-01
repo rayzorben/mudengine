@@ -10054,6 +10054,8 @@ function theTuningBlockGainedKeys(
     addKey('session', 'locateExpiresMs', DEFAULT_INTERNAL.tuning.session.locateExpiresMs);
     /* The look queue's shelf life (2026-09-07, todo 10). */
     addKey('queue', 'lookExpiresMs', DEFAULT_INTERNAL.tuning.queue.lookExpiresMs);
+    // How old a look at a player may be before they are looked at again (2027-01-01).
+    addKey('queue', 'lookAgainMs', DEFAULT_INTERNAL.tuning.queue.lookAgainMs);
     /* What a room's own spell costs, and when the router looks for another way
        (2026-09-09, todo 01), and how much shorter the way with the right items
        has to be to be offered (2026-09-10, todo 01). */

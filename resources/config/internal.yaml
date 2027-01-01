@@ -462,6 +462,11 @@ tuning:
     # minute arrives at a person who has walked out.
     lookExpiresMs: 20000
 
+    # How old the last look at a player may be before they are looked at again
+    # the next time they are in the room. A day. The time is kept for the whole
+    # realm, so a look by one of your characters counts for the others.
+    lookAgainMs: 86400000
+
     # Decision-trace entries kept; it answers "why did it do that?".
     traceLimit: 200
 

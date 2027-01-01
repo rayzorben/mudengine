@@ -73,6 +73,7 @@ describe('talking to another one of these clients', () => {
         clientAt: askedAt,
         equipment: null,
         equipmentAt: null,
+        lookedAt: null,
         lastRoom: null,
         lastRoomName: null,
         lastRoomAt: null,

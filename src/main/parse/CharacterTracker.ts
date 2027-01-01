@@ -1555,7 +1555,7 @@ export class CharacterTracker {
         return withArrival(s, g['player']);
 
       case 'player-look':
-        return this.company.lookOpened(s, g['name'], g['gang']);
+        return this.company.lookOpened(s, g['name'], g['gang'], block.at);
 
       case 'player-described':
         return this.company.described(s, g, block.at);

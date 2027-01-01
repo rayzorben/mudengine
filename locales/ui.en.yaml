@@ -8579,8 +8579,9 @@ settings:
       gives up on it.
   talk:
     legend: Looking at Players
-    lookHint: Once per person, at an idle moment instead of the instant they arrive, and never
-      during a fight. What they wear shows on their Worn tab, with the time it was seen.
+    lookHint: Looks at each player in the room as soon as you see them, and again once the last
+      look is a day old. A look by another of your characters on the realm counts. What they wear
+      shows on their Worn tab, with the time it was seen.
     lookLabel: Auto-Look at Players
     lookWarning: A look is a command from the same budget as walking and fighting, and the game
       tells the person you looked at them.
@@ -11429,7 +11430,11 @@ automation:
     reasonAged: asked again because the last answer is old
     reasonPartyChanged: the party changed
     reasonPar: Par Frequency
-    reasonLookAtPlayer: Looking at someone this character has not seen before
+    reasonLookAtPlayer: Looking at a player nobody here has looked at in the last day
+    reasonLookAtPlayerAgain: Looking again, as the game did not answer the last look
+    playerLookGaveUp:
+      The game did not answer {command} ({count} times), so the client stops looking until they have
+      left the room and come back.
     reasonRosterUnknown: a name appeared that the who list does not explain
     reasonSearcherUnlisted: '{player} is searching here and the room did not list them'
     reasonArrival: something walked into the room

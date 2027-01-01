@@ -81,6 +81,8 @@ import { UnlistedSearcher } from './UnlistedSearcher';
 import { ArrivalReread } from './ArrivalReread';
 import { StatAllAsk } from './StatAllAsk';
 import { PauseAnswer } from './PauseAnswer';
+import { PlayerLooks } from './PlayerLooks';
+import { NO_PLAYERS, type PlayerRegistry } from '../../shared/players';
 
 const UNREAD: DecisionKind = 'enter-realm-unread';
 const STATLINE: DecisionKind = 'set-statline';
@@ -108,6 +110,8 @@ export interface RoutineEvents {
   idle?(): boolean;
   /** Whether a move is unanswered (`CharacterTracker.pendingMoves`); absent reads as none (`ArrivalReread`). */
   moveInFlight?(): boolean;
+  /** What the realm knows of its players (`CharacterTracker.players`); absent reads as nobody. */
+  players?(): PlayerRegistry;
   /** What the realm menu listed under the realm chosen (`RealmMenu`); absent reads as nothing. */
   realmOptions?(): readonly RealmOption[];
 }
@@ -146,25 +150,8 @@ export class Routines implements SessionModule {
    * least about who is in the realm.
    */
   private rosterAskedAt = 0;
-  /**
-   * People seen in the room whose kit this character has not looked at.
-   *
-   * A queue rather than a flag, unlike `rosterUnknown`: one `who` answers every
-   * unlisted arrival at once, but a look answers about exactly one person.
-   * It holds names only while they cannot be sent: on the ground, or with
-   * automation off.
-   *
-   * Names already looked at stay out of it for the session — what somebody is
-   * wearing changes rarely, and re-looking would spend a command and announce
-   * this character again for an answer that has not moved.
-   */
-  private toLookAt: string[] = [];
-  private lookedAt = new Set<string>();
-  /**
-   * The players the room last listed, which a queued look asks again at the
-   * send: one held behind a fight goes only if its person is still here.
-   */
-  private playersHere: ReadonlySet<string> = new Set();
+  /** `look <player>` at whoever is in the room, once a day each. See `PlayerLooks`. */
+  private readonly playerLooks: PlayerLooks;
   /**
    * Which listing the spellbook ask sent this session, or null while it has
    * not — a one-shot latch beside `entryAsked`, and separate from it
@@ -224,6 +211,12 @@ export class Routines implements SessionModule {
     this.selfLook = new SelfLook(queue, () => this.events.portraits?.() ?? false, notice);
     this.briefLook = new BriefLook(queue, events.roomLook, () => events.idle?.() ?? false, notice);
     this.pause = new PauseAnswer(queue);
+    this.playerLooks = new PlayerLooks(
+      queue,
+      () => events.players?.() ?? NO_PLAYERS,
+      () => this.config.enabled && this.config.talk.lookAtPlayers && !events.onTheGround(),
+      notice
+    );
   }
 
   configure(config: AutomationConfig): void {
@@ -236,7 +229,7 @@ export class Routines implements SessionModule {
     this.armIdle();
   }
 
-  /** New connection: forget that we ever probed, and who we looked at. */
+  /** New connection: forget that we ever probed. */
   reset(): void {
     this.sheetAskedAt = null;
     this.probed = false;
@@ -244,9 +237,7 @@ export class Routines implements SessionModule {
     this.read.clear();
     this.askedAt = null;
     this.unreadAsks = 0;
-    this.toLookAt = [];
-    this.lookedAt.clear();
-    this.playersHere = new Set();
+    this.playerLooks.reset();
     this.rosterUnknown = false;
     this.rosterAskedAt = 0;
     this.askedBook = null;
@@ -837,85 +828,9 @@ export class Routines implements SessionModule {
     return 'asked';
   }
 
-  /**
-   * A player is standing in this character's room.
-   *
-   * Each person not yet looked at is looked at as soon as the room shows them,
-   * ahead of the walk's next step (the `look` band): a walk takes a step a
-   * second, so a look queued behind the step is answered in the next room
-   * with `You do not see yojimbo here!` (festus, 2026-11-13). The queue's
-   * window paces a room of several.
-   */
+  /** Every player the room lists. See `PlayerLooks`. */
   onPlayersHere(names: readonly string[]): void {
-    if (!this.config.talk.lookAtPlayers) return;
-    const here = new Set(
-      names.map((name) => name.trim().toLowerCase()).filter((key) => key.length > 0)
-    );
-    this.playersHere = here;
-
-    /*
-     * **Dropped first, and this is the bug.** The queue was a list of
-     * *arrivals* and nothing ever took a name out of it, so a look queued when
-     * Durnan walked in was still owed when he left — and went out minutes
-     * later, at the first quiet moment, to `You do not see durnan here!`
-     * (reported 2026-09-07). The room's occupant list is authoritative about
-     * who is here, the same rule a `who` listing follows for the realm, so
-     * reconciling against it is the whole fix.
-     *
-     * `lookedAt` is deliberately *not* reconciled: it is a record of what this
-     * session has already spent a command on, and somebody who leaves and comes
-     * back has not changed what they are wearing.
-     */
-    this.toLookAt = this.toLookAt.filter((key) => here.has(key));
-
-    for (const key of here) {
-      if (this.lookedAt.has(key) || this.toLookAt.includes(key)) continue;
-      this.toLookAt.push(key);
-    }
-
-    /*
-     * And offered now rather than only at the next quiet moment.
-     *
-     * The idle tick was the wrong clock here for the reason it was wrong for
-     * the roster catch-up (see the header): a character that fights and walks
-     * all evening never goes quiet, so the answer arrived after the person had
-     * gone. The idle tick is still the second drain, for names held while the
-     * character was down or automation was off.
-     */
-    this.lookAt();
-  }
-
-  /**
-   * Queues a look at everybody owed one, unless the character is down or
-   * automation is off, when the names wait.
-   */
-  private lookAt(): void {
-    if (!this.config.enabled || !this.config.talk.lookAtPlayers) return;
-    // Down, the names wait for the character to be up (todo 760).
-    if (this.events.onTheGround()) return;
-    // Marked spent before the send, like the roster flag, so a look still held
-    // behind a fight is not asked for twice.
-    for (const next of this.toLookAt) this.queueLook(next);
-    this.toLookAt = [];
-  }
-
-  private queueLook(next: string): void {
-    this.lookedAt.add(next);
-    this.queue.enqueue({
-      command: `look ${next}`,
-      priority: 'look',
-      coalesceKey: `look:${next}`,
-      stillWanted: () => this.config.talk.lookAtPlayers && this.playersHere.has(next),
-      /*
-       * Worthless if it arrives late, for exactly the reason this todo was
-       * written: the answer is about somebody standing in this room, and by
-       * the time a held look reaches the wire they may have walked out. The
-       * queue drops an expired intent rather than sending it.
-       */
-      expiresAt: Date.now() + tuning().queue.lookExpiresMs,
-      reason: t('automation.routines.reasonLookAtPlayer'),
-      decision: 'look-at-player'
-    });
+    this.playerLooks.onPlayersHere(names);
   }
 
   /**
@@ -1001,12 +916,8 @@ export class Routines implements SessionModule {
      */
     this.askRoster();
 
-    /*
-     * And the second of the look queue's two drains — quiet is still the best
-     * moment to spend a command on one, it is simply no longer the only one.
-     * See `onPlayersHere`.
-     */
-    this.lookAt();
+    // And the looks held while the character was down, if no line has come since.
+    this.playerLooks.ask();
   }
 }
 

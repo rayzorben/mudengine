@@ -22,6 +22,7 @@ function record(over: Partial<PlayerRecord> & { name: string }): PlayerRecord {
     clientAt: null,
     equipment: null,
     equipmentAt: null,
+    lookedAt: null,
     lastRoom: null,
     lastRoomName: null,
     lastRoomAt: null,

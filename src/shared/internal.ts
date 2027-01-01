@@ -519,6 +519,11 @@ const TUNING_DEFAULTS = {
      * anybody stays put.
      */
     lookExpiresMs: 20_000,
+    /**
+     * How old the last look at a player may be before they are looked at again
+     * the next time they are in the room. A day (Ray, 2027-01-01).
+     */
+    lookAgainMs: 86_400_000,
     /** Decision-trace entries kept; it answers "why did it do that?". */
     traceLimit: 200
   },

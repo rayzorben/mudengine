@@ -107,7 +107,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Held by `publishLine`'s comment, condensed as the monsters' casts were timed (2026-12-27).
   // Held by the prompt's and the bare Return's comments, condensed as the unread lines came (2026-12-28).
   // Held by the waiting step's comment, condensed as the hang-up came to wait on the teleport (2026-12-30).
-  'src/main/session/SessionManager.ts': 3038,
+  // Lowered by the looks' comment, condensed as they came to be counted by their answer (2027-01-01).
+  'src/main/session/SessionManager.ts': 3029,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
   // Lowered by shortening the portals' comment, as `sparedItems` came (todo 31).

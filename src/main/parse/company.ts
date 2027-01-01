@@ -267,15 +267,20 @@ export class Company {
    * `player-look`: the `[ Name ] (Gang)` line that opens a look at somebody,
    * and the equipment block follows it. Held so that block is filed against
    * the name the *server* resolved rather than whatever was typed (see
-   * `withEquipment`); the gang goes on the roster (`withLookedAt`).
+   * `withEquipment`); the gang goes on the roster (`withLookedAt`), and when
+   * they were looked at on their record, but never for this character.
    */
   lookOpened(
     s: CharacterState,
     name: string | undefined,
-    gang: string | undefined
+    gang: string | undefined,
+    at: number
   ): CharacterState | null {
     this.lookedAt = name ?? null;
     this.selfDescribed = false;
+    if (name !== undefined && !isSelf(s, name)) {
+      this.registry = observe(this.registry, name, at, { lookedAt: at });
+    }
     return withLookedAt(s, name, gang);
   }
 
