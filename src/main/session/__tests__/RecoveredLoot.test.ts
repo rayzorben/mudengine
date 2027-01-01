@@ -117,13 +117,18 @@ describe('what recover takes out of another player’s corpse', () => {
     ]);
   });
 
-  it('is given back one item at a time on MajorMUD, whose count is for coins', () => {
+  it('is given back on MajorMUD with coins by their one word and items one at a time', () => {
     loot = lootFor({}, 'majormud');
     recover('Cretin');
     give('cretin');
     prompts(4);
-    expect(sent.slice(-2)).toEqual(['give silver ring to Cretin', 'give silver ring to Cretin']);
-    expect(sent).toHaveLength(5);
+    expect(sent).toEqual([
+      'give 51 gold to Cretin',
+      'give 4 silver to Cretin',
+      'give moonstone ring to Cretin',
+      'give silver ring to Cretin',
+      'give silver ring to Cretin'
+    ]);
   });
 
   it('gives each thing once when return is typed twice', () => {
@@ -336,7 +341,7 @@ describe('what recover takes out of another player’s corpse', () => {
       loot.answer({ kind: 'pile', player: 'rayzor' });
       prompts(5);
       expect(sent).toEqual([
-        'give 42 platinum pieces to Rayzor',
+        'give 42 platinum to Rayzor',
         'give fine platinum chain to Rayzor',
         'give silver ring to Rayzor',
         'give thunderstaff to Rayzor'
@@ -357,7 +362,7 @@ describe('what recover takes out of another player’s corpse', () => {
       const coins = { ...state.inventory.coins, platinum: 100 };
       state = { ...state, inventory: { ...state.inventory, coins } };
       loot.answer({ kind: 'give', player: 'rayzor' });
-      expect(sent).toEqual(['give 42 platinum pieces to Rayzor']);
+      expect(sent).toEqual(['give 42 platinum to Rayzor']);
     });
 
     it('counts an item dropped and taken again once, a copy at a time', () => {

@@ -84,7 +84,7 @@ export class RecoveredLoot implements SessionModule {
     });
     const words = {
       family: () => vocabulary.family,
-      coinWord: (coin: LootCoins['coin']) => vocabulary.coins.word(coin)
+      coinWord: this.coinWord
     };
     this.pile = new PilePickUp({ book: this.book, state: this.state, words, fallen, notice });
   }
@@ -97,6 +97,7 @@ export class RecoveredLoot implements SessionModule {
   }
 
   private readonly coinName: CoinName = (coin) => this.parts.vocabulary.coins.plural(coin);
+  private readonly coinWord: CoinName = (coin) => this.parts.vocabulary.coins.word(coin);
 
   /**
    * A recover or a `return` cut off by the connection is closed. The files
@@ -111,9 +112,9 @@ export class RecoveredLoot implements SessionModule {
 
   /** One `return`: its notices said, and its gives queued as the player's own typed commands. */
   answer(command: ReturnCommand): void {
-    const { book, state, coinName, notice, queue } = this;
+    const { book, state, coinName, coinWord, notice, queue } = this;
     const { family } = this.parts.vocabulary;
-    const gives = answerReturn(command, { book, state, coinName, family, notice });
+    const gives = answerReturn(command, { book, state, coinName, coinWord, family, notice });
     const player = gives[0]?.to;
     if (player === undefined) return;
     /*

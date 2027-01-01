@@ -12,7 +12,7 @@
 import type { CharacterState, Denomination } from '../../shared/character';
 import { stockPlural } from '../../shared/coins';
 import type { NoticeSink } from '../../shared/decisionSettings';
-import { countedAsks, type RealmFamily } from '../../shared/realm';
+import { countedAsks, readsItemCount, type RealmFamily } from '../../shared/realm';
 import type { ReturnCommand } from '../../shared/returnCommand';
 import { carriedCount } from '../../shared/supplies';
 import { t } from '../app/i18n';
@@ -25,6 +25,8 @@ export interface ReturnParts {
   book: LootBook;
   state(): CharacterState;
   coinName: CoinName;
+  /** The realm's one word for a coin, `gold` (`CoinReader.word`). */
+  coinWord: CoinName;
   /** Which server this is: MajorMUD takes a count for coins alone (`countedAsks`). */
   family: RealmFamily | null;
   notice: NoticeSink;
@@ -48,10 +50,21 @@ export interface ReturnGive {
 const MOST_COINS_A_GIVE = 9999;
 
 /**
- * The words after `give` for a coin. It goes by its whole name: `give 1
- * silver` with a silver ring in the pack is answered `Please be more
- * specific` (`GiveCommand.cs`).
+ * What a coin is called in a `give`. MajorMUD takes the one word: `give 3
+ * runic to rayz` is answered `You gave Rayzor 3 runic coin`, and `give 2 runic
+ * coins to Rayzor` the syntax line (Soul on MajorBBS, 2027-01-01). Where a
+ * count is read for items too the whole name goes: `give 1 silver` with a
+ * silver ring in the pack is `Please be more specific` (`GiveCommand.cs`). An
+ * unread server gets the one word, which both take when no item shares it.
  */
+function coinAsked({
+  coinName,
+  coinWord,
+  family
+}: Pick<ReturnParts, 'coinName' | 'coinWord' | 'family'>): CoinName {
+  return readsItemCount(family) ? coinName : coinWord;
+}
+
 function coinWords({ coin, count }: LootCoins, name: CoinName): string {
   return `${count} ${name(coin)}`;
 }
@@ -88,8 +101,9 @@ function split<T extends { count: number }>(
 function gives(
   { player, coins, items }: Loot,
   to: string,
-  { coinName, family }: Pick<ReturnParts, 'coinName' | 'family'>
+  parts: Pick<ReturnParts, 'coinName' | 'coinWord' | 'family'>
 ): ReturnGive[] {
+  const asked = coinAsked(parts);
   const all: ReturnGive[] = [];
   const give = (words: readonly string[], loot: Omit<Loot, 'player'>): void => {
     all.push({
@@ -102,11 +116,11 @@ function gives(
   for (const { coin, count } of coins) {
     for (let left = count; left > 0; left -= MOST_COINS_A_GIVE) {
       const some = { coin, count: Math.min(left, MOST_COINS_A_GIVE) };
-      give([coinWords(some, coinName), coinWords(some, stockPlural)], { coins: [some], items: [] });
+      give([coinWords(some, asked), coinWords(some, stockPlural)], { coins: [some], items: [] });
     }
   }
   for (const item of items) {
-    const asks = countedAsks(item.name, item.count, family);
+    const asks = countedAsks(item.name, item.count, parts.family);
     const each = { ...item, count: item.count / asks.length };
     for (const words of asks) give([words], { coins: [], items: [each] });
   }
