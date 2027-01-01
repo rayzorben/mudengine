@@ -137,6 +137,11 @@ export interface LoopEvents extends LoopFightEvents {
    * again once it is given back. Unanswered is `go`.
    */
   legNeeds?(leg: Route, to: RoomId): LegNeeds;
+  /**
+   * Whether a shopping trip for the supplies list set off ahead of the next
+   * leg. It takes the errand (`noteErrand`). Unanswered is no.
+   */
+  shopsFirst?(): boolean;
   /** A leg the walker took, planned from this room; null where the client could not place it. */
   legPlanned?(from: RoomId | null): void;
   /** The lap stopped on `walk.failedLegs` failed legs, said already; `reason` is the stop's. */
@@ -1625,6 +1630,17 @@ export class LoopRunner implements SessionModule {
      * treatment one line up.
      */
     if (this.planner.restInFlight()) return this.waitForRest();
+
+    /*
+     * Nor past a supply the inventory is short of. `Supplies` reads the status
+     * line after the lap does, so a leg planned first always had the character
+     * walking by then, and a loop that never paused never shopped (2026-12-31,
+     * Yang set to keep 2 brass lamps and holding none).
+     */
+    if (this.events.shopsFirst?.() === true) {
+      this.waiting = true;
+      return null;
+    }
 
     const target = splitStop(stop);
     if (this.planner.here(target)) {

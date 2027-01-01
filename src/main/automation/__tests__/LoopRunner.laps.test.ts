@@ -27,6 +27,29 @@ describe('starting a loop', () => {
     expect(kinds[0]).toBe('loop-advance');
   });
 
+  /* 2026-12-31: Yang looped past the shop with no brass lamp, set to keep at least 2. */
+  it('goes shopping before its first leg and every later one, and walks on after', () => {
+    const { planner: p, walked } = planner();
+    let short = true;
+    const runner: LoopRunner = new LoopRunner(p, {
+      shopsFirst: () => {
+        if (short) runner.noteErrand();
+        return short;
+      }
+    });
+    runner.start(loop, state());
+    expect(walked).toEqual([]);
+    expect(runner.progress.hold).toBe('errand');
+    short = false;
+    runner.noteErrandOver();
+    runner.onCharacter(state());
+    expect(walked).toEqual(['Arena']);
+    short = true;
+    reachNext(runner);
+    expect(walked).toEqual(['Arena']);
+    expect(runner.progress.hold).toBe('errand');
+  });
+
   /* A start may be held (`Travel.startLoop`); the run reserved for it is its lap's, whatever started meanwhile. */
   it('numbers each lap, a reserved number being the lap its start begins', () => {
     const { planner: p } = planner();

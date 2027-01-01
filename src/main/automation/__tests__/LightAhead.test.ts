@@ -81,6 +81,7 @@ let notices: string[];
 let log: NoticeLog;
 let decisions: SafetyDecision[];
 let inFlight: boolean;
+let shopping: boolean;
 let running: Loop | null;
 let clock: number;
 
@@ -95,6 +96,7 @@ const planner: LightPlanner = {
   },
   collecting: () => collecting,
   moveInFlight: () => inFlight,
+  shopping: () => shopping,
   lap: () => running
 };
 
@@ -128,6 +130,7 @@ beforeEach(() => {
   notices = log.notices;
   decisions = [];
   inFlight = false;
+  shopping = false;
   running = LOOP;
   clock = 0;
 });
@@ -194,6 +197,17 @@ describe('a lap started with its first step unanswered', () => {
     // Said once: the next state has nothing kept.
     light.settle(character([]));
     expect(notices).toHaveLength(2);
+  });
+
+  it('waits for the shopping the lap started with, and looks at the inventory after it', () => {
+    const light = ahead();
+    shopping = true;
+    loopOver(CAVE, character([]), light);
+    light.settle(character([]));
+    expect(collected).toEqual([]);
+    shopping = false;
+    light.settle(character([]));
+    expect(collected).toHaveLength(1);
   });
 
   it('keeps it for the same lap read again from its file', () => {

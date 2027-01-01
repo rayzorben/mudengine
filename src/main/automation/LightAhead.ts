@@ -47,6 +47,8 @@ export interface LightPlanner {
   collect(items: readonly Wanted[]): string | null;
   /** Whether the item trip is already fetching something. */
   collecting(): boolean;
+  /** Whether a trip for the supplies list has the character. */
+  shopping(): boolean;
   /** Whether a move is unanswered, so the room on the books is the one being left. */
   moveInFlight(): boolean;
   /** The lap running, or null: a stopped one walks nothing and buys nothing. */
@@ -71,6 +73,8 @@ export class LightAhead {
   private dimSaid: string | null = null;
   /** A lap started with a move unanswered, looked at once it is (`settle`). */
   private readonly owed: MoveOwed<Loop>;
+  /** A lap whose start set off shopping, looked at once that is done: it may have bought the light. */
+  private afterShop: Loop | null = null;
 
   constructor(
     private readonly config: () => AutomationConfig,
@@ -90,8 +94,17 @@ export class LightAhead {
    */
   beforeLap(loop: Loop, state: CharacterState): void {
     this.owed.take();
+    this.afterShop = null;
     // The item trip's own lap round a lair: it is the trip, and has nothing to spare.
     if (this.planner.collecting()) return;
+    if (this.planner.shopping()) {
+      this.afterShop = loop;
+      this.events.notice?.(
+        t('automation.lightAhead.keptForShop', { loop: loop.name }),
+        'light-buy'
+      );
+      return;
+    }
     if (this.planner.moveInFlight()) {
       this.owed.keep(loop);
       this.events.notice?.(
@@ -116,12 +129,17 @@ export class LightAhead {
    * trip's handover window, the move is given up and the client says so.
    */
   settle(state: CharacterState): void {
-    const kept = this.owed.kept;
+    const kept = this.afterShop ?? this.owed.kept;
     if (kept === null) return;
     if (this.planner.lap()?.name !== kept.name) {
       this.owed.take();
+      this.afterShop = null;
       const why = t('automation.lightAhead.lapEnded');
       this.say(t('automation.lightAhead.refusalCollect', { why }), false);
+      return;
+    }
+    if (this.afterShop !== null) {
+      if (!this.planner.shopping()) this.beforeLap(kept, state);
       return;
     }
     const settled = this.owed.settle();

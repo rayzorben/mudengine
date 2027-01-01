@@ -931,22 +931,54 @@ describe('when an errand may start at all', () => {
   it('starts one when a route is asked for, lap or no lap', () => {
     const { planner: p } = planner({ looping: () => false });
     const auto = make(p);
-    const errand = auto.considerBeforeRoute(character(0));
+    const errand = auto.considerBeforeWalk(character(0));
     expect(errand?.item.name).toBe('torch');
     expect(auto.current).toBe(errand);
+  });
+
+  /* The lap hears its leg end first, sends the errand off, and the same end then comes here. */
+  it('does not read the end of the leg before it as its own', () => {
+    let bound: string | null = null;
+    const { planner: p, log } = planner({
+      walkingTo: () => bound,
+      walk: () => {
+        log.push('walk');
+        bound = '1/2147';
+        return null;
+      }
+    });
+    const auto = make(p);
+    expect(auto.considerBeforeWalk(character(0))).not.toBeNull();
+    auto.onWalkEnded(true, null, character(0));
+    expect(log.filter((each) => each === 'walk')).toHaveLength(1);
+  });
+
+  /* Loop pressed a second time on the way to the shop, a step unanswered. */
+  it('goes again for the same item after a loop started over the trip', () => {
+    let moving = false;
+    const { planner: p } = planner({ moveInFlight: () => moving });
+    const auto = make(p);
+    auto.onCharacter(character(0));
+    expect(auto.current).not.toBeNull();
+    moving = true;
+    auto.replaced('a loop started');
+    auto.onWalkEnded(false, 'a loop started', character(0));
+    expect(auto.considerBeforeWalk(character(0))).toBeNull();
+    moving = false;
+    expect(auto.considerBeforeWalk(character(0))?.item.name).toBe('torch');
   });
 
   it('starts nothing for a route while one is already running', () => {
     const { planner: p } = planner({ looping: () => true });
     const auto = make(p);
     auto.onCharacter(character(0));
-    expect(auto.considerBeforeRoute(character(0))).toBeNull();
+    expect(auto.considerBeforeWalk(character(0))).toBeNull();
   });
 
   it('starts nothing for a route with the pack already stocked', () => {
     const { planner: p } = planner({ looping: () => false });
     const auto = make(p);
-    expect(auto.considerBeforeRoute(character(9))).toBeNull();
+    expect(auto.considerBeforeWalk(character(9))).toBeNull();
   });
 });
 

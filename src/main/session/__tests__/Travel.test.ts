@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { t } from '../../app/i18n';
 import { tuning } from '../../app/tuning';
+import { planner as loopPlanner } from '../../automation/__tests__/LoopRunner.harness';
+import { LoopRunner } from '../../automation/LoopRunner';
 import type { StopperAnswer } from '../../automation/PartyStoppers';
 import { followStop, personStop, stoppedByPerson } from '../../automation/personStop';
 import { SessionSwitches } from '../../automation/SessionSwitches';
@@ -236,7 +238,8 @@ function travel(
     combat: { willFight: true, alsoFight: vi.fn(), stopFighting: vi.fn() },
     supplies: {
       current: null,
-      considerBeforeRoute: vi.fn<TravelParts['supplies']['considerBeforeRoute']>(() => null),
+      considerBeforeWalk: vi.fn<TravelParts['supplies']['considerBeforeWalk']>(() => null),
+      replaced: vi.fn(),
       abandon: vi.fn(),
       fetch: vi.fn<TravelParts['supplies']['fetch']>(() => null)
     },
@@ -329,6 +332,7 @@ function travel(
     keepFled: overrides.keepFled ?? (() => {}),
     sink: {},
     driven: overrides.driven ?? (() => false),
+    moveOnly: overrides.moveOnly ?? (() => false),
     switches,
     switchAutomation: (name, on) => {
       if (name === 'autoRest') {
@@ -1214,7 +1218,7 @@ describe('a route run with auto-combat off', () => {
       made.travel.walkStarted();
       return null;
     });
-    made.parts.supplies.considerBeforeRoute = () => null;
+    made.parts.supplies.considerBeforeWalk = () => null;
     return made;
   }
 
@@ -1261,7 +1265,7 @@ describe('a route run with auto-combat off', () => {
         made.travel.walkStarted();
         return null;
       });
-      made.parts.supplies.considerBeforeRoute = () => null;
+      made.parts.supplies.considerBeforeWalk = () => null;
       vi.mocked(made.parts.errands.findStop).mockReturnValue({ map: 1, room: 1 } as never);
       vi.mocked(made.parts.errands.routeBetween).mockReturnValue(ROUTE);
       made.travel.walkRoute(ROUTE, true);
@@ -1655,6 +1659,32 @@ describe('a light bought before the dark', () => {
   });
 });
 
+/* 2026-12-31: Loop pressed twice, the second time on the way to the shop. */
+it('lets a loop started over a shopping trip go shopping again', () => {
+  const { travel: looping, parts } = travel(beside(), 'none', false);
+  const supplies = parts.supplies as { current: unknown };
+  let trips = 0;
+  const runner: LoopRunner = new LoopRunner(loopPlanner().planner, {
+    shopsFirst: () => {
+      trips += 1;
+      supplies.current = { item: 'brass lamp' };
+      runner.noteErrand();
+      return true;
+    }
+  });
+  parts.supplies.replaced = () => void (supplies.current = null);
+  Object.defineProperty(parts.loops, 'progress', { get: () => runner.progress });
+  Object.assign(parts.loops, {
+    start: runner.start.bind(runner),
+    stop: runner.stop.bind(runner)
+  });
+  const loop = { name: 'crypt', stops: [{ room: 'Crypt 1/3' }] };
+  looping.startLoop(loop);
+  expect(trips).toBe(1);
+  looping.startLoop(loop);
+  expect(trips).toBe(2);
+});
+
 /*
  * Todo 15: a stop during the trip to the shop before a route. The trip ends on
  * the walk's ending and lets go synchronously, which walked the character on
@@ -1668,10 +1698,10 @@ describe('a stop on the way to the shop before a route', () => {
 
   it('stays put, and says the route it was owed is not walked on to', () => {
     const { travel: going, parts, notices } = travel(beside(), 'stepping');
-    vi.mocked(parts.supplies.considerBeforeRoute).mockReturnValue({
+    vi.mocked(parts.supplies.considerBeforeWalk).mockReturnValue({
       item: { name: 'torch' },
       shopName: 'General Store'
-    } as unknown as ReturnType<typeof parts.supplies.considerBeforeRoute>);
+    } as unknown as ReturnType<typeof parts.supplies.considerBeforeWalk>);
     expect(going.walkRoute(route)).toBeNull();
     // The trip's own ending, as `Supplies.finish` releases it.
     vi.mocked(parts.walker.stop).mockImplementation(() => going.walkOnAfterErrand());
@@ -1830,7 +1860,7 @@ describe('which walks are recent destinations', () => {
       made.travel.walkStarted();
       return null;
     });
-    made.parts.supplies.considerBeforeRoute = () => null;
+    made.parts.supplies.considerBeforeWalk = () => null;
     return { ...made, asked };
   }
 
@@ -1869,7 +1899,7 @@ describe('auto-rest put back on', () => {
       it.travel.walkStarted();
       return null;
     });
-    it.parts.supplies.considerBeforeRoute = () => null;
+    it.parts.supplies.considerBeforeWalk = () => null;
     return it;
   }
 
@@ -1976,7 +2006,7 @@ describe('a walk that buys its key on the way', () => {
     const state = beside();
     const listed = { ...state, inventory: { ...state.inventory, listedAt: 1, rows: [] } };
     const made = travel(listed, 'none', false, { on: true, writes: true }, { settings });
-    made.parts.supplies.considerBeforeRoute = () => null;
+    made.parts.supplies.considerBeforeWalk = () => null;
     made.parts.walker.start = vi.fn(() => null);
     vi.mocked(made.parts.errands.boughtTo).mockReturnValue({
       way: THROUGH,
@@ -2189,7 +2219,7 @@ describe('a walk held for the inventory', () => {
     const state = beside();
     const unlisted = { ...state, inventory: { ...state.inventory, listedAt: null, rows: [] } };
     const made = travel(unlisted, 'none', false);
-    made.parts.supplies.considerBeforeRoute = () => null;
+    made.parts.supplies.considerBeforeWalk = () => null;
     made.parts.walker.start = vi.fn(() => null);
     const listed = (rows: number[]): CharacterState => ({
       ...state,
@@ -2500,7 +2530,7 @@ describe('a fare the purse cannot pay', () => {
   function short(purse: number) {
     const made = travel(beside(), 'stepping', false);
     made.parts.walker.start = vi.fn(() => null);
-    made.parts.supplies.considerBeforeRoute = () => null;
+    made.parts.supplies.considerBeforeWalk = () => null;
     vi.mocked(made.parts.errands.fareOf).mockReturnValue({ ...fare, purse });
     vi.mocked(made.parts.errands.cashFrom).mockReturnValue([
       {
@@ -3250,7 +3280,7 @@ describe('a way through a portal the character asks about', () => {
     state.room = { ...state.room, map: 7, number: 5, occupants: [] };
     state.inventory = { ...state.inventory, listedAt: 1, rows: [] };
     const made = travel(state, 'stepping', false, { on: true, writes: true }, { settings });
-    made.parts.supplies.considerBeforeRoute = () => null;
+    made.parts.supplies.considerBeforeWalk = () => null;
     made.parts.walker.start = vi.fn(() => {
       made.travel.walkStarted();
       return null;

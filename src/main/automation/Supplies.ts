@@ -300,6 +300,25 @@ export class Supplies implements SessionModule {
   }
 
   /**
+   * A loop was started over the errand. Dropped rather than refused: the item
+   * waits out no retry, so the new lap goes shopping for it before its first
+   * leg. The caller stops the lap it held (`Travel.replaceTrip`).
+   */
+  replaced(reason: string): void {
+    const errand = this.errand;
+    if (errand === null) return;
+    this.putDown();
+    const { because } = refusalOf(errand.item, reason);
+    this.events.decided?.({
+      at: this.now(),
+      action: 'supplies',
+      because,
+      acted: false,
+      refused: reason
+    });
+  }
+
+  /**
    * Give the errand up — a death, the player resuming the loop by hand, the
    * realm left. The loop is let go so it can decide for itself.
    */
@@ -354,9 +373,11 @@ export class Supplies implements SessionModule {
        * emptied onto the corpse, it was walked straight back out to the General
        * Store for a torch it had no way of paying for. A shopping trip is part
        * of going somewhere, so it starts where going somewhere starts: a lap,
-       * or a route the player asked for (`considerBeforeRoute`).
+       * or a route the player asked for (`considerBeforeWalk`). A rest is let
+       * finish here; before a walk the character is about to stand up anyway.
        */
-      if (this.planner.looping()) this.consider(state);
+      const sitting = state.vitals.resting || state.vitals.meditating;
+      if (this.planner.looping() && !sitting) this.consider(state);
       // And the other end of the same rule, which needs no errand and no lap:
       // what the pack holds over a stated ceiling.
       this.considerSurplus(state);
@@ -446,6 +467,9 @@ export class Supplies implements SessionModule {
   onWalkEnded(arrived: boolean, reason: string | null, state: CharacterState): void {
     const errand = this.errand;
     if (errand === null || errand.stage !== 'walking') return;
+    // The lap hears a walk end first and may have sent this errand off on it
+    // (`LoopEvents.shopsFirst`): the errand's own leg is then under way, not over.
+    if (this.underWay(errand)) return;
     if (arrived && this.planner.here() === legOf(errand).room) {
       this.arrive(errand);
       return;
@@ -515,17 +539,16 @@ export class Supplies implements SessionModule {
   }
 
   /**
-   * The other moment an errand may start: the player has asked for a route.
+   * The other moment an errand may start: a walk is about to go out, a route
+   * the player asked for or a lap's next leg.
    *
-   * Answered *before* the route goes out, so the shop is visited first and the
-   * route walked after — the same order a lap gets, where the errand holds the
-   * lap rather than ending it. The caller owes the route back; see
-   * `SessionManager.walkRoute`.
+   * Answered *before* it goes, so the shop is visited first. The errand holds a
+   * lap; a route's caller owes it back (`Travel.walkRoute`).
    *
    * Returns the errand it started, so the caller can name the shop in the
    * sentence it says about standing the route down.
    */
-  considerBeforeRoute(state: CharacterState): Errand | null {
+  considerBeforeWalk(state: CharacterState): Errand | null {
     if (!this.enabled || !this.config.enabled) return null;
     if (state.phase !== 'in-game') return null;
     if (this.errand !== null) return null;
@@ -536,9 +559,11 @@ export class Supplies implements SessionModule {
   /** Nothing is owed: is anything short, and can it be bought right now? */
   private consider(state: CharacterState): void {
     if (this.config.items.length === 0) return;
-    if (fightIsRunning(state) || state.vitals.resting || state.vitals.meditating) return;
+    if (fightIsRunning(state)) return;
     if (this.planner.moveInFlight() || this.planner.walkingTo() !== null || this.planner.busy())
       return;
+    // No shop is near a room the client does not know: asked again once it is placed.
+    if (this.planner.here() === null) return;
     // Nothing is short until the pack has been read: an unlisted pack is not
     // an empty one, and an errand for torches the character is carrying is a
     // walk to the shop for nothing. The listing, not the purse: the status
@@ -1105,16 +1130,21 @@ export class Supplies implements SessionModule {
     this.errandTimer = null;
   }
 
+  /** The errand and every clock and answer it waits on. */
+  private putDown(): void {
+    this.clearTimer();
+    this.clearErrandTimer();
+    this.withdrawal.cancel();
+    this.errand = null;
+  }
+
   private finish(
     errand: Errand,
     ok: boolean,
     refusal: string | null,
     state?: CharacterState
   ): void {
-    this.clearTimer();
-    this.clearErrandTimer();
-    this.withdrawal.cancel();
-    this.errand = null;
+    this.putDown();
     const decision = kindOf(errand);
     if (ok) {
       const have =

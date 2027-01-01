@@ -88,13 +88,15 @@ export function findingRoom(parts: () => FindingRoom): LoopRetryPorts['findRoom'
 export interface LapTrips {
   readonly retry: Pick<LoopRetry, 'legPlanned' | 'gaveUp' | 'givenUp'>;
   readonly legFetch: Pick<LegFetch, 'needs'>;
+  shopsFirst(): boolean;
 }
 
-/** What the lap tells its retry and asks its fetch, both built after it. */
+/** What the lap tells its retry and asks its fetch and its supplies, all built after it. */
 export function lapTries(
   trips: () => LapTrips
-): Required<Pick<LoopEvents, 'legPlanned' | 'gaveUp' | 'givenUp' | 'legNeeds'>> {
+): Required<Pick<LoopEvents, 'legPlanned' | 'gaveUp' | 'givenUp' | 'legNeeds' | 'shopsFirst'>> {
   return {
+    shopsFirst: () => trips().shopsFirst(),
     legPlanned: (from) => trips().retry.legPlanned(from),
     gaveUp: (reason) => trips().retry.gaveUp(reason),
     givenUp: () => trips().retry.givenUp(),

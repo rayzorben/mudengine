@@ -1076,7 +1076,7 @@ export class SessionManager {
       ...{ travel: this.travel, itemErrand: this.itemErrand, world: this.world, light },
       ...{ vocabulary: this.vocabulary, combat: this.combat, loot: this.loot },
       ...{ deposit: this.deposit, questWatch: this.questWatch, signs },
-      ...{ roomHazards: this.roomHazards, belongings: this.belongings }
+      ...{ roomHazards: this.roomHazards, belongings: this.belongings, supplies: this.supplies }
     });
     const config = () => this.automationConfig;
     const charges = (this.charges = new ItemCharges(this.queue, () => this.world, config));
@@ -1392,7 +1392,7 @@ export class SessionManager {
         dropTyped: (died) => this.dropTyped(died),
         fled,
         keepFled: (entries) => this.belongings.rememberFled(entries),
-        driven: () => this.extensions.driving,
+        ...{ moveOnly, driven: () => this.extensions.driving },
         hangUpAfterRun: (state) => this.safety.afterRun(state),
         askHangUp: (state) => this.safety.considerHangingUp(state),
         stepToBePlaced: () => this.placing.step(),

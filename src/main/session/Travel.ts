@@ -319,7 +319,10 @@ export interface TravelParts {
     | 'joining'
   >;
   readonly combat: Pick<AutoCombat, 'willFight' | 'alsoFight' | 'stopFighting'>;
-  readonly supplies: Pick<Supplies, 'current' | 'considerBeforeRoute' | 'abandon' | 'fetch'>;
+  readonly supplies: Pick<
+    Supplies,
+    'current' | 'considerBeforeWalk' | 'replaced' | 'abandon' | 'fetch'
+  >;
   /** The leader's question to each member about a room's spell on the way, and `@do` (todo 20261021-1200-01). */
   readonly remotes: Pick<
     Remotes,
@@ -370,6 +373,8 @@ export interface TravelSession {
   config(): AutomationConfig;
   /** An extension is scripting the character (`SessionExtensions.driving`). */
   driven(): boolean;
+  /** Only the walk acts here: a timed passage (`TimedPassage`), or `Travel.movesOnly`. */
+  moveOnly(state: CharacterState): boolean;
   /**
    * What the character is doing about going anywhere, read through the
    * session's own getter: one door onto the fact, the one every reader and
@@ -1631,6 +1636,14 @@ export class Travel implements SessionModule {
     // A way on that needs the room empty is fought for, and a trap is rested before, as on any walk.
     const next = nextStepHere(this.walker.remaining, state);
     return next === null || !(wantsEmptyRoom(next) || trapOn(next) !== null);
+  }
+
+  /** Before each leg of a lap: whether a supply below its minimum is walked to a shop for first. */
+  shopsFirst(): boolean {
+    const state = this.tracker.current;
+    // A leg's own fetch already has the character (`LegFetch`), or only the walk acts here.
+    if (this.legFetch.busy || this.session.moveOnly(state)) return false;
+    return this.supplies.considerBeforeWalk(state) !== null;
   }
 
   /** The one room near here a `@where` answer with no address can be. See `describedRoom`. */
@@ -3576,7 +3589,7 @@ export class Travel implements SessionModule {
       this.errandOwes = owed;
       return null;
     }
-    const errand = this.supplies.considerBeforeRoute(this.tracker.current);
+    const errand = this.supplies.considerBeforeWalk(this.tracker.current);
     if (errand === null) return this.walkOrBuy(route, run);
     this.errandOwes = owed;
     this.session.notice(
@@ -3992,11 +4005,23 @@ export class Travel implements SessionModule {
     return this.standForStart();
   }
 
+  /**
+   * A loop started over a shopping trip. The lap the trip holds is stopped with
+   * it, or the next one starts still held for a trip that is gone; both before
+   * the walk, whose end would have the trip plan its leg again.
+   */
+  private replaceTrip(why: string): void {
+    if (this.supplies.current === null) return;
+    if (this.loops.progress.status === 'running') this.loops.stop(why);
+    this.supplies.replaced(why);
+  }
+
   /** A loop's start waits: what was moving stops, and nothing walks on by itself meanwhile. */
   private standForStart(): MovementStart {
     // The lap before its leg, whose ending a running one counts as a stop it could not reach.
     const why = t('session.loop.stoppedForLoop');
     if (this.loops.progress.status === 'running') this.loops.stop(why);
+    this.replaceTrip(why);
     this.walker.stop(why);
     // And what would walk on by itself meanwhile: an older lap's next try, a walk held for its keys.
     this.retry.cancel(why);
@@ -4052,6 +4077,7 @@ export class Travel implements SessionModule {
     planned?: { lap: LapSteps | null; again: () => MovementStart }
   ): MovementStart {
     this.lapPlan.letGo(t('session.loop.stoppedForLoop'));
+    this.replaceTrip(t('session.loop.stoppedForLoop'));
     if (this.walker.walking) this.walker.stop(t('session.loop.stoppedForLoop'));
     // Both destinations the walk was owed die with it: the shop it was going
     // to and the route it was shopping on behalf of are about a journey the
