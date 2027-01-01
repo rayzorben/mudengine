@@ -48,7 +48,8 @@ export class SessionSwitches implements HeldSwitchPort {
   }
 
   /**
-   * A loop's run leg, a room the lap passes by or a timed passage: only the
+   * A loop's run leg, a walk back for a member who asked, a room the lap
+   * passes by or a timed passage: only the
    * walk moves, and auto-combat is paused without touching its switch.
    * `AutoCombat` obeys it and the toolbar draws combat off meanwhile (Soul's
    * boss lap, 2026-12-20: lit on every run leg with nothing fought).

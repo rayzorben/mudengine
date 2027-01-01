@@ -1327,6 +1327,48 @@ describe('starting and stopping a movement', () => {
       expect(manager!.walker.progress.asked).toBe(false);
     });
 
+    /* Soul fought on one step from a held Rayzor, who teleported out as he came in (2027-01-01). */
+    it('steps back at once for @comeback-room, out of the fight it is in', async () => {
+      const { socket } = await atTheNorthEnd(granted);
+      const sent = wire(socket);
+      socket.write(
+        'The following people are in your travel party:\r\n' +
+          '  Rayzor Blade                  (Priest)     [M: 18%] [H: 87%]  - Frontrank\r\n' +
+          '  Brackle                       (Mystic)              [H:100%]  - Frontrank\r\n' +
+          'Room 40\r\nAlso here: cave rat.\r\nObvious exits: south\r\n' +
+          '*Combat Engaged*\r\nThe cave rat bites you for 1 damage!\r\n' +
+          '[HP=99/MA=50]:' +
+          PROMPT_REPAINT
+      );
+      await until(() => manager!.character.combat.attackers.length === 1);
+      socket.write('Brackle telepaths: @comeback-room 1/38\r\n[HP=99/MA=50]:' + PROMPT_REPAINT);
+      await until(() => manager!.walker.progress.destination === 'Room 38');
+      // The server answers what was sent before the step.
+      for (let n = 0; n < 5; n += 1) socket.write('[HP=99/MA=50]:' + PROMPT_REPAINT);
+      await until(() => /(^|[\r\n])s\r/.test(sent()));
+      expect(manager!.character.inCombat).toBe(true);
+      expect(manager!.walker.progress.hold).toBeNull();
+    });
+
+    it('ends the walk back where the player starts a route of their own', async () => {
+      const { socket, world, notices } = await atTheNorthEnd(granted);
+      socket.write(
+        'The following people are in your travel party:\r\n' +
+          '  Rayzor Blade                  (Priest)     [M: 18%] [H: 87%]  - Frontrank\r\n' +
+          '  Brackle                       (Mystic)              [H:100%]  - Frontrank\r\n' +
+          '[HP=100/MA=50]:' +
+          PROMPT_REPAINT
+      );
+      await until(() => manager!.character.party.members.some((m) => m.name === 'Brackle'));
+      socket.write('Brackle telepaths: @comeback-room 1/38\r\n[HP=100/MA=50]:' + PROMPT_REPAINT);
+      await until(() => manager!.automation.combatPaused);
+      expect(manager!.walkRoute(world.route('1/40', '1/30'))).toBeNull();
+      const reason = t('session.comeBack.ownRoute');
+      expect(notices).toContain(t('session.comeBack.stopped', { who: 'Brackle', reason }));
+      socket.write('[HP=100/MA=50]:' + PROMPT_REPAINT);
+      await until(() => !manager!.automation.combatPaused);
+    });
+
     it('stops nothing when nothing is moving, and says so', async () => {
       const { socket, notices } = await atTheNorthEnd(granted);
       const sent = wire(socket);

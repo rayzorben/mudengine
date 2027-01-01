@@ -798,7 +798,7 @@ export class SessionManager {
     const fled = (): readonly FledEntry[] => this.belongings.recallFled();
     // Under a timed spell the way in cast, the walk moves and nothing else does (todo 104).
     const moveOnly = (state: CharacterState): boolean =>
-      this.passage.over(state) !== null || this.loops.runsThrough(state);
+      this.passage.over(state) !== null || this.travel.movesOnly(state);
     const moveInFlight = (): boolean => this.tracker.pendingMoves > 0;
     this.routines = new Routines(automation, this.queue, {
       ...{ notice, onTheGround, portraits, roomLook: sink.roomLook, moveInFlight },
@@ -2693,7 +2693,7 @@ export class SessionManager {
       const passage = this.passage.over(state);
       this.passage.note(state);
       this.keptMoving.note(state);
-      const moveOnly = passage !== null || this.loops.runsThrough(state);
+      const moveOnly = passage !== null || this.travel.movesOnly(state);
       this.switches.noteMoveOnly(this.travel.pausesCombat(state, moveOnly));
       this.routines.onCharacter(state);
       this.rowOverrides.onCharacter(state);
@@ -2898,7 +2898,7 @@ export class SessionManager {
     this.heal.onCharacter(state);
     this.potions.onCharacter(state);
     this.cures.onCharacter(state);
-    if (!this.loops.runsThrough(state)) this.invoke.consider(state); // a swap held for the off-round
+    if (!this.travel.movesOnly(state)) this.invoke.consider(state); // a swap held for the off-round
     const away = this.restAway.consider(state, this.recovery.wouldRest(state) && this.mayRest());
     if (away !== 'took-over' && this.mayRest()) this.restNow(state);
   }

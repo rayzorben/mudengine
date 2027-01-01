@@ -43,6 +43,15 @@ export function scriptGated(step: RouteStep): boolean {
   );
 }
 
+/** A walk's next step where it leaves the room in `state`, or null. */
+export function nextStepHere(
+  remaining: readonly RouteStep[],
+  state: CharacterState
+): RouteStep | null {
+  const next = remaining[0];
+  return next !== undefined && next.from === roomAddress(state.room) ? next : null;
+}
+
 /** Whether the realm runs this step's command only in a room no monster stands in. */
 export function wantsEmptyRoom(step: RouteStep): boolean {
   return (step.requirement?.gates ?? []).some((gate) => gate.kind === 'empty-room');

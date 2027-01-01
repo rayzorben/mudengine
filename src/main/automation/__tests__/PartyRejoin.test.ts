@@ -457,6 +457,21 @@ describe('leading, when a member is left behind', () => {
     expect(notices).toEqual([]);
   });
 
+  /* Rayzor was held, asked Soul back and was dropped with no leave line; only `party` said so (2027-01-01). */
+  it('owes a member still joined who asked, once the party list leaves them out', () => {
+    const both = { members: ['Brakkle', 'Soul'] };
+    remotes.onCharacter(state(733, ['Brakkle', 'Soul'], both));
+    remotes.leftBehind('Brakkle', state(734, ['Soul'], both), false);
+    expect(remotes.away).toEqual([]);
+    remotes.onBlock(block('party-roster', {}), state(734, ['Soul'], both));
+    remotes.onCharacter(state(734, ['Soul'], { members: ['Soul'] }));
+    expect(remotes.away).toEqual(['Brakkle']);
+    // Left out of the list without asking, a member is owed nothing.
+    remotes.onBlock(block('party-roster', {}), state(734, []));
+    remotes.onCharacter(state(734, []));
+    expect(remotes.away).toEqual(['Brakkle']);
+  });
+
   it('owes nobody the realm did not drop: a stranger, or a member still joined', () => {
     // A player granted @comeback who was never in the party.
     remotes.leftBehind('Soul', state(733, []), false);

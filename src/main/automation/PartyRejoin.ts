@@ -53,6 +53,8 @@ export class PartyRejoin implements PartyCarrier {
    * (`stranded`): a party list that prints them is no sign they are back.
    */
   private readonly stillListed = new Set<string>();
+  /** When each member still in the party asked to be walked back for, by lower-cased name, until a party list comes. */
+  private readonly asking = new Map<string, number>();
   /** Following: the leader. Never set while `members` holds anybody. */
   private leader: CarriedMember | null = null;
   /** Members, or the leader, just told to have stopped following, by lower-cased name. */
@@ -95,6 +97,7 @@ export class PartyRejoin implements PartyCarrier {
     this.members.clear();
     this.hangups.clear();
     this.stillListed.clear();
+    this.asking.clear();
     this.leader = null;
     this.leaving.clear();
     this.panicked = null;
@@ -155,6 +158,20 @@ export class PartyRejoin implements PartyCarrier {
     this.owe(name);
     this.events.notice?.(t('automation.party.memberBehind', { member: name, minutes }), REJOIN);
     this.write();
+  }
+
+  /**
+   * Leading, `who` asked to be walked back for with no leave line read: stock
+   * MajorMUD drops a held member without one, and only the party list says so
+   * (Soul and Rayzor, MajorBBS, 2027-01-01 05:45 UTC: the list dropped Rayzor
+   * and nothing was owed him). Asked for now; left out of it, they are `behind`.
+   */
+  askedBack(who: string): void {
+    const member = this.members.get(key(who));
+    if (this.config.party.reinviteMinutes <= 0) return;
+    if (member === undefined || !this.inIt(member)) return;
+    this.asking.set(key(who), this.now());
+    this.askList();
   }
 
   /**
@@ -227,6 +244,7 @@ export class PartyRejoin implements PartyCarrier {
     if (this.leader !== null) names.push(this.leader.name);
     this.members.clear();
     this.stillListed.clear();
+    this.asking.clear();
     this.leader = null;
     this.leaving.clear();
     this.panicked = null;
@@ -246,6 +264,7 @@ export class PartyRejoin implements PartyCarrier {
       moved = this.members.delete(key(name)) || moved;
       this.leaving.delete(key(name));
       this.stillListed.delete(key(name));
+      this.asking.delete(key(name));
     }
     if (moved) this.write();
   }
@@ -291,6 +310,7 @@ export class PartyRejoin implements PartyCarrier {
       moved ||= this.members.size > 0 || this.leader?.name !== following || !this.inIt(this.leader);
       this.members.clear();
       this.stillListed.clear();
+      this.asking.clear();
       this.leader = { name: following, droppedAt: null, quit: false };
       this.leaving.clear();
     } else {
@@ -306,6 +326,7 @@ export class PartyRejoin implements PartyCarrier {
       if (this.listed) {
         const listed = new Set(joined.map(({ name }) => key(name)));
         moved = this.prune(listed) || moved;
+        this.asking.clear();
         // Dropped after all: from here a listing that prints them means they joined.
         for (const name of this.stillListed) if (!listed.has(name)) this.stillListed.delete(name);
       }
@@ -334,6 +355,11 @@ export class PartyRejoin implements PartyCarrier {
     let moved = false;
     for (const [name, member] of this.members) {
       if (!this.inIt(member) || joined.has(name)) continue;
+      const asked = this.asking.get(name);
+      if (asked !== undefined && this.now() - asked <= tuning().remotes.leftPartyMs) {
+        this.behind(name);
+        continue;
+      }
       this.members.delete(name);
       moved = true;
     }
@@ -409,6 +435,7 @@ export class PartyRejoin implements PartyCarrier {
 
   /** A member stopped following: gone, unless their hangup or quit is read within `leaderDroppedMs`. */
   private memberLeft(who: string): void {
+    this.asking.delete(key(who));
     const member = this.members.get(key(who));
     if (member === undefined) return;
     if (this.inIt(member)) this.leave(member.name, false);

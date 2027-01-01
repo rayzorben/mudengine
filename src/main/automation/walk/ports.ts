@@ -218,8 +218,9 @@ export interface WalkerEvents {
    */
   spellsHold?(spells: readonly string[]): boolean | null;
   /**
-   * Whether the room the character stands in is under a timed spell the way
-   * in put on it — the underwater passage (todo 104). Inside one the walk
+   * Whether only the walk acts in this room: under a timed spell the way in
+   * put on it, the underwater passage (todo 104), on a lap's run leg, or on a
+   * walk back for a member who asked (`Travel.movesOnly`). Inside one the walk
    * moves and does nothing else but regroup (`regroupingUnderSpell`): no hold
    * for health, a trap, a rest or a quarry, and a fight that finds the
    * character there is walked out of rather than waited out. The health hold and the trap hold apply at the

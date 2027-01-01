@@ -772,12 +772,13 @@ export class Remotes implements SessionModule {
    * Only a member the realm dropped, `dropped` where the caller read the drop
    * and otherwise within `leftPartyMs` of their leave line and no longer
    * joined: a `@comeback` from anyone else owes nothing. A drop just read is
-   * not asked of the state, which may not have applied the leave line yet.
+   * not asked of the state, which may not have applied the leave line yet. One
+   * still joined who asks is owed once a party list leaves them out.
    */
   leftBehind(who: string, state: CharacterState, dropped: boolean): void {
-    const left = dropped || (joinedMember(state, who) === undefined && this.leftLately(who));
-    if (!left) return;
-    this.rejoin.behind(who);
+    const joined = joinedMember(state, who) !== undefined;
+    if (dropped || (!joined && this.leftLately(who))) this.rejoin.behind(who);
+    else if (joined) this.rejoin.askedBack(who);
   }
 
   /** Whether `who` is away and the realm still lists them (`PartyRejoin.listedAway`). */

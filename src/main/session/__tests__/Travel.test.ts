@@ -229,6 +229,7 @@ function travel(
       strayedFrom: null,
       place: null,
       lapRun: 0,
+      runsThrough: () => false,
       // As `LoopRunner.joining` for a character on none of the stops.
       joining: () => ({ stop: 0, standing: false })
     },
@@ -2440,6 +2441,26 @@ describe('a party wait during a route', () => {
     expect(parts.walker.start).toHaveBeenCalledWith(back, EMPTY_CHARACTER, { asked: false });
     // The walker started the leg, so the only notice is the start line.
     expect(notices).toEqual([t('session.comeBack.started', { who: 'Killa', rooms: 1 })]);
+  });
+
+  it('runs the walk back, but fights where the way on needs the room empty', () => {
+    const here = {
+      ...EMPTY_CHARACTER,
+      room: { ...EMPTY_CHARACTER.room, map: 1, number: 2 }
+    } as CharacterState;
+    const { travel: moving, parts } = travel(here, 'none', false);
+    const step = { from: '1/2', to: '1/1', name: 'Gate' };
+    const walker = parts.walker as unknown as { remaining: unknown[] };
+    vi.mocked(parts.errands.planFromHere).mockReturnValue({
+      steps: [step],
+      blocked: false
+    } as unknown as Route);
+    expect(moving.movesOnly(here)).toBe(false);
+    moving.walkBackTo('Killa', '1/1' as RoomId, vi.fn());
+    walker.remaining = [step];
+    expect(moving.movesOnly(here)).toBe(true);
+    walker.remaining = [{ ...step, requirement: { gates: [{ kind: 'empty-room' }] } }];
+    expect(moving.movesOnly(here)).toBe(false);
   });
 
   /* OmniverseBBS, 2026-12-18: Soul, allowed everything and in no party with Rayzor, said @comeback. */

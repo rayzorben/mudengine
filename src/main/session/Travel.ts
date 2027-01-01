@@ -10,6 +10,7 @@
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { AutoCombat } from '../automation/AutoCombat';
+import { nextStepHere, wantsEmptyRoom } from '../automation/walk/RoomCommands';
 import { runStarted } from '../automation/walk/startWords';
 import type { AutoHunt } from '../automation/AutoHunt';
 import type { CommandQueue } from '../automation/CommandQueue';
@@ -143,6 +144,7 @@ import {
   OPPOSITE,
   roomAddress,
   roomId,
+  trapOn,
   type Direction,
   type RoomId,
   type Route,
@@ -309,6 +311,7 @@ export interface TravelParts {
     | 'carried'
     | 'heading'
     | 'headingKind'
+    | 'runsThrough'
     | 'avoided'
     | 'strayedFrom'
     | 'place'
@@ -1619,6 +1622,15 @@ export class Travel implements SessionModule {
     if (this.remotes.partyOf(who, this.tracker.current)) return true;
     this.session.notice(t('session.comeBack.notInParty', { who }), COMEBACK);
     return false;
+  }
+
+  /** Whether only the walk acts here: a room the lap runs through, or a walk back run for a member who asked. */
+  movesOnly(state: CharacterState): boolean {
+    if (this.loops.runsThrough(state)) return true;
+    if (!this.comeBack.runs) return false;
+    // A way on that needs the room empty is fought for, and a trap is rested before, as on any walk.
+    const next = nextStepHere(this.walker.remaining, state);
+    return next === null || !(wantsEmptyRoom(next) || trapOn(next) !== null);
   }
 
   /** The one room near here a `@where` answer with no address can be. See `describedRoom`. */
@@ -3470,10 +3482,16 @@ export class Travel implements SessionModule {
       this.walkRun = false;
       return stopped;
     }
+    this.endWalkBack();
     this.round.keepFor(route.steps.at(-1)?.to);
     this.clearFor(route);
     if (run) this.session.notice(runStarted(route, this.combatOffForRun()));
     return null;
+  }
+
+  /** The player's own way, or the trip before it, replaces a walk back, which would have it run to its end. */
+  private endWalkBack(): void {
+    if (this.comeBack.active) this.comeBack.cancel(t('session.comeBack.ownRoute'));
   }
 
   /** Null where the walk `Walker.start` just answered for is going; otherwise why it stopped inside `start`. */
@@ -3535,6 +3553,7 @@ export class Travel implements SessionModule {
     if (this.loops.progress.status === 'running') {
       this.loops.stop(t('session.loop.stoppedForRoute'));
     }
+    this.endWalkBack();
     this.errandOwes = null;
     // And the party being bought for the last walk: its hold would take this one (issue 27).
     this.dropLegFetch(t('session.loop.stoppedForRoute'));

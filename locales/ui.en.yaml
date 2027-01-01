@@ -2287,7 +2287,7 @@ toolbar:
   autoRest: Auto-Rest (Resting)
   bashDoors: Auto-Bash Doors
   combat: Auto-Combat
-  combatPaused: 'Auto-Combat (off on a run leg, a passed room or a passage; on again after)'
+  combatPaused: 'Auto-Combat (off on a run leg, a walk back for a member, a passed room or a passage; on again after)'
   connect: Connect
   defendParty: Auto-Defend Party
   attackLast: Attack Last in Party
@@ -8765,9 +8765,10 @@ session:
     gearFirst: the gear lost at the death is being picked up first, and walking off would leave it
     trailEnded: no confirmed move is left to walk back over
     off: 'Not walking back for {who}: Walk Back Up To is 0.'
-    started: Walking back for {who}, up to {rooms} rooms.
-    startedTo: '{who} asked this character to come to {address}; walking {stepCount} steps.'
-    startingTo: '{who} asked this character to come to {address}; walking there once the last move is answered.'
+    ownRoute: you started a route of your own
+    started: Running back for {who}, up to {rooms} rooms, past any fight on the way.
+    startedTo: '{who} asked this character to come to {address}; running {stepCount} steps, past any fight on the way.'
+    startingTo: '{who} asked this character to come to {address}; running there once the last move is answered.'
     notThere: 'this character is standing in {address}, and {who} is not here'
     notFound: Walked to the room {who} asked for and did not find them there; going on.
     stopped: 'Stopped walking back for {who}: {reason}'

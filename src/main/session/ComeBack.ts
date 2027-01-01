@@ -98,6 +98,15 @@ export class ComeBack {
     return this.walk !== null;
   }
 
+  /**
+   * Walking back for a member who asked: run, so a fight here or on the way is
+   * left. Soul fought a warrior one step from a held Rayzor, the door shut, and
+   * Rayzor teleported out as Soul came in (MajorBBS, 2027-01-01 05:45 UTC).
+   */
+  get runs(): boolean {
+    return this.walk?.asked === true;
+  }
+
   /** A route a walk back stopped, still to go on with. */
   get owes(): boolean {
     return this.owed !== null;
