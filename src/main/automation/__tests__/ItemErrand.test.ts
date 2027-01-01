@@ -1167,6 +1167,63 @@ describe('collecting what saying something gets', () => {
     expect(walked).toEqual([OWED]);
   });
 
+  /*
+   * Soul's runed key dropped with a dark mage still swinging, and the walk to
+   * the Room Of Change was refused once and the trip ended (MajorBBS, 2027-01-01).
+   */
+  it('waits out the fight the item before it came in, then goes', () => {
+    let clock = 0;
+    const why = t('automation.walk.refusalInCombat');
+    let fighting = true;
+    const walk = (room: string): string | null => {
+      if (fighting) return why;
+      walkedTo.push(room);
+      return null;
+    };
+    const lair = { id: '7/1258', name: 'Bedroom', mob: 'wizard', steps: 1 } as const;
+    const auto = asking(
+      {
+        sourcesOf: (item) =>
+          item.id === KEY.id
+            ? { shops: [], ...dropped([lair]) }
+            : { shops: [], ...dropped([]), asks: [SHOPKEEPER] },
+        walkTo: walk
+      },
+      () => clock
+    );
+    expect(auto.collect([KEY, MOLDY], OWED, ready())).toBeNull();
+    const held = carrying('black star key');
+    const inFight = { ...held, inCombat: true };
+    auto.onCharacter(inFight);
+    expect(auto.running).toBe(true);
+    expect(notices.at(-1)).toContain(why);
+    // The fight spends none of the window.
+    clock += tuning().walk.errandHandoverMs * 3;
+    auto.onCharacter(inFight);
+    expect(walkedTo).toEqual([]);
+
+    fighting = false;
+    auto.onCharacter(held);
+    expect(walkedTo).toEqual(['8/486']);
+    expect(decisions.some((decision) => decision.acted === false)).toBe(false);
+  });
+
+  it('says why once a walk refused for anything else stays refused', () => {
+    let clock = 0;
+    sources = { shops: [], ...dropped([]), asks: [SHOPKEEPER] };
+    const ORB = { id: 821, name: 'orb' };
+    let way: string | null = null;
+    const auto = asking({ walkTo: () => way }, () => clock);
+    auto.collect([MOLDY, ORB], OWED, ready());
+    way = 'no way there';
+    auto.onCharacter(carrying('moldy key'));
+    expect(auto.running).toBe(true);
+    clock += tuning().walk.errandHandoverMs;
+    auto.tick(carrying('moldy key'));
+    expect(auto.running).toBe(false);
+    expect(notices.at(-1)).toBe('no way there');
+  });
+
   /* The gnome alchemist gives one potion a phrase; a party of two wants two (Rayzor, 2026-12-27). */
   it('says it again for each copy wanted, and stops at the count', () => {
     sources = { shops: [], ...dropped([]), asks: [{ ...SHOPKEEPER, steps: 0 }] };

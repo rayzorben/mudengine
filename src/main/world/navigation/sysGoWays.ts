@@ -4,8 +4,19 @@
  * `mudengine-world` › `parts/routing.md` › *A `sys go` town is a way*.
  */
 import type { PortalExit } from '../RoomIndex';
+import type { Traveller } from '../Router';
 import { roomId, type RoomId } from '../../../shared/world';
 import type { SysGoWay } from '../../../shared/sysGo';
+
+/** `traveller` with no saved route to prefer. */
+export function withoutSaved(traveller: Traveller): Traveller {
+  return { ...traveller, preferred: undefined };
+}
+
+/** `traveller` with no `sys go` town to take. */
+export function withoutTowns(traveller: Traveller): Traveller {
+  return { ...traveller, sysGo: undefined };
+}
 
 export class SysGoWays {
   /** Built once per table, which is a constant per family. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { WorldMob, WorldRoom } from '../../../shared/world';
-import { ItemSources, spokenFor, type SourceRealm } from '../navigation/sources';
+import { ItemSources, spokenFor, wantedFirst, type SourceRealm } from '../navigation/sources';
 
 const room = (map: number, number: number, extra: Partial<WorldRoom> = {}): WorldRoom =>
   ({ map, room: number, name: `Room ${number}`, exits: [], ...extra }) as WorldRoom;
@@ -76,5 +76,23 @@ describe('every way the realm gives an item', () => {
   /* A death that hands a key over is a place to get it. */
   it('counts the room of a death that hands the item over', () => {
     expect(new ItemSources(realm).of(7).map((source) => source.room)).toContain('1/6');
+  });
+});
+
+describe('what words want before they give an item', () => {
+  /* `skull key` is two items in MajorMUD: Soul held one and was sent for another (2027-01-01). */
+  it('wants no key whose shared name is on the ring', () => {
+    const ask = {
+      kind: 'ask' as const,
+      room: '7/1281' as const,
+      say: 'put keys in device',
+      gates: [
+        { kind: 'carry' as const, item: 490 },
+        { kind: 'carry' as const, item: 492 }
+      ]
+    };
+    const ring = { packKnown: true, keys: [490] };
+    expect(wantedFirst(ask, ring)).toEqual([492]);
+    expect(wantedFirst(ask, { ...ring, maybeKeys: [492, 1929] })).toEqual([]);
   });
 });

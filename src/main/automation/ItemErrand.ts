@@ -25,7 +25,7 @@ import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { SafetyDecision } from '../../shared/automation';
 import type { HeldSwitchPort } from '../../shared/automationSwitches';
-import type { CharacterState } from '../../shared/character';
+import { fightIsRunning, type CharacterState } from '../../shared/character';
 import { BOUGHT_ROW, type SupplyItem } from '../../shared/packConfig';
 import type { Loop } from '../../shared/loops';
 import { carriedCount } from '../../shared/supplies';
@@ -231,6 +231,11 @@ type Phase =
       owes: Route | null;
       run: boolean;
       place: ItemAsk;
+      /**
+       * Until when a walk there that was refused is tried again, for an item
+       * after the first: the one before it can come mid-fight. Null once under way.
+       */
+      setOffBy: number | null;
       said: boolean;
       /** Copies in the pack when it is said: one more, still short of the count, and it is said again. */
       had: number;
@@ -408,16 +413,29 @@ export class ItemErrand implements SessionModule {
   }
 
   /** Start on one item, with `rest` still to come after it, its first leg planned for the way owed (`owed`). */
-  private fetch(item: Wanted, rest: Wanted[], owes: Route | null, run: boolean): string | null {
+  private fetch(
+    item: Wanted,
+    rest: Wanted[],
+    owes: Route | null,
+    run: boolean,
+    later = false
+  ): string | null {
     this.starting = owes;
     try {
-      return this.startOn(item, rest, owes, run);
+      return this.startOn(item, rest, owes, run, later);
     } finally {
       this.starting = null;
     }
   }
 
-  private startOn(item: Wanted, rest: Wanted[], owes: Route | null, run: boolean): string | null {
+  /** `later` is an item after the first: nobody is at a window to press again, so a refused walk waits. */
+  private startOn(
+    item: Wanted,
+    rest: Wanted[],
+    owes: Route | null,
+    run: boolean,
+    later: boolean
+  ): string | null {
     const sources = this.sourcesFor(item, owes);
     if (sources === null) return this.refusePlanGone(item);
     /*
@@ -488,7 +506,7 @@ export class ItemErrand implements SessionModule {
     if (ask !== undefined) {
       if (ask.summons !== undefined) this.combat.lend(ask.summons, item.name);
       const refused = this.planner.walkTo(ask.room);
-      if (refused !== null) return this.refuse(item, refused);
+      if (refused !== null && !later) return this.refuse(item, refused);
       // A summoned dropper's loot is picked up for as long as the errand runs.
       if (ask.summons !== undefined) this.planner.alsoTake(item.name);
       this.fightPlanned(item, [ask.summons]);
@@ -499,17 +517,22 @@ export class ItemErrand implements SessionModule {
         owes,
         run,
         place: ask,
+        setOffBy: refused === null ? null : this.now() + tuning().walk.errandHandoverMs,
         said: false,
         had: 0,
         refusedAt: null,
         pack: packCheck()
       };
-      const where = { item: item.name, say: ask.say, room: ask.roomName };
-      this.events.notice?.(
-        ask.steps === 0
-          ? t('automation.collect.askingHere', where)
-          : t('automation.collect.asking', { ...where, steps: ask.steps })
-      );
+      if (refused === null) this.sayAsking(item, ask);
+      else {
+        this.events.notice?.(
+          t('automation.collect.askingWaits', {
+            item: item.name,
+            room: ask.roomName,
+            why: refused
+          })
+        );
+      }
       return null;
     }
     const lair = sources.lairs[0];
@@ -594,6 +617,39 @@ export class ItemErrand implements SessionModule {
           : t('automation.collect.hunting', { ...where, steps: lair.steps })
     );
     return null;
+  }
+
+  private sayAsking(item: Wanted, ask: ItemAsk): void {
+    const where = { item: item.name, say: ask.say, room: ask.roomName };
+    this.events.notice?.(
+      ask.steps === 0
+        ? t('automation.collect.askingHere', where)
+        : t('automation.collect.asking', { ...where, steps: ask.steps })
+    );
+  }
+
+  /**
+   * The walk to where the item is asked for, tried again until it starts: a
+   * fight and the party's wait spend none of the window, and the refusal is
+   * said once it is up.
+   */
+  private setOff(
+    phase: Extract<Phase, { kind: 'asking' }>,
+    by: number,
+    state: CharacterState
+  ): void {
+    const { item, place } = phase;
+    if (fightIsRunning(state) || this.planner.partyHolds()) {
+      this.phase = { ...phase, setOffBy: this.now() + tuning().walk.errandHandoverMs };
+      return;
+    }
+    const refused = this.planner.walkTo(place.room);
+    if (refused === null) {
+      this.phase = { ...phase, setOffBy: null };
+      this.sayAsking(item, place);
+    } else if (this.now() >= by) {
+      this.fail(item, refused);
+    }
   }
 
   /**
@@ -772,7 +828,7 @@ export class ItemErrand implements SessionModule {
     const still = rest.filter((next) => short(state, next));
     const next = still[0];
     if (next !== undefined) {
-      this.fetch(next, still.slice(1), owes, run);
+      this.fetch(next, still.slice(1), owes, run, true);
       return;
     }
     // Off again before anything but Walk it's way is walked: a run turning it off would turn it on at the end.
@@ -814,6 +870,10 @@ export class ItemErrand implements SessionModule {
    */
   private onAsking(phase: Extract<Phase, { kind: 'asking' }>, state: CharacterState): void {
     const { item, place, pack } = phase;
+    if (phase.setOffBy !== null) {
+      this.setOff(phase, phase.setOffBy, state);
+      return;
+    }
     if (!phase.said) {
       if (this.planner.walking()) return;
       if (this.planner.here() !== place.room) {
@@ -891,11 +951,13 @@ export class ItemErrand implements SessionModule {
   }
 
   /**
-   * The session's clock, for the asking phase alone: a listing asked again,
-   * and the wait given up, lapse on a quiet wire that brings no state.
+   * The session's clock, for the asking phase alone: a walk there tried again,
+   * a listing asked again, and the wait given up, lapse on a quiet wire that
+   * brings no state.
    */
   tick(state: CharacterState): void {
-    if (this.phase.kind === 'asking' && this.phase.said) this.onCharacter(state);
+    if (this.phase.kind !== 'asking') return;
+    if (this.phase.said || this.phase.setOffBy !== null) this.onCharacter(state);
   }
 
   /** A listing landed, answering `answering` — the handover's, if it is ours. */

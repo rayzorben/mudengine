@@ -104,6 +104,8 @@ export function wantedFirst(source: ItemSource, facts: GateFacts): number[] | nu
     if (verdict === 'pass') continue;
     if (typeof verdict === 'object' && verdict.needs.kind === 'luck') continue;
     if (gate.kind !== 'carry') return null;
+    // A key whose listed name is shared is tried, as at a door: `skull key` is two items in MajorMUD.
+    if (facts.maybeKeys?.includes(gate.item) === true) continue;
     wanted.add(gate.item);
   }
   return [...wanted];

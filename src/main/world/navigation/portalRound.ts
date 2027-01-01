@@ -13,10 +13,11 @@ import { portalsShutBy } from '../../../shared/portals';
 import type { PortalsShut } from '../../../shared/portalsShut';
 import { deadlyAlong, type Route } from '../../../shared/world';
 import type { Traveller } from '../Router';
+import { withoutTowns } from './sysGoWays';
 
 /** `traveller` with those portals shut to it, and no `sys go` town. */
 export function shutPortals(traveller: Traveller, shut: PortalsShut): Traveller {
-  const walker: Traveller = { ...traveller, sysGo: undefined };
+  const walker = withoutTowns(traveller);
   switch (shut.kind) {
     case 'vortex':
       return { ...walker, noVortex: true };

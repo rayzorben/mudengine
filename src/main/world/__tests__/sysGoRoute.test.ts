@@ -45,6 +45,39 @@ describe('a walk that takes sys go', () => {
     expect(graph.route('1/1', '2/1', {}).steps).toHaveLength(21);
   });
 
+  /*
+   * Soul's saved routes cost a tenth a step, and `sys go sil` and 96 of them
+   * was taken over the 19 steps to the Room Of Change (MajorBBS, 2027-01-01).
+   */
+  it('takes no town only for the saved route past it', () => {
+    /** Twelve steps east from 4/1 to 4/13, or 40 on a saved road from the town at 5/1. */
+    const road = (map: number, rooms: number) =>
+      Array.from({ length: rooms }, (_, i) => ({
+        m: map,
+        r: 1 + i,
+        n: 'Road',
+        x: { e: i === rooms - 1 ? { m: 4, r: 13 } : { m: map, r: 2 + i } }
+      }));
+    const graph = worldOf([...road(4, 12), { m: 4, r: 13, n: 'Goal', x: {} }, ...road(5, 40)]);
+    const saved = Array.from(
+      { length: 40 },
+      (_, i) => `5/${i + 1}|${i === 39 ? '4/13' : `5/${i + 2}`}`
+    );
+    const town = { sysGo: [{ command: 'sys go sil', map: 5, room: 1 }] };
+    const preferred = new Set(saved);
+    expect(graph.route('4/1', '4/13', { ...town, preferred }).steps).toHaveLength(12);
+    expect(graph.route('4/1', '4/13', { ...town, preferred }, { within: 100 }).steps).toHaveLength(
+      12
+    );
+    // And an errand ranks the room by that walk.
+    const swept = graph.sweepTo('4/1', new Set(['4/13']), { ...town, preferred });
+    expect(swept.get('4/13')).toEqual({ cost: 12, moves: 12 });
+    // A town nearer than the walk with no route saved is still taken.
+    const near = { sysGo: [{ command: 'sys go sil', map: 5, room: 38 }], preferred };
+    expect(graph.route('4/1', '4/13', near).steps[0]?.command).toBe('sys go sil');
+    expect(graph.sweepTo('4/1', new Set(['4/13']), near).get('4/13')?.moves).toBe(4);
+  });
+
   it('leaves a room nothing walks out of by sys go', () => {
     const graph = world();
     expect(graph.route('3/1', '2/1', {}).blocked).toBe(true);

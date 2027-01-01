@@ -82,7 +82,7 @@ import {
 import { isVortexOrPlane } from '../../shared/portals';
 import type { SpellWard } from '../../shared/spellWard';
 import type { SysGoWay } from '../../shared/sysGo';
-import { SysGoWays } from './navigation/sysGoWays';
+import { SysGoWays, withoutSaved, withoutTowns } from './navigation/sysGoWays';
 import { closedWay } from './navigation/closedWay';
 import {
   isPinned,
@@ -1903,7 +1903,7 @@ export class Router {
     if (!this.joined(from, to, traveller)) return unjoined();
     // Bounded, a way under the bound is all that is wanted, and none is said as that.
     if (options.within !== undefined) {
-      const under = this.search(from, to, goal, traveller, false, false, false, options.within);
+      const under = this.searchTowns(from, to, goal, traveller, options.within).result;
       if (under.found === null) {
         return unrouted(t('cards.route.reasons.noneCheaper'));
       }
@@ -1928,7 +1928,7 @@ export class Router {
      * routes put the median at 75ms from 18ms over 80 random pairs (the
      * desert's sandstorm has 979 doors).
      */
-    const walkable = this.search(from, to, goal, traveller, false, false);
+    const { walker, result: walkable } = this.searchTowns(from, to, goal, traveller);
     const draws: DrawAsk =
       walkable.found === null
         ? walkable.drawsAhead
@@ -1940,7 +1940,7 @@ export class Router {
     const drawn =
       draws === false
         ? walkable.found
-        : (this.search(from, to, goal, traveller, false, draws).found ?? walkable.found);
+        : (this.search(from, to, goal, walker, false, draws).found ?? walkable.found);
     /*
      * **And after the dice, the pack.**
      *
@@ -2098,6 +2098,41 @@ export class Router {
       reason: reasons.map(describeBlock).join('; '),
       blocks: reasons
     };
+  }
+
+  /**
+   * The way that always arrives, and the traveller it was searched for: one
+   * with no `sys go` town where a town is taken only for the saved routes
+   * past it (`Traveller.preferred`). At a tenth a step, `sys go sil` and 96
+   * steps, most of them on Soul's saved routes, cost 28.1 against 28.3 for
+   * the 19 from the Spartan Bedroom (7/1258) to the Room Of Change
+   * (2027-01-01). A town worth it with no route saved is kept, and the other
+   * ways on the card may still take one. `sweepTo` prices a room the same.
+   */
+  private searchTowns(
+    from: RoomId,
+    to: RoomId,
+    goal: WorldRoom,
+    traveller: Traveller,
+    ceiling = Infinity
+  ): { walker: Traveller; result: SearchResult } {
+    const asked = (walker: Traveller, within = ceiling): SearchResult =>
+      this.search(from, to, goal, walker, false, false, false, within);
+    const towns = this.sysGoWays.of(traveller.sysGo);
+    const byTown = ({ found }: SearchResult): boolean =>
+      found !== null &&
+      linksOf(found.cameFrom, to).some(
+        ({ prev, exit }) => prev === from && towns.includes(exit as PortalExit)
+      );
+    const result = asked(traveller);
+    if ((traveller.preferred?.size ?? 0) === 0 || !byTown(result)) {
+      return { walker: traveller, result };
+    }
+    if (byTown(asked(withoutSaved(traveller), Infinity))) {
+      return { walker: traveller, result };
+    }
+    const walker = withoutTowns(traveller);
+    return { walker, result: asked(walker) };
   }
 
   /**
@@ -2695,12 +2730,32 @@ export class Router {
     wanted: ReadonlySet<RoomId>,
     traveller: Traveller
   ): Map<RoomId, { cost: number; moves: number }> {
+    const swept = this.sweepOnce(from, wanted, traveller);
+    const towned = swept.byTown;
+    if ((traveller.preferred?.size ?? 0) === 0 || towned.size === 0) return swept.found;
+    // A town taken only for the saved routes past it is not walked (`searchTowns`).
+    const plain = this.sweepOnce(from, towned, withoutSaved(traveller));
+    const onFoot = new Set([...plain.found.keys()].filter((room) => !plain.byTown.has(room)));
+    if (onFoot.size === 0) return swept.found;
+    const walked = this.sweepOnce(from, onFoot, withoutTowns(traveller)).found;
+    // Nearest first, as one sweep settles them.
+    return new Map([...swept.found, ...walked].sort(([, a], [, b]) => a.cost - b.cost));
+  }
+
+  /** One sweep of `sweepTo`, and the rooms of `wanted` it reached by a `sys go` town. */
+  private sweepOnce(
+    from: RoomId,
+    wanted: ReadonlySet<RoomId>,
+    traveller: Traveller
+  ): { found: Map<RoomId, { cost: number; moves: number }>; byTown: Set<RoomId> } {
     const found = new Map<RoomId, { cost: number; moves: number }>();
+    const byTown = new Set<RoomId>();
     const flat = this.flatRooms();
     const start = flat.numbers.get(from);
     // By room number (`flatRealm.ts`): the cheapest way found to each room and its moves.
     const best = new Float64Array(flat.ids.length).fill(Infinity);
     const moves = new Int32Array(flat.ids.length);
+    const towned = new Uint8Array(flat.ids.length);
     const settled = new Uint8Array(flat.ids.length);
     let settledRooms = 0;
     // A room the realm does not join to `from` is never settled, and waiting on one swept the
@@ -2721,6 +2776,7 @@ export class Router {
       if (price === null || price >= best[next]!) continue;
       best[next] = price;
       moves[next] = 1;
+      towned[next] = 1;
       open.push(price, next);
     }
 
@@ -2733,7 +2789,10 @@ export class Router {
       const id = flat.ids[at]!;
       const cost = best[at]!;
       const step = moves[at]!;
-      if (outstanding.delete(id)) found.set(id, { cost, moves: step });
+      if (outstanding.delete(id)) {
+        found.set(id, { cost, moves: step });
+        if (towned[at] === 1) byTown.add(id);
+      }
       const ways = flat.ways[at]!;
       const leads = flat.leads[at]!;
       for (let way = 0; way < ways.length; way += 1) {
@@ -2753,6 +2812,7 @@ export class Router {
         if (tentative >= best[next]!) continue;
         best[next] = tentative;
         moves[next] = step + 1;
+        towned[next] = towned[at]!;
         open.push(tentative, next);
       }
       // And the ways walked one fixed way from here, as `search` takes them.
@@ -2763,10 +2823,11 @@ export class Router {
         if (price === null || cost + price >= best[next]!) continue;
         best[next] = cost + price;
         moves[next] = step + edge.steps.length;
+        towned[next] = towned[at]!;
         open.push(cost + price, next);
       }
     }
-    return found;
+    return { found, byTown };
   }
 
   /**

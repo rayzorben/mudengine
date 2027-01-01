@@ -9474,6 +9474,7 @@ automation:
     several: This way needs {items}; getting each in turn before walking it.
     asking: 'Going to {room}, {steps} steps away, to say "{say}" for {item}.'
     askingHere: 'Saying "{say}" here in {room} for {item}.'
+    askingWaits: 'Next is {item}, from {room}. The walk there is tried again until it starts: {why}'
     reasonSay: 'collecting: {command}'
     reasonPackAfter: 'collecting: was the item handed over?'
     refusalNotReached: 'Not collecting: the walk to {room} ended somewhere else.'
