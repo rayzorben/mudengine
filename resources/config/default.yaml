@@ -2467,6 +2467,19 @@ automation:
     # kai, the rise watched while you stand out of combat. Until then the list
     # above is cast as written, and the client says so.
     autoChooseBlessings: false
+    # Keep Armour Spells Up: cast every spell in your book that puts armour on
+    # you (armour class, damage resistance, dodge, or protection from evil)
+    # whenever it is down, with or without Auto-Choose Bless Spells and
+    # without listing it above. One that cancels a spell you list or have up is
+    # not cast; of several that cancel each other, the one with the most armour
+    # is. With Auto-Choose Bless Spells on, that one is cast even where the list
+    # has another. Left out too: spells for the whole party, ones that last less
+    # than a minute, and ones that lower your armour, accuracy or damage, as way
+    # of the boar does. Barkskin's lost fire resistance does not count.
+    armourSpells: true
+    # They wait while your mana is under this share of its maximum (0.3 is
+    # 30%). A spell you list above keeps its own minMana.
+    armourMinMana: 0.3
     # The least a chosen blessing must add to be kept up: fights survived, the
     # health a fight costs as a share of the bar, or the exp rate, each as a
     # share (0.02 is 2%).

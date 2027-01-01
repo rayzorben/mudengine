@@ -152,7 +152,8 @@ export interface ExtensionSessionHost {
   lairsUnrun(): number;
   /**
    * The blessings kept up now: under `autoChooseBlessings` the chosen self
-   * rows and the list's party rows, otherwise the list (`Blessings.entries`).
+   * rows and the list's party rows, otherwise the list, and the armour spells
+   * kept up beside either (`Blessings.entries`).
    */
   blessings(): readonly BlessingConfig[];
   fled(): readonly FledEntry[];

@@ -160,7 +160,8 @@ function standing(
 const config: AutomationConfig = {
   ...DEFAULT_CONFIG.automation,
   enabled: true,
-  spells: { ...DEFAULT_CONFIG.automation.spells, autoChooseBlessings: true }
+  // The armour spells are kept up unweighed, and the way of the tortoise is one.
+  spells: { ...DEFAULT_CONFIG.automation.spells, autoChooseBlessings: true, armourSpells: false }
 };
 
 function choice(on: AutomationConfig = config, realmSpeed = 1) {

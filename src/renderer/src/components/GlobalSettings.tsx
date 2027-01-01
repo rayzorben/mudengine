@@ -1038,7 +1038,10 @@ export default function GlobalSettings({
                   automation({
                     spells: {
                       ...draft.automation.spells,
-                      [field]: field === 'blessMinGain' ? fraction(value) : whole(value)
+                      [field]:
+                        field === 'blessMinGain' || field === 'armourMinMana'
+                          ? fraction(value)
+                          : whole(value)
                     }
                   })
                 }
@@ -1048,6 +1051,7 @@ export default function GlobalSettings({
                 spells={realmSpells}
                 values={{
                   ...draft.automation.spells,
+                  armourMinMana: percent(draft.automation.spells.armourMinMana),
                   blessMinGain: percent(draft.automation.spells.blessMinGain)
                 }}
               />

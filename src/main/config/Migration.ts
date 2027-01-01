@@ -394,6 +394,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheReverseOrder(home, note, options.template);
   statedTheGearSwaps(home, note, options.template);
   statedTheRaftDrops(home, note, options.template);
+  statedTheArmourSpells(home, note, options.template);
 }
 
 /**
@@ -6116,6 +6117,29 @@ function statedTheRaftDrops(
     stated.length === 1
       ? t('notices.migration.raftDrops.one', params)
       : t('notices.migration.raftDrops.many', params)
+  );
+}
+
+/**
+ * `automation.spells.armourSpells` and `armourMinMana` (Ray, 2027-01-01) into
+ * every file stating `spells:` without them, on, after `autoChooseBlessings`.
+ */
+function statedTheArmourSpells(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const spells = DEFAULT_CONFIG.automation.spells;
+  const stated = stateKeysIn(home, template, SPELLS_BLOCK, 'autoChooseBlessings', [
+    ['armourSpells', spells.armourSpells],
+    ['armourMinMana', spells.armourMinMana]
+  ]);
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', ') };
+  note(
+    stated.length === 1
+      ? t('notices.migration.armourSpells.one', params)
+      : t('notices.migration.armourSpells.many', params)
   );
 }
 

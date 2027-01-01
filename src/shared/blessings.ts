@@ -71,6 +71,18 @@ export interface BlessingConfig {
   belowHealth?: number;
 }
 
+/** The row a self blessing nobody listed is cast by: recast mid-fight, as a self row is by default. */
+export function selfRow(spell: string, minMana: number): BlessingConfig {
+  return {
+    spell,
+    target: 'self',
+    minMana,
+    prioritizeOverHeal: false,
+    inCombat: true,
+    whileResting: false
+  };
+}
+
 /** The floor on a blessing's fallback clock: a typo must not cast every tick. */
 export const BLESSING_FALLBACK_MIN_S = 30;
 /** More blessings than this is a list nobody typed. */
@@ -171,6 +183,8 @@ export type SheetAsk = 'asked' | 'soon' | 'off';
 export interface BlessingSource {
   /** The chosen self rows, or null where nothing was chosen and the list stands. */
   chosen(): readonly BlessingConfig[] | null;
+  /** The armour spells the choice was made beside, each at the mana floor that keeps its heals back. */
+  standing(): readonly BlessingConfig[];
   /** Every character change: what is hunted may have moved. */
   refresh(state: CharacterState): void;
   reset(): void;

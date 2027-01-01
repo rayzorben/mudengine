@@ -267,8 +267,11 @@ export const DECISION_SETTINGS = {
     'automation.spells.blessMinGain',
     'automation.spells.blessHealReserve',
     'automation.spells.blessSwapCommandsPerHour',
-    'automation.combat.safeOddsAbove'
+    'automation.combat.safeOddsAbove',
+    'automation.spells.armourSpells',
+    'automation.spells.armourMinMana'
   ],
+  'bless-armour': ['automation.spells.armourSpells', 'automation.spells.armourMinMana'],
   'bless-waits-rest': ['automation.spells.blessings'],
   'bless-waits-health': ['automation.spells.blessings'],
   'bless-expired-notify': ['automation.spells.notifyPartyOnWearOff'],
@@ -892,6 +895,8 @@ const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'unread-lapsed',
   'loop-refill-leg',
   'loop-refill-empty',
+  // The Spells page's switch says what it does; which spells it found is for the record.
+  'bless-armour',
   'bless-waits-rest',
   'bless-waits-health',
   'heal-over-time',

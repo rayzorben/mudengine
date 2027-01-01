@@ -28,6 +28,7 @@ export function choiceView(
     room,
     picks: [
       ...choice.picks.map((pick) => pickWords(pick, choice.by)),
+      ...choice.standing.map(({ spell }) => t('automation.blessing.pickArmour', { spell })),
       ...listed.map((spell) => t('automation.blessing.pickListed', { spell }))
     ],
     passed: choice.passed.map(({ name, why }) =>

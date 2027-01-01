@@ -10,6 +10,7 @@ import {
   type ItemHand
 } from '../blessingchoice';
 import { NO_EFFECT, type BlessingEffect } from '../blessingeffects';
+import { selfRow } from '../blessings';
 import type { WorldSpell } from '../world';
 
 function candidate(
@@ -102,6 +103,39 @@ describe('choosing the blessings that pay', () => {
     expect(choice.picks.map((pick) => pick.candidate.name)).not.toContain('boar');
     expect(choice.spare).toBeGreaterThanOrEqual(0);
     expect(choice.passed).toContainEqual({ name: 'boar', why: 'over-budget' });
+  });
+
+  it('weighs beside the armour spells kept up: their upkeep first, and nothing that cancels one', () => {
+    const bastion = {
+      ...candidate('bastion', { armourClass: 2 }, 3, 180, { id: 1383 }),
+      row: selfRow('bastion', 0)
+    };
+    const armour = candidate('armour', { armourClass: 2 }, 1, 180, {
+      id: 148,
+      abilities: [[122, 1383]]
+    });
+    const tiger = candidate('tiger', { maxDamage: 3 }, 3);
+    const choose = (perHour: number): ReturnType<typeof chooseBlessings> =>
+      chooseBlessings(
+        input({
+          candidates: [tiger, armour],
+          standing: [bastion],
+          income: { perHour, meditatingPerSecond: 1 }
+        })
+      );
+    // Sixty mana an hour each: a hundred pays for the bastion and not the tiger.
+    expect(choose(130)).toMatchObject({
+      picks: [{ candidate: { name: 'tiger' } }],
+      passed: [{ name: 'armour', why: 'exclusive' }]
+    });
+    expect(choose(100)).toMatchObject({
+      picks: [],
+      passed: expect.arrayContaining([{ name: 'tiger', why: 'over-budget' }])
+    });
+    // Its own row's floor of 0 goes up to its cost and two heals, and it alone is a choice.
+    expect(
+      chooseBlessings(input({ standing: [bastion], healCost: 5, manaMax: 40, healReserve: 2 }))
+    ).toMatchObject({ kind: 'chosen', picks: [], standing: [{ minMana: 13 / 40 }] });
   });
 
   it('never keeps up two blessings that take each other off', () => {

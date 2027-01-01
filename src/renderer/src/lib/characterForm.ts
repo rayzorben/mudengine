@@ -304,6 +304,7 @@ export interface CharacterFields {
   /** Auto Choose's weights, as typed: shares as percents. See `SpellWeights`. */
   spellKillConfidence: string;
   spellHealUrgency: string;
+  spellArmourMinMana: string;
   spellBlessMinGain: string;
   spellBlessHealReserve: string;
   spellBlessSwapCommands: string;
@@ -352,6 +353,7 @@ export interface CharacterFields {
   spellNotifyWearOff: boolean;
   spellAutoBless: boolean;
   spellAutoChooseBlessings: boolean;
+  spellArmourSpells: boolean;
   spellInvokeItems: boolean;
   /** The items it may use, by name. */
   spellInvokeWith: string[];
@@ -557,7 +559,9 @@ export function drainValuesOf(form: CharacterFields): DrainFieldsProps['values']
 export const BLESSING_KEYS = {
   autoBless: 'spellAutoBless',
   autoChooseBlessings: 'spellAutoChooseBlessings',
+  armourSpells: 'spellArmourSpells',
   notifyPartyOnWearOff: 'spellNotifyWearOff',
+  armourMinMana: 'spellArmourMinMana',
   blessMinGain: 'spellBlessMinGain',
   blessHealReserve: 'spellBlessHealReserve',
   blessSwapCommandsPerHour: 'spellBlessSwapCommands'
@@ -577,6 +581,7 @@ type ChoiceFields = Pick<
   CharacterFields,
   | 'spellKillConfidence'
   | 'spellHealUrgency'
+  | 'spellArmourMinMana'
   | 'spellBlessMinGain'
   | 'spellBlessHealReserve'
   | 'spellBlessSwapCommands'
@@ -593,6 +598,7 @@ function choiceFieldsOf(
   return {
     spellKillConfidence: percent(spells.killConfidence),
     spellHealUrgency: String(spells.healUrgency),
+    spellArmourMinMana: percent(spells.armourMinMana),
     spellBlessMinGain: percent(spells.blessMinGain),
     spellBlessHealReserve: String(spells.blessHealReserve),
     spellBlessSwapCommands: String(spells.blessSwapCommandsPerHour),
@@ -708,6 +714,7 @@ export function formOf(entry: ProfileEditable): CharacterFields {
     spellNotifyWearOff: entry.spells.notifyPartyOnWearOff,
     spellAutoBless: entry.spells.autoBless,
     spellAutoChooseBlessings: entry.spells.autoChooseBlessings,
+    spellArmourSpells: entry.spells.armourSpells,
     spellInvokeItems: entry.spells.invokeItems,
     spellInvokeWith: [...entry.spells.invokeWith],
     openDoors: entry.movement.openDoors,
@@ -930,11 +937,13 @@ export function draftOf(form: CharacterFields): ProfileDraft {
       notifyPartyOnWearOff: form.spellNotifyWearOff,
       autoBless: form.spellAutoBless,
       autoChooseBlessings: form.spellAutoChooseBlessings,
+      armourSpells: form.spellArmourSpells,
       invokeItems: form.spellInvokeItems,
       invokeWith: [...form.spellInvokeWith],
       ...spellWeights({
         killConfidence: shareOf(form.spellKillConfidence),
         healUrgency: form.spellHealUrgency,
+        armourMinMana: shareOf(form.spellArmourMinMana),
         blessMinGain: shareOf(form.spellBlessMinGain),
         blessHealReserve: form.spellBlessHealReserve,
         blessSwapCommandsPerHour: form.spellBlessSwapCommands
@@ -1286,6 +1295,7 @@ export function emptyForm(
     spellNotifyWearOff: spells.notifyPartyOnWearOff,
     spellAutoBless: spells.autoBless,
     spellAutoChooseBlessings: spells.autoChooseBlessings,
+    spellArmourSpells: spells.armourSpells,
     spellInvokeItems: spells.invokeItems,
     spellInvokeWith: [...spells.invokeWith],
     openDoors: movement.openDoors,

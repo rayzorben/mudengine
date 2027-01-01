@@ -67,10 +67,17 @@ import {
   fightHere,
   NO_FIGHT_SIGNS,
   restingOrMeditating,
+  ownAlignment,
   type ActiveBuff,
   type CharacterState,
   type FightSigns
 } from '../../shared/character';
+import {
+  armourSpells,
+  NO_ARMOUR_SPELLS,
+  type ArmourRefusal,
+  type ArmourSpells
+} from '../../shared/armourSpells';
 import {
   healthHeldAt,
   waitsOutTheRest,
@@ -120,6 +127,40 @@ function clockKey(entry: BlessingConfig, target: string): string {
  */
 function partyClockSeconds(entry: BlessingConfig): number {
   return entry.fallbackSeconds ?? 300;
+}
+
+/** No rows, one list for every read, since `armour` is kept by identity. */
+const NO_ROWS: readonly BlessingConfig[] = [];
+
+/** The armour spells kept up and left out, as the activity log records them; null for none of either. */
+function armourWords(rows: ArmourSpells['rows'], passed: ArmourSpells['passed']): string | null {
+  const kept = rows.map((row) => row.spell).join(', ');
+  const left = passed
+    .map(({ spell, why }) => t('automation.blessing.passedOne', { spell, why: armourWhy(why) }))
+    .join('; ');
+  return (
+    [
+      kept === '' ? null : t('automation.blessing.armourKept', { spells: kept }),
+      left === '' ? null : t('automation.blessing.armourPassed', { spells: left })
+    ]
+      .filter((line) => line !== null)
+      .join(' ') || null
+  );
+}
+
+function armourWhy(why: ArmourRefusal): string {
+  switch (why.kind) {
+    case 'cancels':
+      return t('automation.blessing.armourCancels', { other: why.other });
+    case 'short':
+      return t('automation.blessing.armourShort');
+    case 'alignment':
+      return t('automation.blessing.armourAlignment');
+    default: {
+      const never: never = why;
+      return never;
+    }
+  }
 }
 
 /** What the clocks read besides their configuration, named (todo 760). */
@@ -225,6 +266,8 @@ export class Blessings implements SessionModule, BlessingsDue {
   private readonly saidRest = new Set<string>();
   /** The self clocks recorded as waiting for health to fall under their row's line. */
   private readonly saidHealth = new Set<string>();
+  /** The armour spells last recorded, so a change is recorded once. */
+  private saidArmour: string | null = null;
 
   private readonly now: () => number;
   private readonly learnedDuration: (spell: string) => number | null;
@@ -273,12 +316,79 @@ export class Blessings implements SessionModule, BlessingsDue {
   /**
    * The rows kept up: with `autoChooseBlessings` on and a choice made, the
    * chosen self rows and the list's party rows as they are; otherwise the
-   * list. The chosen self rows replace the list's, which were candidates.
+   * list. The chosen self rows replace the list's, which were candidates. The
+   * armour spells of the book that cancel none of them come last, each under
+   * its own mana floor (`armourSpells`).
    */
   entries(): readonly BlessingConfig[] {
-    const picked = this.config.autoChooseBlessings ? (this.source?.chosen() ?? null) : null;
-    if (picked === null) return this.config.blessings;
-    return [...picked, ...this.config.blessings.filter((row) => row.target !== 'self')];
+    const picked = this.picked();
+    const listed = this.config.blessings;
+    const kept =
+      picked === null ? listed : [...picked, ...listed.filter((row) => row.target !== 'self')];
+    const armour = this.armourKept().rows;
+    return armour.length === 0 ? kept : [...kept, ...armour];
+  }
+
+  /** The self rows Auto-Choose Bless Spells picked; null with it off or nothing chosen. */
+  private picked(): readonly BlessingConfig[] | null {
+    return this.config.autoChooseBlessings ? (this.source?.chosen() ?? null) : null;
+  }
+
+  /** The armour spells kept up behind the chosen rows, or the list's; none with their switch off. */
+  private armourKept(): ArmourSpells {
+    const state = this.state;
+    if (state === null || !this.config.armourSpells) return NO_ARMOUR_SPELLS;
+    return this.armour(
+      this.picked() ?? this.config.blessings,
+      state.spellbook,
+      state.progress.level,
+      state.buffs,
+      state.name,
+      state.online,
+      this.config.autoChooseBlessings ? (this.source?.standing() ?? NO_ROWS) : NO_ROWS
+    );
+  }
+
+  /** `armourSpells`, kept by what it reads and made again with the settings, as `heldBuff` is. */
+  private armour = this.keptArmour();
+
+  private keptArmour(): (
+    kept: readonly BlessingConfig[],
+    book: CharacterState['spellbook'],
+    level: number | null,
+    buffs: CharacterState['buffs'],
+    name: CharacterState['name'],
+    online: CharacterState['online'],
+    floors: readonly BlessingConfig[]
+  ) => ArmourSpells {
+    return keptByParts(2, (kept, book, level, buffs, name, online, floors) => {
+      const { rows, passed } = armourSpells({
+        book,
+        level,
+        alignment: ownAlignment({ name, online }),
+        buffs,
+        kept,
+        own: this.config.blessings,
+        minMana: this.config.armourMinMana,
+        spellOf: this.realmSpell
+      });
+      // Under Auto-Choose, never below the mana its heals are kept back by.
+      const floorOf = (spell: string): number =>
+        floors.find((each) => each.spell === spell)?.minMana ?? 0;
+      return {
+        rows: rows.map((row) => ({ ...row, minMana: Math.max(row.minMana, floorOf(row.spell)) })),
+        passed
+      };
+    });
+  }
+
+  /** Records which armour spells are kept up, and which are not and why, when that changes. */
+  private recordArmour(): void {
+    const { rows, passed } = this.armourKept();
+    const said = armourWords(rows, passed);
+    if (said === this.saidArmour) return;
+    this.saidArmour = said;
+    if (said !== null) this.notice?.(said, 'bless-armour');
   }
 
   /**
@@ -309,11 +419,14 @@ export class Blessings implements SessionModule, BlessingsDue {
     // here is proposed, and the list stays as the player wrote it.
     this.enabled = enabled && config.autoBless;
     this.heldBuff = this.keptHeld();
+    this.armour = this.keptArmour();
     this.arm();
   }
 
   reset(): void {
     this.heldBuff = this.keptHeld();
+    this.armour = this.keptArmour();
+    this.saidArmour = null;
     this.proposedAt.clear();
     this.castAt.clear();
     this.sheetAskedAt.clear();
@@ -444,6 +557,7 @@ export class Blessings implements SessionModule, BlessingsDue {
       return;
     }
     this.arm();
+    if (this.enabled) this.recordArmour();
     this.check();
   }
 

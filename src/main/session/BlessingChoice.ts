@@ -24,6 +24,7 @@ import type { WorldGraph } from '../world/WorldGraph';
 import {
   bookCandidates,
   itemCandidates,
+  standingCandidates,
   unweighedRows,
   type CandidatePricing
 } from './blessingCandidates';
@@ -46,7 +47,13 @@ import {
   type SpotCycle
 } from '../../shared/blessingchoice';
 import { bareStateOf, sumEffects } from '../../shared/blessingeffects';
-import { fightHere, type CharacterState, type FightSigns } from '../../shared/character';
+import { armourSpells } from '../../shared/armourSpells';
+import {
+  fightHere,
+  ownAlignment,
+  type CharacterState,
+  type FightSigns
+} from '../../shared/character';
 import type { AutomationConfig } from '../../shared/config';
 import {
   atSpeed,
@@ -59,7 +66,7 @@ import { measuredManaRate, NO_MANA_WATCH, watchMana, type ManaWatch } from './ma
 import { statedNow } from '../../shared/stated';
 import type { FightSimulator } from '../../shared/simulator';
 import type { Survival, SurvivalInput } from '../../shared/survival';
-import { OPEN_CAST_GATE } from '../../shared/spellcraft';
+import { OPEN_CAST_GATE, sameSpell } from '../../shared/spellcraft';
 import { regeneration } from '../../shared/prowess';
 import { prowessSheetOf } from '../../shared/verdict';
 import { lairKey, parseLair, roomId, type WorldRoom, type WorldSpell } from '../../shared/world';
@@ -114,6 +121,8 @@ export class BlessingChoice
   private readonly simulator: FightSimulator;
   /** The rows chosen, or null where the list stands. */
   private rows: readonly BlessingConfig[] | null = null;
+  /** The armour spells the last choice was made beside, their floors raised for the heals. */
+  private armour: readonly BlessingConfig[] = [];
   /** The carried items chosen, or null where `invokeWith` stands. */
   private items: readonly string[] | null = null;
   /** The last fight chosen for, kept while nothing is hunted. */
@@ -147,6 +156,11 @@ export class BlessingChoice
   /** The rows `Blessings` keeps up while the switch is on; null keeps the list. */
   chosen(): readonly BlessingConfig[] | null {
     return this.rows;
+  }
+
+  /** The armour rows whose raised floors `Blessings` casts by; which are cast is its own reading. */
+  standing(): readonly BlessingConfig[] {
+    return this.armour;
   }
 
   /**
@@ -191,9 +205,29 @@ export class BlessingChoice
     const spellOf = (name: string): WorldSpell | null => world.spellNamed(name) ?? null;
     const bare = bareStateOf(state, spellOf);
     const own = config.spells.blessings.filter((row) => row.target === 'self');
-    const candidates = this.candidatesOf(bare, own, spellOf, world);
+    const pricing = this.pricingOf(bare);
+    const priced = pricing === null ? [] : this.candidatesOf(bare, pricing, own, spellOf, world);
     const unweighed =
       bare.progress.level === null ? [] : unweighedRows(bare, bare.progress.level, own, spellOf);
+    // Kept up whatever is chosen, so priced and not weighed.
+    const armour = config.spells.armourSpells
+      ? armourSpells({
+          book: bare.spellbook,
+          level: bare.progress.level,
+          alignment: ownAlignment(bare),
+          buffs: state.buffs,
+          kept: unweighed,
+          own,
+          minMana: config.spells.armourMinMana,
+          spellOf
+        }).rows
+      : [];
+    const standing = pricing === null ? [] : standingCandidates(armour, pricing, spellOf);
+    const candidates = priced.filter(
+      ({ name, via }) =>
+        via.kind !== 'book' ||
+        !armour.some((row) => sameSpell(row.spell, name, bare.spellbook, spellOf))
+    );
     const income = incomeOf(state, this.mana, this.errands.realmSpeed);
     const base = [
       this.errands.fitness(bare),
@@ -212,9 +246,8 @@ export class BlessingChoice
         config.spells.blessHealReserve,
         config.spells.blessSwapCommandsPerHour
       ].join(','),
-      JSON.stringify(
-        candidates.map(({ name, cost, duration, via }) => [name, cost, duration, via])
-      ),
+      JSON.stringify(priced.map(({ name, cost, duration, via }) => [name, cost, duration, via])),
+      JSON.stringify(standing.map(({ row, cost, duration }) => [row, cost, duration])),
       JSON.stringify(unweighed)
     ].join('#');
     if (context === this.context && this.jobs.size === 0 && this.running.size === 0) return;
@@ -223,6 +256,7 @@ export class BlessingChoice
     const first = this.setup.blessed(bare, null);
     const choice = chooseBlessings({
       candidates,
+      standing,
       run: (set) => this.runOf(bare, fight, base, set),
       cycle: fight.cycle,
       income,
@@ -247,6 +281,7 @@ export class BlessingChoice
   reset(): void {
     this.cancel();
     this.rows = null;
+    this.armour = [];
     this.items = null;
     this.fight = null;
     this.context = null;
@@ -285,20 +320,11 @@ export class BlessingChoice
    */
   private candidatesOf(
     bare: CharacterState,
+    pricing: CandidatePricing,
     own: readonly BlessingConfig[],
     spellOf: (name: string) => WorldSpell | null,
     world: NonNullable<BlessingChoiceParts['world']>
   ): BlessingCandidate[] {
-    const level = bare.progress.level;
-    if (level === null) return [];
-    const { combat, magery, crits, rounds, family } = this.errands.realmClass();
-    const pricing: CandidatePricing = {
-      level,
-      sheet: prowessSheetOf(bare, { combat, magery, crits, rounds }),
-      family,
-      speed: this.errands.realmSpeed,
-      learnedDuration: (spell) => this.session.learnedDuration(spell)
-    };
     return [
       ...bookCandidates(bare, pricing, own, spellOf),
       ...itemCandidates(bare, pricing, world, {
@@ -306,6 +332,20 @@ export class BlessingChoice
         slotOf: (name) => this.errands.gearSlotOf(name)
       })
     ];
+  }
+
+  /** What a spell is priced by for this character; null while its level is not known. */
+  private pricingOf(bare: CharacterState): CandidatePricing | null {
+    const level = bare.progress.level;
+    if (level === null) return null;
+    const { combat, magery, crits, rounds, family } = this.errands.realmClass();
+    return {
+      level,
+      sheet: prowessSheetOf(bare, { combat, magery, crits, rounds }),
+      family,
+      speed: this.errands.realmSpeed,
+      learnedDuration: (spell) => this.session.learnedDuration(spell)
+    };
   }
 
   /** A run kept, or `pending` with the run queued for the next slice. */
@@ -412,6 +452,7 @@ export class BlessingChoice
       ...choice.picks.flatMap(({ cast }) => (cast.kind === 'book' ? [cast.row] : [])),
       ...unweighed
     ];
+    this.armour = choice.standing;
     this.items = choice.picks.flatMap(({ cast }) => (cast.kind === 'item' ? [cast.item] : []));
     this.say(
       choiceView(

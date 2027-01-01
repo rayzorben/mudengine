@@ -640,6 +640,9 @@ notices:
     raftDrops:
       many: 'Drop Raft to Sneak and Drop Raft Before Loop were added, off, to {count} files: {fileList}'
       one: 'Drop Raft to Sneak and Drop Raft Before Loop were added, off, to {fileList}'
+    armourSpells:
+      many: 'Keep Armour Spells Up was added, on, to {count} files: {fileList}'
+      one: 'Keep Armour Spells Up was added, on, to {fileList}'
     reinviteADay:
       many: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {count} files: {fileList}'
       one: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {fileList}'
@@ -8245,6 +8248,12 @@ settings:
     autoChooseBlessingsHint: 'Keeps up the bless spells on yourself that make the fight you are
       hunting go better, picked from your spellbook and the world data, with the mana your heals
       need kept back. Your own self blesses below may be dropped; party blesses are cast as listed.'
+    armourSpellsLabel: Keep Armour Spells Up
+    armourSpellsHint: Casts every spell in your spellbook that gives you armour, dodge or protection
+      from evil when it is down, unless it cancels another spell you keep up.
+    armourMinManaLabel: Armour Not Below Mana %
+    armourMinManaHint: Armour spells wait while your mana is under this. One you list below uses its
+      own minimum.
     invokeItemsLabel: Bless From an Item
     invokeItemsHint: Uses the items ticked below to cast the bless each grants, when it is not up
       and the mana is there.
@@ -9966,6 +9975,7 @@ automation:
     pickTime: '{spell}, a fight and the rest after it take {gain}s less for {upkeep} mana an hour
       ({lasts})'
     pickListed: '{spell}, cast as listed in settings: what it does in a fight is not known'
+    pickArmour: '{spell}, kept up by Keep Armour Spells Up'
     fromItem: '{spell} from your {item}'
     lastsMeasured: 'up {seconds}s, as measured'
     lastsRealm: "up {seconds}s by the world data's duration"
@@ -9992,6 +10002,12 @@ automation:
     whySwapTooOften: it wears off too soon to be worth putting it on from your pack and back each time
     whyNoGain: not worth its mana here
     whyOverBudget: the heals would run short of mana
+    # Keep Armour Spells Up: recorded in the activity log when it changes.
+    armourKept: 'Armour spells kept up beside the bless spells: {spells}.'
+    armourPassed: 'Armour spells not cast: {spells}.'
+    armourCancels: it and {other} cancel each other
+    armourShort: it lasts less than a minute
+    armourAlignment: your alignment cannot cast it
   castRound:
     held: a heal, blessing or cure already went this round; casting it next round
     refused: the game said a spell was already cast this round; casting it next round

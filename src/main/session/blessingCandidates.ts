@@ -7,8 +7,14 @@
  * `TryInvokeSpell`), so both are priced the same way. See
  * mudengine-automation › *Recovery*.
  */
-import type { BlessingCandidate, BlessingVia, ItemHand } from '../../shared/blessingchoice';
-import { effectOf } from '../../shared/blessingeffects';
+import type {
+  BlessingCandidate,
+  BlessingVia,
+  ItemHand,
+  StandingBlessing
+} from '../../shared/blessingchoice';
+import { castableSpells } from '../../shared/armourSpells';
+import { effectOf, NO_EFFECT, type BlessingEffect } from '../../shared/blessingeffects';
 import type { BlessingConfig } from '../../shared/blessings';
 import type { CharacterState } from '../../shared/character';
 import { useFromPackSteps, type WornReads } from '../../shared/wornForUse';
@@ -37,10 +43,29 @@ export function bookCandidates(
   own: readonly BlessingConfig[],
   spellOf: (name: string) => WorldSpell | null
 ): BlessingCandidate[] {
-  return castable(bare, pricing.level, spellOf).flatMap(({ name, spell }): BlessingCandidate[] => {
+  const known = castableSpells(bare.spellbook, pricing.level, spellOf);
+  return known.flatMap(({ name, spell }): BlessingCandidate[] => {
     const row = own.find((each) => sameSpell(each.spell, name, bare.spellbook, spellOf));
     const candidate = priced(name, spell, pricing, { kind: 'book', row: row ?? null });
     return candidate === null ? [] : [candidate];
+  });
+}
+
+/**
+ * The armour spells kept up whatever is chosen (`armourSpells`), each priced
+ * for its upkeep. One that moves nothing a run reads, as protection from
+ * evil, is among them: its mana is spent all the same.
+ */
+export function standingCandidates(
+  rows: readonly BlessingConfig[],
+  pricing: CandidatePricing,
+  spellOf: (name: string) => WorldSpell | null
+): StandingBlessing[] {
+  return rows.flatMap((row) => {
+    const spell = spellOf(row.spell);
+    if (spell === null) return [];
+    const effect = effectOf(spell, pricing.level) ?? NO_EFFECT;
+    return [{ ...pricedAt(row.spell, spell, effect, pricing, { kind: 'book', row }), row }];
   });
 }
 
@@ -56,26 +81,12 @@ export function unweighedRows(
   own: readonly BlessingConfig[],
   spellOf: (name: string) => WorldSpell | null
 ): BlessingConfig[] {
-  return castable(bare, level, spellOf)
+  return castableSpells(bare.spellbook, level, spellOf)
     .filter(({ spell }) => landsOnCaster(spell) && effectOf(spell, level) === null)
     .flatMap(({ name }) => {
       const row = own.find((each) => sameSpell(each.spell, name, bare.spellbook, spellOf));
       return row === undefined ? [] : [row];
     });
-}
-
-/** The book's spells the realm holds and the character is of a level to cast, by the book's spelling. */
-function castable(
-  bare: CharacterState,
-  level: number,
-  spellOf: (name: string) => WorldSpell | null
-): Array<{ name: string; spell: WorldSpell }> {
-  return (bare.spellbook ?? []).flatMap((known) => {
-    const spell = spellOf(known.name);
-    return spell === null || (known.level ?? spell.level ?? 0) > level
-      ? []
-      : [{ name: known.name, spell }];
-  });
 }
 
 /**
@@ -130,7 +141,17 @@ function priced(
 ): BlessingCandidate | null {
   if (!landsOnCaster(spell)) return null;
   const effect = effectOf(spell, pricing.level);
-  if (effect === null) return null;
+  return effect === null ? null : pricedAt(name, spell, effect, pricing, via);
+}
+
+/** A spell of this effect with its expected cost and how long it lasts. */
+function pricedAt(
+  name: string,
+  spell: WorldSpell,
+  effect: BlessingEffect,
+  pricing: CandidatePricing,
+  via: BlessingVia
+): BlessingCandidate {
   // The book's own spelling, which its measurement was kept under; an item's spell by its whole name.
   const measured = pricing.learnedDuration(via.kind === 'book' ? name : spell.name);
   const lasts = realmLastsSeconds(spell, pricing.level, pricing.speed);
@@ -138,7 +159,7 @@ function priced(
     name,
     spell,
     effect,
-    cost: castOdds(spell, pricing.sheet, pricing.family)?.expectedMana.value ?? null,
+    cost: costOf(spell, pricing),
     duration:
       measured !== null && measured > 0
         ? { seconds: measured, from: 'measured' }
@@ -147,6 +168,19 @@ function priced(
           : null,
     via
   };
+}
+
+/**
+ * The mana a cast is expected to take, or the listed cost on MajorMUD, whose
+ * odds nobody has measured: priced as unknown there, Auto-Choose Bless Spells
+ * cast nothing on MajorBBS (Yang and Rayzor, 2027-01-01).
+ */
+function costOf(spell: WorldSpell, { sheet, family }: CandidatePricing): number | null {
+  const odds = castOdds(spell, sheet, family);
+  if (odds !== null) return odds.expectedMana.value;
+  if (family !== 'majormud') return null;
+  // A row stating a difficulty writes its mana only above zero, as `castOdds` reads it.
+  return spell.mana ?? (spell.difficulty === undefined ? null : 0);
 }
 
 /** Whether the realm says the spell can be cast on its caster; an unstated aim is not a yes. */

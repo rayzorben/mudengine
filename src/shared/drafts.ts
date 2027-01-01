@@ -370,6 +370,8 @@ export interface GlobalDraft {
       autoBless: boolean;
       /** Keep up the self blessings that pay for the hunt. See `SpellsConfig`. */
       autoChooseBlessings: boolean;
+      /** Keep up the book's armour spells. See `SpellsConfig`. */
+      armourSpells: boolean;
       invokeItems: boolean;
       invokeWith: string[];
     } & SpellWeights;
@@ -734,6 +736,8 @@ export interface ProfileDraft {
     autoBless: boolean;
     /** Keep up the self blessings that pay for the hunt. See `SpellsConfig`. */
     autoChooseBlessings: boolean;
+    /** Keep up the book's armour spells. See `SpellsConfig`. */
+    armourSpells: boolean;
     invokeItems: boolean;
     /** The items the switch above may use. See `SpellsConfig`. */
     invokeWith: string[];
@@ -1408,6 +1412,7 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
       // `!== false`: on unless it was turned off. See the field.
       autoBless: spells['autoBless'] !== false,
       autoChooseBlessings: spells['autoChooseBlessings'] === true,
+      armourSpells: spells['armourSpells'] !== false,
       invokeItems: spells['invokeItems'] === true,
       invokeWith: words(spells['invokeWith'], 32),
       ...spellWeights(spells)
@@ -1670,6 +1675,7 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
         notifyPartyOnWearOff: spells['notifyPartyOnWearOff'] === true,
         autoBless: spells['autoBless'] !== false,
         autoChooseBlessings: spells['autoChooseBlessings'] === true,
+        armourSpells: spells['armourSpells'] !== false,
         invokeItems: spells['invokeItems'] === true,
         invokeWith: words(spells['invokeWith'], 32),
         ...spellWeights(spells)

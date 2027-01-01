@@ -16,9 +16,11 @@ import type { BlessingDraft } from '@shared/drafts';
 import type { SpellOption } from '@shared/ipc';
 import type { SettingPath } from '@shared/decisionSettings';
 
-export type BlessingSwitch = 'autoBless' | 'autoChooseBlessings' | 'notifyPartyOnWearOff';
-/** What Auto-Choose Bless Spells weighs by: a share (the gain) and two counts. */
-export type BlessingWeight = 'blessMinGain' | 'blessHealReserve' | 'blessSwapCommandsPerHour';
+export type BlessingSwitch =
+  'autoBless' | 'autoChooseBlessings' | 'armourSpells' | 'notifyPartyOnWearOff';
+/** The armour spells' mana floor, and what Auto-Choose Bless Spells weighs by: a share (the gain) and two counts. */
+export type BlessingWeight =
+  'armourMinMana' | 'blessMinGain' | 'blessHealReserve' | 'blessSwapCommandsPerHour';
 
 export interface BlessingFieldsProps {
   values: Readonly<
@@ -113,6 +115,24 @@ export default function BlessingFields({
           })}
         </div>
       )}
+      <div className="settings-inline">
+        <CheckField
+          checked={values.armourSpells}
+          hint={t('settings.spells.armourSpellsHint')}
+          label={t('settings.spells.armourSpellsLabel')}
+          name={`${namePrefix}armour-spells`}
+          setting="automation.spells.armourSpells"
+          onChange={(value) => onToggle('armourSpells', value)}
+        />
+        {values.armourSpells &&
+          weight({
+            field: 'armourMinMana',
+            name: 'armour-min-mana',
+            label: t('settings.spells.armourMinManaLabel'),
+            hint: t('settings.spells.armourMinManaHint'),
+            setting: 'automation.spells.armourMinMana'
+          })}
+      </div>
       <div className="settings-inline">
         <CheckField
           checked={values.notifyPartyOnWearOff}

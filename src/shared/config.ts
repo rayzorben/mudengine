@@ -2107,6 +2107,12 @@ export interface SpellsConfig {
    */
   autoChooseBlessings: boolean;
   /**
+   * *Keep Armour Spells Up* (Ray, 2027-01-01). On, every spell of the book
+   * that puts armour on this character and cancels nothing kept up is cast
+   * beside the list, whether or not the choice above is on (`armourSpells`).
+   */
+  armourSpells: boolean;
+  /**
    * How sure one cast has to be of finishing the monster before the cheapest
    * spell that would outranks the hardest hitter, under `autoChoose`.
    */
@@ -2116,6 +2122,8 @@ export interface SpellsConfig {
    * against a single heal: a point mended is worth (1 - share) ^ this.
    */
   healUrgency: number;
+  /** The share of mana under which an armour spell with no row of its own waits. */
+  armourMinMana: number;
   /**
    * The least a blessing chosen by `autoChooseBlessings` must add: survival in
    * shares of fights, the health a fight costs in shares of the bar, or the
@@ -2896,8 +2904,10 @@ export const DEFAULT_CONFIG: AppConfig = {
       notifyPartyOnWearOff: false,
       autoBless: true,
       autoChooseBlessings: false,
+      armourSpells: true,
       killConfidence: 0.9,
       healUrgency: 2,
+      armourMinMana: 0.3,
       blessMinGain: 0.02,
       blessHealReserve: 2,
       blessSwapCommandsPerHour: 120
@@ -4127,6 +4137,7 @@ function normalizeSpells(value: unknown): SpellsConfig {
     notifyPartyOnWearOff: bool(raw['notifyPartyOnWearOff'], d.notifyPartyOnWearOff),
     autoBless: bool(raw['autoBless'], d.autoBless),
     autoChooseBlessings: bool(raw['autoChooseBlessings'], d.autoChooseBlessings),
+    armourSpells: bool(raw['armourSpells'], d.armourSpells),
     ...spellWeights(raw)
   };
 }
@@ -4136,6 +4147,7 @@ export type SpellWeights = Pick<
   SpellsConfig,
   | 'killConfidence'
   | 'healUrgency'
+  | 'armourMinMana'
   | 'blessMinGain'
   | 'blessHealReserve'
   | 'blessSwapCommandsPerHour'
@@ -4146,6 +4158,7 @@ export function spellWeights(raw: Record<string, unknown>): SpellWeights {
   return {
     killConfidence: fraction(raw['killConfidence'], d.killConfidence),
     healUrgency: int(raw['healUrgency'], d.healUrgency, ...SPELL_RANGES.healUrgency),
+    armourMinMana: fraction(raw['armourMinMana'], d.armourMinMana),
     blessMinGain: fraction(raw['blessMinGain'], d.blessMinGain),
     blessHealReserve: int(
       raw['blessHealReserve'],

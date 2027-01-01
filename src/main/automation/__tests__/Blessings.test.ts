@@ -4,7 +4,7 @@ import { Blessings } from '../Blessings';
 import { CastRound } from '../CastRound';
 import { CommandQueue } from '../CommandQueue';
 import { DEFAULT_CONFIG, type AutomationConfig, type SpellsConfig } from '../../../shared/config';
-import type { BlessingConfig, SheetAsk } from '../../../shared/blessings';
+import { selfRow, type BlessingConfig, type SheetAsk } from '../../../shared/blessings';
 import {
   EMPTY_CHARACTER,
   partyMember,
@@ -102,6 +102,68 @@ describe('keeping a blessing up on this character', () => {
     blessings.onCharacter(state());
     expect(sent).toHaveLength(2);
     blessings.dispose();
+  });
+
+  /*
+   * Yang and Rayzor on MajorBBS, 2027-01-01: holy armour and mageshield were
+   * in the book and not on the list, and nothing cast them.
+   */
+  it('casts an armour spell of the book that is not listed, above its mana floor', () => {
+    const shield: WorldSpell = {
+      id: 132,
+      name: 'mageshield',
+      short: 'mshi',
+      level: 9,
+      mana: 10,
+      duration: 60,
+      targets: 1,
+      power: [7, 7],
+      abilities: [[2, 0]]
+    };
+    const known = (mana: number): CharacterState => {
+      const base = state({}, { mana });
+      return {
+        ...base,
+        progress: { ...base.progress, level: 40 },
+        spellbook: [{ name: 'mageshield', short: 'mshi', level: 9, cost: 10 }]
+      };
+    };
+    const realm = {
+      ...standing,
+      realmSpell: (name: string) => (name === 'mageshield' ? shield : null)
+    };
+    const blessings = new Blessings(spells([]), true, queue, realm);
+    blessings.onCharacter(known(14));
+    expect(sent).toEqual([]);
+    blessings.onCharacter(known(15));
+    expect(sent).toEqual(['mshi']);
+    blessings.dispose();
+
+    const off = new Blessings({ ...spells([]), armourSpells: false }, true, queue, realm);
+    off.onCharacter(known(50));
+    expect(sent).toEqual(['mshi']);
+    off.dispose();
+
+    // Beside a choice already made: its raised floor holds, and the switch still stops it.
+    const source = {
+      chosen: () => [],
+      standing: () => [selfRow('mageshield', 0.6)],
+      refresh: () => {},
+      reset: () => {}
+    };
+    const auto = { ...spells([]), autoChooseBlessings: true };
+    const chosen = new Blessings({ ...auto, armourSpells: false }, true, queue, {
+      ...realm,
+      source
+    });
+    chosen.onCharacter(known(50));
+    expect(sent).toEqual(['mshi']);
+    chosen.configure(auto, true);
+    chosen.onCharacter(known(29));
+    expect(sent).toEqual(['mshi']);
+    chosen.onCharacter(known(30));
+    expect(sent).toEqual(['mshi', 'mshi']);
+    chosen.dispose();
   });
 
   /*
@@ -1101,6 +1163,7 @@ describe('casting what the choice chose', () => {
       resets: () => resets,
       port: {
         chosen: () => rows,
+        standing: () => [],
         refresh: (each: CharacterState) => refreshed.push(each),
         reset: () => {
           resets += 1;

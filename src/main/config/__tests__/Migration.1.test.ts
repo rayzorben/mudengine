@@ -2411,6 +2411,29 @@ describe('the two raft drops', () => {
   });
 });
 
+/* Ray, 2027-01-01: the armour spells kept up. */
+describe('keeping armour spells up', () => {
+  const stated = (file: string): Record<string, unknown> =>
+    (parse(fs.readFileSync(file, 'utf8')) as Record<string, Record<string, unknown>>)[
+      'automation'
+    ]?.['spells'] as Record<string, unknown>;
+
+  it('is written on where spells is stated, said once, and a choice stays', () => {
+    fs.mkdirSync(at.home.globalDir, { recursive: true });
+    fs.writeFileSync(at.home.options, 'automation:\n  spells:\n    autoBless: true\n', 'utf8');
+    const chosen = profile(
+      'vaelor',
+      'automation:\n  spells:\n    armourSpells: false\n    armourMinMana: 0.6\n'
+    );
+    migrate(true);
+    expect(stated(at.home.options)).toMatchObject({ armourSpells: true, armourMinMana: 0.3 });
+    expect(stated(chosen)).toMatchObject({ armourSpells: false, armourMinMana: 0.6 });
+    expect(notesOf(at.said, 'notices.migration.armourSpells.one')).toHaveLength(1);
+    migrate(true);
+    expect(notesOf(at.said, 'notices.migration.armourSpells.one')).toEqual([]);
+  });
+});
+
 /* 2026-12-13, issue 11: the heal's mana floor in a fight. */
 describe('the combat heal floor', () => {
   const stated = (file: string): Record<string, unknown> =>

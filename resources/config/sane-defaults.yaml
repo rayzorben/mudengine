@@ -47,6 +47,8 @@
     spells.autoChoose: true
     spells.autoChooseHeal: true
     spells.autoChooseBlessings: true
+    spells.armourSpells: true
+    spells.armourMinMana: 0.3
     spells.autoBless: true
     spells.attackCasts: 0
     spells.attackMinMana: 0.5

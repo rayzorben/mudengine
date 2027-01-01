@@ -20,7 +20,7 @@
  *
  * Dependency-free, like everything in `shared/`.
  */
-import type { BlessingConfig } from './blessings';
+import { selfRow, type BlessingConfig } from './blessings';
 import { exclusive, type BlessingEffect } from './blessingeffects';
 import type { UiLookup } from './i18n';
 import type { WorldSpell } from './world';
@@ -122,8 +122,17 @@ export interface ManaIncome {
   meditatingPerSecond: number;
 }
 
+/** A blessing kept up unweighed, and the row it is cast by. */
+export type StandingBlessing = BlessingCandidate & { row: BlessingConfig };
+
 export interface BlessingChoiceInput {
   candidates: readonly BlessingCandidate[];
+  /**
+   * The armour spells kept up whatever is chosen (`armourSpells`): every run
+   * has them up, their upkeep is spent first, and what cancels one is passed
+   * over. None when omitted.
+   */
+  standing?: readonly StandingBlessing[];
   /**
    * The fight with these blessings up and nothing else (none: the bare
    * character), or `pending` while it is being run, or null where it cannot be.
@@ -165,6 +174,8 @@ export type BlessingChoice =
       /** What decided. */
       by: BlessingMeasure;
       picks: BlessingPick[];
+      /** The standing armour spells' rows, their mana floors raised as a pick's is. */
+      standing: BlessingConfig[];
       passed: Array<{ name: string; why: BlessingRefusal }>;
       /** Mana an hour left over once the picks and the heals are paid. */
       spare: number;
@@ -225,12 +236,21 @@ interface Weighed {
   upkeep: number;
 }
 
+/** Mana an hour a blessing takes to keep up; 0 where its cost or how long it lasts is not known. */
+function upkeepOf({ cost, duration }: BlessingCandidate): number {
+  return cost === null || duration === null || duration.seconds <= 0
+    ? 0
+    : (cost * 3600) / duration.seconds;
+}
+
 export function chooseBlessings(input: BlessingChoiceInput): BlessingChoice {
-  const bare = input.run([]);
+  const standing = input.standing ?? [];
+  const bare = input.run(standing);
   if (bare === 'pending') return { kind: 'refused', why: 'pending' };
   if (bare === null) return { kind: 'refused', why: 'unrun' };
   if (input.income === null) return { kind: 'refused', why: 'unknown-mana' };
-  if (input.candidates.length === 0) return { kind: 'refused', why: 'no-candidates' };
+  if (input.candidates.length + standing.length === 0)
+    return { kind: 'refused', why: 'no-candidates' };
   const income = input.income;
 
   const passed = new Map<string, BlessingRefusal>();
@@ -247,11 +267,7 @@ export function chooseBlessings(input: BlessingChoiceInput): BlessingChoice {
       (hand.commands * 3600) / candidate.duration.seconds > input.swapCommandsPerHour
     )
       passed.set(candidate.name, 'swap-too-often');
-    else
-      eligible.push({
-        candidate,
-        upkeep: (candidate.cost * 3600) / candidate.duration.seconds
-      });
+    else eligible.push({ candidate, upkeep: upkeepOf(candidate) });
   }
 
   const cycle = input.cycle;
@@ -275,8 +291,13 @@ export function chooseBlessings(input: BlessingChoiceInput): BlessingChoice {
       }
     }
   };
+  const standingUpkeep = standing.reduce((total, each) => total + upkeepOf(each), 0);
   const spareOf = (run: FightRun, upkeep: number): number =>
-    income.perHour + meditatedInWait(cycle, income) - healsPerHour(input, run) - upkeep;
+    income.perHour +
+    meditatedInWait(cycle, income) -
+    healsPerHour(input, run) -
+    standingUpkeep -
+    upkeep;
 
   const picks: BlessingPick[] = [];
   let upkeep = 0;
@@ -293,15 +314,13 @@ export function chooseBlessings(input: BlessingChoiceInput): BlessingChoice {
     for (const weighed of eligible) {
       const { candidate } = weighed;
       if (picks.some((pick) => pick.candidate === candidate)) continue;
-      const clash = clashOf(
-        candidate,
-        picks.map((pick) => pick.candidate)
-      );
+      const up = [...standing, ...picks.map((pick) => pick.candidate)];
+      const clash = clashOf(candidate, up);
       if (clash !== null) {
         passed.set(candidate.name, clash);
         continue;
       }
-      const run = input.run([...picks.map((pick) => pick.candidate), candidate]);
+      const run = input.run([...up, candidate]);
       if (run === 'pending') {
         pending = true;
         continue;
@@ -343,6 +362,7 @@ export function chooseBlessings(input: BlessingChoiceInput): BlessingChoice {
     kind: 'chosen',
     by,
     picks,
+    standing: standing.map((each) => reserved(each.row, each, input)),
     passed: [...passed].map(([name, why]) => ({ name, why })),
     spare
   };
@@ -430,27 +450,25 @@ function castFor(candidate: BlessingCandidate, input: BlessingChoiceInput): Bles
   switch (via.kind) {
     case 'item':
       return { kind: 'item', item: via.item };
-    case 'book': {
-      const max = input.manaMax;
-      const reserve = (candidate.cost ?? 0) + input.healReserve * (input.healCost ?? 0);
-      const floor = max === null || max <= 0 ? 0 : Math.min(1, reserve / max);
-      const own = via.row;
-      const row: BlessingConfig =
-        own !== null
-          ? { ...own, minMana: Math.max(own.minMana, floor) }
-          : {
-              spell: candidate.name,
-              target: 'self',
-              minMana: floor,
-              prioritizeOverHeal: false,
-              inCombat: true,
-              whileResting: false
-            };
-      return { kind: 'book', row };
-    }
+    case 'book':
+      return {
+        kind: 'book',
+        row: reserved(via.row ?? selfRow(candidate.name, 0), candidate, input)
+      };
     default: {
       const never: never = via;
       return never;
     }
   }
+}
+
+/** A row with its mana floor raised to keep `healReserve` heals affordable after the cast. */
+function reserved(
+  row: BlessingConfig,
+  { cost }: BlessingCandidate,
+  { manaMax, healReserve, healCost }: BlessingChoiceInput
+): BlessingConfig {
+  const reserve = (cost ?? 0) + healReserve * (healCost ?? 0);
+  const floor = manaMax === null || manaMax <= 0 ? 0 : Math.min(1, reserve / manaMax);
+  return { ...row, minMana: Math.max(row.minMana, floor) };
 }

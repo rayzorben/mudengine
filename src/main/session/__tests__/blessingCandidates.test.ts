@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { itemCandidates, type CandidatePricing } from '../blessingCandidates';
+import { bookCandidates, itemCandidates, type CandidatePricing } from '../blessingCandidates';
 import { EMPTY_CHARACTER, type CarriedItem, type CharacterState } from '../../../shared/character';
 import { wireItem } from '../../../shared/entities';
 import { WEAPON_HAND } from '../../../shared/items';
@@ -73,6 +73,37 @@ const reads = (slots: Record<string, string> = {}): WornReads => ({
 });
 const ONE_HAND = reads();
 const carried = (name: string, equipped: boolean): CarriedItem => ({ ...wireItem(name), equipped });
+
+/*
+ * Yang and Rayzor on MajorBBS, 2027-01-01: every spell was passed over as
+ * "its chance to cast cannot be worked out", so the choice kept none up.
+ */
+describe('the spells Auto Choose Blessings weighs on MajorMUD', () => {
+  it("cost the spell's listed mana, the odds there being unmeasured", () => {
+    const armour: WorldSpell = {
+      id: 52,
+      name: 'magic armour',
+      level: 6,
+      mana: 6,
+      duration: 60,
+      targets: 1,
+      difficulty: 0,
+      power: [5, 5],
+      abilities: [[7, 0]]
+    };
+    const state: CharacterState = {
+      ...bare([]),
+      spellbook: [{ name: 'magic armour', short: 'armr', level: 6, cost: 6 }]
+    };
+    const costs = (family: CandidatePricing['family']): Array<number | null> =>
+      bookCandidates(state, { ...pricing(state), family }, [], () => armour).map(
+        (each) => each.cost
+      );
+    expect(costs('majormud')).toEqual([6]);
+    // Not known on a realm whose family is unread.
+    expect(costs(null)).toEqual([null]);
+  });
+});
 
 describe('the carried items Auto Choose Blessings weighs', () => {
   /* The flail's swap: wielded, used, the longsword back (`offRoundPlan`). */
