@@ -7,18 +7,13 @@
  * one-off hits are a share of, the purse and the fights answered so far. See
  * `mudengine-world` › `parts/quests.md` (todo 132).
  */
+import { healthShare } from './healthShare';
 import { tuning } from '../app/tuning';
 import type { FightOdds, Route, RoomId } from '../../shared/world';
 import { leg } from './navigation/plan';
 import { planRealmOf } from './navigation/realm';
 import type { Purse } from './navigation/purse';
-import {
-  healthShare,
-  tableOracle,
-  type FightAsked,
-  type LapWorld,
-  type PlainTraveller
-} from './lapLegs';
+import { tableOracle, type FightAsked, type LapWorld, type PlainTraveller } from './lapLegs';
 import type { Traveller } from './Router';
 import type { WorldGraph } from './WorldGraph';
 

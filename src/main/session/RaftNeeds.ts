@@ -32,7 +32,8 @@ import type { RoomHazards } from './RoomHazards';
 export interface RaftNeedsParts {
   world: Pick<WorldGraph, 'byId' | 'item' | 'spellById' | 'everyRoom' | 'itemSources'> | undefined;
   errands: Pick<Errands, 'legForState'>;
-  hazards: Pick<RoomHazards, 'stoppersAlong'>;
+  /** The party's reading, as a lap's outfit takes it, so no raft is dropped that the start buys again. */
+  hazards: Pick<RoomHazards, 'partyStoppersAlong'>;
   /** Plans a way that takes long off this thread; absent, such a way is unread. */
   worker?: LegWorker;
 }
@@ -63,7 +64,7 @@ export class RaftNeeds implements RaftReads {
 
   protects(raft: CarriedRaft, rooms: readonly RoomId[]): boolean {
     return this.parts.hazards
-      .stoppersAlong(rooms)
+      .partyStoppersAlong(rooms)
       .some((spell) => spell.items.some((item) => item.id === raft.id));
   }
 

@@ -17,7 +17,7 @@ import {
   type WorldRoom
 } from '../../shared/world';
 import { tuning } from '../app/tuning';
-import { healthShare } from './lapLegs';
+import { healthShare } from './healthShare';
 import { relocatingShare } from './relocating';
 import type { Traveller } from './Router';
 import type { LairRunner } from './runRisk';

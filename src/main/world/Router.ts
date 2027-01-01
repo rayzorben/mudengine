@@ -12,6 +12,7 @@
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import { describeObstacle, leverOpening } from './obstacle';
+import { healthShare } from './healthShare';
 import { exitGates, gateRequirement, tollCharge } from './navigation/exitGates';
 import { familyOpens, searchCost, standingRequirement } from './navigation/exitFamily';
 import { sweep, type SweepRooms, type SweepRules } from './navigation/sweep';
@@ -19,7 +20,7 @@ import { CostHeap } from './navigation/costHeap';
 import { AskMemo, MoveAnswers, RoomAnswers } from './navigation/askMemo';
 import { flatRealm, GoalMoves, type FlatRealm } from './navigation/flatRealm';
 import { passageHazards, wearableStoppers } from './navigation/passages';
-import { hurts, hurtsWithout, roomsEntered } from './navigation/stoppers';
+import { crossedBriefly, hurts, hurtsWithout, roomsEntered } from './navigation/stoppers';
 import { hitWalls } from './navigation/castChain';
 import { RealmJoins } from './RealmJoins';
 import { TravellerKept } from './travellerKept';
@@ -401,6 +402,12 @@ export interface Traveller {
    * absent, is a bar nobody has read, and the hit is then a wall.
    */
   shareOfHealth?: (points: number) => number | null;
+  /**
+   * The character's maximum health, set for a lap alone, null unread: its legs
+   * are kept while the health moves and price no hit (`lapFunctions`), and
+   * what a river crossed briefly takes is weighed on this (`crossedBriefly`).
+   */
+  fullHealth?: number | null;
   /**
    * Rooms this search may not enter at all.
    *
@@ -4083,11 +4090,22 @@ export class Router {
         ...(this.wardHeld(hazard, traveller) ? { wardHeld: true as const } : {})
       });
     }
+    const rooms = entered.map(({ id }) => id);
+    const spellOf = (id: RoomId): number | undefined => this.rooms.get(id)?.spell;
+    const { fullHealth } = traveller;
+    const brief = (hazard: RouteHazard): boolean =>
+      crossedBriefly(
+        { id: hazard.id, hazard },
+        rooms,
+        rooms.slice(-1),
+        spellOf,
+        fullHealth === undefined ? traveller.shareOfHealth : healthShare(fullHealth)
+      );
     // Worst first: the reader is deciding whether to walk it, and the figure
     // that decides is the heaviest one.
-    const hazards = [...folded.values()].sort(
-      (a, b) => (b.share ?? 0) * b.rooms - (a.share ?? 0) * a.rooms || b.rooms - a.rooms
-    );
+    const hazards = [...folded.values()]
+      .map((hazard) => (brief(hazard) ? { ...hazard, needs: [], brief: true as const } : hazard))
+      .sort((a, b) => (b.share ?? 0) * b.rooms - (a.share ?? 0) * a.rooms || b.rooms - a.rooms);
     /*
      * And the passages the way in puts the character under (todo 104), said
      * as the plan says them: the chip reads *run through* off `corridor`,

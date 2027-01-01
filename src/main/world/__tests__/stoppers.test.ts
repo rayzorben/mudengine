@@ -8,6 +8,7 @@ import { planRealmOf } from '../navigation/realm';
 import { cutAtLanding } from '../../../shared/randomLanding';
 import { stopShort, stoppedBefore } from '../../../shared/stopShort';
 import {
+  crossedBriefly,
   hurtsUnstopped,
   hurtsWithout,
   roomsEntered,
@@ -254,6 +255,57 @@ describe('a draw into rooms of one spell', () => {
       roomsEntered(walked.steps, spellOf).filter((room) => spellOf(room) === river?.id)
     ).toEqual([]);
     expect(walked.roundSpell).toContain('silver river');
+  });
+});
+
+/*
+ * Rayzor and Yang on MajorBBS bought a raft at the Boat Launch for the one
+ * Silver River room between the Pier and the Blue House (2027-01-01).
+ */
+describe('a river crossed in a few rooms', () => {
+  const stock = path.resolve('resources/world/majormud.jsonl.gz');
+  it.skipIf(!fs.existsSync(stock))('wants no raft from the Pier to the Blue House', () => {
+    const world = WorldGraph.load(stock);
+    const walked = (to: string, health: number | null, fullHealth?: number | null) =>
+      leg(
+        planRealmOf(world),
+        { fight: () => ({ kind: 'win', survives: 1 }), affords: () => true },
+        '1/1813',
+        to,
+        {
+          level: 30,
+          keys: [],
+          packKnown: true,
+          ...(fullHealth === undefined ? {} : { fullHealth }),
+          shareOfHealth: (points) => (health === null ? null : points / health)
+        }
+      );
+    const across = walked('15/947', 200);
+    expect(across.blocked).toBe(false);
+    expect(across.steps.map(({ to }) => to)).toContain('1/2342');
+    expect(across.hazards).toMatchObject([{ spell: 'silver river', rooms: 1, needs: [] }]);
+    // Bought as before where the river could take most of the health, where
+    // that is unread, and where the walk stops in the river.
+    const others = [walked('15/947', 20), walked('15/947', null), walked('1/2342', 200)];
+    // A lap's legs price no hit, so the maximum is read: 20 wants the raft, 200 does not.
+    expect(walked('15/947', 1e9, 200).blocked).toBe(false);
+    for (const other of [...others, walked('15/947', 1e9, 20), walked('15/947', 1e9, null)]) {
+      expect(other.blocked).toBe(true);
+      expect(other.reason).toContain('log raft');
+    }
+  });
+
+  it('is at most three rooms, none stopped in, of a spell that only hurts', () => {
+    const spellOf = (room: string) => (room.startsWith('river') ? RIVER_SPELL : undefined);
+    const brief = (rooms: string[], stays = ['bank'], hazard: SpellHazard = RIVER) =>
+      crossedBriefly({ id: RIVER_SPELL, hazard }, rooms, stays, spellOf, (points) => points / 200);
+    const three = ['river1', 'river2', 'river3', 'bank'];
+    expect(brief(three)).toBe(true);
+    expect(brief(['river0', ...three])).toBe(false);
+    expect(brief(three, ['bank', 'river2'])).toBe(false);
+    // A lap with two such legs, a stop between them.
+    expect(brief([...three, ...three])).toBe(true);
+    expect(brief(three, ['bank'], { ...RIVER, relocates: true })).toBe(false);
   });
 });
 

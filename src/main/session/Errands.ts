@@ -1553,6 +1553,7 @@ export class Errands implements SessionModule {
       ...priced,
       danger: undefined,
       runDeath: undefined,
+      fullHealth: state.vitals.hpMax,
       ...lapFunctions(this.world, priced)
     };
   }

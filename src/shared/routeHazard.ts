@@ -29,9 +29,11 @@ export interface RouteHazard {
   /**
    * What would stop it, named, that the pack does not already hold — *carry
    * one of these and this stops happening*. Empty where the realm names
-   * nothing, which is most of them.
+   * nothing, which is most of them, and where the crossing is `brief`.
    */
   needs: Array<{ id: number; name: string; counter?: StopperCounter }>;
+  /** So few rooms that nothing is fetched or bought against it (`crossedBriefly`). */
+  brief?: true;
   /**
    * Spells that would stop it, named. Recorded and never evaluated
    * (`hazardAvoided`), so this is advice rather than a price.

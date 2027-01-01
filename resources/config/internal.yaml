@@ -2432,6 +2432,16 @@ tuning:
     # way", and below it is weather.
     otherWayShare: 0.05
 
+    # The most rooms of one spell that hurts a way goes through with nothing
+    # bought against it: no log raft for three rooms of the Silver River. A
+    # spell that also teleports you, and a way that stops in one of its rooms,
+    # still wants the item. Zero buys it for a single room.
+    briefHazardRooms: 3
+
+    # And the most of your hit points that one hit in each of those rooms may
+    # take. Above it, or with your hit points not read yet, the item is bought.
+    briefHazardShare: 0.5
+
     # How many steps shorter the way with the right items has to be before it
     # is offered beside the plan. The river with a log raft against the slums
     # without one is 88 steps against 107 and worth a choice; a way two steps

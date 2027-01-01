@@ -47,7 +47,10 @@ function joined(before: readonly RouteHazard[], after: readonly RouteHazard[]): 
   return [
     ...before.map((hazard) => {
       const more = after.find(({ id }) => id === hazard.id);
-      return more === undefined ? hazard : { ...hazard, rooms: hazard.rooms + more.rooms };
+      if (more === undefined) return hazard;
+      // Fetched for where either stretch wants it: a `brief` one names nothing.
+      const wanting = hazard.brief === true ? more : hazard;
+      return { ...wanting, first: hazard.first, rooms: hazard.rooms + more.rooms };
     }),
     ...after.filter(({ id }) => !before.some((hazard) => hazard.id === id))
   ];

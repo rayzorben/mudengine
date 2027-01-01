@@ -10059,6 +10059,9 @@ function theTuningBlockGainedKeys(
        has to be to be offered (2026-09-10, todo 01). */
     addKey('world', 'unreadHazardShare', DEFAULT_INTERNAL.tuning.world.unreadHazardShare);
     addKey('world', 'otherWayShare', DEFAULT_INTERNAL.tuning.world.otherWayShare);
+    // How few rooms of a spell that hurts are crossed with no log raft bought (2027-01-01).
+    addKey('world', 'briefHazardRooms', DEFAULT_INTERNAL.tuning.world.briefHazardRooms);
+    addKey('world', 'briefHazardShare', DEFAULT_INTERNAL.tuning.world.briefHazardShare);
     addKey('world', 'alternativeMinSteps', DEFAULT_INTERNAL.tuning.world.alternativeMinSteps);
     /* The Talk card's recall and the room quick view's dwell (2026-09-09/10). */
     addKey('view', 'talkHistoryLimit', DEFAULT_INTERNAL.tuning.view.talkHistoryLimit);

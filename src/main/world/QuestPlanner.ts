@@ -843,7 +843,7 @@ export class QuestPlanner {
     const bought: PlanItem[] = [];
     for (const way of ways) {
       for (const hazard of way.hazards ?? []) {
-        if (!this.worthNaming(hazard)) continue;
+        if (hazard.brief === true || !this.worthNaming(hazard)) continue;
         const had = [...supplies, ...bought.map((item) => item.id)];
         if (this.stopperOf(hazard.id, traveller.level, carrying, had) !== undefined) continue;
         const supply = this.supplyFor(hazard, from, way.steps, carrying, traveller);

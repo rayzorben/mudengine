@@ -149,6 +149,18 @@ describe('whether a raft is still needed', () => {
     expect(await judged(SANDBAR, nothing)).toBe('noWayBack');
   }, 60_000);
 
+  it('is not for one river room walked through, as no raft is bought for it', () => {
+    const reads = needs(standing(PIER));
+    const raft = reads.rafts(standing(PIER))[0]!;
+    expect(reads.protects(raft, [river])).toBe(true);
+    expect(reads.protects(raft, [river, SQUARE])).toBe(false);
+    // Led through it, a member the river could take most of the health of keeps the raft.
+    const led = standing(PIER);
+    const weak = { name: 'Yang', invited: false, vitals: { hp: 20, hpMax: 20 } };
+    const leading = { ...led, party: { ...led.party, following: null, members: [weak as never] } };
+    expect(needs(leading).protects(raft, [river, SQUARE])).toBe(true);
+  });
+
   it('stays where a stop of the lap is no room the realm knows', async () => {
     expect(await judged(SQUARE, { ...nothing, lap: () => null })).toBe('unread');
   });

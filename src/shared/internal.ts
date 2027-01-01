@@ -3066,6 +3066,13 @@ const TUNING_DEFAULTS = {
      */
     otherWayShare: 0.05,
     /**
+     * The most rooms of one spell a way crosses with nothing fetched against
+     * it (`crossedBriefly`): no log raft for three rooms of river.
+     */
+    briefHazardRooms: 3,
+    /** And the most of the health held that a tick in each of them may take; above it the item is fetched. */
+    briefHazardShare: 0.5,
+    /**
      * How many steps shorter the way with the right items has to be before it
      * is offered beside the plan (`Route.carrying`).
      *

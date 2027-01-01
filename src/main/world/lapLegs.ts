@@ -69,11 +69,6 @@ export function lapFunctions(
   };
 }
 
-/** A room command's one-off hit as a share of `health`; null while health is unread, which `hitCost` walls. */
-export function healthShare(health: number | null): (points: number) => number | null {
-  return (points) => (health === null ? null : points / health);
-}
-
 /** One fight a plan asked about: a monster where it stands. */
 export interface FightAsked {
   monster: string;

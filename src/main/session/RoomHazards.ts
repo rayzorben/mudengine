@@ -13,6 +13,7 @@ import { tuning } from '../app/tuning';
 import type { CharacterTracker } from '../parse/CharacterTracker';
 import { passagesThrough, wearableStoppers } from '../world/navigation/passages';
 import {
+  crossedBriefly,
   hurtsUnstopped,
   stopperHeld,
   stoppersAlong,
@@ -20,6 +21,8 @@ import {
   type StopperRealm,
   type WayStopper
 } from '../world/navigation/stoppers';
+import { healthShare } from '../world/healthShare';
+import { healthOf } from '../world/walkPrices';
 import type { WorldGraph } from '../world/WorldGraph';
 import type { Block } from '../../shared/blocks';
 import type { GateFacts } from '../../shared/gates';
@@ -138,11 +141,13 @@ export class RoomHazards implements SessionModule {
 
   /**
    * The room spells along a way that hurt and an item stops, whatever the pack
-   * holds (`stoppersAlong`), and the timed passages it outlasts: every member
-   * walks under those too. `lap` is the stops of a lap (`passagesThrough`).
+   * holds (`stoppersAlong`), less those crossed briefly (`longEnough`), and
+   * the timed passages it outlasts: every member walks under those too. `lap`
+   * is the stops of a lap (`passagesThrough`).
    */
   stoppersAlong(rooms: readonly RoomId[], lap: readonly RoomId[] = []): WayStopper[] {
-    return [...stoppersAlong(rooms, this.stopperRealm), ...this.passagesAlong(rooms, lap)];
+    const found = this.longEnough(stoppersAlong(rooms, this.stopperRealm), rooms, lap);
+    return [...found, ...this.passagesAlong(rooms, lap)];
   }
 
   /**
@@ -157,7 +162,54 @@ export class RoomHazards implements SessionModule {
       ...this.stopperRealm,
       itemsCasting: (spell) => this.parts.world?.itemsCasting(spell) ?? []
     };
-    return [...stoppersAlong(rooms, realm, true), ...this.passagesAlong(rooms, lap)];
+    const found = this.longEnough(
+      stoppersAlong(rooms, realm, true),
+      rooms,
+      lap,
+      this.leastHealth(lap)
+    );
+    return [...found, ...this.passagesAlong(rooms, lap)];
+  }
+
+  /**
+   * `found` less the spells these rooms cross too briefly to fetch anything
+   * against (`crossedBriefly`), as the plan leaves them out: on the health
+   * held, or a lap's on the maximum (`Traveller.fullHealth`).
+   */
+  private longEnough(
+    found: readonly WayStopper[],
+    rooms: readonly RoomId[],
+    lap: readonly RoomId[],
+    health = this.healthFor(lap)
+  ): WayStopper[] {
+    const stays = [...rooms.slice(-1), ...lap];
+    const spellOf = (room: RoomId): number | undefined => this.parts.world?.byId(room)?.spell;
+    return found.filter(({ spell }) => {
+      const first = rooms.find((room) => spellOf(room) === spell);
+      const cast = first === undefined ? null : this.roomSpell(first);
+      return cast === null || !crossedBriefly(cast, rooms, stays, spellOf, healthShare(health));
+    });
+  }
+
+  /** This character's own health for `longEnough`; null unread. */
+  private healthFor(lap: readonly RoomId[]): number | null {
+    const { vitals } = this.parts.tracker.current;
+    return lap.length > 0 ? vitals.hpMax : healthOf(vitals, false);
+  }
+
+  /**
+   * The least health among this character and those it leads. A member whose
+   * client never answered `@health` has no figure, and this character's stands
+   * in: a party with a MegaMUD in it would buy a raft for one room of river.
+   */
+  private leastHealth(lap: readonly RoomId[]): number | null {
+    const own = this.healthFor(lap);
+    const state = this.parts.tracker.current;
+    const led = new Set(ledMembers(state));
+    const theirs = state.party.members.flatMap(({ name, vitals }) =>
+      vitals === null || !led.has(name) ? [] : [lap.length > 0 ? vitals.hpMax : vitals.hp]
+    );
+    return own === null ? null : Math.min(own, ...theirs);
   }
 
   /**

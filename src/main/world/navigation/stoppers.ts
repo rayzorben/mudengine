@@ -6,6 +6,7 @@
  * area search's walls, the walk's refusal, the rest refusal and the party's
  * question. `mudengine-world` › `parts/routing.md`.
  */
+import { tuning } from '../../app/tuning';
 import {
   hazardAvoided,
   hazardCarried,
@@ -86,6 +87,41 @@ export function roomsEntered(
  */
 export function hurts(hazard: Pick<SpellHazard, 'damage'>): boolean {
   return hazard.damage !== undefined && hazard.damage > 0;
+}
+
+/**
+ * Whether a way through `rooms` crosses a spell's rooms so briefly that
+ * nothing is fetched against it (Ray, 2027-01-01: a log raft bought for the one
+ * Silver River room between the Pier and the Blue House): at most
+ * `world.briefHazardRooms` of them between two of `stays`, the rooms the way
+ * stops in, none of them a stay, and a tick in each at most
+ * `world.briefHazardShare` of the health held. Only where damage is all the
+ * spell does, since a teleport takes one tick. Unread health is never brief.
+ */
+export function crossedBriefly(
+  spell: { id: number; hazard: Pick<SpellHazard, 'damage' | 'relocates' | 'summons' | 'unread'> },
+  rooms: readonly RoomId[],
+  stays: readonly RoomId[],
+  spellOf: (room: RoomId) => number | undefined,
+  shareOfHealth: ((points: number) => number | null) | undefined
+): boolean {
+  const { damage, relocates, summons, unread } = spell.hazard;
+  if (damage === undefined || relocates === true || summons === true || unread === true)
+    return false;
+  const { briefHazardRooms, briefHazardShare } = tuning().world;
+  const casts = (room: RoomId): boolean => spellOf(room) === spell.id;
+  if (stays.some(casts)) return false;
+  const stops = new Set(stays);
+  // Counted afresh from each stop: a lap is judged a leg at a time, as its legs are planned.
+  let leg = 0;
+  let crossed = 0;
+  for (const room of rooms) {
+    leg = stops.has(room) ? 0 : leg + (casts(room) ? 1 : 0);
+    crossed = Math.max(crossed, leg);
+  }
+  if (crossed > briefHazardRooms) return false;
+  const share = shareOfHealth?.(damage * crossed) ?? null;
+  return share !== null && share <= briefHazardShare;
 }
 
 /**
