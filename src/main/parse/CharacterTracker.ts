@@ -107,7 +107,7 @@ import {
 import { EffectTracker, type BuffLeft } from './effects';
 import { seen, StealthReceipt } from './stealth';
 import { Trail } from './trail';
-import { fightRealm } from './unpaidKill';
+import { fightRealm, NO_UNSAID_ENDS, type UnsaidEnds } from './unpaidKill';
 import { DeathSentence } from './deathSentence';
 import { Kills } from './kills';
 import { keepsProcBinding, readsAsProc } from './proc';
@@ -266,11 +266,7 @@ export class CharacterTracker {
   constructor(
     private readonly world?: WorldGraph,
     private readonly lore: MobLore = NO_LORE,
-    /**
-     * Told when the character proves the realm data wrong: a callback, as the
-     * parse path may not acquire a file handle, and what to do with the fact
-     * belongs to whoever wired it up. The tracker still never sends anything.
-     */
+    /** Told when the character proves the realm data wrong; the parse path opens no file. */
     onDiscovery?: (discovery: Discovery) => void,
     /** Where fights are written down; nowhere for a session with no character file. */
     fights: FightSink = NO_FIGHTS,
@@ -291,7 +287,9 @@ export class CharacterTracker {
     /** What each monster did to the character, with the prediction at its opening (todo 26). */
     harm: HarmSink = NO_HARM,
     /** Told when a look lets go of a target no fight holds (`room.ts`, `targetGone`). */
-    onTargetGone?: (target: string) => void
+    onTargetGone?: (target: string) => void,
+    /** The realm's death sentences, and who is told of a death with none (`unpaidKill.ts`). */
+    unsaid: UnsaidEnds = NO_UNSAID_ENDS
   ) {
     this.state = { ...this.state, room: lastRoom.recalledRoom(kept, world) };
     // The book's guard reads the phase, and a kit teaches the pack's slots.
@@ -313,7 +311,9 @@ export class CharacterTracker {
     });
     // A blow that puts its attacker in the room asks the room (`room.ts`) to classify it.
     this.fight = new FightTracker({
-      ...{ lore, fights, harm, ...fightRealm(world) },
+      ...{ lore, fights, harm, ...fightRealm(world, unsaid.deaths) },
+      endedUnsaid: unsaid.told,
+      killedUnsaid: (name) => this.kills.noted(name),
       withOccupant: (state, name) => this.room.withOccupant(state, name)
     });
     // A hold refuses the move at the head of the queue, and a measured

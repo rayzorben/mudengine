@@ -9017,6 +9017,9 @@ session:
     escapeStanding: Standing and fighting.
     # A fight's target that a look of the same room no longer lists, with no
     # fight running: nothing else would end it, and the loop waits on a fight.
+    # MajorMUD prints nothing but the blow where a monster has no death message (the floating key).
+    diedUnsaid: '{mob} is dead: {damage} damage against {health} health, and the game prints no line for its death.'
+    fightUnlisted: 'The fight with {mob} is over: the room no longer lists it and nobody has swung since.'
     targetGone: 'No longer fighting {target}: it is not in the room and no fight is running.'
     escapeStaying: 'Not running: {why}, but nothing is moving this character anywhere, so it stays
       put. {then}'
@@ -9753,7 +9756,7 @@ automation:
     # Todo 828: a MajorMUD server goes on casting the area spell into an empty room.
     reasonBreakEmptyRoom: 'auto-combat: {spell} has no monsters left in the room, breaking'
     reasonRefresh: 'auto-combat: re-reading the room'
-    killUnpaid: The kill paid no experience and no *Combat Off* came, so the fight is over.
+    killUnpaid: The monster is gone and no experience or *Combat Off* came, so the fight is over.
     # Soul, MajorBBS 2026-12-22: the server repainted a bare prompt between the echo and the Off.
     offReadAs: '*Combat Off* came after a prompt with no command on it; read as the answer to {command}.'
     roundDropped: '{command} not sent: {why}.'
@@ -10950,6 +10953,8 @@ automation:
       or take {coin} off the discard list.'
     reasonConvert: 'loot: using {item} to convert cash'
     reasonListed: 'loot: {item} listed here'
+    # A thing being collected whose monster has just left the room, before the room lists it.
+    reasonAtDeath: 'loot: {mob} is gone from the room, {item} asked for at once'
     # A supply the pack is under the ceiling of, found rather than bought.
     reasonStocking: 'loot: {item} here, {have} carried of {max} kept'
     reasonWorth: 'loot: {item} is over the value threshold'

@@ -61,8 +61,13 @@ export function mobCounts(occupants: readonly RoomOccupant[]): Map<string, numbe
 export function fallenTarget(was: CharacterState, state: CharacterState): string | null {
   if (was.combat.target === null) return null;
   const key = mobKey(was.combat.target);
+  return oneGone(was, state, key) ? key : null;
+}
+
+/** Whether fewer monsters of the name `key` (`mobKey`) stand in the room than did. */
+export function oneGone(was: CharacterState, state: CharacterState, key: string): boolean {
   const left = mobCounts(state.room.occupants).get(key) ?? 0;
-  return left < (mobCounts(was.room.occupants).get(key) ?? 0) ? key : null;
+  return left < (mobCounts(was.room.occupants).get(key) ?? 0);
 }
 
 /**

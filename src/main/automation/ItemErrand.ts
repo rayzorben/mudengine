@@ -117,8 +117,11 @@ export interface ItemPlanner {
   stopLoop(reason: string): void;
   /** The session's held switches: a lair or a summons is a fight, and auto-combat is turned on for it. */
   switches: Pick<HeldSwitchPort, 'on' | 'set'>;
-  /** Take this by name while the errand runs — session-scoped, never the file. */
-  alsoTake(name: string): void;
+  /**
+   * Take this by name while the errand runs — session-scoped, never the file.
+   * With `from`, asked for the moment a monster of that name dies.
+   */
+  alsoTake(name: string, from?: string): void;
   /** Fight this by name while the errand runs, whatever the odds: the plan chose it. */
   fightFor(mob: string): void;
   stopFighting(mob: string): void;
@@ -536,8 +539,9 @@ export class ItemErrand implements SessionModule {
     for (const room of out === null ? roamed : [out])
       stops.push({ room: `${room.name} ${room.id}` });
     const loop: Loop = { name: t('automation.collect.loopName', { item: item.name }), stops };
-    // Picked up while the errand runs, and only while it runs.
-    this.planner.alsoTake(item.name);
+    // Picked up while the errand runs, and only while it runs. What a resident
+    // stepped out for drops can be gone in seconds, so it is asked for at the death.
+    this.planner.alsoTake(item.name, out === null ? undefined : lair.mob);
     const resident =
       out === null && roamed.length === 0
         ? null

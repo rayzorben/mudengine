@@ -21,7 +21,8 @@ function realm(): WorldGraph {
   const file = path.join(dir, 'rooms.jsonl.gz');
   const mobs = [
     { n: 'obsidian statue', hp: 300, d: 'h' },
-    { n: 'giant rat', hp: 12, d: 'h', xp: 15 }
+    { n: 'giant rat', hp: 12, d: 'h', xp: 15 },
+    { n: 'floating key', hp: 1, d: 'p' }
   ];
   const gate = {
     m: 8,
@@ -144,5 +145,39 @@ describe('a kill that pays nothing', () => {
     expect(on.room.occupants.map((who) => who.name)).toEqual(['giant rat']);
     expect(on.inCombat).toBe(true);
     expect(on.combat.target).toBe('giant rat');
+  });
+
+  /*
+   * The floating key has no death in the message table, so its blow is all the
+   * server prints (Soul on MajorBBS, 2027-01-01 05:42:14 and 05:44:14).
+   */
+  it('ends the fight on the blow that kills a monster whose death prints nothing', () => {
+    const steps = fighting('floating key', 'floating key');
+    expect(after(steps.slice(0, -1)).inCombat).toBe(true);
+    const dead = after(steps);
+    expect(dead.inCombat).toBe(false);
+    expect(dead.combat.target).toBeNull();
+    expect(dead.room.occupants).toEqual([]);
+  });
+
+  it('ends it a round after the room lists others and no target', () => {
+    const listing = (here: string): Step[] => [
+      PROMPT,
+      { reread: true },
+      'Black Steel Gate',
+      `Also here: ${here}.`,
+      'Obvious exits: north, closed door south'
+    ];
+    const steps = fighting('obsidian statue, giant rat', 'giant rat');
+    const gone = [...steps, ...listing('obsidian statue')];
+    expect(after(gone).inCombat).toBe(true);
+    expect(after([...gone, LATER, PROMPT]).inCombat).toBe(false);
+    const swung = [...gone, 'You slam giant rat for 2 damage!', LATER, PROMPT];
+    expect(after(swung).inCombat).toBe(true);
+    // One the room missed and that swings is still in the fight.
+    const swings = [...gone, 'The giant rat lunges at you!', LATER, PROMPT];
+    expect(after(swings).inCombat).toBe(true);
+    const still = [...steps, ...listing('obsidian statue, giant rat'), LATER, PROMPT];
+    expect(after(still).inCombat).toBe(true);
   });
 });

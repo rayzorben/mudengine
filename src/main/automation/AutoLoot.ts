@@ -67,10 +67,11 @@
  * Proposes to `CommandQueue` in the `probe` band like `Recovery`; nothing here
  * touches a socket.
  */
-import type { CommandQueue } from './CommandQueue';
+import type { CommandQueue, Priority } from './CommandQueue';
+import { oneGone } from './RuleEngine';
 import { t } from '../app/i18n';
 import type { Block } from '../../shared/blocks';
-import type { CharacterState } from '../../shared/character';
+import { sameVisit, type CharacterState } from '../../shared/character';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { encumbranceAtLeast, type EncumbranceGate, type LootConfig } from '../../shared/config';
 import { type SuppliesConfig } from '../../shared/packConfig';
@@ -81,7 +82,7 @@ import { coinPile, type CoinReader } from '../../shared/coins';
 import { countedAsks, type RealmFamily, type ServerFamily } from '../../shared/realm';
 import { bareName, countedName } from '../../shared/items';
 import { notAnItem } from '../../shared/lootbox';
-import { nameAnswersTo } from '../../shared/world';
+import { mobKey, nameAnswersTo } from '../../shared/world';
 import { wireItem, type ItemEntity } from '../../shared/entities';
 import type { FloorGearReader } from '../../shared/upgrades';
 import { tuning } from '../app/tuning';
@@ -202,9 +203,12 @@ export class AutoLoot implements SessionModule {
    * Names an errand wants picked up while it runs — never the player's file.
    *
    * See `alsoTake`. Cleared with the session, like everything else here: a
-   * door in the last realm is not a reason to hoard anything in this one.
+   * door in the last realm is not a reason to hoard anything in this one. Each
+   * with the monster whose death it is asked for at, null for the floor's listing.
    */
-  private readonly wanted = new Set<string>();
+  private readonly wanted = new Map<string, string | null>();
+  /** The state `takeFromTheDead` last saw, for who has died since. */
+  private last: CharacterState | null = null;
   /**
    * The coins a cash run collects and the grade it collects them to, in place
    * of the file's for as long as the run asks (`collectCoins`). Never written.
@@ -302,11 +306,12 @@ export class AutoLoot implements SessionModule {
    * Session-scoped and never written to the file: `ItemErrand` adds the item a
    * door needs while it is collecting one and takes it off again the moment
    * the pack holds it, so nothing is left instructing a character to hoard a
-   * key it only ever wanted once.
+   * key it only ever wanted once. `from` is the monster that drops a thing
+   * soon gone from the floor, which is asked for at its death.
    */
-  alsoTake(name: string): void {
+  alsoTake(name: string, from: string | null = null): void {
     const bare = name.trim();
-    if (bare.length > 0) this.wanted.add(bare);
+    if (bare.length > 0) this.wanted.set(bare, from);
   }
 
   stopTaking(name: string): void {
@@ -353,6 +358,7 @@ export class AutoLoot implements SessionModule {
     this.shed.clear();
     this.saidClash.clear();
     this.wanted.clear();
+    this.last = null;
     this.coinsFor = null;
     this.elsewhere = false;
     this.floor.reset();
@@ -558,7 +564,7 @@ export class AutoLoot implements SessionModule {
         // And what an errand wants for as long as it runs (todo 07): the
         // same instruction, said by a door rather than by the list, and kept
         // in the session rather than in the player's file. A door wants one.
-        const named = listed ?? [...this.wanted].find(answers);
+        const named = listed ?? [...this.wanted.keys()].find(answers);
         const entity = this.realmItem(bare);
         const worth = this.worthTaking(entity);
         if (named !== undefined) {
@@ -612,6 +618,29 @@ export class AutoLoot implements SessionModule {
           this.take(bare, t('automation.loot.reasonWorth', { item }), 'loot-worth');
         }
       }
+    }
+  }
+
+  /**
+   * `get` for what an errand wants off a monster just gone from the room, ahead of
+   * the look that would list it. Soul's golden lion key was off the floor 14 s
+   * after the floating key died, and was had by a `g golden` 0.6 s after the
+   * next one (OCI, 2027-01-01). The read behind it holds the walk until the
+   * `get` is answered, and its listing is the second try. Called ahead of the
+   * walk and the loop, whose step would otherwise reach the server first.
+   */
+  takeFromTheDead(state: CharacterState): void {
+    const was = this.last;
+    this.last = state;
+    if (was === null || this.wanted.size === 0 || !sameVisit(was.room, state.room)) return;
+    if (was.room.occupants === state.room.occupants) return;
+    if (!this.enabled || state.phase !== 'in-game' || this.onTheGround()) return;
+    if (this.moveOnly(state)) return;
+    for (const [name, from] of this.wanted) {
+      if (from === null || !oneGone(was, state, mobKey(from))) continue;
+      const reason = t('automation.loot.reasonAtDeath', { item: name, mob: from });
+      this.take(name, reason, 'loot-listed', name, 1, 'combat');
+      this.floor.ask(t('automation.loot.reasonFloorAfterKill'), 'floor-after-kill');
     }
   }
 
@@ -780,7 +809,8 @@ export class AutoLoot implements SessionModule {
     reason: string,
     decision: DecisionKind,
     asked = name,
-    count = 1
+    count = 1,
+    priority: Priority = 'probe'
   ): void {
     const key = asked.toLowerCase();
     if (this.attempted.has(key)) return;
@@ -794,7 +824,7 @@ export class AutoLoot implements SessionModule {
     gets.forEach((words, copy) => {
       this.queue.enqueue({
         command: `get ${words}`,
-        priority: 'probe',
+        priority,
         coalesceKey: copy === 0 ? base : `${base}#${copy + 1}`,
         expiresAt: Date.now() + tuning().loot.expiresMs,
         reason,

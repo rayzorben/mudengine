@@ -7,7 +7,7 @@ import { RoomReread } from '../RoomReread';
 import { CommandQueue } from '../CommandQueue';
 import { DEFAULT_CONFIG, type AutomationConfig, type LootConfig } from '../../../shared/config';
 import { DEFAULT_SUPPLIES, type SuppliesConfig } from '../../../shared/packConfig';
-import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
+import { EMPTY_CHARACTER, type CharacterState, type RoomOccupant } from '../../../shared/character';
 import { domainOf, type Block, type BlockType } from '../../../shared/blocks';
 import { wireItem } from '../../../shared/entities';
 import type { FloorGear } from '../../../shared/upgrades';
@@ -384,6 +384,23 @@ describe('named items', () => {
     auto.onBlock(block('room-items', { items: '66 bone key' }), state());
     drain();
     expect(sent).toEqual(['get bone key']);
+  });
+
+  // Soul, MajorBBS 2027-01-01: the golden lion key is off the floor seconds after the floating key dies.
+  it("asks for an errand's item the moment its monster dies, ahead of the look", () => {
+    const auto = make(loot());
+    const key = { name: 'floating key', kind: 'mob' } as RoomOccupant;
+    const room = (...occupants: RoomOccupant[]): CharacterState => {
+      const base = state();
+      return { ...base, room: { ...base.room, name: 'Great Pyramid', occupants } };
+    };
+    auto.alsoTake('golden lion key', 'floating key');
+    auto.takeFromTheDead(room(key));
+    drain();
+    expect(sent).toEqual([]);
+    auto.takeFromTheDead(room());
+    drain();
+    expect(sent).toEqual(['get golden lion key', REREAD_ROOM]);
   });
 
   // `You took 80 spade.` frees the name, so a pile listed again is asked for again.

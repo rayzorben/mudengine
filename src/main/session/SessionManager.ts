@@ -150,6 +150,7 @@ import { NO_LORE, type RealmLoreView } from '../../shared/lore';
 import { NO_SPELL_LORE, type SpellLore } from '../../shared/spell-messages';
 import { spellHeals, stuns } from '../../shared/spellcraft';
 import { keepsMoving } from '../../shared/stillness';
+import { unsaidEnds } from './unsaidEnds';
 import { NO_SHIPPED_SENTENCES, type ShippedSentences } from '../../shared/sentences';
 import {
   NO_REALM_PLAYERS,
@@ -559,7 +560,8 @@ export class SessionManager {
       spellLore,
       deps.lastRoom,
       harm,
-      (target) => notice(t('session.safety.targetGone', { target }))
+      (target) => notice(t('session.safety.targetGone', { target })),
+      unsaidEnds(sentences.deaths, notice)
     );
     this.acting = () => withPeerSheets(this.tracker.current, peerSheets());
     this.records = new Records({ tracker: this.tracker, world, memory, finds, shops }, sink);
@@ -2697,11 +2699,11 @@ export class SessionManager {
       this.rowOverrides.onCharacter(state);
       this.rules.observe({ hangUpClean: this.hangUp.clean(state, Date.now()) });
       this.rules.onState(state);
+      this.loot.takeFromTheDead(state);
       this.walker.onCharacter(state);
       this.loops.onCharacter(state);
-      // A dark arrival, or a lit room to put the torch out in. Told whether
-      // the walker has the character, because a torch is never put out
-      // mid-route: the next step may be dark again.
+      // A dark arrival, or a lit room to put the torch out in, which waits
+      // while the walker has the character: the next step may be dark again.
       this.light.onCharacter(state, this.walker.walking);
       // And the ward this room wants when its spell has lapsed, or a follower's rooms ahead (todo 105).
       this.ahead.onCharacter(state);
@@ -2729,10 +2731,9 @@ export class SessionManager {
         this.stopArrival.onCharacter(state);
         for (const trip of [this.hostTrips, this.areaSearch]) trip.onCharacter(state);
         /*
-         * And where the character should be at all, which is the last of the
-         * *going somewhere* decisions and rightly so: it only ever acts when
-         * nothing else has the character, so anything above that took it has
-         * already said so.
+         * And where the character should be at all, the last of the *going
+         * somewhere* decisions: it only ever acts when nothing else has the
+         * character, so anything above that took it has already said so.
          */
         this.hunt.onCharacter(state);
         // And whether the thing a door wants is in the pack yet (todo 07).

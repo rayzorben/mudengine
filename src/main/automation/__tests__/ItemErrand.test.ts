@@ -61,6 +61,8 @@ let listed: number;
 let takenBack: number;
 let stillQueued: boolean;
 let laps: number;
+/** The monsters at whose death the item is asked for. */
+let atDeathOf: string[];
 /** The session's auto-combat switch, as `SessionSwitches` holds it. */
 let combat: boolean;
 
@@ -100,7 +102,10 @@ function errand(over: Partial<ItemPlanner> = {}, now?: () => number): ItemErrand
     },
     fightFor: () => {},
     stopFighting: () => {},
-    alsoTake: (name) => taking.push(name),
+    alsoTake: (name, from) => {
+      taking.push(name);
+      if (from !== undefined) atDeathOf.push(from);
+    },
     stopTaking: (name) => {
       taking = taking.filter((entry) => entry !== name);
     },
@@ -141,6 +146,7 @@ function errand(over: Partial<ItemPlanner> = {}, now?: () => number): ItemErrand
 }
 
 beforeEach(() => {
+  atDeathOf = [];
   notices = [];
   decisions = [];
   bought = [];
@@ -909,6 +915,7 @@ describe("hunting a room resident's drop", () => {
 
   it('steps out to the room next door and back in, and says so', () => {
     resident().collect([LION], OWED, ready());
+    expect(atDeathOf).toEqual(['floating key']);
     expect(loops[0]!.stops).toEqual([
       { room: 'Great Pyramid 12/2005' },
       { room: 'Great Pyramid 12/2032' }

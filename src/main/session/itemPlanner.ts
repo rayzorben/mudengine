@@ -93,7 +93,7 @@ export function itemPlanner(parts: ItemPlannerParts): ItemPlanner {
     },
     fightFor: (mob) => m().combat.alsoFight(mob),
     stopFighting: (mob) => m().combat.stopFighting(mob),
-    alsoTake: (name) => m().loot.alsoTake(name),
+    alsoTake: (name, from) => m().loot.alsoTake(name, from),
     stopTaking: (name) => m().loot.stopTaking(name),
     walk: (route, run) => m().travel.walkAfterCollecting(route, run),
     // The player's own list is what makes a found key worth keeping.

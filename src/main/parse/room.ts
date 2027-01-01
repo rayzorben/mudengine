@@ -126,7 +126,8 @@ export interface RoomSources {
  * fight the server never started, and `fightIsRunning` holds the walk, so no
  * move clears it either: a target set by a misread line held Rayzor's loop
  * still for three minutes (2026-10-30). Engaged or attacked, the target
- * stays, since a fight the server is running is not ended by a listing.
+ * stays here: that fight has a round to show it goes on (`targetUnlisted`,
+ * `unpaidKill.ts`).
  */
 function targetGone(s: CharacterState, occupants: readonly RoomOccupant[]): string | null {
   const target = s.combat.target;

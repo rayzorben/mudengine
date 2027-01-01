@@ -65,7 +65,7 @@ import { listedMobs, othersFight, vouchedFor } from './engagements';
 import { LeftOff, type Resumed } from './leftOff';
 import { OwedAttacks } from './owed';
 import { Pursuit } from './pursuit';
-import { UnpaidKill, type FightRealm } from './unpaidKill';
+import { targetUnlisted, UnpaidKill, type FightRealm, type UnsaidEnd } from './unpaidKill';
 import { UnsettledDeaths } from './unsettledDeaths';
 
 /**
@@ -129,7 +129,7 @@ interface Ledger {
   killedAfter: number | null;
   killedAt: number | null;
   /** What said it died: the room's sentence, or the experience line as proxy. */
-  killedBy: 'sentence' | 'experience' | null;
+  killedBy: NonNullable<FightRecord['killedBy']> | null;
   /**
    * Whether the first blow this client saw against this monster was its own.
    *
@@ -241,6 +241,10 @@ export interface FightSources extends FightRealm {
    * monster table. Returns the room unchanged when the name is already there.
    */
   withOccupant(state: CharacterState, name: string): Room;
+  /** Told of a kill no line says (`unsaidHealth`), since no death or experience block will. */
+  killedUnsaid(name: string): void;
+  /** Told, for the record, of each kill or fight's end read with no line for it. */
+  endedUnsaid(mob: string, end: UnsaidEnd): void;
 }
 
 export class FightTracker {
@@ -472,9 +476,14 @@ export class FightTracker {
    * Ends this character's attack on a target whose kill paid nothing, for
    * which the server prints no `*Combat Off*`. The other attackers stay, since
    * they are still swinging, and an Off that does come finds them (`leftOff.ts`).
+   * A target the room no longer lists has a round to swing, then it is over too.
    */
-  endUnpaid(s: CharacterState, at: number): CharacterState {
-    if (!this.unpaid.lapsed(at) || !s.inCombat) return s;
+  endUnpaid(was: CharacterState, s: CharacterState, at: number): CharacterState {
+    const unlisted = targetUnlisted(was, s);
+    if (unlisted !== null) this.unpaid.unlisted(unlisted, at);
+    const over = this.unpaid.lapsed(at);
+    if (over === null || !s.inCombat) return s;
+    if (over.missing !== null) this.sources.endedUnsaid(over.missing, { by: 'listing' });
     this.settleEnded(s, s, at);
     return {
       ...s,
@@ -750,7 +759,28 @@ export class FightTracker {
     const damage = figure(groups['damage']) ?? 0;
     const area = areaLanding(groups, (id) => this.sources.spellById(id));
     if (area !== null) return this.roomHit(s, at, damage, area);
-    return this.hit(s, at, groups['target'], attacker, damage, proc);
+    const hit = this.hit(s, at, groups['target'], attacker, damage, proc);
+    return this.diedUnsaid(hit ?? s, groups['target'], damage, at) ?? hit;
+  }
+
+  /**
+   * A blow for at least the whole health of a monster whose death prints no
+   * line killed it, whoever struck. One blow and not the fight's total: two of
+   * a name share a ledger, and the first one's damage would kill the second.
+   */
+  private diedUnsaid(
+    s: CharacterState,
+    target: string | undefined,
+    damage: number,
+    at: number
+  ): CharacterState | null {
+    const health = target === undefined ? null : this.sources.unsaidHealth(target);
+    if (target === undefined || health === null || damage < health) return null;
+    const after = this.diedNamed(s, target, at, 'blow');
+    if (after === s) return null;
+    this.sources.endedUnsaid(target, { by: 'blow', damage, health });
+    this.sources.killedUnsaid(target);
+    return after;
   }
 
   /**
@@ -885,7 +915,12 @@ export class FightTracker {
    * unchanged when nothing here answers to the name. A ledger for it settles
    * as a kill by sentence, the stronger of the two readings.
    */
-  diedNamed(s: CharacterState, name: string, at: number): CharacterState {
+  diedNamed(
+    s: CharacterState,
+    name: string,
+    at: number,
+    by: 'sentence' | 'blow' = 'sentence'
+  ): CharacterState {
     const key = mobKey(name);
     if (key.length === 0) return s;
     if (!s.room.occupants.some((who) => mobKey(who.name) === key)) return s;
@@ -893,7 +928,7 @@ export class FightTracker {
     if (ledger && ledgerTotal(ledger) > 0) {
       ledger.killedAfter = ledgerTotal(ledger);
       ledger.killedAt = at;
-      ledger.killedBy = 'sentence';
+      ledger.killedBy = by;
     }
     const target = s.combat.target;
     this.fell = { key, target: target !== null && mobKey(target) === key ? target : null };

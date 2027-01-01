@@ -1312,7 +1312,8 @@ export class AutoCombat implements SessionModule {
 
     // A fight that has ended takes its opener and its round cycle with it.
     if (was?.inCombat && !state.inCombat) {
-      if (!this.endStated) this.endedUnsaid(was);
+      if (!this.endStated)
+        this.endedUnsaid(was, sameVisit(was.room, state.room) && fallen !== null);
       this.endFight();
     }
 
@@ -2548,9 +2549,11 @@ export class AutoCombat implements SessionModule {
    * look at the room for what it dropped among it. Rayzor's gate key lay unseen
    * for 39 s where the obsidian statue fell (OCI, 2026-12-28).
    */
-  private endedUnsaid(was: CharacterState): void {
+  private endedUnsaid(was: CharacterState, killed: boolean): void {
     this.events.notice?.(t('automation.combat.killUnpaid'), 'broken-fight-owed');
     this.broken.off(was);
+    // A kill with no line of its own was never heard (`unsaidHealth`).
+    if (killed) this.look.killHeard();
     this.offAnswered(null, null);
   }
 

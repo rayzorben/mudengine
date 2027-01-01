@@ -21,5 +21,5 @@ export function keepCurrent(
   const party = keepPartyCurrent(before, after, block, moved);
   const judged =
     party.room.occupants === before.room.occupants ? party : fight.rejudge(party, block.at);
-  return fight.endUnpaid(judged, block.at);
+  return fight.endUnpaid(before, judged, block.at);
 }

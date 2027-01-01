@@ -89,7 +89,18 @@ export function play(
   spellLore?: SpellLore,
   sentences?: ShippedSentences
 ): CharacterTracker {
-  const tracker = new CharacterTracker(world, lore, undefined, fights, players, spellLore);
+  const tracker = new CharacterTracker(
+    world,
+    lore,
+    undefined,
+    fights,
+    players,
+    spellLore,
+    undefined,
+    undefined,
+    undefined,
+    sentences === undefined ? undefined : { deaths: sentences.deaths, told: () => {} }
+  );
   /*
    * Wired the way `SessionManager` wires it, and that matters here rather than
    * being ceremony: a combat line carries the monster's name inside a run of

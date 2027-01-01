@@ -2364,6 +2364,19 @@ describe('the attackers a kill leaves', () => {
     expect(sent).toEqual(['aa severed head', '']);
   });
 
+  /* The floating key prints no death at all (Soul, MajorBBS, 2027-01-01). */
+  it('looks at the room after a kill no line said', () => {
+    const auto = walking(combat({ attack: 'aa' }));
+    const key = mob('floating key', 'passive');
+    auto.onCharacter(at(pen(0, [key]), 'floating key', []));
+    auto.onBlock(block('user-hits', { target: 'floating key', damage: '99' }));
+    drain();
+    sent.length = 0;
+    auto.onCharacter(at(pen(0)));
+    drain();
+    expect(sent).toEqual(['']);
+  });
+
   /* One attacker entry to a name: the blows may all have been the dead one's. */
   it('leaves a namesake that does not attack on sight to the opening rules', () => {
     const calm = (n: number) => ({
@@ -2388,7 +2401,6 @@ describe('the attackers a kill leaves', () => {
     auto.onCharacter(at(pen(2, [zombie])));
     drain();
     auto.onCharacter(at(pen(2, [zombie]), 'big stitched zombie', []));
-    auto.onCharacter(at(pen(2)));
     auto.onBlock(block('combat-status', { status: 'Off' }), 'aa big stitched zombie');
     auto.onCharacter(at(pen(2)));
     drain();

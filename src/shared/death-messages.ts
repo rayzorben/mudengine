@@ -62,6 +62,8 @@ export function parseDeathMessagesCsv(text: string): DeathMessageRow[] {
 /** The sentences, held for the one question the parse path asks: whose death is this line. */
 export class DeathBook {
   private readonly bySentence = new Map<string, string[]>();
+  /** Every monster a sentence here is for. */
+  private readonly mobs = new Set<string>();
 
   static fromRows(rows: readonly DeathMessageRow[]): DeathBook {
     const book = new DeathBook();
@@ -73,6 +75,7 @@ export class DeathBook {
     const key = mobKey(mob);
     const text = sentence.trim();
     if (key.length === 0 || text.length === 0) return;
+    this.mobs.add(key);
     const mobs = this.bySentence.get(text) ?? this.bySentence.set(text, []).get(text)!;
     if (!mobs.includes(key)) mobs.push(key);
   }
@@ -80,6 +83,11 @@ export class DeathBook {
   /** Every monster the table says dies with this line, in file order; none where it is not one. */
   mobsOf(sentence: string): readonly string[] {
     return this.bySentence.get(sentence.trim()) ?? [];
+  }
+
+  /** Whether any line here is this monster's death. */
+  says(mob: string): boolean {
+    return this.mobs.has(mobKey(mob));
   }
 
   /** How many distinct sentences the book holds. */
