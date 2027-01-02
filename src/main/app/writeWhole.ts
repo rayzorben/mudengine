@@ -40,11 +40,15 @@ export async function writeWhole(
 }
 
 /** The same, written synchronously, for startup and for a quit. */
-export function writeWholeSync(file: string, data: string | Uint8Array): void {
+export function writeWholeSync(
+  file: string,
+  data: string | Uint8Array,
+  options: Pick<WholeOptions, 'mode'> = {}
+): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temporary = temporaryFor(file);
   try {
-    fs.writeFileSync(temporary, data);
+    fs.writeFileSync(temporary, data, options.mode === undefined ? {} : { mode: options.mode });
     fs.renameSync(temporary, file);
   } finally {
     fs.rmSync(temporary, { force: true });

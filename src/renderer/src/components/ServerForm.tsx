@@ -13,6 +13,7 @@ import Advanced from './Advanced';
 import CoinNameFields from './CoinNameFields';
 import LoopSection, { type LoopShelf } from './LoopSection';
 import MobRuleList from './MobRuleList';
+import RealmSshFields from './RealmSshFields';
 import RealmWorldNote from './RealmWorldNote';
 import { useRealmWorld } from '../hooks/useRealmWorld';
 
@@ -88,6 +89,11 @@ export default function ServerForm({
             value={draft.port || ''}
           />
         </div>
+        <RealmSshFields
+          host={draft.host}
+          onChange={(ssh) => onChange({ ...draft, ssh })}
+          ssh={draft.ssh}
+        />
 
         {/*
         The map every character here walks.

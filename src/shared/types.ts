@@ -16,6 +16,12 @@ export interface ConnectionTarget {
    * `cp437` is correct for classic BBS art; `utf8` for modern derivatives.
    */
   encoding: StreamEncoding;
+  /**
+   * The port its SSH server is on, where the realm is reached by SSH; absent
+   * is Telnet at `port`. `port` stays what names the realm (`realmAddress`),
+   * so a realm moved to SSH keeps its players, speeds and records.
+   */
+  sshPort?: number;
 }
 
 /** Every encoding a stream can be read in; the union is derived from it, so the two cannot drift. */
@@ -102,15 +108,25 @@ export function asConnectionTarget(value: unknown): ConnectionTarget | null {
   const candidate = value as Partial<ConnectionTarget>;
 
   if (typeof candidate.host !== 'string' || candidate.host.trim().length === 0) return null;
-  if (typeof candidate.port !== 'number' || !Number.isInteger(candidate.port)) return null;
-  if (candidate.port < 1 || candidate.port > 65535) return null;
+  if (!isPort(candidate.port)) return null;
+  if (candidate.sshPort !== undefined && !isPort(candidate.sshPort)) return null;
   if (!ENCODINGS.includes(candidate.encoding as StreamEncoding)) return null;
 
   return {
     host: candidate.host.trim(),
     port: candidate.port,
-    encoding: candidate.encoding as StreamEncoding
+    encoding: candidate.encoding as StreamEncoding,
+    ...(candidate.sshPort === undefined ? {} : { sshPort: candidate.sshPort })
   };
+}
+
+/** The address a target is dialled at, as a player reads it: by SSH, its SSH server's port. */
+export function dialledAddress({ host, port, sshPort }: ConnectionTarget): string {
+  return `${host}:${sshPort ?? port}`;
+}
+
+function isPort(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 65535;
 }
 
 export type ConnectionPhase = 'idle' | 'connecting' | 'connected' | 'closing' | 'closed' | 'error';
@@ -144,6 +160,8 @@ export interface ConnectionState {
   connectedAt: number | null;
   /** Human-readable reason for the last transition to `closed` or `error`. */
   detail: string | null;
+  /** The last dial was refused in a way another cannot mend (`SshRefused`), so none follows it. */
+  refused?: boolean;
   /**
    * Who ended the last connection. Null while one has not ended.
    *

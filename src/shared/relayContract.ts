@@ -232,6 +232,7 @@ const ANSWER_FILLS: { readonly [K in keyof typeof Invoke]: Fill } = {
   exportCharacter: asSent,
   chooseCharacterFile: asSent,
   importCharacter: asSent,
+  forgetServerKey: asSent,
   huntRealm: asSent,
   huntEvaluate: asSent,
   huntSwaps: asSent,

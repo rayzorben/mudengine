@@ -26,6 +26,7 @@ const main = [
   'src/main/handlers/transfer.ts',
   'src/main/handlers/layoutFiles.ts',
   'src/main/handlers/megamud.ts',
+  'src/main/handlers/ssh.ts',
   'src/main/handlers/sellHandlers.ts',
   'src/main/handlers/packListHandlers.ts',
   'src/main/handlers/portalPassHandlers.ts',

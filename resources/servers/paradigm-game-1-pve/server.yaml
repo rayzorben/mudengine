@@ -27,6 +27,12 @@ port: 2323
 # `utf8` and `latin1` are here for a derivative that has genuinely moved on.
 encoding: cp437
 
+# Reached by SSH instead of Telnet, for a realm whose BBS has an SSH server.
+# `port` above stays as it is: this realm's players and records are kept under
+# it. What a character logs in with is `ssh:` in its own file.
+# ssh:
+#   port: 22
+
 # How to get through this realm's menus, in `when` / `send` pairs matched on
 # the prompt's own text -- anywhere in the line, case-insensitively.
 #

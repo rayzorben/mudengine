@@ -1,4 +1,6 @@
 import type { AppConfig } from './config';
+import type { Profile } from './profiles';
+import type { SshAccount } from './ssh';
 
 /**
  * Which passwords this client knows, and whether a text holds one.
@@ -20,14 +22,30 @@ export interface Secret {
 export interface Account {
   owner: string;
   config: AppConfig;
+  /** A character's SSH login; the options file has none. */
+  ssh?: Pick<SshAccount, 'password' | 'passphrase'>;
+}
+
+/** A character's, under the name it is played by. */
+export function accountOf({
+  name,
+  config,
+  ssh
+}: Pick<Profile, 'name' | 'config' | 'ssh'>): Account {
+  return { owner: name, config, ssh };
 }
 
 /** Every distinct password the given configurations hold, long enough to look for. */
 export function configuredSecrets(accounts: readonly Account[]): Secret[] {
   const out = new Map<string, Secret>();
-  for (const { owner, config } of accounts) {
-    // The realm's password, and the control API's.
-    for (const value of [config.connection.login.password, config.api.password]) {
+  for (const { owner, config, ssh } of accounts) {
+    // The realm's password, the control API's, and the SSH login's.
+    for (const value of [
+      config.connection.login.password,
+      config.api.password,
+      ssh?.password ?? '',
+      ssh?.passphrase ?? ''
+    ]) {
       if (value.length >= SECRET_MIN_LENGTH && !out.has(value)) out.set(value, { owner, value });
     }
   }

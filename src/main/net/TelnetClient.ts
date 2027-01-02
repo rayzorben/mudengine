@@ -1,15 +1,17 @@
 /**
- * The engine's transport layer: one TCP socket, one Telnet parser, and the
- * decode pipeline that turns bytes on the wire into terminal-ready text.
+ * The engine's transport layer: one connection, over Telnet or SSH (`wire.ts`,
+ * `ssh.ts`), and the decode pipeline that turns its bytes into terminal-ready
+ * text.
  *
  * Deliberately knows nothing about Electron, IPC or game grammar, so it can be
  * driven from a test harness or a headless process.
  */
-import net from 'node:net';
 import { EventEmitter } from 'node:events';
 import iconv from 'iconv-lite';
 
+import { sshWire, type SshAccess } from './ssh';
 import { TelnetParser } from './TelnetParser';
+import { telnetWire, type Framing, type Wire, type WireSocket } from './wire';
 import { CursorReport, type TerminalQuery } from './cursorReport';
 import {
   applyQuirks,
@@ -17,12 +19,13 @@ import {
   DEFAULT_QUIRKS,
   type QuirkOptions
 } from './stream-quirks';
-import type {
-  ConnectionTarget,
-  NegotiatedOptions,
-  StreamEncoding,
-  TelnetEvent,
-  TerminalSize
+import {
+  dialledAddress,
+  type ConnectionTarget,
+  type NegotiatedOptions,
+  type StreamEncoding,
+  type TelnetEvent,
+  type TerminalSize
 } from '../../shared/types';
 import { deadline, type Deadline } from '../app/deadline';
 import { tuning } from '../app/tuning';
@@ -69,7 +72,9 @@ export declare interface TelnetClient {
 }
 
 export class TelnetClient extends EventEmitter {
-  private socket: net.Socket | null = null;
+  private wire: Wire | null = null;
+  /** What a dial over SSH logs in with and trusts. Absent, a realm reached by SSH cannot be dialled. */
+  private ssh: SshAccess | null = null;
   /**
    * Where the current socket is: dialling until its `connect` fires, open until
    * it closes or this side lets go of it. `socket` alone cannot say this: a
@@ -77,7 +82,8 @@ export class TelnetClient extends EventEmitter {
    * mid-dial read as sent and armed `LinkWatch` (todo 22).
    */
   private link: 'none' | 'dialling' | 'open' = 'none';
-  private parser: TelnetParser;
+  /** The connection's framing, the last one's once it has closed: what it agreed stays on the Link card. */
+  private framing: Framing = new TelnetParser();
   private encoding: StreamEncoding = 'cp437';
   /**
    * One stateful decoder per connection: a socket read can end inside a UTF-8
@@ -122,7 +128,14 @@ export class TelnetClient extends EventEmitter {
     super();
     this.quirks = quirks;
     this.connectTimeoutMs = connectTimeoutMs;
-    this.parser = this.createParser();
+  }
+
+  useSsh(access: SshAccess | null): void {
+    this.ssh = access;
+  }
+
+  private get socket(): WireSocket | null {
+    return this.wire?.socket ?? null;
   }
 
   /** The socket has opened and not closed since. A dial still under way is not connected. */
@@ -137,11 +150,11 @@ export class TelnetClient extends EventEmitter {
 
   get negotiated(): NegotiatedOptions {
     return {
-      localEnabled: this.parser.localEnabled,
-      remoteEnabled: this.parser.remoteEnabled,
-      binary: this.parser.binary,
-      suppressGoAhead: this.parser.suppressGoAhead,
-      remoteEcho: this.parser.remoteEcho
+      localEnabled: this.framing.localEnabled,
+      remoteEnabled: this.framing.remoteEnabled,
+      binary: this.framing.binary,
+      suppressGoAhead: this.framing.suppressGoAhead,
+      remoteEcho: this.framing.remoteEcho
     };
   }
 
@@ -162,14 +175,16 @@ export class TelnetClient extends EventEmitter {
       clearTimeout(this.nawsTimer);
       this.nawsTimer = null;
     }
-    // A fresh parser per connection: option state must never leak across
-    // sessions, which is how negotiation loops appear on reconnect.
-    this.parser = this.createParser();
     this.cursor = new CursorReport(() => this.size);
 
     return new Promise((resolve, reject) => {
-      const socket = net.createConnection({ host: target.host, port: target.port });
-      this.socket = socket;
+      // A fresh wire per connection, its framing with it: option state must
+      // never leak across sessions, which is how negotiation loops appear on
+      // reconnect.
+      const wire = this.wireTo(target);
+      const { socket } = wire;
+      this.wire = wire;
+      this.framing = wire.framing;
       this.link = 'dialling';
 
       // Which address the name went to, so a dial deadline can be told apart
@@ -180,9 +195,10 @@ export class TelnetClient extends EventEmitter {
         this.emit('resolved', target.host, address);
       });
 
-      // Nagle batches our single-keystroke writes into 40ms clumps, which is
-      // fatal for a game where round timing matters.
-      socket.setNoDelay(true);
+      socket.on('note', (summary: string) => {
+        if (generation !== this.connectionGeneration) return;
+        this.emit('telnet', { at: Date.now(), direction: 'in', summary });
+      });
 
       /*
        * The dial has a deadline of its own.
@@ -212,7 +228,7 @@ export class TelnetClient extends EventEmitter {
         this.teardown();
         reject(
           new DialUnanswered(
-            `No answer from ${target.host}:${target.port} after ${this.connectTimeoutMs / 1000}s.`
+            `No answer from ${dialledAddress(target)} after ${this.connectTimeoutMs / 1000}s.`
           )
         );
       });
@@ -256,7 +272,7 @@ export class TelnetClient extends EventEmitter {
          * reports the disconnection -- so dropping it is correct as well as
          * safe.
          */
-        socket.on('error', (error) => {
+        socket.on('error', (error: Error) => {
           if (generation !== this.connectionGeneration) return;
           if (this.listenerCount('error') > 0) this.emit('error', error);
         });
@@ -267,7 +283,7 @@ export class TelnetClient extends EventEmitter {
       socket.once('error', onConnectError);
       socket.once('connect', onConnect);
 
-      socket.on('data', (chunk) => {
+      socket.on('data', (chunk: Buffer) => {
         if (generation === this.connectionGeneration) this.ingest(chunk);
       });
       socket.on('close', () => {
@@ -300,7 +316,7 @@ export class TelnetClient extends EventEmitter {
       socket.destroy();
       return;
     }
-    this.socket.end();
+    socket.end();
     // `end()` waits for the FIN handshake; destroy on the next tick guarantees
     // the socket is gone even if the peer never replies.
     setTimeout(() => socket.destroy(), tuning().net.destroyDelayMs).unref();
@@ -329,7 +345,8 @@ export class TelnetClient extends EventEmitter {
    * Sends user input. Accepts either whole lines or single keystrokes.
    *
    * Two NVT normalisations happen here rather than in the UI, because they are
-   * protocol concerns: a lone CR becomes the RFC 854 CR LF end-of-line, and DEL
+   * protocol concerns: a lone CR becomes the RFC 854 CR LF end-of-line (one CR
+   * again over SSH, `Framing.encode`), and DEL
    * (what browsers emit for Backspace) becomes BS (what these servers expect).
    *
    * False, and nothing written, unless the socket has opened: Node buffers a
@@ -340,7 +357,7 @@ export class TelnetClient extends EventEmitter {
     if (!this.connected || this.socket === null) return false;
     const normalised = text.replace(/\r(?!\n)/g, '\r\n').replace(/\x7f/g, '\b');
     const encoded = iconv.encode(normalised, this.encoding);
-    this.socket.write(this.parser.encode(encoded.toString('latin1')));
+    this.socket.write(this.framing.encode(encoded.toString('latin1')));
     return true;
   }
 
@@ -366,28 +383,27 @@ export class TelnetClient extends EventEmitter {
   /** Puts the settled geometry on the wire, if it differs from the last report. */
   private flushWindowSize(): void {
     this.nawsTimer = null;
-    if (!this.connected || this.socket === null) return;
+    if (!this.connected || this.wire === null) return;
 
     const size = this.size;
     if (this.reported?.cols === size.cols && this.reported.rows === size.rows) return;
 
-    const report = this.parser.windowSizeReport(size);
-    if (report.length === 0) return;
+    const summary = this.wire.resize(size);
+    if (summary === null) return;
 
-    this.socket.write(report);
     this.reported = { ...size };
     // Emitted here rather than inside the parser because this path is driven by
     // the UI, not by anything arriving on the wire — but the diagnostics pane
     // must still show it, or the log silently under-reports what we sent.
-    this.emit('telnet', {
-      at: Date.now(),
-      direction: 'out',
-      summary: `SB NAWS ${size.cols}x${size.rows} SE`
-    });
+    this.emit('telnet', { at: Date.now(), direction: 'out', summary });
   }
 
-  private createParser(): TelnetParser {
-    return new TelnetParser({
+  private wireTo(target: ConnectionTarget): Wire {
+    if (target.sshPort !== undefined) {
+      if (this.ssh === null) throw new Error('a realm reached by SSH, and nothing to log in with');
+      return sshWire({ host: target.host, sshPort: target.sshPort }, this.ssh, this.size);
+    }
+    return telnetWire(target, {
       terminalTypes: ['ANSI', 'XTERM-256COLOR', 'UNKNOWN'],
       charset: this.encoding === 'cp437' ? 'CP437' : 'UTF-8',
       // The parser calls this when it agrees to perform NAWS and reports the
@@ -402,7 +418,7 @@ export class TelnetClient extends EventEmitter {
   }
 
   private ingest(chunk: Buffer): void {
-    const result = this.parser.receive(chunk);
+    const result = this.framing.receive(chunk);
 
     for (const event of result.events) this.emit('telnet', event);
     if (result.reply.length > 0 && this.socket && !this.socket.destroyed) {
@@ -434,7 +450,7 @@ export class TelnetClient extends EventEmitter {
   private answer(query: TerminalQuery): void {
     const asked = printable(query.asked);
     if (query.answer !== null && this.socket && !this.socket.destroyed) {
-      this.socket.write(this.parser.encode(query.answer));
+      this.socket.write(this.framing.encode(query.answer));
       this.emit('telnet', {
         at: Date.now(),
         direction: 'out',
@@ -454,7 +470,7 @@ export class TelnetClient extends EventEmitter {
     if (!this.socket) return;
     this.socket.removeAllListeners();
     this.socket.destroy();
-    this.socket = null;
+    this.wire = null;
   }
 }
 

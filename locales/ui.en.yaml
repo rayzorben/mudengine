@@ -1264,7 +1264,7 @@ notices:
     closeRefused: '{refusalReason} Disconnect it before closing the tab.'
     # Connect pressed on a character already playing there, from a tab that
     # had not caught up: dialling again would hang up on the game.
-    alreadyConnected: Already connected to {host}:{port}.
+    alreadyConnected: Already connected to {address}.
     relogFailed: '@relog hung up, and dialing back failed: {reason}'
     # Connect pressed while a dial was still waiting for the far end to answer.
     dialAgain: The last dial had no answer yet. Giving it up and dialing again.
@@ -8114,6 +8114,35 @@ settings:
     themeLabel: Theme
     themeSystem: Follow the system
     usernameLabel: Username
+  ssh:
+    connectLabel: Connect With
+    connectHint: SSH encrypts the connection, for a realm that offers it. Telnet is what most use.
+    telnet: Telnet
+    ssh: SSH
+    portLabel: SSH Port
+    portHint: The port the realm's SSH server is on. Leave Port above as it was, since the realm's
+      players and records are kept under it.
+    forgetLabel: Server Key
+    forgetHint: The client refuses a server whose SSH key has changed. Forget the old key only when
+      you know the realm changed it.
+    forget: Forget Key
+    forgotten: Key Forgotten
+    noKey: No Key Kept
+    loginLabel: SSH Login
+    loginHint: How this character logs in to the realm's SSH server, before the game's own login.
+    loginPassword: Password
+    loginKey: Private Key
+    usernameLabel: SSH Username
+    sameAsAccount: same as the account
+    passwordLabel: SSH Password
+    keyLabel: Private Key
+    keyHint: Copied into this character's folder and never shown again. OpenSSH and PEM keys work.
+    keyChoose: Choose Key File…
+    keyReplace: Replace Key File…
+    keyRemove: Remove
+    keyNotAKey: '{file} is not a private key file.'
+    passphraseLabel: Key Passphrase
+    passphraseHint: What unlocks the private key. Leave blank for a key without one.
   realms:
     confirmRemove: Remove this realm?
     # Todo 80: the world database under the realm's picker, read off an open session.
@@ -8709,6 +8738,7 @@ errors:
     realmSaveMismatch: the saved realm does not match what was asked for
     realmSaveVerifyFailed: the realm did not survive being saved
     profileUnreadable: could not be read
+    sshKeyUnwritten: 'The SSH private key could not be saved: {message}'
   # Why a file of yours would not parse, by place only: the line itself can
   # be a password.
   yaml:
@@ -8748,8 +8778,25 @@ session:
     noOtherCounter: the shops selling {item} that you tried did not have it
   connection:
     closedByRemote: Connection closed by remote host.
-    connected: Connected to {host}:{port}.
-    connecting: Connecting to {host}:{port} ({encoding})…
+    connected: Connected to {address}.
+    connecting: Connecting to {address} ({encoding})…
+    connectingSsh: Connecting to {address} over SSH ({encoding})…
+    sshServerNew: "First SSH connection to {host}. Its key is {fingerprint}, and the client now
+      expects that key each time."
+    sshServerChanged: The server's SSH key is not the one it had before, so nothing was sent to it.
+      Another machine may be answering in its place. If the realm really has changed its key, press
+      Forget Key on the realm's settings page and connect again.
+    sshLoginRefused: The SSH server refused the login. Check the SSH username and password, or the
+      private key, on the character's settings page.
+    sshLoginDropped: The SSH server hung up during the login, which is how some refuse one. Check the
+      SSH username and password, or the private key, on the character's settings page.
+    sshClosedEarly: The SSH server hung up before the connection was ready.
+    sshNoKey: This character logs in to SSH with a private key and has none. Choose its key file on
+      the character's settings page.
+    sshKeyUnread: 'The SSH private key could not be used. {detail}'
+    sshKeyPublic: The SSH key chosen for this character is the public half. Choose the private key
+      file, the one without .pub.
+    sshNoAccount: This character's file is gone, so there is nothing to log in to SSH with.
     deadLink: No answer from the game for {seconds}s. Treating the connection as lost.
     disconnected: Disconnected.
     hungUp: Hung up on a connection that had stopped answering.
@@ -9061,6 +9108,7 @@ session:
     lockedOut: The client reconnects {seconds}s after the {minutes} min lockout has passed. Press
       Connect to try sooner.
     loginRefused: The game refused the login, so the client did not reconnect.
+    sshRefused: The SSH login was refused, so the client will not reconnect until you press Connect.
     noTarget: Connection lost, but there is no address to reconnect to.
     now: Connection lost. Reconnecting…
     waiting: Reconnect failed. Trying again in {seconds}s (attempt {attempt}).

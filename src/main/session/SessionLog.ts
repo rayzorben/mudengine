@@ -27,7 +27,7 @@ import { LOG_SUFFIX, slug, stamp } from './filename';
 import { streamEnded } from './streamEnded';
 import { InFlight } from '../app/inFlight';
 import { stripAnsi } from '../net/LineTokenizer';
-import type { ConnectionTarget } from '../../shared/types';
+import { dialledAddress, type ConnectionTarget } from '../../shared/types';
 import { clockOf, dayOf, errorMessage } from '../../shared/values';
 
 export interface SessionLogOptions {
@@ -105,7 +105,7 @@ export class SessionLog {
       this.options.directory,
       `${stamp(at)}_${label}${this.options.suffix ?? LOG_SUFFIX}`
     );
-    this.header = `--- session ${target.host}:${target.port} (${target.encoding}) ---\n`;
+    this.header = `--- session ${dialledAddress(target)} (${target.encoding}) ---\n`;
   }
 
   /**

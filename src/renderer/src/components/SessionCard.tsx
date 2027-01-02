@@ -9,7 +9,7 @@ import { t } from '../lib/i18n';
 import { tuning } from '../lib/tuning';
 import { useMeterHistory } from '../hooks/useMeterHistory';
 import { useMeter, type StreamMeter } from '../hooks/useStreamPressure';
-import type { ConnectionState, TerminalSize } from '@shared/types';
+import { dialledAddress, type ConnectionState, type TerminalSize } from '@shared/types';
 
 export interface SessionCardProps extends CardChrome {
   state: ConnectionState;
@@ -117,7 +117,7 @@ function SessionCard({ state, size, meter, ...chrome }: SessionCardProps) {
         <div className="session-where" data-tone={tone}>
           <Icon name={PHASE_ICON[state.phase]} />
           <span className={target ? 'session-host' : 'session-host inert'}>
-            {target ? `${target.host}:${target.port}` : t('cards.session.noTarget')}
+            {target ? dialledAddress(target) : t('cards.session.noTarget')}
           </span>
           {state.connectedAt !== null && state.phase === 'connected' && (
             <small className="from-medium">

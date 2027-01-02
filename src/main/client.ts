@@ -198,6 +198,7 @@ import { t } from './app/i18n';
 import { listHome } from './app/browse';
 import { handleCharacterTransfer } from './handlers/transfer';
 import { handleMegamud } from './handlers/megamud';
+import { handleSsh } from './handlers/ssh';
 import { handleLayoutFiles } from './handlers/layoutFiles';
 import { handleSelling } from './handlers/sellHandlers';
 import { handleCardWrites } from './handlers/cardWrites';
@@ -275,7 +276,7 @@ import { pagesOf, type RoutePage, type RoutePages, type WalkPages } from '../sha
 import { errorMessage } from '../shared/values';
 import { BUILD, versionWithCommit } from '../shared/build';
 import { fileSlug } from '../shared/files';
-import { configuredSecrets } from '../shared/secrets';
+import { accountOf, configuredSecrets } from '../shared/secrets';
 /*
  * The one field, by name. A default import would inline the whole manifest into
  * the main chunk — the maintainer's email address and every dependency's name
@@ -1953,6 +1954,7 @@ function createHost(): SessionHost {
     descriptionsFor,
     floorFor,
     learnedLoginFor,
+    sshFor: handleSsh({ home, transport: platform.transport, profileFor, notice }),
     // What the realm called itself, by the realm played, so the next session
     // built for it starts on the right world.
     realmTold: (_id, realm, word) => worldBook?.learn(realmName(realm), word),
@@ -2224,7 +2226,7 @@ function registerIpc(): void {
         // sent to somebody else, and no account of the player's belongs in it.
         secrets: configuredSecrets([
           { owner: t('app.debug.globalOwner'), config: config?.config ?? DEFAULT_CONFIG },
-          ...(profiles?.profiles ?? []).map(({ name, config }) => ({ owner: name, config }))
+          ...(profiles?.profiles ?? []).map(accountOf)
         ]),
         deliver: (file) => platform.deliver(caller, file)
       });

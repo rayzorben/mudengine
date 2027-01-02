@@ -99,7 +99,11 @@ if (fs.existsSync(profilesDir)) {
       const result = resolveProfile(entry.name, raw, source);
       if (result.error !== undefined) continue;
       characters += 1;
-      configs.push({ owner: entry.name, config: result.profile.config });
+      configs.push({
+        owner: entry.name,
+        config: result.profile.config,
+        ssh: result.profile.ssh
+      });
       // A character may log somewhere of its own; that directory is one more root.
       roots.add(logsFor(result.profile.config));
     } catch {

@@ -42,8 +42,9 @@ export type Exported = { ok: true; bytes: Buffer; name: string } | { ok: false; 
 
 /**
  * The character's file, its loops, its realm's file and loops, and each of its
- * records that exists. The account password is taken out of the copy unless
- * `password` asks for it.
+ * records that exists. The account password, and the SSH login's, are taken
+ * out of the copy unless `password` asks for them. An SSH private key
+ * (`sshKeyFile`) never goes with it.
  */
 export async function exportCharacter(
   home: Home,
@@ -57,7 +58,14 @@ export async function exportCharacter(
   if (document.errors.length > 0) {
     return { ok: false, error: t('app.transfer.unreadable', { file: scope.file }) };
   }
-  if (!password) document.deleteIn(['account', 'password']);
+  if (!password) {
+    for (const at of [
+      ['account', 'password'],
+      ['ssh', 'password'],
+      ['ssh', 'passphrase']
+    ])
+      if (document.hasIn(at)) document.deleteIn(at);
+  }
   const name = stringAt(document.get('name')) ?? id;
   const realmName = stringAt(document.get('server'));
   const realm = realmName === null ? undefined : new ServerStore(home).idFor(realmName);

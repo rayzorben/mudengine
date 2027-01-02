@@ -85,6 +85,7 @@ describe('a saved server', () => {
     // An absent database is the world the client ships.
     expect(asServerDraft(good)).toEqual({
       ...good,
+      ssh: null,
       login: [],
       loops: [],
       database: '',

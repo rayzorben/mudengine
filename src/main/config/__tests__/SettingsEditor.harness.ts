@@ -36,6 +36,7 @@ export const draft = (over: Partial<ProfileDraft> = {}): ProfileDraft => ({
   username: 'someone',
   password: 'secret-value',
   changePassword: true,
+  ssh: { login: 'password', username: '', password: null, passphrase: null, key: null },
   afk: { enabled: false, afterMinutes: 5, reply: '{AFK}' },
   autoConnect: false,
   autoReconnect: true,

@@ -26,6 +26,7 @@
 import {
   DEFAULT_CONFIG,
   normalizeConfig,
+  targetFromServer,
   type AppConfig,
   type LoginStep,
   type Server
@@ -39,6 +40,7 @@ import { SANE_DEFAULTS_KEY, SANE_DEFAULTS_PENDING } from './saneDefaults';
 import { keyBlock } from './keys';
 import { withMacroNames } from './macroBook';
 import { asLocateWord, DEFAULT_LOCATE, type LocateWord } from './locate';
+import { asSshAccount, type SshAccount } from './ssh';
 import { ENCODINGS, type ConnectionTarget } from './types';
 import { int, isRecord, oneOf, str } from './values';
 
@@ -72,6 +74,8 @@ export interface Profile {
   /** Display name. Defaults to the id. */
   name: string;
   target: ConnectionTarget;
+  /** What it logs in to its realm's SSH server with, where the realm is reached by SSH. */
+  ssh: SshAccount;
   /**
    * What to call the place this character plays, for a tab.
    *
@@ -206,7 +210,7 @@ function resolveServer(
     const found = byName(servers, value);
     return found
       ? {
-          target: { host: found.host, port: found.port, encoding: found.encoding },
+          target: targetFromServer(found),
           name: found.name,
           login: found.login,
           database: found.database,
@@ -502,6 +506,7 @@ export function resolveProfile(id: string, raw: unknown, baseSource: unknown): P
       id,
       name: str(raw['name'], id),
       target,
+      ssh: asSshAccount(raw['ssh']),
       serverName: server.name,
       database: server.database,
       locate: ownLocate(raw) ?? server.locate,
@@ -576,6 +581,7 @@ function withoutProfileKeys(raw: Record<string, unknown>): Record<string, unknow
   const {
     server,
     account,
+    ssh,
     login,
     locate,
     coins,
@@ -590,6 +596,7 @@ function withoutProfileKeys(raw: Record<string, unknown>): Record<string, unknow
   } = raw;
   void server;
   void account;
+  void ssh;
   void login;
   void locate;
   void coins;

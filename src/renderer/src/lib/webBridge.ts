@@ -352,6 +352,7 @@ export function createWebBridge(onRenewed: () => void, signal: AbortSignal): Ipc
     exportCharacter: (id, password) => delivered(Invoke.exportCharacter, id, password),
     chooseCharacterFile: () => pickOnTheClient('character'),
     importCharacter: (file) => invoke(Invoke.importCharacter, file),
+    forgetServerKey: (host, port) => invoke(Invoke.forgetServerKey, host, port),
     searchRooms: (session, query) => invoke(Invoke.searchRooms, session, query),
     mobNames: (session) => invoke(Invoke.mobNames, session),
     worldInfo: (session) => invoke(Invoke.worldInfo, session),

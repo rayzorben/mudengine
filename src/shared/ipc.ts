@@ -156,6 +156,7 @@ import type {
 } from './world';
 import type { FoundRoom } from './destinations';
 import type { RealmWorld } from './realm';
+import type { SshLoginKind } from './ssh';
 import type { ExtensionInfo } from './extensions';
 import type { SaneOffer } from './saneDefaults';
 import type { MegamudOffer } from './megamudIni';
@@ -556,6 +557,14 @@ export interface ProfileEditable {
    * "leave it alone".
    */
   hasPassword: boolean;
+  /** Its SSH login, and which of its secrets are on file, by `hasPassword`'s rule. */
+  ssh: {
+    login: SshLoginKind;
+    username: string;
+    hasPassword: boolean;
+    hasPassphrase: boolean;
+    hasKey: boolean;
+  };
   /**
    * This character's own menu script, empty when it uses its server's.
    *
@@ -1278,6 +1287,8 @@ export const Invoke = {
   chooseCharacterFile: 'settings:choose-character-file',
   /** That file, read back in as a new character. Never overwrites anything. */
   importCharacter: 'settings:import-character',
+  /** Forgets the key an SSH server showed, so the next connection keeps its new one (`ServerKeys`). */
+  forgetServerKey: 'settings:forget-server-key',
   /** The hunting planner's card (`huntPlan.ts`): what it needs once, its asks, and its saved characters. */
   huntRealm: 'hunt:realm',
   huntEvaluate: 'hunt:evaluate',
@@ -2044,6 +2055,8 @@ export interface IpcApi {
   /** A file to import, from the client's disk. Null when dismissed. */
   chooseCharacterFile(): Promise<string | null>;
   importCharacter(file: string): Promise<CharacterImport>;
+  /** Whether a key was kept for the SSH server at `host` and `port`; none is now. */
+  forgetServerKey(host: string, port: number): Promise<boolean>;
   /*
    * Addressed, like every push: with a realm per character, an unaddressed
    * query would answer from whichever realm happened to be the client's — and a

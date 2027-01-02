@@ -24,6 +24,8 @@ export function emptyServerForm(defaults: GlobalDraft | null): ServerDraft {
     host: '',
     port: defaults?.connection.port || 23,
     encoding: defaults?.connection.encoding ?? 'cp437',
+    // Telnet until somebody says this realm has SSH.
+    ssh: null,
     login: (defaults?.connection.login.steps ?? []).map((step) => ({ ...step })),
     loops: [],
     // Empty is the world the client ships, which is right for a new realm until

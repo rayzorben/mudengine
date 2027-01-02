@@ -96,6 +96,8 @@ export class SessionCapture {
       session,
       host: target.host,
       port: target.port,
+      // Left out of the file where the realm is reached by Telnet.
+      sshPort: target.sshPort,
       encoding: target.encoding,
       startedAt: at.toISOString()
     };

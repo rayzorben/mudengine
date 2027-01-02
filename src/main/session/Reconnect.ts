@@ -8,7 +8,7 @@
  * client dialling itself back in is not a convenience — it is the difference
  * between an outage and a death.
  *
- * Four rules shape everything here.
+ * Five rules shape everything here.
  *
  * - **Only a loss is redialled.** Every deliberate close — the player pressing
  *   Disconnect, the low-health hang-up, switching realms from the palette,
@@ -28,6 +28,8 @@
  *   copied.
  * - **A lockout is waited out, then dialled once.** The realm states the
  *   minutes, and `waitOut` dials when they have passed.
+ * - **A dial refused for good is not made again** (`ConnectionState.refused`):
+ *   over SSH the password goes out as part of the dial.
  * - **The ladder is per outage, and an outage ends when a connection holds.**
  *   Resetting on every socket that merely *opens* is what turns a server that
  *   accepts and immediately drops — a full BBS, a realm rebooting — into a
@@ -285,10 +287,12 @@ export class Reconnect {
    * and a rung still dialling is given up for a fresh dial. A dial that fails
    * goes back on the ladder, so one press during a realm restart is not one
    * 15 s attempt and then nothing. Only `cancel` (Stop reconnecting) ends it.
+   *
+   * `target` is the same realm as the one being redialled (`redials`), and the
+   * ladder takes it up: its SSH port may be what the player has just put right.
    */
-  now(): Promise<ConnectionState> {
-    const target = this.target;
-    if (target === null) return Promise.reject(new Error('Reconnect.now with nothing to dial'));
+  now(target: ConnectionTarget): Promise<ConnectionState> {
+    this.target = target;
     this.clearTimer();
     this.epoch += 1;
     return this.attempt(target, 'rung');
@@ -453,6 +457,14 @@ export class Reconnect {
          * outage that ended and one that is still going.
          */
         if (state.phase === 'connected') {
+          this.publish();
+          return;
+        }
+        if (state.refused === true) {
+          // The same password again is how an account is locked out or an address banned.
+          if (this.events.enabled())
+            this.events.notice(t('session.reconnect.sshRefused'), 'reconnect');
+          this.attempts = 0;
           this.publish();
           return;
         }

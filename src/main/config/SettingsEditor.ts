@@ -54,6 +54,7 @@ import {
   type LoopScope,
   type ScopedLoop
 } from '../../shared/loops';
+import { sshShown, writeSsh, writeSshKey } from './sshSettings';
 import type { Home } from '../app/home';
 import { t } from '../app/i18n';
 import { asLowLives, DEFAULT_LOW_LIVES } from '../../shared/lives';
@@ -514,6 +515,8 @@ export class SettingsEditor {
      * profile was refused must not end up with loops it cannot walk.
      */
     if (!written.ok) return written;
+    const key = dialling ? writeSshKey(this.home, id, draft.ssh.key) : written;
+    if (!key.ok) return key;
     return writeLoops(this.files, this.home.profile(id).loops, draft.loops);
   }
 
@@ -892,7 +895,8 @@ export class SettingsEditor {
    * reports the removal and the session stays until it is idle.
    */
   deleteProfile(id: string): EditResult {
-    return this.files.remove(this.profilePath(id));
+    const removed = this.files.remove(this.profilePath(id));
+    return removed.ok ? writeSshKey(this.home, id, '') : removed;
   }
 
   /**
@@ -1005,6 +1009,9 @@ export class SettingsEditor {
         document.setIn(['host'], draft.host);
         document.setIn(['port'], draft.port);
         document.setIn(['encoding'], draft.encoding);
+        // Reached by SSH where it states a server for it; Telnet is no block.
+        if (draft.ssh !== null) setKeeping(document, ['ssh'], { ...draft.ssh });
+        else if (document.hasIn(['ssh'])) document.deleteIn(['ssh']);
         /*
          * The menu script, written only when there is one — and *removed* when
          * the last row is deleted, unlike the fields above, which always have a
@@ -1608,6 +1615,7 @@ export class SettingsEditor {
         hasPassword: isRecord(account)
           ? typeof account['password'] === 'string' && account['password'].length > 0
           : false,
+        ssh: sshShown(this.home, id, record['ssh']),
         /*
          * The character's *own* script, from the file as written — not the
          * resolved one, which would fold in the server's and make every
@@ -1798,6 +1806,7 @@ function writeDialling(document: Document, draft: ProfileDraft): void {
     // read as a mistake.
     document.deleteIn(['account']);
   }
+  writeSsh(document, draft.ssh);
 
   /*
    * This character's own menu script, written only when it has one.
@@ -1959,6 +1968,13 @@ function blank(id: string): ProfileEditable {
     target: { host: '', port: 23, encoding: 'cp437' },
     username: '',
     hasPassword: false,
+    ssh: {
+      login: 'password',
+      username: '',
+      hasPassword: false,
+      hasPassphrase: false,
+      hasKey: false
+    },
     login: [],
     locate: null,
     hangUp: { ...DEFAULT_CONFIG.automation.safety.hangUp, penalties: null },

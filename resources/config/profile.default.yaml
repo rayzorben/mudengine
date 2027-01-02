@@ -48,6 +48,16 @@ server: Paradigm Game 1 PVE
 #   username: ''
 #   password: ''
 
+# What logs this character in to its realm's SSH server, where the realm is
+# reached by SSH (`ssh:` in `servers/<id>/server.yaml`). Blank is the account
+# above. `login: key` uses the private key in `ssh_key` beside this file, which
+# the settings screen puts there, and `passphrase` unlocks it.
+# ssh:
+#   login: password
+#   username: ''
+#   password: ''
+#   passphrase: ''
+
 # The menu answers that get this character into the realm.
 #
 # USUALLY LEAVE THIS OUT. The menus belong to the realm -- every character on

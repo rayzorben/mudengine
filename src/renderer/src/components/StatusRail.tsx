@@ -4,7 +4,7 @@ import Icon from './Icon';
 import { chord, clientChord } from '../lib/platform';
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
-import { dialWaits, type ConnectionState, type TerminalSize } from '@shared/types';
+import { dialledAddress, dialWaits, type ConnectionState, type TerminalSize } from '@shared/types';
 import type { Density, DensityPreference } from '@shared/config';
 import { CLIENT_KEYS } from '@shared/keys';
 import { useMeter, type Pressure, type StreamMeter } from '../hooks/useStreamPressure';
@@ -121,7 +121,7 @@ function StatusRail({
         {PHASE_LABEL[state.phase]}
       </button>
       <span className="detail">
-        {target ? `${target.host}:${target.port}` : t('statusRail.target.none')}
+        {target ? dialledAddress(target) : t('statusRail.target.none')}
       </span>
       {state.detail && <span className="detail">{state.detail}</span>}
 

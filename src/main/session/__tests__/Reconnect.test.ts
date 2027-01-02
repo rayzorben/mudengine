@@ -167,6 +167,31 @@ describe('a lost connection', () => {
     expect(dials).toHaveLength(3);
   });
 
+  /* Over SSH the password goes out with the dial, so a ladder would send a wrong one for ever. */
+  it('stops at a dial the SSH server refused, where one that failed goes on', async () => {
+    const reconnect = build();
+    drop(reconnect, 60_000);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dials).toHaveLength(1);
+    answer = state({ phase: 'error', refused: true });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(dials).toHaveLength(2);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(dials).toHaveLength(2);
+    expect(notices.at(-1)).toBe(t('session.reconnect.sshRefused'));
+  });
+
+  it('dials where Connect says from then on, the realm’s SSH port put right meanwhile', async () => {
+    const reconnect = build();
+    drop(reconnect, 60_000);
+    const righted = { ...TARGET, sshPort: 2222 };
+    expect(reconnect.redials(righted)).toBe(true);
+    await reconnect.now(righted);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(dials).toEqual([righted, righted]);
+  });
+
   it('stops at the attempt cap and says how to dial again', async () => {
     maxTries = 2;
     const reconnect = build();
@@ -263,7 +288,7 @@ describe('a connection that ended rather than dropped', () => {
     reconnect.lost({ lockedOutMinutes: 15 });
     expect(reconnect.redials(TARGET)).toBe(true);
 
-    await reconnect.now();
+    await reconnect.now(TARGET);
     reconnect.observe(answer);
     await vi.advanceTimersByTimeAsync(16 * 60_000);
     expect(dials).toHaveLength(1);

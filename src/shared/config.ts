@@ -121,6 +121,7 @@ import {
   type Severity
 } from './notifications';
 import { isRemoteName, NO_GRANT, type RemoteGrant, type RemoteName } from './remotes';
+import { asSshServer, type SshServer } from './ssh';
 import { ENCODINGS, type ConnectionTarget, type StreamEncoding } from './types';
 import { normalizeMobRules, type MobRule, type MobWait } from './mobRules';
 import { normalizeAliases, type Aliases } from './aliases';
@@ -299,6 +300,8 @@ export interface Server {
   host: string;
   port: number;
   encoding: StreamEncoding;
+  /** Its SSH server where it is reached by SSH, null for Telnet. See `ConnectionTarget.sshPort`. */
+  ssh: SshServer | null;
   /**
    * How to get through this BBS's menus.
    *
@@ -3361,7 +3364,8 @@ function normalizeLogin(value: unknown): LoginConfig {
 
 /** The connection target a saved server describes. */
 export function targetFromServer(server: Server): ConnectionTarget {
-  return { host: server.host, port: server.port, encoding: server.encoding };
+  const { host, port, encoding, ssh } = server;
+  return { host, port, encoding, ...(ssh === null ? {} : { sshPort: ssh.port }) };
 }
 
 /**
@@ -3386,6 +3390,7 @@ function normalizeServer(value: unknown): Server | null {
       ENCODINGS,
       DEFAULT_CONFIG.connection.encoding
     ),
+    ssh: asSshServer(value['ssh']),
     // Empty is a real answer: a server with no menus at all, which is every
     // MUD reached directly rather than through a BBS front end.
     login: readLoginSteps(value['login']) ?? [],
@@ -4488,13 +4493,4 @@ export function membersStill(
 function resumeAt(below: number, to: number, marginWhenUncapped: number): number {
   if (to > 0) return to;
   return Math.min(1, below + marginWhenUncapped);
-}
-
-/** The connection target implied by the config, for the command strip. */
-export function targetFromConfig(config: AppConfig): ConnectionTarget {
-  return {
-    host: config.connection.host,
-    port: config.connection.port,
-    encoding: config.connection.encoding
-  };
 }

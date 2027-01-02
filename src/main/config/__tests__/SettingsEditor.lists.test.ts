@@ -12,7 +12,8 @@ import { asGlobalDraft, type GlobalDraft, type ServerDraft } from '../../../shar
 import { ServerStore } from '../ServerStore';
 import { LoopStore } from '../LoopStore';
 import { API_PASSWORD_MOST } from '../../../shared/apiConfig';
-import { DEFAULT_CONFIG, normalizeConfig } from '../../../shared/config';
+import { DEFAULT_CONFIG, normalizeConfig, targetFromServer } from '../../../shared/config';
+import { realmAddress } from '../../../shared/types';
 import { UNCATEGORISED, type Loop } from '../../../shared/loops';
 import { MOB_RULES_MOST } from '../../../shared/mobRules';
 import { NO_PEER_GRANT } from '../../../shared/peerGrant';
@@ -35,6 +36,7 @@ describe('servers, one directory each', () => {
     host: 'bbs.bearfather.net',
     port: 23,
     encoding: 'cp437',
+    ssh: null,
     login: [],
     loops: [],
     database: '',
@@ -61,6 +63,19 @@ describe('servers, one directory each', () => {
       { id: 'bearfather', name: 'Bearfather', host: 'bbs.bearfather.net' }
     ]);
     expect(fs.existsSync(home.server('bearfather').file)).toBe(true);
+  });
+
+  /* Its own port stays what its players and records are kept under. */
+  it('dials a realm with an SSH port there, and is the same realm as by Telnet', () => {
+    editor.saveServer(null, server({ ssh: { port: 2222 } }));
+    // Read a second time as `ConfigStore` folds the realms in: lost there, the realm was dialled by Telnet.
+    const [read] = normalizeConfig({ servers: [new ServerStore(home).all[0]!.server] }).servers;
+    const ssh = targetFromServer(read!);
+    expect(ssh).toMatchObject({ port: 23, sshPort: 2222 });
+    editor.saveServer('Bearfather', server());
+    const telnet = targetFromServer(new ServerStore(home).all[0]!.server);
+    expect(telnet).not.toHaveProperty('sshPort');
+    expect(realmAddress(ssh)).toBe(realmAddress(telnet));
   });
 
   /* Whether a hang-up here is charged: stated when chosen, and no key when left to Global (todo 01). */
@@ -235,6 +250,7 @@ describe('servers, one directory each', () => {
       host: '127.0.0.1',
       port: 2427,
       encoding: 'cp437',
+      ssh: null,
       login: [],
       loops: [],
       database: '',
@@ -519,6 +535,7 @@ describe('the loops a character owns', () => {
       host: 'gmud-tgs',
       port: 2427,
       encoding: 'cp437',
+      ssh: null,
       login: [],
       loops: [arena],
       database: '',
@@ -635,6 +652,7 @@ describe('filing one loop from the Loops modal', () => {
       host: '127.0.0.1',
       port: 2427,
       encoding: 'cp437',
+      ssh: null,
       login: [],
       loops: [],
       database: '',

@@ -225,6 +225,7 @@
     "@xterm/xterm": "6.1.0-beta.337",
     "iconv-lite": "^0.6.3",
     "mdb-reader": "^3.2.0",
+    "ssh2": "1.17.0",
     "yaml": "^2.9.0"
   },
   "devDependencies": {
@@ -232,6 +233,7 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@types/react-test-renderer": "^18.3.1",
+    "@types/ssh2": "^1.15.6",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^33.2.0",
     "electron-builder": "^26.18.0",
@@ -244,6 +246,11 @@
     "typescript": "^5.7.2",
     "vite": "^5.4.11",
     "vitest": "^2.1.8"
+  },
+  "overrides": {
+    "@types/ssh2": {
+      "@types/node": "$@types/node"
+    }
   },
   "allowScripts": {
     "electron@33.4.11": true,

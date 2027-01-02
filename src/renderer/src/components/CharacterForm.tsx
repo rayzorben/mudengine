@@ -106,9 +106,9 @@ export interface CharacterFormProps {
   /** Offered only while creating, and only with a character to copy. */
   copy: CopySource | null;
   /** What the file on disk says about the character on screen; absent while creating. */
-  shown: Pick<ProfileEditable, 'spellbook' | 'cureGates' | 'hasPassword'> | undefined;
+  shown: Pick<ProfileEditable, 'spellbook' | 'cureGates' | 'hasPassword' | 'ssh'> | undefined;
   /** The realms a character may play on, and whose script and world it inherits. */
-  servers: readonly Pick<Server, 'name' | 'login' | 'database'>[];
+  servers: readonly Pick<Server, 'name' | 'login' | 'database' | 'ssh'>[];
   onManageRealms(): void;
   firstFieldRef: React.RefObject<HTMLInputElement>;
   /** The live sheet: what the thresholds are percentages of, picklocks, Meditate. */

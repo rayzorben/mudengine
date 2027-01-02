@@ -20,7 +20,12 @@ import type { LoopNeed, LoopProgress } from '../../shared/loops';
 import type { PartyHold } from '../../shared/partyHold';
 import type { WalkProgress } from '../../shared/walk';
 import { NO_PLAYERS, type PlayerRegistry } from '../../shared/players';
-import type { ConnectionState, StreamLine, TelnetEvent } from '../../shared/types';
+import {
+  dialledAddress,
+  type ConnectionState,
+  type StreamLine,
+  type TelnetEvent
+} from '../../shared/types';
 import { tuning } from '../app/tuning';
 
 /**
@@ -163,7 +168,7 @@ export class SessionDebug {
    * `characterState`: a push with nothing different in it is not a record.
    */
   connection(state: ConnectionState): void {
-    const where = state.target === null ? '' : ` ${state.target.host}:${state.target.port}`;
+    const where = state.target === null ? '' : ` ${dialledAddress(state.target)}`;
     const why = state.detail === null ? '' : ` — ${state.detail}`;
     const line = `${state.phase}${where}${why}`;
     if (line === this.lastLink) return;

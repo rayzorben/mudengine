@@ -71,6 +71,7 @@ import type { RealmShops } from '../../shared/shops';
 import type { RealmDescriptions } from '../../shared/descriptions';
 import type { RealmFloor } from '../../shared/floor';
 import type { LearnedLoginRecord } from '../../shared/loginLearning';
+import type { SshAccess } from '../net/ssh';
 import {
   Push,
   type Addressed,
@@ -82,6 +83,7 @@ import {
 import { terminalWords, uiWords, type AppConfig, type ConfigSwitch } from '../../shared/config';
 import type { RealmWords } from '../../shared/profiles';
 import {
+  dialledAddress,
   realmName,
   realmOf,
   sameTarget,
@@ -347,6 +349,8 @@ export interface SessionHostOptions {
   floorFor?(id: SessionId): RealmFloor | undefined;
   /** Where this character's learned login is kept (`CHARACTER_RECORDS.login`). */
   learnedLoginFor?(id: SessionId): LearnedLoginRecord;
+  /** What this character logs in to an SSH server with (`SshLogin`). */
+  sshFor?(id: SessionId): SshAccess;
   /**
    * Where this character's record last placed it, read from the record for the
    * realm its file says it plays, so the tab draws that room before any dial.
@@ -817,6 +821,7 @@ export class SessionHost {
         automation: config.automation,
         login: config.connection.login,
         learnedLogin: this.options.learnedLoginFor?.(id),
+        ssh: this.options.sshFor?.(id),
         lore: this.options.loreFor(id),
         memory: this.options.memoryFor(id),
         fights: alsoTold(this.options.fightsFor(id), (fight) => this.recap(id, fight)),
@@ -929,7 +934,7 @@ export class SessionHost {
       slot.reconnect.cancel();
       return slot.manager.state;
     }
-    return ladder ? slot.reconnect.now() : slot.reconnect.start(target);
+    return ladder ? slot.reconnect.now(target) : slot.reconnect.start(target);
   }
 
   /** `@relog`'s hang-up has closed the socket: dial back as Connect does, low lives asked first. */
@@ -956,7 +961,7 @@ export class SessionHost {
       return false;
     this.options.notice({
       session: slot.id,
-      message: t('notices.session.alreadyConnected', { host: target.host, port: target.port })
+      message: t('notices.session.alreadyConnected', { address: dialledAddress(state.target) })
     });
     return true;
   }
@@ -1055,6 +1060,7 @@ export class SessionHost {
       last !== null &&
       sameTarget(last.target, target) &&
       last.target.encoding === target.encoding &&
+      last.target.sshPort === target.sshPort &&
       last.directory === directory;
     slot.unanswered = { target, directory };
 

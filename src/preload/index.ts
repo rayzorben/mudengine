@@ -194,6 +194,7 @@ const api: WireApi = {
   chooseRealm: () => ipcRenderer.invoke(Invoke.chooseRealm),
   exportCharacter: (id, password) => ipcRenderer.invoke(Invoke.exportCharacter, id, password),
   chooseCharacterFile: () => ipcRenderer.invoke(Invoke.chooseCharacterFile),
+  forgetServerKey: (host, port) => ipcRenderer.invoke(Invoke.forgetServerKey, host, port),
   importCharacter: (file) => ipcRenderer.invoke(Invoke.importCharacter, file),
   searchRooms: (session, query) => ipcRenderer.invoke(Invoke.searchRooms, session, query),
   mobNames: (session) => ipcRenderer.invoke(Invoke.mobNames, session),

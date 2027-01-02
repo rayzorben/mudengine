@@ -20,6 +20,9 @@ const PROFILE = [
   'account:',
   '  username: soul',
   '  password: hunter2',
+  'ssh:',
+  '  password: hunter22',
+  '  passphrase: hunter23',
   ''
 ].join('\n');
 

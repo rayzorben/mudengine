@@ -312,6 +312,7 @@ function sameServers(a: readonly Server[], b: readonly Server[]): boolean {
       server.host === other.host &&
       server.port === other.port &&
       server.encoding === other.encoding &&
+      server.ssh?.port === other.ssh?.port &&
       server.login.length === other.login.length &&
       server.login.every((step, at) => {
         const twin = other.login[at];

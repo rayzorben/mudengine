@@ -188,6 +188,7 @@ export const RELAY_INVOKE: { readonly [K in keyof typeof Invoke]: RelayRule } = 
   exportCharacter: refused,
   chooseCharacterFile: local,
   importCharacter: local,
+  forgetServerKey: local,
   huntRealm: forward,
   huntEvaluate: forward,
   huntSwaps: forward,

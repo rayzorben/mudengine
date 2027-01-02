@@ -6,6 +6,7 @@ import { artSecret as readArtSecret } from './scripts/lib/art-key.mjs';
 import { buildStamp } from './scripts/lib/build-stamp.mjs';
 import { bundleSizePlugin } from './scripts/lib/bundle-size.mjs';
 import { picturesListPlugin } from './scripts/lib/pictures-list.mjs';
+import { ssh2Plugin } from './scripts/lib/ssh2-module.mjs';
 import { PICTURE_FOLDERS, PICTURES_FILE } from './src/shared/update';
 import { yamlPlugin } from './scripts/lib/yaml-module.mjs';
 
@@ -38,8 +39,9 @@ const artSecret = { __ART_BUILD_SECRET__: JSON.stringify(readArtSecret() ?? '') 
  * `iconv-lite` is bundled for another reason: a downloaded build runs from the
  * home (`src/main/boot.ts`), where no `node_modules` is beside it, so main may
  * import nothing by name but Node and Electron (`buildLayout.test.ts`).
+ * `ssh2` is too, through `ssh2Plugin`.
  */
-const BUNDLED = ['yaml', 'mdb-reader', 'iconv-lite'];
+const BUNDLED = ['yaml', 'mdb-reader', 'iconv-lite', 'ssh2'];
 
 /**
  * Comments do not ship.
@@ -122,6 +124,7 @@ export default defineConfig({
     define: { ...stamp, ...artSecret },
     plugins: [
       externalizeDepsPlugin({ exclude: BUNDLED }),
+      ssh2Plugin(),
       yamlPlugin(),
       bundleSizePlugin('main', CHUNK_LIMIT_KB.main)
     ],

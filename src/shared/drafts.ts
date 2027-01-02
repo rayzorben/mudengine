@@ -126,6 +126,7 @@ import {
   type ThemeId,
   type ThemePreference
 } from './themes';
+import { asSshServer, SSH_LOGINS, type SshLoginKind, type SshServer } from './ssh';
 import { ENCODINGS, type StreamEncoding } from './types';
 import { PARTY_RANK_CHOICES } from './partyRank';
 import { fraction, int, isRecord, oneOf } from './values';
@@ -170,6 +171,8 @@ export interface ServerDraft {
   host: string;
   port: number;
   encoding: StreamEncoding;
+  /** Its SSH server, null where it is reached by Telnet. */
+  ssh: SshServer | null;
   /**
    * The menu script, in the order the menus arrive.
    *
@@ -442,6 +445,38 @@ export interface BlessingDraft {
   belowHealth?: number;
 }
 
+/** A character's SSH login as the form has it. A secret nobody touched is null; blank takes it away. */
+export interface SshDraft {
+  login: SshLoginKind;
+  username: string;
+  password: string | null;
+  passphrase: string | null;
+  /** The private key's own text, as pasted or read from a file. */
+  key: string | null;
+}
+
+/** Well over an RSA key of 16,384 bits, which is 12.7 KB. */
+const SSH_KEY_MOST = 64_000;
+
+/** Whether a file's text is a size a private key is. The form says so for one that is not. */
+export function isSshKeySized(text: string): boolean {
+  return text.trim().length > 0 && text.length <= SSH_KEY_MOST;
+}
+
+function asSshDraft(value: unknown): SshDraft {
+  const raw = isRecord(value) ? value : {};
+  const typed = (key: string): string | null => (typeof raw[key] === 'string' ? raw[key] : null);
+  const key = typed('key');
+  return {
+    login: oneOf(raw['login'], SSH_LOGINS, 'password'),
+    username: text(raw['username']),
+    password: typed('password'),
+    passphrase: typed('passphrase'),
+    // Blank takes the key away; one cut short would put a broken key over a working one.
+    key: key === '' || (key !== null && isSshKeySized(key)) ? key : null
+  };
+}
+
 export interface ProfileDraft {
   /** Display name. The file name is the id and is passed separately. */
   name: string;
@@ -458,6 +493,7 @@ export interface ProfileDraft {
    */
   password: string;
   changePassword: boolean;
+  ssh: SshDraft;
   autoConnect: boolean;
   /**
    * Dial this character again when a connection is **lost**.
@@ -928,6 +964,7 @@ export function asServerDraft(value: unknown): ServerDraft | null {
     host,
     port: number,
     encoding: stream,
+    ssh: asSshServer(value['ssh']),
     login: asLoginSteps(value['login']),
     // Bounded like a character's, and for the same reason: this crossed the
     // IPC boundary, so it is parsed rather than trusted.
@@ -1028,6 +1065,7 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
     username: text(value['username']),
     password: typeof value['password'] === 'string' ? value['password'] : '',
     changePassword: value['changePassword'] === true,
+    ssh: asSshDraft(value['ssh']),
     autoConnect: value['autoConnect'] === true,
     // `!== false`: on unless it was turned off. See the field.
     autoReconnect: value['autoReconnect'] !== false,

@@ -112,6 +112,15 @@ export const OPTIONS_FILE = 'default.yaml';
 /** The directory a scope keeps its loops in, at every one of the three. */
 export const LOOPS_DIR = 'loops';
 
+/**
+ * A character's private key for its realm's SSH server, beside its file and
+ * readable by this user only. Apart from `profile.yaml`, so no settings form,
+ * backup of that file or export of the character holds it.
+ */
+export function sshKeyFile(home: Home, id: string): string {
+  return path.join(home.profile(id).dir, 'ssh_key');
+}
+
 export function homeAt(root: string): Home {
   const globalDir = path.join(root, 'global');
   const serversDir = path.join(root, 'servers');

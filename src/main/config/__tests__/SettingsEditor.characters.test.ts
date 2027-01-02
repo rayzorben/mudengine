@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { SettingsEditor } from '../SettingsEditor';
+import { sshKeyFile } from '../../app/home';
 import { resolveProfile } from '../../../shared/profiles';
 import { asProfileDraft, type ProfileDraft } from '../../../shared/drafts';
 import { DEFAULT_CONFIG } from '../../../shared/config';
@@ -935,6 +936,25 @@ describe('credentials in the messages', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(text);
   });
 
+  it('keeps an SSH key in a file of its own, tells the screen only that it is there, and takes it with the character', () => {
+    const untouched = { login: 'key', username: 'bob', password: null } as const;
+    editor.saveProfile('vaelor', draft({ ssh: { ...untouched, passphrase: 'open', key: 'PEM' } }));
+    const file = sshKeyFile(home, 'vaelor');
+    expect(fs.readFileSync(file, 'utf8')).toBe('PEM\n');
+    expect(read('vaelor')['ssh']).toEqual({ login: 'key', username: 'bob', passphrase: 'open' });
+    const shown = editor.snapshot().characters[0]!.ssh;
+    expect(shown).toMatchObject({ login: 'key', hasKey: true, hasPassphrase: true });
+    expect(JSON.stringify(shown)).not.toContain('open');
+
+    // A save of something else leaves what nobody touched.
+    editor.saveProfile('vaelor', draft({ ssh: { ...untouched, passphrase: null, key: null } }));
+    expect(read('vaelor')['ssh']).toMatchObject({ passphrase: 'open' });
+    expect(fs.existsSync(file)).toBe(true);
+
+    editor.deleteProfile('vaelor');
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
   it('writes the password to the character file and nowhere else', () => {
     editor.saveProfile('vaelor', draft());
     expect(read('vaelor')['account']).toEqual({ username: 'someone', password: 'secret-value' });
@@ -948,6 +968,7 @@ describe('credentials in the messages', () => {
       host: 'gmud-tgs',
       port: 2500,
       encoding: 'cp437',
+      ssh: null,
       login: [],
       loops: [],
       database: '',

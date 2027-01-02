@@ -16,7 +16,6 @@ import {
   resolveTerminalFonts,
   resolveUiFonts,
   stillFor,
-  targetFromConfig,
   toCssFontStack,
   type AppConfig
 } from '../config';
@@ -184,6 +183,7 @@ describe('normalizeConfig', () => {
         host: 'example.test',
         port: 4000,
         encoding: 'utf8',
+        ssh: null,
         login: [],
         database: '',
         // Empty for the same reason the menus are: a realm ranks nothing until
@@ -296,7 +296,7 @@ describe('normalizeConfig', () => {
   });
 
   it('defaults the connection to Paradigm, which is what the client ships for', () => {
-    expect(targetFromConfig(DEFAULT_CONFIG)).toEqual({
+    expect(DEFAULT_CONFIG.connection).toMatchObject({
       host: 'paramud.mudinfo.net',
       port: 2323,
       encoding: 'cp437'

@@ -8,6 +8,7 @@ import FormField, {
   TextField
 } from './FormField';
 import Select from './Select';
+import SshFields from './SshFields';
 
 import { keepFocus } from '../lib/focus';
 import { t } from '../lib/i18n';
@@ -19,10 +20,10 @@ import { ENCODINGS, type StreamEncoding } from '@shared/types';
 export interface AccountFieldsProps {
   form: CharacterFields;
   patch(change: Partial<CharacterFields>): void;
-  servers: readonly Pick<Server, 'name'>[];
+  servers: readonly Pick<Server, 'name' | 'ssh'>[];
   onManageRealms(): void;
   /** What the file on disk says about the character on screen; absent while creating. */
-  shown: Pick<ProfileEditable, 'hasPassword'> | undefined;
+  shown: Pick<ProfileEditable, 'hasPassword' | 'ssh'> | undefined;
 }
 
 /**
@@ -145,6 +146,10 @@ export default function AccountFields({
           onChange={(checked) => patch({ autoConnect: checked })}
         />
       </div>
+
+      {servers.some((each) => each.name === form.serverName && each.ssh !== null) && (
+        <SshFields onChange={(ssh) => patch({ ssh })} shown={shown?.ssh} value={form.ssh} />
+      )}
 
       <DialFields onChange={patch} value={form} />
     </>

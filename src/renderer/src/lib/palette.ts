@@ -45,7 +45,7 @@ import {
 } from '@shared/ipc';
 import { TAB_KEYS } from '@shared/keys';
 import { CONSOLE_PALETTES, TERMINAL_THEMES, THEME_PREFERENCES, THEMES } from '@shared/themes';
-import type { ConnectionState, ConnectionTarget } from '@shared/types';
+import { dialledAddress, type ConnectionState, type ConnectionTarget } from '@shared/types';
 import { UI_STYLE_LABEL, UI_STYLES } from '@shared/uiStyles';
 import type { Switch } from './switch';
 
@@ -468,7 +468,7 @@ function characterCommands(deps: PaletteDeps, shownName: string): Command[] {
       id: `open:${profile.id}`,
       icon: 'login' as const,
       label: t('palette.character.openLabel', { characterName: profile.name }),
-      hint: `${profile.target.host}:${profile.target.port}`,
+      hint: dialledAddress(profile.target),
       section: 'characters' as const,
       choice: { list: 'closed' as const, name: profile.name },
       run: () => void api.loadProfile(profile.id)
@@ -495,7 +495,7 @@ function characterCommands(deps: PaletteDeps, shownName: string): Command[] {
       id: `server:${server.name}`,
       icon: 'server' as const,
       label: t('palette.character.connectRealmLabel', { realmName: server.name }),
-      hint: `${server.host}:${server.port}`,
+      hint: dialledAddress(targetFromServer(server)),
       section: 'characters' as const,
       choice: { list: 'realms' as const, name: server.name },
       run: () => deps.connect(targetFromServer(server))

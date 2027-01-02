@@ -98,7 +98,8 @@ import { Classifier } from '../parse/Classifier';
 import { actsOf, applyAct, readLine, type LineAct, type LineRead } from '../parse/lineActs';
 import { LineTokenizer, plainText } from '../net/LineTokenizer';
 import { DialCancelled, TelnetClient } from '../net/TelnetClient';
-import { sayDialFailed } from './dialFailed';
+import { SshRefused, type SshAccess } from '../net/ssh';
+import { sayConnected, sayDialFailed, sayDialling } from './dialSaid';
 import { LinkWatch, type HangUp } from './LinkWatch';
 import { acknowledges, saysNoExit, type Block } from '../../shared/blocks';
 import { joinedMembers, type CharacterState, type SessionPhase } from '../../shared/character';
@@ -249,6 +250,8 @@ export interface SessionDeps {
   readonly login?: LoginConfig;
   /** Where this character's learned login is kept (`logins/<id>.json`); none in tests. */
   readonly learnedLogin?: LearnedLoginRecord;
+  /** What it logs in to an SSH server with, and the servers it trusts (`SshLogin`); none in tests. */
+  readonly ssh?: SshAccess;
   /** Monsters and attack spells on this character's realm, and what fighting teaches; none in tests. */
   readonly lore?: RealmLoreView;
   /** What this character learns about the realm; an interface, since the file is its wirer's.
@@ -553,6 +556,7 @@ export class SessionManager {
     } = deps;
     const notice: SessionSink['notice'] = (...said) => sink.notice(...said);
     const sneakGivenUp = (state: CharacterState): boolean => this.sneakGiveUp.gaveUp(state);
+    this.client.useSsh(deps.ssh ?? null);
     this.probeEntry = deps.entersRealmWithAutomationOff === true;
     this.tracker = new CharacterTracker(
       world,
@@ -1917,26 +1921,22 @@ export class SessionManager {
       target,
       detail: null,
       connectedAt: null,
+      refused: false,
       endedBy: null
     });
-    this.sink.notice(
-      t('session.connection.connecting', {
-        host: target.host,
-        port: target.port,
-        encoding: target.encoding
-      })
-    );
+    sayDialling(this.sink.notice, target);
 
     try {
       await this.client.connect(target);
       // The size the window last measured, so the server's first screen already fits it.
       this.client.resize(this.lastSize);
       this.publisher.patch({ phase: 'connected', connectedAt: Date.now(), detail: null });
-      this.sink.notice(t('session.connection.connected', { host: target.host, port: target.port }));
+      sayConnected(this.sink.notice, target);
       this.login.opened();
     } catch (error) {
       if (error instanceof DialCancelled) return this.publisher.state; // `close` reports it
-      this.publisher.patch({ phase: 'error', detail: errorMessage(error) });
+      const refused = error instanceof SshRefused;
+      this.publisher.patch({ phase: 'error', detail: errorMessage(error), refused });
       sayDialFailed(this.sink.notice, error, () => this.publisher.state.phase);
     }
 

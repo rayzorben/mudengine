@@ -57,7 +57,8 @@ import {
   type CuresDraft,
   type GlobalDraft,
   type LoginStepDraft,
-  type ProfileDraft
+  type ProfileDraft,
+  type SshDraft
 } from '@shared/drafts';
 import type { Loop } from '@shared/loops';
 import type { ProfileEditable, SettingsSnapshot } from '@shared/ipc';
@@ -189,6 +190,11 @@ export function withEdit(
     : record(current, edited(current.present, change, creating), sameForm);
 }
 
+/** An SSH login with no secret typed into it. */
+function untouchedSsh(login: SshDraft['login'] = 'password', username = ''): SshDraft {
+  return { login, username, password: null, passphrase: null, key: null };
+}
+
 export interface CharacterFields {
   id: string;
   name: string;
@@ -209,6 +215,7 @@ export interface CharacterFields {
   username: string;
   password: string;
   changePassword: boolean;
+  ssh: SshDraft;
   /**
    * This character's own menu script, empty when it uses the server's.
    *
@@ -678,6 +685,7 @@ export function formOf(entry: ProfileEditable): CharacterFields {
     // "leave it alone", and `changePassword` is what says otherwise.
     password: '',
     changePassword: false,
+    ssh: untouchedSsh(entry.ssh.login, entry.ssh.username),
     login: entry.login,
     locate: entry.locate,
     megamud: null,
@@ -870,6 +878,7 @@ export function draftOf(form: CharacterFields): ProfileDraft {
     username: form.username,
     password: form.password,
     changePassword: form.changePassword,
+    ssh: form.ssh,
     autoConnect: form.autoConnect,
     autoReconnect: form.autoReconnect,
     autoLogin: form.autoLogin,
@@ -1151,7 +1160,9 @@ export function copyOf(entry: ProfileEditable): CharacterFields {
      */
     autoConnect: false,
     password: '',
-    changePassword: true
+    changePassword: true,
+    // Nor the SSH login, whose key and password the copy does not have either.
+    ssh: untouchedSsh()
   };
 }
 
@@ -1263,6 +1274,7 @@ export function emptyForm(
     username: '',
     password: '',
     changePassword: true,
+    ssh: untouchedSsh(),
     login: [],
     // A new character follows its realm, as its empty script does.
     locate: null,
