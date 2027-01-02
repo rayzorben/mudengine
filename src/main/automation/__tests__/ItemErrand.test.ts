@@ -758,6 +758,28 @@ describe('collecting what a route needs', () => {
     expect(auto.running).toBe(false);
   });
 
+  /* Stopping the lap's walk there would stop the walk back for a member (Yang, 2027-01-02). */
+  it('ends a hunt the party stopped only once the wait is over, when the item came during it', () => {
+    sources = {
+      shops: [],
+      ...dropped([{ id: '1/816', name: 'Graveyard', mob: 'zombie', steps: 4 }])
+    };
+    const auto = errand();
+    auto.collect([KEY], OWED, ready());
+    looping = false;
+    partyHolds = true;
+    auto.onCharacter(carrying());
+    auto.onCharacter(carrying());
+    expect(walked).toEqual([]);
+    expect(notesOf(notices, 'automation.collect.gotWhileWaiting')).toHaveLength(1);
+
+    looping = true;
+    partyHolds = false;
+    auto.onCharacter(carrying());
+    expect(looping).toBe(false);
+    expect(walked).toEqual([OWED]);
+  });
+
   /* The shopping errand gave up: the route is not walked, and it says so. */
   it('does not walk the route when the errand ends without the item', () => {
     sources = { shops: [counter()], ...dropped([]) };

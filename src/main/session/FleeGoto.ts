@@ -473,6 +473,8 @@ export class FleeGoto implements SessionModule {
         awaiting.deadline = Date.now() + tuning().session.retreatPatienceMs;
       }
     });
+    // Behind it, and read as the landing where no room is (`settle`).
+    if (awaiting.led.length > 0) this.listParty();
   }
 
   /**
@@ -499,7 +501,17 @@ export class FleeGoto implements SessionModule {
     }
     if (!waiting.sent) return;
     const now = Date.now();
-    if (landed(this.tracker.current.room, waiting.from)) {
+    /*
+     * Landed blind or in the dark no room is read, and the party gone says it:
+     * the realm drops a leader's party as the teleport lands. Rayzor landed
+     * blind beside Yang, the teleport was given up as unanswered, and the lap
+     * walked off without inviting Yang (MajorBBS, 2027-01-02 01:00:36 UTC).
+     * Only once the realm has echoed it: a list before that answers for the
+     * room being left, whose members may have teleported on the `@panic!`.
+     */
+    const partyGone =
+      block.type === 'party-alone' && waiting.led.length > 0 && waiting.echo.reached;
+    if (partyGone || landed(this.tracker.current.room, waiting.from)) {
       this.awaiting = null;
       this.travel.teleportLanded(waiting.from, now, waiting.led);
       this.askParty(waiting.followed);
@@ -553,7 +565,11 @@ export class FleeGoto implements SessionModule {
   private askParty(followed: string | null): void {
     if (followed === null) return;
     this.session.notice(t('session.safety.teleportLeftParty', { leader: followed }), 'teleport');
-    this.queue.enqueue(partyListingIntent(this.session.config(), 'party-change'));
+    this.listParty();
+  }
+
+  private listParty(): void {
+    this.queue.enqueue(partyListingIntent(this.session.config(), 'party-change', Date.now()));
   }
 
   private giveUpIfLate(now: number): void {

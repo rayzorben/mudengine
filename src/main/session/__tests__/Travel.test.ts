@@ -281,6 +281,7 @@ function travel(
     hunt: { noteStopped: vi.fn(), noteLapStopped: vi.fn() },
     itemErrand: {
       running: false,
+      byLap: false,
       collect: vi.fn<TravelParts['itemErrand']['collect']>(() => null),
       acquire: vi.fn<TravelParts['itemErrand']['acquire']>(() => null),
       abandon: vi.fn()
@@ -2486,6 +2487,40 @@ describe('a party wait during a route', () => {
     moving.walkBackFor('Brakkle');
     expect(parts.supplies.abandon).toHaveBeenCalled();
     expect(moving.holdsWalkForParty()).toBe(false);
+  });
+
+  /*
+   * Rayzor, MajorBBS, 2027-01-02 05:34:37 UTC: collecting a key by a lap, the
+   * realm left Yang standing two rooms back. The lap's walk was held where it
+   * stood, and the walk back waited for that walk to end until Rayzor stopped it.
+   */
+  it('stops the lap an item is hunted by, walks back, and keeps the hunt', () => {
+    const at = (number: number): CharacterState => ({
+      ...EMPTY_CHARACTER,
+      phase: 'in-game',
+      room: { ...EMPTY_CHARACTER.room, map: 1, number }
+    });
+    const { travel: moving, parts } = travel(at(520), 'stepping');
+    (parts.walker as { progress: unknown }).progress = { ...IDLE_WALK, asked: false };
+    (parts.itemErrand as { running: boolean; byLap: boolean }).running = true;
+    (parts.itemErrand as { running: boolean; byLap: boolean }).byLap = true;
+    (parts.loops as { progress: unknown }).progress = { ...NO_LOOP, status: 'running' };
+    vi.mocked(parts.walker.stop).mockImplementation(() => {
+      (parts.walker as { walking: boolean }).walking = false;
+    });
+    vi.mocked(parts.loops.stop).mockImplementation(() => {
+      (parts.loops as { progress: unknown }).progress = { ...NO_LOOP, status: 'stopped' };
+    });
+    (parts.remotes as { away: readonly string[] }).away = ['Yang'];
+    (parts.tracker as { players: unknown }).players = {
+      yang: { name: 'Yang', lastRoom: '1/2189' }
+    };
+    const back = { steps: [{ to: '1/527' }, { to: '1/2189' }], blocked: false } as unknown as Route;
+    vi.mocked(parts.errands.planFromHere).mockReturnValue(back);
+    moving.watchParty(at(520));
+    expect(parts.loops.stop).toHaveBeenCalled();
+    expect(parts.walker.start).toHaveBeenCalledWith(back, expect.anything(), { asked: false });
+    expect(parts.itemErrand.abandon).not.toHaveBeenCalled();
   });
 
   it('waits for the gear lost at a death before walking back, and says so', () => {

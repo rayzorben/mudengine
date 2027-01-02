@@ -223,6 +223,8 @@ function encumbered(exit: { note: string | null; requirement?: unknown }): boole
 interface Trip {
   busy(): boolean;
   giveUp(why: string): void;
+  /** Whether it goes by a lap of its own, which the party stops and resumes as any lap. */
+  byLap?(): boolean;
 }
 
 export const ERRAND_LEG = {
@@ -351,7 +353,7 @@ export interface TravelParts {
   readonly hostTrips: Pick<HostTrips, 'busy' | 'stoppable' | 'abandon' | 'stop' | 'giveUp'>;
   readonly areaSearch: Pick<AreaSearch, 'busy' | 'abandon' | 'stop'>;
   readonly hunt: Pick<AutoHunt, 'noteStopped' | 'noteLapStopped'>;
-  readonly itemErrand: Pick<ItemErrand, 'running' | 'collect' | 'acquire' | 'abandon'>;
+  readonly itemErrand: Pick<ItemErrand, 'running' | 'byLap' | 'collect' | 'acquire' | 'abandon'>;
   readonly questRunner: Pick<QuestRunner, 'running' | 'abandon'>;
   /** A light bought before a dark lap (todo 11). */
   readonly light: Pick<LightAhead, 'beforeLap' | 'settle'>;
@@ -807,7 +809,8 @@ export class Travel implements SessionModule {
       holding: () => this.partyWait.holdingOnlyForAway,
       fighting: (state) => fightHere(state, this.signs, Date.now()),
       moving: () =>
-        this.walker.walking ||
+        // A trip the party's wait holds stands still, so it is no reason to put the walk back off.
+        (this.walker.walking && (!this.holdsWalkForParty() || this.recoverGear.busy)) ||
         this.comeBack.active ||
         this.leaveHarm.underWay ||
         this.steppingBack !== null,
@@ -1710,8 +1713,7 @@ export class Travel implements SessionModule {
    * Stops what is moving for the party, saying why: a running lap, or a route
    * somebody asked for (todo 20261023-1950-01: a `@wait` during a goto went
    * unheeded). False where neither was. A walk back is already the party's
-   * stop. A trip under way is held where it stands (`heldTrip`), the lap it
-   * holds with it.
+   * stop. A trip with a walk of its own is held where it stands (`heldTrip`).
    */
   private pauseMoving(why: string, decision: DecisionKind): boolean {
     if (this.comeBack.active) {
@@ -1730,7 +1732,7 @@ export class Travel implements SessionModule {
       this.walker.stop(why);
       return true;
     }
-    if (this.errandUnderWay() && !this.escaping) {
+    if ((this.recoverGear.busy || this.walkingTrips.length > 0) && !this.escaping) {
       this.heldTrip = true;
       this.session.notice(why, decision);
       return true;
@@ -1766,13 +1768,13 @@ export class Travel implements SessionModule {
 
   /**
    * A walk back is starting for `who`: every trip under way is given up, each
-   * saying why, so none plans a leg over the walk back. A shop, bank or
-   * trainer trip comes back by itself once the lap goes on with the party.
+   * saying why. A shop, bank or trainer trip comes back once the lap goes on;
+   * an item hunted by a lap is kept, that lap being stopped and resumed.
    */
   private giveUpTripsFor(who: string): void {
     this.heldTrip = false;
     const why = t('session.comeBack.tripGivenUp', { who });
-    for (const trip of this.trips) if (trip.busy()) trip.giveUp(why);
+    for (const trip of this.walkingTrips) trip.giveUp(why);
   }
 
   /**
@@ -1810,12 +1812,8 @@ export class Travel implements SessionModule {
    */
   private resumeMoving(who: string, confirmed: number | null): void {
     /*
-     * Through `startMoving`, not straight at the runner: this is a second
-     * door onto the resume, and the wander check exists precisely because
-     * a stop keeps its place while the character does not. A follower's
-     * `@ok` is not somebody who can answer a question, so a lap that is
-     * now a journey away is **reported and left stopped** — the player
-     * presses play, having read how far.
+     * Through `startMoving`, for its wander check. A follower's `@ok` cannot
+     * answer a question, so a lap now far away is said and left stopped.
      */
     if (this.comeBack.active) return;
     /*
@@ -2356,7 +2354,11 @@ export class Travel implements SessionModule {
       },
       { busy: () => this.hostTrips.busy, giveUp: (why) => this.hostTrips.giveUp(why) },
       { busy: () => this.areaSearch.busy, giveUp: (why) => this.areaSearch.stop(why) },
-      { busy: () => this.itemErrand.running, giveUp: (why) => this.itemErrand.abandon(why) },
+      {
+        busy: () => this.itemErrand.running,
+        giveUp: (why) => this.itemErrand.abandon(why),
+        byLap: () => this.itemErrand.byLap
+      },
       { busy: () => this.questRunner.running, giveUp: (why) => this.questRunner.abandon(why) },
       {
         busy: () => this.outfit.busy,
@@ -2369,6 +2371,11 @@ export class Travel implements SessionModule {
       { busy: () => this.fareCash.busy, giveUp: (why) => this.fareCash.giveUp(why) }
     ];
     return this.tripRows;
+  }
+
+  /** The trips under way by a walk of their own, not a lap. */
+  private get walkingTrips(): readonly Trip[] {
+    return this.trips.filter((trip) => trip.busy() && trip.byLap?.() !== true);
   }
 
   /**

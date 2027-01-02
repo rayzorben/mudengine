@@ -217,6 +217,8 @@ type Phase =
        * pass that did not get it.
        */
       resident: ResidentHunt | null;
+      /** In the pack with the lap stopped for the party, and said: the hunt ends once the wait does. */
+      got?: true;
     }
   /**
    * Going to say something for it (todo 806): walking to `place`, then —
@@ -300,6 +302,11 @@ export class ItemErrand implements SessionModule {
   /** Whether an errand of this kind is running. */
   get running(): boolean {
     return this.phase.kind !== 'idle';
+  }
+
+  /** Whether the item is hunted by a lap: one the party stopped is waited for (`onCharacter`). */
+  get byLap(): boolean {
+    return this.phase.kind === 'hunting';
   }
 
   /** The way walked once the pack holds the items; null while idle or fetching for no walk. */
@@ -702,6 +709,14 @@ export class ItemErrand implements SessionModule {
       return;
     }
     if (!short(state, item)) {
+      // Got with the lap stopped for the party: ending the lap now would stop a walk back for
+      // a member, and the wait's end would walk a lap nothing is hunted by. It ends after.
+      if (this.phase.kind === 'hunting' && !this.planner.looping() && this.planner.partyHolds()) {
+        if (this.phase.got === undefined)
+          this.events.notice?.(t('automation.collect.gotWhileWaiting', { item: item.name }));
+        this.phase = { ...this.phase, got: true };
+        return;
+      }
       this.deliver(item, owes, run, state);
       return;
     }

@@ -104,7 +104,7 @@ function rig(config: AutomationConfig = settings()) {
     { config: () => current, family: () => realm.family, notice }
   );
   /** The byte leaves: the queue's own `onSent`. */
-  const leave = (): void => sent.at(-1)?.onSent?.();
+  const leave = (): void => sent.findLast((intent) => intent.onSent !== undefined)?.onSent?.();
   /** A line the realm sends, after the echo of the command it answers (default: ours). */
   const answer = (
     type: BlockType,
@@ -240,7 +240,8 @@ describe('FleeGoto', () => {
       flee.consider(leading());
       expect(sent.map((intent) => [intent.command, intent.priority])).toEqual([
         ['.@panic!', 'emergency'],
-        ['sys go 1 297', 'emergency']
+        ['sys go 1 297', 'emergency'],
+        ['party', 'probe']
       ]);
     });
 
@@ -255,8 +256,8 @@ describe('FleeGoto', () => {
           party: { ...EMPTY_CHARACTER.party, members: [{ ...member, invited: true }] }
         })
       );
-      // Positive control: each sent its teleport, and nothing else.
-      expect(quiet.sent.map((intent) => intent.command)).toEqual(['sys go 1 297']);
+      // Positive control: each sent its teleport, and the party list where somebody is led.
+      expect(quiet.sent.map((intent) => intent.command)).toEqual(['sys go 1 297', 'party']);
       expect(invited.sent.map((intent) => intent.command)).toEqual(['sys go 1 297']);
     });
   });
@@ -868,6 +869,27 @@ describe('FleeGoto', () => {
     following.leave();
     following.answer('room-name', 'Bank of Godfrey', BANK);
     expect(following.travel.teleportLanded).toHaveBeenCalledWith(LAIR, Date.now(), []);
+  });
+
+  /* Rayzor, MajorBBS, 2027-01-02 01:00:36 UTC: blind, no room was read where `sys go sil` landed him. */
+  it('reads the party gone as the landing where no room is read, and a full party list as none', () => {
+    const party = {
+      ...EMPTY_CHARACTER.party,
+      members: [partyMember('Rayzor'), partyMember('Yang', { health: 0.7 })]
+    };
+    const blind = rig();
+    blind.tracker.current = fighting(15, { name: 'Rayzor', party });
+    blind.flee.consider(blind.tracker.current);
+    blind.leave();
+    expect(blind.order.at(-1)).toBe('party');
+    const unread = { ...LAIR, name: null, map: null, number: null };
+    // A list answered before the teleport's echo is about the room being left.
+    blind.answer('party-alone', 'You are not in a party at the present time.', unread, 'party');
+    expect(blind.travel.teleportLanded).not.toHaveBeenCalled();
+    blind.answer('party-roster', 'The following people are in your travel party:', unread);
+    expect(blind.travel.teleportLanded).not.toHaveBeenCalled();
+    blind.answer('party-alone', 'You are not in a party at the present time.', unread);
+    expect(blind.travel.teleportLanded).toHaveBeenCalledWith(LAIR, Date.now(), ['Yang']);
   });
 
   /* MegaMUD's manual: the leader says `@panic!` so *party followers* can *do the same*. */

@@ -158,6 +158,7 @@ import { RemovedMembers } from './RemovedMembers';
 import { partyListingIntent } from './PartyListing';
 import type { PartyCarrier } from '../../shared/underway';
 import { keepsMoving } from '../../shared/stillness';
+import { EVERY_TOWN_PHRASE } from '../../shared/sysGo';
 import { LeaderDoors } from './LeaderDoors';
 import { BankRemotes, type BankRemoteEvents } from './BankRemotes';
 import { BarrierRemotes } from './BarrierRemotes';
@@ -179,7 +180,13 @@ import { HealthAsks } from './HealthAsks';
 import { MemberCounters } from './MemberCounters';
 import { PartyStoppers } from './PartyStoppers';
 import { ParOnWord } from './ParOnWord';
-import { roomAddress, type Direction, type Landing, type RoomId } from '../../shared/world';
+import {
+  phraseKey,
+  roomAddress,
+  type Direction,
+  type Landing,
+  type RoomId
+} from '../../shared/world';
 import { evidenceAbout, unresolvedClauseOf } from './RemoteEvidence';
 import { PartyLeavers } from './PartyLeavers';
 import { DeathsRemote } from './DeathsRemote';
@@ -619,7 +626,7 @@ export class Remotes implements SessionModule {
     const removed = (who: string): boolean => this.removals.has(who);
     this.rejoin = new PartyRejoin(config, {
       ...{ notice, removed },
-      listParty: () => queue.enqueue(partyListingIntent(this.config, REJOIN))
+      listParty: () => queue.enqueue(partyListingIntent(this.config, REJOIN, Date.now()))
     });
     this.rejoinAsk = new RejoinAsk(config, this.rejoin, {
       notice,
@@ -1102,6 +1109,8 @@ export class Remotes implements SessionModule {
       this.stoppers.reset();
       this.queue.enqueue(partyListingIntent(this.config, REJOIN));
     }
+    // And their own `sys go` leaves the party without a word (`PartyRejoin.teleporting`).
+    if (EVERY_TOWN_PHRASE.has(phraseKey(command))) this.rejoin.teleporting();
     const said = this.answers.noteTyped(command, Date.now(), (word) =>
       namesAPlayer(word, null, this.unknown.peer)
     );

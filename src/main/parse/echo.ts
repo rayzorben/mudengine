@@ -54,6 +54,7 @@ export class EchoSince {
   /** The command as its echo spells it: trimmed, lower-cased. */
   readonly command: string;
   private last: string | null = null;
+  private own = false;
 
   constructor(command: string) {
     this.command = asEchoed(command);
@@ -70,7 +71,14 @@ export class EchoSince {
    */
   heard(block: Pick<Block, 'text'>, answering: string | null): void {
     const echoed = answering === null ? null : asEchoed(answering);
-    if (echoed !== null && echoed !== asEchoed(block.text)) this.last = echoed;
+    if (echoed === null || echoed === asEchoed(block.text)) return;
+    this.last = echoed;
+    if (echoed === this.command) this.own = true;
+  }
+
+  /** Whether the realm has echoed this command since the send: what it prints from then on came after it. */
+  get reached(): boolean {
+    return this.own;
   }
 
   /** Whether the realm has echoed any command since the send. */

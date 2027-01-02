@@ -61,6 +61,8 @@ export class PartyRejoin implements PartyCarrier {
   private readonly leaving = new Map<string, Leaving>();
   /** Following: the leader who just said `@panic!`, until they are gone or `leaderDroppedMs` passes. */
   private panicked: { name: string; at: number } | null = null;
+  /** Leading: when the player last typed a town teleport, until a party list leaves a member out. */
+  private teleported: { at: number; listAsked: boolean } | null = null;
   /** A party list arrived: the next state's joined members are the whole party. */
   private listed = false;
   /** When the party list was last asked for a member back, until it comes. */
@@ -101,6 +103,7 @@ export class PartyRejoin implements PartyCarrier {
     this.leader = null;
     this.leaving.clear();
     this.panicked = null;
+    this.teleported = null;
     this.listAskedAt = null;
     const at = this.now();
     const lost = (member: CarriedMember): CarriedMember => ({
@@ -172,6 +175,18 @@ export class PartyRejoin implements PartyCarrier {
     if (member === undefined || !this.inIt(member)) return;
     this.asking.set(key(who), this.now());
     this.askList();
+  }
+
+  /**
+   * Leading, the player typed a town teleport. Stock MajorMUD drops the party
+   * there with no leave line, so a member the next party list leaves out is
+   * `behind`. Rayzor typed `sys go sil` after sending Yang the same, and stood
+   * beside Yang for 11 minutes without an invite (MajorBBS, 2027-01-01 20:16:34
+   * UTC). `FleeGoto`'s own teleport says whom it left (`Travel.teleportLanded`).
+   */
+  teleporting(): void {
+    if (![...this.members.values()].some((member) => this.inIt(member))) return;
+    this.teleported = { at: this.now(), listAsked: false };
   }
 
   /**
@@ -248,6 +263,7 @@ export class PartyRejoin implements PartyCarrier {
     this.leader = null;
     this.leaving.clear();
     this.panicked = null;
+    this.teleported = null;
     if (names.length === 0) return;
     this.events.notice?.(t('automation.party.disbandForgets', { who: names.join(', ') }), REJOIN);
     this.write();
@@ -330,6 +346,12 @@ export class PartyRejoin implements PartyCarrier {
         // Dropped after all: from here a listing that prints them means they joined.
         for (const name of this.stillListed) if (!listed.has(name)) this.stillListed.delete(name);
       }
+      // Not as it was typed: the list has to be asked for behind it on the wire.
+      if (this.teleported?.listAsked === false) {
+        this.teleported.listAsked = true;
+        this.listAskedAt = null;
+        this.askList();
+      }
       for (const { name } of joined) {
         const known = this.members.get(key(name));
         if (known !== undefined && known.name === name && this.inIt(known)) continue;
@@ -353,10 +375,13 @@ export class PartyRejoin implements PartyCarrier {
 
   private prune(joined: ReadonlySet<string>): boolean {
     let moved = false;
+    const lately = (at: number | undefined): boolean =>
+      at !== undefined && this.now() - at <= tuning().remotes.leftPartyMs;
+    const teleported = lately(this.teleported?.at);
     for (const [name, member] of this.members) {
       if (!this.inIt(member) || joined.has(name)) continue;
-      const asked = this.asking.get(name);
-      if (asked !== undefined && this.now() - asked <= tuning().remotes.leftPartyMs) {
+      if (teleported || lately(this.asking.get(name))) {
+        this.teleported = null;
         this.behind(name);
         continue;
       }

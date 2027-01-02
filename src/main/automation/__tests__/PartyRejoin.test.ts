@@ -659,6 +659,29 @@ describe('when the leader teleports out on low health', () => {
   });
 });
 
+/*
+ * Rayzor, MajorBBS, 2027-01-01 20:16:34 UTC: `sys go sil` typed beside Yang, who
+ * was sent the same. The party list dropped Yang with no leave line, and no
+ * invite went for 11 minutes.
+ */
+describe('leading, when the player types a town teleport', () => {
+  const joined = (room: number, here: string[]) => state(room, here, { members: ['Yang'] });
+
+  it('asks for the party list behind it, and invites the member it leaves out', () => {
+    remotes.onCharacter(joined(946, ['Yang']));
+    remotes.noteTyped('sys go sil');
+    drain();
+    expect(sent).not.toContain('party');
+    remotes.onCharacter(joined(2189, ['Yang']));
+    drain();
+    expect(sent).toContain('party');
+    remotes.onBlock(block('party-alone', {}), state(2189, ['Yang']));
+    remotes.onCharacter(state(2189, ['Yang']));
+    drain();
+    expect(sent).toContain('invite Yang');
+  });
+});
+
 /* 2026-11-13: Yang came back in the Dragon Nest with Nito gone and stood until `/nito @comeback` was typed. */
 describe('following, the first room after this character reconnects', () => {
   const read = (here: string[]): CharacterState => {

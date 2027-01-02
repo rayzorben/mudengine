@@ -9450,6 +9450,7 @@ automation:
     gotForTheDoor: '{item} is in your inventory: picked up for this door, not kept.'
     gotForTheDark: '{item} is in your inventory, to light the dark rooms ahead.'
     waitingForParty: '{item} is in your inventory; the way is walked once the party is ready.'
+    gotWhileWaiting: '{item} is in your inventory; the loop for it ends once the party is ready.'
     hunting: 'Looking for {item}: {mob} drops it, starting at {room}, {steps} steps away.'
     huntingHere: 'Looking for {item}: {mob} drops it, starting here in {room}.'
     campingHere: 'Looking for {item}: {mob} drops it, and {room} is the only room in reach where it spawns, so the loop waits here for it.'
