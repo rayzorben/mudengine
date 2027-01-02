@@ -762,6 +762,8 @@ export interface CombatConfig {
    * opener the command table calls `BackStab`; `ju` has nothing to hide for.
    */
   hideForOpener: boolean;
+  /** The weapon for a monster row that smashes and names none (`mobArmsFor`); blank keeps the hand's. */
+  smashWeapon: string;
   /** Which monsters to start on. See {@link EngagePolicy}. */
   engage: EngagePolicy;
   /**
@@ -2704,6 +2706,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       attack: '',
       opener: '',
       hideForOpener: false,
+      smashWeapon: '',
       engage: 'hostile',
       retaliate: true,
       politeAttacks: false,
@@ -4258,6 +4261,7 @@ function normalizeCombat(value: unknown): CombatConfig {
     attack: firstWord(raw['attack'], d.attack),
     opener: firstWord(raw['opener'], d.opener),
     hideForOpener: bool(raw['hideForOpener'], d.hideForOpener),
+    smashWeapon: str(raw['smashWeapon'], d.smashWeapon).trim(),
     engage: ENGAGE_POLICIES.includes(engage as EngagePolicy) ? (engage as EngagePolicy) : d.engage,
     retaliate: bool(raw['retaliate'], d.retaliate),
     politeAttacks: bool(raw['politeAttacks'], d.politeAttacks),

@@ -710,7 +710,7 @@ export class AutoCombat implements SessionModule {
       (state) => this.choose(state, 'crowd')?.taken ?? []
     );
     this.spell.configure(undefined, config.mobRules);
-    this.rowArms = new RowArms(events, () => this.config.mobRules);
+    this.rowArms = new RowArms(events, () => this.config);
     this.last = new AttackLast(this.party, { notice: (m, d) => this.events.notice?.(m, d) });
   }
 

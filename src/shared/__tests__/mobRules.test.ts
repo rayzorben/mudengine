@@ -102,12 +102,32 @@ describe('a row may say what a monster is', () => {
       { mob: 'ivory golem', treat: 'never' },
       { mob: 'rat', treat: 'low' }
     ]);
-    expect(mobArmsFor(rows, 'gemstone juggernaut')).toEqual({
+    const settings = { mobRules: rows, smashWeapon: '' };
+    expect(mobArmsFor(settings, 'gemstone juggernaut')).toEqual({
       attack: 'smash',
       wield: 'wicked bone scythe'
     });
-    expect(mobArmsFor(rows, 'ivory golem')).toEqual({ attack: null, wield: null });
-    expect(mobArmsFor(rows, 'orc')).toEqual({ attack: null, wield: null });
+    expect(mobArmsFor(settings, 'ivory golem')).toEqual({ attack: null, wield: null });
+    expect(mobArmsFor(settings, 'orc')).toEqual({ attack: null, wield: null });
+  });
+
+  /* Ray, 2027-01-01: one weapon for every row that smashes, a row's own first. */
+  it('fights a row that smashes with the smash weapon where it names none', () => {
+    const mobRules = normalizeMobRules([
+      { mob: 'beholder', treat: 'high', attack: 'smash' },
+      { mob: 'terror beast', treat: 'high', attack: 'sm' },
+      { mob: 'dread captain', treat: 'high', attack: 'smash', wield: 'wicked bone scythe' },
+      { mob: 'orc', treat: 'high', attack: 'bash' },
+      { mob: 'rat', treat: 'low' }
+    ]);
+    const wields = (smashWeapon: string, mob: string): string | null =>
+      mobArmsFor({ mobRules, smashWeapon }, mob).wield;
+    expect(wields('titanic stone maul', 'beholder')).toBe('titanic stone maul');
+    expect(wields('titanic stone maul', 'terror beast')).toBe('titanic stone maul');
+    expect(wields('titanic stone maul', 'dread captain')).toBe('wicked bone scythe');
+    expect(wields('titanic stone maul', 'orc')).toBeNull();
+    expect(wields('titanic stone maul', 'rat')).toBeNull();
+    expect(wields('', 'beholder')).toBeNull();
   });
 
   /* Issue 34: a stated 0 casts to empty, so anything unreadable is absent and never 0. */

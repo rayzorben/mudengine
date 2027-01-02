@@ -76,6 +76,7 @@ import { DEFAULT_LOW_LIVES } from '../../shared/lives';
 import { DEFAULT_RECONNECT_TRIES } from '../../shared/profiles';
 import { THEMES, type ThemeId } from '../../shared/themes';
 import { FOUND_HIDING } from '../../shared/players';
+import { commandOf } from '../../shared/commands';
 import { sameItem } from '../../shared/items';
 
 export interface MigrationOptions {
@@ -395,6 +396,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheGearSwaps(home, note, options.template);
   statedTheRaftDrops(home, note, options.template);
   statedTheArmourSpells(home, note, options.template);
+  statedTheSmashWeapon(home, note, options.template);
 }
 
 /**
@@ -6141,6 +6143,70 @@ function statedTheArmourSpells(
       ? t('notices.migration.armourSpells.one', params)
       : t('notices.migration.armourSpells.many', params)
   );
+}
+
+/**
+ * `automation.combat.smashWeapon` (Ray, 2027-01-01) into every file stating
+ * `combat:` without it, after `hideForOpener`: for a character, the weapon its
+ * smashing rows all name, taken off those rows, else blank. Blank throughout
+ * where the options or a realm's file has a smashing row, since the character
+ * inherits that row and its weapon would change.
+ */
+function statedTheSmashWeapon(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const { smashWeapon } = DEFAULT_CONFIG.automation.combat;
+  const comment = templateCommentAt(template, [...COMBAT_BLOCK, 'smashWeapon']);
+  const inherited = [
+    documentOf(home.options)?.getIn([...COMBAT_BLOCK, 'mobRules'], true),
+    ...directories(home.serversDir).map((id) =>
+      documentOf(home.server(id).file)?.getIn(['mobRules'], true)
+    )
+  ].some((rows) => smashingRows(rows).length > 0);
+  const stated: string[] = [];
+  for (const file of everySettingsFile(home)) {
+    let taken: string | null = null;
+    const valueOf = (combat: YAMLMap): string => {
+      if (!inherited) taken = takeSmashWeapon(combat);
+      return taken ?? smashWeapon;
+    };
+    if (!stateInFile(file, COMBAT_BLOCK, 'smashWeapon', valueOf, 'hideForOpener', comment))
+      continue;
+    if (taken === null) stated.push(file);
+    else note(t('notices.migration.smashWeapon.moved', { weapon: taken, file }));
+  }
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', ') };
+  note(
+    stated.length === 1
+      ? t('notices.migration.smashWeapon.one', params)
+      : t('notices.migration.smashWeapon.many', params)
+  );
+}
+
+/**
+ * The one weapon every smashing row of `combat.mobRules` wields, taken off
+ * them; null, and nothing touched, where they differ or one names none, since
+ * that row fights with the weapon in hand.
+ */
+function takeSmashWeapon(combat: YAMLMap): string | null {
+  const smashing = smashingRows(combat.get('mobRules', true));
+  const wields = smashing.map((row) => String(row.get('wield') ?? '').trim());
+  const weapon = wields[0];
+  if (weapon === undefined || weapon.length === 0) return null;
+  if (!wields.every((named) => sameItem(named, weapon))) return null;
+  for (const row of smashing) row.delete('wield');
+  return weapon;
+}
+
+/** The rows of a monster list whose attack is a smash; none where it is no list. */
+function smashingRows(rows: unknown): YAMLMap[] {
+  if (!isSeq(rows)) return [];
+  return rows.items
+    .filter((row): row is YAMLMap => isMap(row))
+    .filter((row) => commandOf(String(row.get('attack') ?? '').trim()) === 'Smash');
 }
 
 /**

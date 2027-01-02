@@ -259,6 +259,8 @@ export interface CharacterFields {
   combatOpener: string;
   /** Hide (or sneak, while moving) between fights so the opener lands again. */
   combatHideForOpener: boolean;
+  /** The weapon for a monster row that smashes and names none. */
+  combatSmashWeapon: string;
   combatEngage: EngagePolicy;
   combatRetaliate: boolean;
   /** Leave alone a monster a stranger is already fighting — MegaMUD's PoliteAttacks. */
@@ -1382,6 +1384,7 @@ export type CombatAttackForm = Pick<
   | 'combatAttack'
   | 'combatOpener'
   | 'combatHideForOpener'
+  | 'combatSmashWeapon'
   | 'combatEngage'
   | 'combatRetaliate'
   | 'combatPoliteAttacks'
@@ -1396,6 +1399,7 @@ type CombatAttack = Pick<
   | 'attack'
   | 'opener'
   | 'hideForOpener'
+  | 'smashWeapon'
   | 'engage'
   | 'retaliate'
   | 'politeAttacks'
@@ -1409,6 +1413,7 @@ export function combatAttackFormOf(combat: CombatAttack): CombatAttackForm {
     combatAttack: combat.attack,
     combatOpener: combat.opener,
     combatHideForOpener: combat.hideForOpener,
+    combatSmashWeapon: combat.smashWeapon,
     combatEngage: combat.engage,
     combatRetaliate: combat.retaliate,
     combatPoliteAttacks: combat.politeAttacks,
@@ -1423,6 +1428,7 @@ export function combatAttackOf(form: CombatAttackForm): CombatAttack {
     attack: form.combatAttack,
     opener: form.combatOpener,
     hideForOpener: form.combatHideForOpener,
+    smashWeapon: form.combatSmashWeapon,
     engage: form.combatEngage,
     retaliate: form.combatRetaliate,
     politeAttacks: form.combatPoliteAttacks,

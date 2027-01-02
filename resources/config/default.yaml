@@ -2593,6 +2593,12 @@ automation:
     # nothing to hide for. Off, because it spends a command per fight.
     hideForOpener: false
 
+    # The weapon for every monster below whose row says `attack: smash` and has
+    # no `wield` of its own, so a new weapon is changed here once. It goes in
+    # hand and comes back out as a row's `wield` does. Blank keeps the weapon
+    # in hand.
+    smashWeapon: ''
+
     # How named monsters are treated -- MegaMUD's Attack Priority List and its
     # avoid list, as one row per monster.
     #
@@ -2633,7 +2639,8 @@ automation:
     # back if it attacks first; `attack` is the attack command used on it in
     # place of `attack` above, such as smash; `wield` is a weapon from the
     # inventory put in hand before it is attacked, and the weapon it replaced
-    # (and a shield a two-handed weapon took off) goes back on once it is gone:
+    # (and a shield a two-handed weapon took off) goes back on once it is gone.
+    # A row that smashes and has no `wield` uses `smashWeapon` above:
     #
     #     - { mob: gnoll shaman, treat: first, cast: { spell: harm, times: 2 } }
     #     - { mob: black bear, treat: default, noBackstab: true }

@@ -2409,7 +2409,7 @@ describe('a weapon that cannot hurt the monster', () => {
           keepWeapon: (_state, target) => kept.push(target),
           notice: (message) => said.push(message)
         },
-        () => rows
+        () => ({ mobRules: rows, smashWeapon: '' })
       );
       const open = (target: string) => arms.arm(holding('club'), target, target, { kind: 'hurts' });
       return { said, kept, open };

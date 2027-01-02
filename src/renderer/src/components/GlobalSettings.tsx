@@ -572,10 +572,10 @@ export default function GlobalSettings({
             <WhenToAttackFieldset form={attackForm} namePrefix="global-" patch={attackChange} />
 
             <AttacksFieldset
-              chosen={null}
               form={attackForm}
               namePrefix="global-"
               patch={attackChange}
+              realm={null}
             />
 
             <MonsterFields

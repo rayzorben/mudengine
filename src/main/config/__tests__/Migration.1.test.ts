@@ -452,6 +452,8 @@ describe('the round combat macro', () => {
       maxMonsterExperience: 0,
       // And by `statedTheHideForOpener`, off.
       hideForOpener: false,
+      // And by `statedTheSmashWeapon`, blank.
+      smashWeapon: '',
       // And by `statedTheMobRules`, empty, which is what the client already
       // does without the key.
       mobRules: [],
@@ -2431,6 +2433,75 @@ describe('keeping armour spells up', () => {
     expect(notesOf(at.said, 'notices.migration.armourSpells.one')).toHaveLength(1);
     migrate(true);
     expect(notesOf(at.said, 'notices.migration.armourSpells.one')).toEqual([]);
+  });
+});
+
+/* Ray, 2027-01-01: one weapon for every monster row that smashes. */
+describe('the smash weapon', () => {
+  it('is written blank where combat is stated, said once, and a choice stays', () => {
+    const blank = profile('vaelor', 'automation:\n  combat:\n    attack: aa\n');
+    const chosen = profile('soul', 'automation:\n  combat:\n    smashWeapon: titanic stone maul\n');
+    migrate(true);
+    expect(fs.readFileSync(blank, 'utf8')).toMatch(/^ {4}smashWeapon: ["']{2}$/m);
+    expect(fs.readFileSync(chosen, 'utf8')).toContain('    smashWeapon: titanic stone maul\n');
+    expect(notesOf(at.said, 'notices.migration.smashWeapon.one')).toHaveLength(1);
+    migrate(true);
+    expect(notesOf(at.said, 'notices.migration.smashWeapon.one')).toEqual([]);
+  });
+
+  it('is the weapon every smashing row names, taken off them, and blank where they differ', () => {
+    const rules = (second: string): string =>
+      [
+        'automation:',
+        '  combat:',
+        '    hideForOpener: false',
+        '    mobRules:',
+        '      - { mob: beholder, treat: high, attack: smash, wield: titanic stone maul }',
+        `      - { mob: terror beast, treat: high, wield: ${second}, attack: smash }`,
+        '      - { mob: orc, treat: high, attack: bash, wield: nexus spear }',
+        ''
+      ].join('\n');
+    const combatOf = (file: string): Record<string, unknown> =>
+      (parse(fs.readFileSync(file, 'utf8')) as Record<string, Record<string, unknown>>)[
+        'automation'
+      ]?.['combat'] as Record<string, unknown>;
+    const alike = profile('soul', rules('titanic stone maul'));
+    const differ = profile('yang', rules('wicked bone scythe'));
+    migrate(true);
+    expect(combatOf(alike)).toMatchObject({
+      smashWeapon: 'titanic stone maul',
+      mobRules: [
+        { mob: 'beholder', treat: 'high', attack: 'smash' },
+        { mob: 'terror beast', treat: 'high', attack: 'smash' },
+        { mob: 'orc', treat: 'high', attack: 'bash', wield: 'nexus spear' }
+      ]
+    });
+    expect((combatOf(alike)['mobRules'] as object[])[0]).not.toHaveProperty('wield');
+    expect(combatOf(differ)).toEqual(
+      expect.objectContaining({
+        ...(parse(rules('wicked bone scythe')) as { automation: { combat: object } }).automation
+          .combat,
+        smashWeapon: ''
+      })
+    );
+    expect(notesOf(at.said, 'notices.migration.smashWeapon.moved')).toHaveLength(1);
+  });
+
+  it("leaves every row's weapon where Global's list smashes something too", () => {
+    const row = (mob: string, wield: string): string =>
+      `automation:\n  combat:\n    mobRules:\n      - { mob: ${mob}, treat: high, attack: smash, wield: ${wield} }\n`;
+    fs.mkdirSync(at.home.globalDir, { recursive: true });
+    fs.writeFileSync(at.home.options, row('beholder', 'wicked bone scythe'), 'utf8');
+    const soul = profile('soul', row('terror beast', 'titanic stone maul'));
+    migrate(true);
+    for (const [file, wield] of [
+      [at.home.options, 'wicked bone scythe'],
+      [soul, 'titanic stone maul']
+    ] as const) {
+      const said = fs.readFileSync(file, 'utf8');
+      expect(said).toContain(`wield: ${wield}`);
+      expect(said).toMatch(/^ {4}smashWeapon: ["']{2}$/m);
+    }
   });
 });
 

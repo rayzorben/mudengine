@@ -548,6 +548,8 @@ export interface ProfileDraft {
     opener: string;
     /** Hide, or sneak while moving, between fights so the opener lands. See `CombatConfig`. */
     hideForOpener: boolean;
+    /** The weapon for a monster row that smashes and names none. See `CombatConfig`. */
+    smashWeapon: string;
     engage: EngagePolicy;
     retaliate: boolean;
     /** Leave alone a monster a stranger is already fighting. See `CombatConfig`. */
@@ -1084,6 +1086,7 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
       opener: word(combat['opener']),
       // Off unless said: it spends a command per fight.
       hideForOpener: combat['hideForOpener'] === true,
+      smashWeapon: text(combat['smashWeapon']),
       engage: engagePolicy(combat['engage']),
       // The one boolean here that defaults *on*, because it is the one that
       // cannot start a fight: something is already swinging. See `CombatConfig`.

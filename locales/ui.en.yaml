@@ -643,6 +643,10 @@ notices:
     armourSpells:
       many: 'Keep Armour Spells Up was added, on, to {count} files: {fileList}'
       one: 'Keep Armour Spells Up was added, on, to {fileList}'
+    smashWeapon:
+      many: 'Smash Weapon was added, blank, to {count} files: {fileList}'
+      one: 'Smash Weapon was added, blank, to {fileList}'
+      moved: 'Smash Weapon was set to {weapon} in {file}, and Wield was cleared on the monsters it sets to smash.'
     reinviteADay:
       many: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {count} files: {fileList}'
       one: 'Re-form After Hangup went from {from} to {minutes} min, so the loop waits for a member who hung up, in {fileList}'
@@ -7186,7 +7190,7 @@ settings:
     mobRuleWieldAria: 'Weapon to wield for monster {number}'
     mobRuleWieldHint: A weapon in your inventory, wielded before attacking this monster. The weapon
       it replaces, and a shield a two-handed weapon took off, go back on once the monster is gone.
-      Blank keeps the weapon in hand.
+      Blank uses Smash Weapon for a smash, and keeps the weapon in hand for any other attack.
     mobRuleTimesAria: 'Most casts at monster {number}'
     mobRuleNote: 'One row per monster: Never Attack, Avoid, Friend, Run and Hang Up are not attacked
       on sight, and the rest set the order monsters are attacked in.'
@@ -7245,6 +7249,10 @@ settings:
     hideForOpener: Hide Between Fights
     hideForOpenerHint: Sends hide when this character is in an empty room, or sneak during a loop or
       route, so your opening backstab works again. Only used when the opener is bs.
+    smashWeaponLabel: Smash Weapon
+    smashWeaponHint: Wielded for every monster below set to Attack With smash, unless its own Wield
+      names another weapon.
+    smashWeaponPlaceholder: Weapon in hand
     openingFightsWarning: Starting fights on its own can get a character killed; the default only
       fights back.
     refreshHint: Rounds between looks, to notice a monster that died or walked in. 0 never looks.
@@ -10552,7 +10560,7 @@ automation:
     reachBackAgain: 'No answer to putting {items} back on, so asking again.'
     reachBackNone: 'Stopped waiting for {items} to go back on, as your inventory does not have everything needed. Fights go ahead.'
     reachBackFailed: 'No answer to putting {items} back on after {tries} tries. Wear {items} again by hand.'
-    rowWield: 'Wielding {weapon} for {target}, as its monster row says.'
+    rowWield: 'Wielding {weapon} for {target}, as your monster settings say.'
     rowWeaponMissing: '{weapon} is set for {target} but is not in your inventory.'
     rowWeaponNotWeapon: '{weapon} is set for {target} but is not a weapon.'
     rowWeaponBarred: '{weapon} is set for {target} but your class, race, level or alignment cannot

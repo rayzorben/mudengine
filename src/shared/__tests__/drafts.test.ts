@@ -688,6 +688,7 @@ describe('a character', () => {
         retaliate: false,
         // Absent above, and off: it spends a command per fight.
         hideForOpener: false,
+        smashWeapon: '',
         // Stated above, and the one direction MegaMUD's own default is not.
         politeAttacks: true,
         // Absent above: the shipped figure, since 0 would mean never defend.

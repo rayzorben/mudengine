@@ -6,6 +6,7 @@
  * *One list per monster, not two* and *A row may say what a monster is*.
  */
 import type { RoomOccupant, Vitals } from './character';
+import { commandOf } from './commands';
 import { attacksOnSight, type MobAvoid, type MobDisposition, type Standing } from './mobs';
 import { fraction, int, isRecord, str } from './values';
 import { mobKey } from './world';
@@ -71,6 +72,7 @@ export type MobRule =
        * A carried weapon put in hand before the attack on this monster, and
        * the weapon it replaced (and an off-hand item a two-hander took off)
        * put back once the monster is gone (`EquipmentManager.wieldFor`).
+       * Absent on a row that smashes, `combat.smashWeapon` stands in.
        */
       wield?: string;
     };
@@ -524,11 +526,25 @@ export interface MobArms {
   wield: string | null;
 }
 
-/** The row's attack word and weapon for a monster; both null without a banded row naming them. */
-export function mobArmsFor(rules: readonly MobRule[], who: RowNamed): MobArms {
-  const row = mobRuleFor(rules, who);
+/** The `combat` settings a monster's attack word and weapon are read from. */
+export interface MobArmsSettings {
+  mobRules: readonly MobRule[];
+  /** The weapon for a row that smashes and names none; blank is none. */
+  smashWeapon: string;
+}
+
+/**
+ * The row's attack word and weapon for a monster; both null without a banded
+ * row naming them. A row that smashes and names no weapon takes the
+ * character's `smashWeapon`, so a new weapon is one change (Ray, 2027-01-01).
+ */
+export function mobArmsFor(settings: MobArmsSettings, who: RowNamed): MobArms {
+  const row = mobRuleFor(settings.mobRules, who);
   if (row === undefined || !isBanded(row)) return { attack: null, wield: null };
-  return { attack: row.attack ?? null, wield: row.wield ?? null };
+  const attack = row.attack ?? null;
+  const smashes = attack !== null && commandOf(attack) === 'Smash';
+  const usual = smashes && settings.smashWeapon.length > 0 ? settings.smashWeapon : null;
+  return { attack, wield: row.wield ?? usual };
 }
 
 /** Whether the row for a monster says it is stopped for and killed (`stopToKill`). */

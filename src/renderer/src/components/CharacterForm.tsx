@@ -367,7 +367,7 @@ export default function CharacterForm({
         <SettingsSection {...sectionOf('combat')}>
           <WhenToAttackFieldset form={form} namePrefix="" patch={patch} />
 
-          <AttacksFieldset chosen={realm.chosen} form={form} namePrefix="" patch={patch} />
+          <AttacksFieldset form={form} namePrefix="" patch={patch} realm={realm} />
 
           <MonsterFields
             namePrefix=""

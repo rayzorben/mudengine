@@ -9,7 +9,7 @@ import { t } from '../app/i18n';
 import type { CharacterState } from '../../shared/character';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { sameItem } from '../../shared/items';
-import { mobArmsFor, rowName, type MobRule, type RowNamed } from '../../shared/mobRules';
+import { mobArmsFor, rowName, type MobArmsSettings, type RowNamed } from '../../shared/mobRules';
 import type { RowDecline, WeaponReach, WieldReason } from '../../shared/reach';
 import { mobKey } from '../../shared/world';
 
@@ -29,17 +29,17 @@ export class RowArms {
 
   constructor(
     private readonly events: RowArmsEvents,
-    private readonly rules: () => readonly MobRule[]
+    private readonly settings: () => MobArmsSettings
   ) {}
 
   /** The attack word the monster's row names, or null for the character's own. */
   attack(who: RowNamed): string | null {
-    return mobArmsFor(this.rules(), who).attack;
+    return mobArmsFor(this.settings(), who).attack;
   }
 
-  /** The weapon the opening asks for by name: the row's, or null. */
+  /** The weapon the opening asks for by name: the row's, the smash weapon for a row that smashes, or null. */
   wanted(who: RowNamed): string | null {
-    return mobArmsFor(this.rules(), who).wield;
+    return mobArmsFor(this.settings(), who).wield;
   }
 
   /** Why the reach puts a weapon in hand, or null where it puts none there. */
