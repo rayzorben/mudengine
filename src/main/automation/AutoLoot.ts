@@ -57,12 +57,10 @@
  *
  * It reads the pack listing, like `AutoDrop`, because the server's own
  * `DropCommand` needs the count: `drop {#} {name}` is its stated syntax, and
- * the coin branch is reached only when a number leads. `GetItemStacks` is
- * tried **first**, and it takes a stack the word names only when that stack
- * holds at least the count, so `drop 1 copper` drops a copper ring and
- * `drop 15 copper` drops the coins (`pickedBeforeThePurse`). Only the first
- * case is refused; the same hazard on the way in is why a floor entry is read
- * by `coinPile` (`5 platinum key`).
+ * the coin branch is reached only when a number leads. GreaterMUD tries the
+ * pack first, so the coin goes by its whole name (`countedCoinName`); the same
+ * hazard on the way in is why a floor entry is read by `coinPile` (`5 platinum
+ * key`).
  *
  * Proposes to `CommandQueue` in the `probe` band like `Recovery`; nothing here
  * touches a socket.
@@ -71,14 +69,14 @@ import type { CommandQueue, Priority } from './CommandQueue';
 import { oneGone } from './RuleEngine';
 import { t } from '../app/i18n';
 import type { Block } from '../../shared/blocks';
-import { sameVisit, type CharacterState } from '../../shared/character';
+import { carriedNames, sameVisit, type CharacterState } from '../../shared/character';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { encumbranceAtLeast, type EncumbranceGate, type LootConfig } from '../../shared/config';
 import { type SuppliesConfig } from '../../shared/packConfig';
 import { carriedCount, stockCeiling } from '../../shared/supplies';
 import { countThatFits } from '../../shared/carrying';
 import { coinNamed, type Denomination } from '../../shared/character';
-import { coinPile, type CoinReader } from '../../shared/coins';
+import { coinPile, countedCoinName, type CoinReader } from '../../shared/coins';
 import { countedAsks, type RealmFamily, type ServerFamily } from '../../shared/realm';
 import { bareName, countedName } from '../../shared/items';
 import { notAnItem } from '../../shared/lootbox';
@@ -113,34 +111,9 @@ function matchesWord(name: string, word: string): boolean {
   return false;
 }
 
-/**
- * The carried item `drop <count> <word>` would drop in place of the coins, or
- * undefined when the command reaches the purse.
- *
- * `ItemContainer.GetItemStacks` matches a stack only when it holds at least
- * the count (`istack.Count >= count`), and the listing names one instance per
- * item, so a stack is the items of one name. Wire, paramud 2026-09-02: `drop
- * 32 sil` with one silverbark canoe in the pack printed `You dropped 32 silver
- * nobles`.
- */
-function pickedBeforeThePurse(
-  items: readonly { name: string }[],
-  word: string,
-  count: number
-): string | undefined {
-  const stacks = new Map<string, number>();
-  for (const item of items) {
-    if (!matchesWord(item.name, word)) continue;
-    const held = (stacks.get(item.name) ?? 0) + 1;
-    if (held >= count) return item.name;
-    stacks.set(item.name, held);
-  }
-  return undefined;
-}
-
 /** The two things `AutoLoot` reads of what a realm speaks: its coin words and its family (`readsItemCount`). */
 export interface LootRealm extends ServerFamily {
-  readonly coins: Pick<CoinReader, 'word'>;
+  readonly coins: Pick<CoinReader, 'word' | 'plural'>;
 }
 
 /** What the loot reads besides its configuration, named (todo 760). */
@@ -227,7 +200,7 @@ export class AutoLoot implements SessionModule {
   private shed = new Map<Denomination, number>();
 
   /**
-   * Denominations whose drop was refused because the pack holds a namesake.
+   * Denominations kept because an item shares the word and the server is unread.
    *
    * Said once per session per coin. The situation persists for as long as the
    * item is carried, and the listing that restates the purse arrives every few
@@ -249,6 +222,8 @@ export class AutoLoot implements SessionModule {
   private elsewhere = false;
   private readonly coinWord: (coin: Denomination) => string;
   private readonly family: () => RealmFamily | null;
+  /** What a `drop` calls a coin, read at each ask, since the server may have been read since. */
+  private readonly droppedAs: (coin: Denomination) => string;
   /** The room read again after a kill, since items drop unannounced (todo 814). */
   private readonly floor: RoomReread;
   /** Gear better than what is worn: taken, then put on (todo 77). */
@@ -278,6 +253,8 @@ export class AutoLoot implements SessionModule {
     this.looking = deps.looking;
     this.coinWord = (coin) => deps.realm?.coins.word(coin) ?? coin;
     this.family = () => deps.realm?.family ?? null;
+    this.droppedAs = (coin) =>
+      deps.realm ? countedCoinName(deps.realm.coins, deps.realm.family)(coin) : coin;
     this.taking = () => queue.queued((intent) => intent.coalesceKey?.startsWith(TAKE_KEY) === true);
     this.floor = deps.floor;
     this.found = new FoundGear(queue, deps.floorGear, this.notice);
@@ -332,10 +309,8 @@ export class AutoLoot implements SessionModule {
   }
 
   /**
-   * Put these coins back on the floor, each through the clash check the
-   * discard list uses, and never taken up again in this room. Returns the
-   * kinds not dropped because the pack holds a namesake the server would drop
-   * instead.
+   * Put these coins back on the floor as the discard list does, and never
+   * taken up again in this room. Returns the kinds `shedCoin` kept.
    */
   dropCoins(counts: ReadonlyMap<Denomination, number>, state: CharacterState): Denomination[] {
     const refused: Denomination[] = [];
@@ -403,27 +378,30 @@ export class AutoLoot implements SessionModule {
   }
 
   /**
-   * `drop <count> <coin>`, unless the pack holds a namesake: the server tries
-   * the pack before the purse, so `drop 1 copper` with a copper ring in the
-   * pack drops the ring. Refused and said once per coin, since the
-   * alternative is throwing away a piece of gear to tidy up some change.
-   * False where refused.
+   * `drop <count> <coin>`, in words that name no item. On GreaterMUD `drop 1
+   * silver` is a silver ring before it is a coin, so the whole name goes
+   * (`DropCommand.cs`; not yet seen on the wire). On MajorMUD a count is only
+   * ever coins (`drop 1 silver` with a silver signet ring carried: `You dropped
+   * 1 silver noble.`, Soul on MajorBBS, 2027-01-02). Until the server is read,
+   * the coins are kept, said once, while an item the word names is carried at
+   * least `count` times, which is when GreaterMUD takes it. False where kept.
    */
   private shedCoin(coin: Denomination, count: number, state: CharacterState): boolean {
-    const clash = pickedBeforeThePurse(state.inventory.items, coin, count);
+    const word = this.droppedAs(coin);
+    const carried = this.family() === null ? carriedNames(state.inventory) : [];
+    const clash = carried.find(
+      (name) => matchesWord(name, word) && carried.filter((each) => each === name).length >= count
+    );
     if (clash !== undefined) {
       if (!this.saidClash.has(coin)) {
         this.saidClash.add(coin);
-        this.notice(
-          t('automation.loot.discardBlocked', { coin, count, item: clash }),
-          'coin-discard'
-        );
+        this.notice(t('automation.loot.discardBlocked', { coin, item: clash }), 'coin-discard');
       }
       return false;
     }
     this.shed.set(coin, count);
     this.queue.enqueue({
-      command: `drop ${count} ${coin}`,
+      command: `drop ${count} ${word}`,
       priority: 'probe',
       coalesceKey: `loot:shed:${coin}`,
       expiresAt: Date.now() + tuning().loot.expiresMs,

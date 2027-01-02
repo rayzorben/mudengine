@@ -10,9 +10,9 @@
  * `return` tries again.
  */
 import type { CharacterState, Denomination } from '../../shared/character';
-import { stockPlural } from '../../shared/coins';
+import { countedCoinName, stockPlural } from '../../shared/coins';
 import type { NoticeSink } from '../../shared/decisionSettings';
-import { countedAsks, readsItemCount, type RealmFamily } from '../../shared/realm';
+import { countedAsks, type RealmFamily } from '../../shared/realm';
 import type { ReturnCommand } from '../../shared/returnCommand';
 import { carriedCount } from '../../shared/supplies';
 import { t } from '../app/i18n';
@@ -48,22 +48,6 @@ export interface ReturnGive {
 
 /** The most coins one `give` hands over: the count is refused past four digits (`GiveCommand.cs`). */
 const MOST_COINS_A_GIVE = 9999;
-
-/**
- * What a coin is called in a `give`. MajorMUD takes the one word: `give 3
- * runic to rayz` is answered `You gave Rayzor 3 runic coin`, and `give 2 runic
- * coins to Rayzor` the syntax line (Soul on MajorBBS, 2027-01-01). Where a
- * count is read for items too the whole name goes: `give 1 silver` with a
- * silver ring in the pack is `Please be more specific` (`GiveCommand.cs`). An
- * unread server gets the one word, which both take when no item shares it.
- */
-function coinAsked({
-  coinName,
-  coinWord,
-  family
-}: Pick<ReturnParts, 'coinName' | 'coinWord' | 'family'>): CoinName {
-  return readsItemCount(family) ? coinName : coinWord;
-}
 
 function coinWords({ coin, count }: LootCoins, name: CoinName): string {
   return `${count} ${name(coin)}`;
@@ -103,7 +87,7 @@ function gives(
   to: string,
   parts: Pick<ReturnParts, 'coinName' | 'coinWord' | 'family'>
 ): ReturnGive[] {
-  const asked = coinAsked(parts);
+  const asked = countedCoinName({ word: parts.coinWord, plural: parts.coinName }, parts.family);
   const all: ReturnGive[] = [];
   const give = (words: readonly string[], loot: Omit<Loot, 'player'>): void => {
     all.push({

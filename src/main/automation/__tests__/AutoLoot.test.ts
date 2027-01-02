@@ -879,10 +879,10 @@ describe("a cash run's coins", () => {
     };
     expect(auto.dropCoins(new Map([['gold', 50]]), now)).toEqual([]);
     drain();
-    expect(sent).toEqual(['drop 50 gold']);
+    expect(sent).toEqual(['drop 50 gold crowns']);
     auto.onBlock(noticed('50 gold crowns'), state());
     drain();
-    expect(sent).toEqual(['drop 50 gold']);
+    expect(sent).toEqual(['drop 50 gold crowns']);
   });
 });
 
@@ -955,7 +955,7 @@ describe('putting cash back on the floor', () => {
     const auto = make(loot({ coins: true, coinKinds: ['gold'], discardKinds: ['copper'] }));
     auto.onCharacter(carrying({ copper: 15, gold: 3 }));
     drain();
-    expect(sent).toEqual(['drop 15 copper']);
+    expect(sent).toEqual(['drop 15 copper farthings']);
   });
 
   it('drops nothing when the list is empty, which is what ships', () => {
@@ -982,52 +982,58 @@ describe('putting cash back on the floor', () => {
     drain();
     auto.onCharacter(carrying({ copper: 15 }));
     drain();
-    expect(sent).toEqual(['drop 15 copper']);
+    expect(sent).toEqual(['drop 15 copper farthings']);
 
     auto.onCharacter(carrying({ copper: 4 }));
     drain();
-    expect(sent).toEqual(['drop 15 copper', 'drop 4 copper']);
+    expect(sent).toEqual(['drop 15 copper farthings', 'drop 4 copper farthings']);
   });
 
   /*
-   * `ItemContainer.GetItemStacks` is tried before the purse and takes a stack
-   * the word names when it holds at least the count, so `drop 1 copper` with a
-   * copper kettle in the pack drops the kettle. Refused out loud rather than
-   * throwing away a piece of gear to tidy up some change.
+   * `ItemContainer.GetItemStacks` is tried before the purse, so `drop 1 silver`
+   * is a silver ring on GreaterMUD. The coin's whole name matches no item.
    */
-  it('refuses while the pack holds as many of something the same word names, and says so once', () => {
-    const auto = make(loot({ discardKinds: ['copper'] }));
-    auto.onCharacter(carrying({ copper: 1 }, ['a bright copper kettle']));
+  it('drops one coin by its whole name past an item sharing its word, on GreaterMUD', () => {
+    const auto = make(loot({ discardKinds: ['silver'] }));
+    auto.onCharacter(carrying({ silver: 1 }, ['silver signet ring']));
     drain();
-    auto.onCharacter(carrying({ copper: 1 }, ['a bright copper kettle']));
+    expect(sent).toEqual(['drop 1 silver nobles']);
+    expect(notices).toEqual([]);
+  });
+
+  /*
+   * Soul on MajorBBS, 2027-01-02: the client kept the coin for the ring's sake,
+   * and `drop 1 silver` typed by hand printed `You dropped 1 silver noble.`
+   */
+  it('drops one coin by its one word on MajorMUD, where a count is only ever coins', () => {
+    family = 'majormud';
+    const auto = make(loot({ discardKinds: ['silver'] }));
+    auto.onCharacter(carrying({ silver: 1 }, ['silver signet ring']));
+    drain();
+    expect(sent).toEqual(['drop 1 silver']);
+    expect(notices).toEqual([]);
+  });
+
+  it('keeps the coin, said once, until the server is read, then drops it', () => {
+    family = null;
+    const auto = make(loot({ discardKinds: ['silver'] }));
+    // Fewer rings than coins: GreaterMUD passes the ring over, so both servers drop the coins.
+    auto.onCharacter(carrying({ silver: 5 }, ['silver signet ring']));
+    drain();
+    expect(sent.splice(0)).toEqual(['drop 5 silver']);
+
+    const pack = carrying({ silver: 1 }, ['silver signet ring']);
+    auto.onCharacter(pack);
+    auto.onCharacter(pack);
     drain();
     expect(sent).toEqual([]);
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toContain('copper kettle');
-  });
+    expect(notices[0]).toContain('silver signet ring');
 
-  it('drops again once that item has left the pack', () => {
-    const auto = make(loot({ discardKinds: ['copper'] }));
-    auto.onCharacter(carrying({ copper: 2 }, ['copper ring', 'copper ring']));
+    family = 'greatermud';
+    auto.onCharacter(pack);
     drain();
-    expect(sent).toEqual([]);
-    auto.onCharacter(carrying({ copper: 2 }, []));
-    drain();
-    expect(sent).toEqual(['drop 2 copper']);
-  });
-
-  /*
-   * Festus, paramud 2026-10-03: 5 silver nobles, a worn silver bracelet and a
-   * large silvery cross. A stack smaller than the count is passed over, so the
-   * server drops the coins (`drop 32 sil` past one silverbark canoe printed
-   * `You dropped 32 silver nobles`, 2026-09-02).
-   */
-  it('drops the coins when every item the word names is fewer than the count', () => {
-    const auto = make(loot({ discardKinds: ['silver'] }));
-    auto.onCharacter(carrying({ silver: 5 }, ['silver bracelet', 'large silvery cross']));
-    drain();
-    expect(sent).toEqual(['drop 5 silver']);
-    expect(notices).toEqual([]);
+    expect(sent).toEqual(['drop 1 silver nobles']);
   });
 
   // A command spent mid-round is one the fight paid for; and whether an
@@ -1046,7 +1052,7 @@ describe('putting cash back on the floor', () => {
     // The positive control: the same purse, standing up and out of the fight.
     auto.onCharacter(carrying({ copper: 15 }));
     drain();
-    expect(sent).toEqual(['drop 15 copper']);
+    expect(sent).toEqual(['drop 15 copper farthings']);
   });
 });
 

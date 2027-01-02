@@ -10436,7 +10436,7 @@ automation:
     banked: 'Deposited {amount} copper at {bank}; walking back to the loop.'
     notBanked: 'No deposit at {bank}; walking back to the loop.'
     shortOfFare: 'Only {gained} copper collected, less than the {fare} {token} costs; dropping it.'
-    notDropped: 'Not dropped, the pack holds an item the server would drop instead: {coins}'
+    notDropped: 'Not dropped, still carrying: {coins}'
     endedShort: the cash collected would not pay for the token
     tokensSpent: every token is used up
     loopStopped: the loop stopped
@@ -11064,9 +11064,9 @@ automation:
   loot:
     reasonCoinsDropped: 'loot: {count} {coin} on the floor'
     reasonDiscard: 'loot: dropping {count} {coin}'
-    discardBlocked: 'Not dropping your {coin}: "{item}" is in your inventory, and the game reads
-      "drop {count} {coin}" as that item first, so it would be dropped instead. Get rid of the item,
-      or take {coin} off the discard list.'
+    discardBlocked:
+      'Not dropping your {coin} yet: "{item}" could be dropped instead. The client does
+      not know yet whether this is MajorMUD or GreaterMUD, and drops the coins once it does.'
     reasonConvert: 'loot: using {item} to convert cash'
     reasonListed: 'loot: {item} listed here'
     # A thing being collected whose monster has just left the room, before the room lists it.

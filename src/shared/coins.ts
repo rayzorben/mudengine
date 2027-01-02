@@ -31,6 +31,7 @@ import {
   type Denomination
 } from './character';
 import type { CurrencyEntity } from './entities';
+import { readsItemCount, type RealmFamily } from './realm';
 import { escapeRegExp } from './regex';
 
 export const COPPER_PER: Readonly<Record<Denomination, number>> = {
@@ -327,6 +328,22 @@ export function coinReader(names: CoinNames): CoinReader {
     word: (coin) => names[coin]?.split(/\s+/)[0] ?? coin,
     plural: (coin) => (names[coin] === undefined ? stockPlural(coin) : `${names[coin]}s`)
   };
+}
+
+/**
+ * What a coin is called after a count in a command (`give 3 runic`, `drop 1
+ * silver nobles`). MajorMUD reads a count for coins alone and takes the one
+ * word: `give 2 runic coins to Rayzor` is answered with the syntax line (Soul
+ * on MajorBBS, 2027-01-01). Where a count is read for items too, the items are
+ * matched first, so the whole name goes, which no item answers to
+ * (`GiveCommand.cs`, `DropCommand.cs`). An unread server gets the one word,
+ * which both take when no item shares it.
+ */
+export function countedCoinName(
+  coins: Pick<CoinReader, 'word' | 'plural'>,
+  family: RealmFamily | null
+): (coin: Denomination) => string {
+  return (coin) => (readsItemCount(family) ? coins.plural(coin) : coins.word(coin));
 }
 
 /** The stock name for a count of a coin, as a line read by `toStock` spells it. */

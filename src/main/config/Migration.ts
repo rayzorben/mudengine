@@ -2751,9 +2751,8 @@ const LOOT_DISCARD_COMMENT = ` Which coins to put back on the floor whenever any
 
  Empty here, and nothing shipped ever throws money away. A coin is only ever
  dropped when the pack listing says how many are carried, in one
- \`drop <count> <coin>\`, and never while an item in the pack answers to the same
- word -- \`drop 15 copper\` would drop a copper ring instead, which is the
- server's own matching rule and not a guess about it.`;
+ \`drop <count> <coin>\` worded so that it never drops an item instead: a silver
+ ring is safe with silver on this list.`;
 
 /**
  * `where-room` out of every permission list (the user, 2026-12-02): `@where`
