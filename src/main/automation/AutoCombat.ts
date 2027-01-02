@@ -1174,6 +1174,8 @@ export class AutoCombat implements SessionModule {
       case 'spell-cast':
       case 'spell-resisted':
       case 'spell-failed':
+      // A cast's start line, which a landing that names no caster counts after (`UnnamedCasts`, issue 37).
+      case 'realm-message':
         this.spell.heard(block, this.state);
         return;
       case 'attack-refused': {
