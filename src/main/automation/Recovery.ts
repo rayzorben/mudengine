@@ -105,7 +105,7 @@ import {
   type CharacterState,
   type FightSigns
 } from '../../shared/character';
-import type { RestFor } from '../../shared/gear';
+import type { DressFor, RestFor } from '../../shared/gear';
 import {
   membersStill,
   restUpTo,
@@ -507,8 +507,8 @@ export class Recovery implements SessionModule {
   restFor(state: CharacterState): RestFor | null {
     if (!this.enabled || state.phase !== 'in-game') return null;
     if (this.fighting(state) || this.refused.has('rest')) return null;
-    const { hp, hpMax, mana, manaMax, resting, meditating } = state.vitals;
-    const idle = this.idleChoice(state, resting ? 'rest' : meditating ? 'med' : this.downAsked());
+    const { hp, hpMax, mana, manaMax, resting } = state.vitals;
+    const idle = this.idleChoice(state, this.downNow(state));
     if (idle !== undefined) {
       if (idle === null) return null;
       return idle === 'rest' && this.shortOfHealth(state) ? 'hp' : 'mana';
@@ -527,6 +527,33 @@ export class Recovery implements SessionModule {
     const carried =
       restToMana > 0 && (this.restingForMana || resting) && this.below(mana, manaMax, restToMana);
     return carried ? 'mana' : null;
+  }
+
+  /**
+   * `restFor` for the equipment sets, which also wear the mana set for a `med`
+   * the floors ask for, before it goes and between one broken by a cast and
+   * the next. A rest for health behind a `med` answers `mana-first`.
+   */
+  dressFor(state: CharacterState): DressFor | null {
+    const rest = this.restFor(state);
+    if (!this.enabled || state.phase !== 'in-game' || this.fighting(state)) return rest;
+    // The idle rest picks its own verb, and `restFor` has answered by it.
+    if (this.idleChoice(state, this.downNow(state)) !== undefined) return rest;
+    if (rest === 'hp' && this.medBeforeRest(state)) return 'mana-first';
+    // The game refuses a poisoned character's `rest`, so only the `med` is left.
+    const restTakes = rest !== null && !this.restIsPoisoned(state);
+    if (restTakes || !this.meditates(state)) return rest;
+    // Standing where no `med` is sent, nothing is put on for one.
+    const { mana, manaMax, meditating } = state.vitals;
+    const unsafe = this.wouldBeBroken(state) || (this.events.roomHurts?.(state) ?? null) !== null;
+    if (!meditating && unsafe) return rest;
+    return this.shortOfMana(mana, manaMax, this.waitOf(state).mana) ? 'mana' : rest;
+  }
+
+  /** The verb the character is down with, or has asked for. */
+  private downNow(state: CharacterState): DownVerb | null {
+    if (state.vitals.resting) return 'rest';
+    return state.vitals.meditating ? 'med' : this.downAsked();
   }
 
   onCharacter(state: CharacterState): void {
@@ -976,13 +1003,17 @@ export class Recovery implements SessionModule {
 
   /** `wantsRest` for mana: `restBelowMana` starts a stretch and `restToMana` carries it (todo 825). */
   private wantsMana(mana: number | null, manaMax: number | null, waitFor: number): boolean {
-    if (this.below(mana, manaMax, this.config.restBelowMana)) return true;
-    if (this.below(mana, manaMax, waitFor)) return true;
-    const { restToMana } = this.config;
-    if (restToMana <= 0 || !this.restingForMana) return false;
-    if (this.below(mana, manaMax, restToMana)) return true;
-    this.restingForMana = false;
+    if (this.shortOfMana(mana, manaMax, waitFor)) return true;
+    if (this.config.restToMana > 0) this.restingForMana = false;
     return false;
+  }
+
+  /** What `wantsMana` decides, without ending the stretch. */
+  private shortOfMana(mana: number | null, manaMax: number | null, waitFor: number): boolean {
+    const { restBelowMana, restToMana } = this.config;
+    if (this.below(mana, manaMax, restBelowMana)) return true;
+    if (this.below(mana, manaMax, waitFor)) return true;
+    return this.restingForMana && this.below(mana, manaMax, restToMana);
   }
 
   /** What a monster here waits for (`events.waitingOn`), 0 for each figure nothing waits on. */

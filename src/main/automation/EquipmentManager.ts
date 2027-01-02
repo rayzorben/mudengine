@@ -34,6 +34,7 @@ import { mobListed } from '../../shared/mobRules';
 import { backstabWorth, derivedBackstabWeapon, withBackstabWeapon } from '../../shared/backstab';
 import {
   defaultSet,
+  comingOff,
   displacedBy,
   equip,
   kitFor,
@@ -47,6 +48,7 @@ import {
   wornBefore,
   wearsOver,
   wornOnceOn,
+  type DressFor,
   type GearSet,
   type GearSituation,
   type GearPlan,
@@ -94,10 +96,10 @@ export interface EquipmentSources extends PlaceGearSources {
   /** The swap that puts a bless item on for its `use` (`AutoInvoke`). */
   blessSwap(): BlessSwap;
   /**
-   * The vital a rest `Recovery` would ask for is for, where the client may sit
-   * the character down (`Recovery.restFor`, `mayRest`); else null.
+   * What a rest or `med` `Recovery` would ask for is for, where the client may
+   * sit the character down (`Recovery.dressFor`, `mayRest`); else null.
    */
-  restFor(state: CharacterState): RestFor | null;
+  restFor(state: CharacterState): DressFor | null;
   /** Who the character is, for which carried weapons it may wield (`wearerOf`). */
   wearer(): Wearer;
   /** Whether the server refused a backstab with this weapon this session (`AutoCombat`). */
@@ -183,6 +185,8 @@ export class EquipmentManager implements SessionModule {
   private before: readonly TakenOff[] = [];
   /** The vital the rest under way was dressed for, so health filling turns the kit to mana once. */
   private restedFor: RestFor | null = null;
+  /** When a step was about to end a rest the status line still shows, or null (`leavingRest`). */
+  private leftRestAt: number | null = null;
   /** Backstab weapons said to be carried while the sets are off, once each a session. */
   private readonly saidBackstab = new Set<string>();
   /** Weapons the server would not put in hand, left out of the next reach. */
@@ -231,6 +235,7 @@ export class EquipmentManager implements SessionModule {
     this.placeSaid = '';
     this.saidWithheld.clear();
     this.restedFor = null;
+    this.leftRestAt = null;
     this.saidBackstab.clear();
     this.wearRefused.reset();
   }
@@ -254,7 +259,23 @@ export class EquipmentManager implements SessionModule {
   onCharacter(state: CharacterState, moving: boolean): void {
     this.wearRefused.atLevel(state.progress.level);
     this.moving = moving;
-    this.dress(state, moving, false);
+    this.dress(state, moving, this.leavingRest(state));
+  }
+
+  /**
+   * Whether a step has ended the rest `state` still shows. The room a step
+   * lands in is read before the status line that drops `(Meditating)`, and
+   * the mana set went back on in between: Soul walked on in the golden
+   * chalice (OCI, 2027-01-02 18:14:56 UTC). A step with no answer is given up
+   * on after `staleMoveMs`.
+   */
+  private leavingRest(state: CharacterState): boolean {
+    const { resting, meditating } = state.vitals;
+    const left = this.leftRestAt;
+    if (left === null) return false;
+    if ((resting || meditating) && this.now() - left < tuning().parse.staleMoveMs) return true;
+    this.leftRestAt = null;
+    return false;
   }
 
   /**
@@ -363,7 +384,10 @@ export class EquipmentManager implements SessionModule {
     const displaced = displacedBy(sets, now, items, slotOf, handsOf).filter(
       (each) => !lent.some((item) => sameItem(item, each.item))
     );
-    this.before = wornBefore(this.before, items, displaced);
+    // What a swap sent and not yet answered takes off still reads as worn: dropped
+    // here, Soul's gauntlets never went back on (OCI, 2027-01-02 17:54:11 UTC).
+    const leaving = comingOff(this.asks.unanswered(this.now()), items, slotOf);
+    this.before = wornBefore(this.before, items, displaced, leaving);
     const kit = kitFor(
       sets,
       now,
@@ -424,12 +448,15 @@ export class EquipmentManager implements SessionModule {
   /**
    * The vital a rest now is for. Meditation is a rest for mana (the user,
    * 2026-12-15), so the mana set goes on while meditating. A `med` sent
-   * ahead of a rest for health (`meditateFirst`) is part of that rest: health
-   * comes first there too, or the mana set's own maximum mana is meditated
-   * for and four `wear`s go out around every rest (Cretin, 2026-12-12).
+   * ahead of a rest for health (`meditateFirst`) wears the health set where
+   * one is written (Cretin, 2026-12-12: the mana set went on and came off
+   * around every rest), else the mana set (Soul, 2027-01-02).
    */
   private restFor(state: CharacterState): RestFor | null {
     const wanted = this.sources.restFor(state);
+    if (wanted === 'mana-first') {
+      return this.config.sets.some((set) => set.when === 'resting-hp') ? 'hp' : 'mana';
+    }
     return state.vitals.meditating ? (wanted ?? 'mana') : wanted;
   }
 
@@ -789,6 +816,7 @@ export class EquipmentManager implements SessionModule {
    * in the same band, and the queue keeps a band's order.
    */
   beforeStep(state: CharacterState): void {
+    if (state.vitals.resting || state.vitals.meditating) this.leftRestAt = this.now();
     this.dress(state, true, true);
   }
 

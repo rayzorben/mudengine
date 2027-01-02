@@ -28,6 +28,11 @@ export class GearAsks {
     return last !== undefined && now - last < tuning().spells.blessRetryMs;
   }
 
+  /** Every command sent inside the floor and still unanswered. */
+  unanswered(now: number): string[] {
+    return [...this.at.keys()].filter((command) => this.waiting(command, now));
+  }
+
   /** `command` reached the wire at `now`. */
   sent(command: string, now: number): void {
     this.at.set(command, now);

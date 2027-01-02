@@ -756,6 +756,45 @@ describe('the mana set while meditating', () => {
     expect(sent).toEqual(['wear lightstone ring', 'wear copper ring']);
   });
 
+  /*
+   * Soul, OCI, 2027-01-02 17:54:11 UTC: the walk went on with `wear silver
+   * gloves` unanswered, and the gauntlets it took off were never put back.
+   */
+  it('puts back what a swap took off after the step that ended the rest', () => {
+    const manager = make(withMed, { slotOf });
+    manager.onCharacter(as({ meditating: true }), false);
+    expect(sent).toEqual(['wear lightstone ring']);
+    // The step goes, and the answer to the wear comes after it.
+    manager.beforeStep(as({ meditating: true }));
+    manager.onCharacter(as({}), true);
+    expect(sent).toEqual(['wear lightstone ring']);
+    const swapped = [
+      worn('plate boots', 'Feet'),
+      worn('lightstone ring', 'Finger'),
+      carried('copper ring')
+    ];
+    manager.onCharacter(standing(swapped), true);
+    expect(sent).toEqual(['wear lightstone ring', 'wear copper ring']);
+  });
+
+  // Soul, 18:14:56 UTC: the next room came in ahead of the line that drops `(Meditating)`.
+  it('is not put on again while a step is ending the meditation', () => {
+    const manager = make(withMed, { slotOf });
+    manager.beforeStep(as({ meditating: true }));
+    manager.onCharacter(as({ meditating: true }), true);
+    expect(sent).toEqual([]);
+    // Positive control: awake, then meditating again, it goes on.
+    manager.onCharacter(as({}), true);
+    manager.onCharacter(as({ meditating: true }), false);
+    expect(sent).toEqual(['wear lightstone ring']);
+  });
+
+  // Soul, 17:57:37 UTC: no health set, and a health rest spent in `med` in the default gear.
+  it('is put on for a med ahead of a rest for health where no health set is written', () => {
+    make(withMed, { slotOf, restFor: () => 'mana-first' }).onCharacter(as({}), false);
+    expect(sent).toEqual(['wear lightstone ring']);
+  });
+
   /* Meditation is for mana, so the health set stays off (the control). */
   it('puts a mana resting set on while meditating and not the health set', () => {
     const rest = (when: GearSet['when']): GearConfig =>
@@ -786,7 +825,7 @@ describe('the mana set while meditating', () => {
       ...state,
       inventory: { ...state.inventory, items: [...pack, carried('sapphire ring')] }
     };
-    make(both, { slotOf: slots, restFor: () => 'hp' }).onCharacter(carrying, false);
+    make(both, { slotOf: slots, restFor: () => 'mana-first' }).onCharacter(carrying, false);
     expect(sent).toEqual(['wear lightstone ring']);
     // Health no longer short and still meditating: the mana set, as before.
     sent.length = 0;

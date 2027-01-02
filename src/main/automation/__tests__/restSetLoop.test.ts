@@ -146,7 +146,7 @@ beforeEach(() => {
     goingOn: () => [],
     weighing: () => ({ weights: DEFAULT_GEAR_WEIGHTS, casts: true, sneaks: false }),
     placeItem: () => null,
-    restFor: (now) => recovery.restFor(now),
+    restFor: (now) => recovery.dressFor(now),
     wearer: () => UNKNOWN_WEARER,
     refusesBackstabWith: () => false,
     signs: NO_FIGHT_SIGNS

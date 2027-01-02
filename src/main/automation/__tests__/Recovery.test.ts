@@ -970,6 +970,36 @@ describe('meditating', () => {
     expect(sent).toEqual(['rest']);
   });
 
+  // Soul, OCI, 2027-01-02 17:57:37 UTC: 416/700 and 7/115, meditating in the default gear.
+  it('dresses a rest for health as mana first until mana is at its line', () => {
+    const soul = make(
+      health({ restBelow: 0.75, restTo: 0.85, restToMana: 0.5, meditateFirst: true })
+    );
+    const at = (mana: number, meditating: boolean): string | null =>
+      soul.dressFor(state({ hp: 416, hpMax: 700, mana, manaMax: 115, meditating }));
+    expect(at(7, true)).toBe('mana-first');
+    // A heal cast broke the meditation: still the same rest.
+    expect(at(9, false)).toBe('mana-first');
+    expect(at(58, true)).toBe('hp');
+  });
+
+  it('dresses for mana wherever the med is for mana, and for none it would not send', () => {
+    const lines = health({ restBelow: 0.5, restBelowMana: 0.4, useMeditate: true });
+    const low = { hpMax: 100, mana: 10, manaMax: 100 };
+    expect(make(lines).dressFor(state({ hp: 100, ...low }))).toBe('mana');
+    // Poisoned, the game refuses the rest for health, and `med` is what goes.
+    const sick = state({ hp: 10, ...low });
+    sick.afflictions = { ...sick.afflictions, poisoned: 'yes' };
+    const poisoned = new Recovery(settings(lines), queue, { poisonRefusesRest: () => true });
+    expect(poisoned.dressFor(sick)).toBe('mana');
+    poisoned.onCharacter(sick);
+    drain();
+    expect(sent).toEqual(['med']);
+    // A room whose own spell hurts is not meditated in.
+    const river = new Recovery(settings(lines), queue, { roomHurts: () => 'river' });
+    expect(river.dressFor(state({ hp: 100, ...low }))).toBeNull();
+  });
+
   it('switches a rest for health over to meditating while mana is short of full', () => {
     const recovery = make(health({ useMeditate: false, restBelow: 0.5, meditateFirst: true }));
     recovery.onCharacter(state({ hp: 10, hpMax: 100, mana: 90, manaMax: 100, resting: true }));

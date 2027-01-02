@@ -1305,7 +1305,7 @@ export class SessionManager {
         handsOf: (name) => this.errands.gearHandsOf(name),
         opensWithBackstab: (weapons) => this.combat.opensWithBackstab(weapons),
         blessSwap: () => this.invoke,
-        restFor: (state) => (this.mayRest() ? this.recovery.restFor(state) : null),
+        restFor: (state) => (this.mayRest() ? this.recovery.dressFor(state) : null),
         wearer: () => this.errands.wearer(),
         refusesBackstabWith: (weapon) => this.combat.refusesBackstabWith(weapon),
         signs

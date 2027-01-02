@@ -350,6 +350,26 @@ export function equipAnswered(command: string, items: readonly CarriedItem[]): b
 }
 
 /**
+ * The worn items each of `commands`, sent and not yet answered, takes off:
+ * what a `remove` names, and everything worn in the slot a `wear` fills.
+ */
+export function comingOff(
+  commands: readonly string[],
+  items: readonly CarriedItem[],
+  slotOf: (name: string) => string | null
+): string[] {
+  const takes = (command: string, item: CarriedItem): boolean => {
+    if (command.startsWith(REMOVE)) return sameItem(item.name, command.slice(REMOVE.length));
+    if (!command.startsWith(WEAR)) return false;
+    const into = slotOf(command.slice(WEAR.length));
+    return into !== null && item.slot !== null && sameSlot(item.slot, into);
+  };
+  return items
+    .filter((item) => item.equipped && commands.some((command) => takes(command, item)))
+    .map((item) => item.name);
+}
+
+/**
  * The pack as it reads once each of `going` is worn: on, and what fills a
  * one-place slot off. Which of two rings comes off is the server's, so both
  * stay on. The same array where nothing changes.
@@ -961,6 +981,12 @@ export type GearWhen = (typeof GEAR_WHENS)[number];
 export type RestFor = 'hp' | 'mana';
 
 /**
+ * What a rest is dressed for (`Recovery.dressFor`). `mana-first` is a rest for
+ * health spent in `med` until mana is back (Meditate Before Resting).
+ */
+export type DressFor = RestFor | 'mana-first';
+
+/**
  * One kit, or part of one — `automation.gear.sets`.
  *
  * **Partial on purpose.** A set names only the slots it cares about, so
@@ -1257,18 +1283,22 @@ export interface TakenOff {
  * went on, for a slot the default set does not name.
  *
  * `before` is the answer so far. An item stays until it is seen worn again
- * with nothing taking it off, or the pack no longer lists it. What the sets
- * take off now joins, except in a slot whose own item is still waiting to go
- * back: a second set over the same slot replaces the first set's item, and
- * that item was never the character's own.
+ * with nothing taking it off, or the pack no longer lists it; one a sent
+ * command is about to take off (`leaving`, `comingOff`) still counts as taken
+ * off. What the sets take off now joins, except in a slot whose own item is
+ * still waiting to go back: a second set over the same slot replaces the first
+ * set's item, and that item was never the character's own.
  */
 export function wornBefore(
   before: readonly TakenOff[],
   items: readonly CarriedItem[],
-  displaced: readonly TakenOff[]
+  displaced: readonly TakenOff[],
+  leaving: readonly string[] = []
 ): TakenOff[] {
   const worn = (name: string): boolean => wornNamed(items, name);
-  const taken = (name: string): boolean => displaced.some((each) => sameItem(each.item, name));
+  const taken = (name: string): boolean =>
+    displaced.some((each) => sameItem(each.item, name)) ||
+    leaving.some((each) => sameItem(each, name));
   const kept = before.filter(
     (each) =>
       items.some((item) => sameItem(item.name, each.item)) && (!worn(each.item) || taken(each.item))
