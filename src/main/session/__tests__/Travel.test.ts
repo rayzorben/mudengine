@@ -257,6 +257,7 @@ function travel(
       regrouping: () => false,
       releaseRegroup: vi.fn(),
       stopRegroup: vi.fn(),
+      huntStarted: vi.fn(),
       stoppers: {
         settle: vi.fn<TravelParts['remotes']['stoppers']['settle']>(() => ({
           asking: [],

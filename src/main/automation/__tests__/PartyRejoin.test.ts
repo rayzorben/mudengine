@@ -131,8 +131,12 @@ describe('leading, after this character reconnects', () => {
     ]);
   });
 
-  /* The user, 2026-12-18: a party is formed again only for a loop or a route it was on. */
-  it('invites nobody back when no lap or route was carried with the party, said', () => {
+  /*
+   * The user, 2026-12-18: a party is formed again only for a loop or a route it
+   * was on. 2027-01-02: Yang reconnected after a death, started the nanati loop,
+   * and set off without Rayzor; a loop started invites them back, unwaited for.
+   */
+  it('invites nobody back with no lap or route carried, until one starts', () => {
     remotes.party.carry(
       { kind: 'leading', members: [{ name: 'Soul', droppedAt: null, quit: false }] },
       false
@@ -141,8 +145,15 @@ describe('leading, after this character reconnects', () => {
     drain();
     expect(sent).toEqual([]);
     expect(remotes.away).toEqual([]);
-    expect(remotes.party.carried).toBeNull();
     expect(notices).toEqual([t('automation.party.reformNotUnderway', { members: 'Soul' })]);
+    remotes.huntStarted();
+    remotes.onCharacter(state(755, ['Soul']));
+    drain();
+    expect(sent).toEqual(['invite Soul']);
+    expect(remotes.away).toEqual([]);
+    expect(notices).toContain(
+      t('automation.party.reformOnStart', { members: 'Soul', minutes: MINUTES })
+    );
   });
 
   it('owes nobody after the player types disband, said', () => {

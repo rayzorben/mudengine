@@ -343,6 +343,7 @@ export interface TravelParts {
     | 'stopRegroup'
     | 'whereUnsettled'
     | 'whereLocated'
+    | 'huntStarted'
   > & {
     stoppers: StopperOutfitParts['stoppers'] &
       PartyKeysParts['stoppers'] &
@@ -3443,14 +3444,10 @@ export class Travel implements SessionModule {
 
   /**
    * A route a person asked for, the master switch turned on for it: the
-   * refusal, or null.
-   *
-   * With a move unanswered the room on the books is the one being left, and
-   * `Walker.start` would refuse this plan (`refusalMoveInFlight`). That is
-   * most presses made while a route or a loop walks, so the press is kept and
-   * asked again from the room the move ends in (the user, 2026-12-10). Only a
-   * person's press is kept: `@goto` comes through `walkRoute` and is refused
-   * to its sender as before.
+   * refusal, or null. With a move unanswered `Walker.start` would refuse the
+   * plan (`refusalMoveInFlight`), so the press is kept and asked again from the
+   * room the move ends in (the user, 2026-12-10). Only a person's press is
+   * kept: `@goto` comes through `walkRoute` and is refused to its sender.
    */
   walkForPlayer(route: Route, run = false): string | null {
     if (this.keptForMove(route, run)) return null;
@@ -3996,6 +3993,7 @@ export class Travel implements SessionModule {
   ): MovementStart {
     const went = this.partyWait.beforePlay();
     const answer = this.moveOn(loopName, confirmed, by);
+    if ('started' in answer) this.remotes.huntStarted();
     if (by === 'player' && 'started' in answer) went();
     return answer;
   }
@@ -4158,6 +4156,7 @@ export class Travel implements SessionModule {
       this.loops.start(loop, this.tracker.current, run, runsIn)
     );
     if (refused !== null) return { refused };
+    this.remotes.huntStarted();
     this.walker.forgetWay(); // a stopped route's line goes when a lap is planned
     this.light.beforeLap(loop, this.tracker.current);
     return { started: true };

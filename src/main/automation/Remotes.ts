@@ -853,6 +853,11 @@ export class Remotes implements SessionModule {
     return this.removals.has(who);
   }
 
+  /** A loop started or Play was pressed: the party a reconnect set aside is invited back (`PartyRejoin.huntStarted`). */
+  huntStarted(): void {
+    this.rejoin.huntStarted();
+  }
+
   /** Whether a member away hung up (`PartyRejoin.hungUp`). */
   hungUp(who: string): boolean {
     return this.rejoin.hungUp(who);

@@ -55,6 +55,12 @@ export class PartyRejoin implements PartyCarrier {
   private readonly stillListed = new Set<string>();
   /** When each member still in the party asked to be walked back for, by lower-cased name, until a party list comes. */
   private readonly asking = new Map<string, number>();
+  /**
+   * Leading, the party a dial found with nothing under way, by lower-cased
+   * name: owed nothing until a loop starts or Play is pressed (`huntStarted`),
+   * and dropped `reinviteMinutes` after the drop, as an owed member is.
+   */
+  private readonly setAside = new Map<string, CarriedMember>();
   /** Following: the leader. Never set while `members` holds anybody. */
   private leader: CarriedMember | null = null;
   /** Members, or the leader, just told to have stopped following, by lower-cased name. */
@@ -85,7 +91,10 @@ export class PartyRejoin implements PartyCarrier {
 
   get carried(): CarriedParty | null {
     if (this.members.size > 0) return { kind: 'leading', members: [...this.members.values()] };
-    return this.leader === null ? null : { kind: 'following', leader: this.leader };
+    if (this.leader !== null) return { kind: 'following', leader: this.leader };
+    return this.setAside.size > 0
+      ? { kind: 'leading', members: [...this.setAside.values()] }
+      : null;
   }
 
   /**
@@ -93,10 +102,11 @@ export class PartyRejoin implements PartyCarrier {
    * from now unless the party had already lost them earlier. A party this
    * character led is formed again only with a lap or route carried beside it
    * (`underway`): the user, 2026-12-18, Rayzor invited Soul back with nothing
-   * under way.
+   * under way. Without one it is set aside until a loop starts or Play is pressed.
    */
   carry(party: CarriedParty | null, underway: boolean): void {
     this.members.clear();
+    this.setAside.clear();
     this.hangups.clear();
     this.stillListed.clear();
     this.asking.clear();
@@ -112,20 +122,45 @@ export class PartyRejoin implements PartyCarrier {
       quit: member.quit
     });
     if (party?.kind === 'leading' && !underway) {
-      const members = party.members.map((member) => member.name).join(', ');
-      this.events.notice?.(t('automation.party.reformNotUnderway', { members }), REJOIN);
+      for (const member of party.members) this.setAside.set(key(member.name), lost(member));
     } else if (party?.kind === 'leading')
       for (const member of party.members) this.members.set(key(member.name), lost(member));
     else if (party?.kind === 'following') this.leader = lost(party.leader);
     this.expire();
     const minutes = this.config.party.reinviteMinutes;
-    if (minutes > 0 && this.members.size > 0) {
+    if (minutes > 0 && this.setAside.size > 0) {
+      const members = [...this.setAside.values()].map((member) => member.name).join(', ');
+      this.events.notice?.(t('automation.party.reformNotUnderway', { members }), REJOIN);
+    } else if (minutes > 0 && this.members.size > 0) {
       const members = [...this.members.values()].map((member) => member.name).join(', ');
       this.events.notice?.(t('automation.party.reformLeading', { members, minutes }), REJOIN);
     } else if (minutes > 0 && this.leader !== null) {
       const leader = this.leader.name;
       this.events.notice?.(t('automation.party.reformFollowing', { leader, minutes }), REJOIN);
     }
+  }
+
+  /**
+   * A loop started or Play was pressed: the party a dial set aside is owed an
+   * invite as one who quit is, invited when met and never waited for, since
+   * they may not be in the realm at all. Yang reconnected after a death,
+   * started the nanati loop and set off without Rayzor (MajorBBS, 2027-01-02
+   * 17:07:22 UTC); the user asked for Play to bring him back.
+   */
+  huntStarted(): void {
+    this.expire();
+    if (this.setAside.size === 0) return;
+    const members = [...this.setAside.values()].map((member) => member.name).join(', ');
+    const minutes = this.config.party.reinviteMinutes;
+    if (this.members.size > 0 || this.leader !== null)
+      this.events.notice?.(t('automation.party.reformFormed', { members }), REJOIN);
+    else {
+      for (const member of this.setAside.values())
+        this.members.set(key(member.name), { ...member, quit: true });
+      this.events.notice?.(t('automation.party.reformOnStart', { members, minutes }), REJOIN);
+    }
+    this.setAside.clear();
+    this.write();
   }
 
   /** Whether `name` is a member a hangup or a quit took out of the party this character leads. */
@@ -262,9 +297,12 @@ export class PartyRejoin implements PartyCarrier {
    * any more (the user, 2026-12-18). Said when somebody was.
    */
   disbanded(): void {
-    const names = [...this.members.values()].map((member) => member.name);
+    const names = [...this.members.values(), ...this.setAside.values()].map(
+      (member) => member.name
+    );
     if (this.leader !== null) names.push(this.leader.name);
     this.members.clear();
+    this.setAside.clear();
     this.stillListed.clear();
     this.asking.clear();
     this.leader = null;
@@ -285,6 +323,7 @@ export class PartyRejoin implements PartyCarrier {
     let moved = false;
     for (const name of names) {
       moved = this.members.delete(key(name)) || moved;
+      moved = this.setAside.delete(key(name)) || moved;
       this.leaving.delete(key(name));
       this.stillListed.delete(key(name));
       this.asking.delete(key(name));
@@ -375,6 +414,13 @@ export class PartyRejoin implements PartyCarrier {
         this.leader = null;
         moved = true;
       }
+    }
+    // A party formed by hand, or this character following, replaces the one set aside.
+    if (this.setAside.size > 0 && (this.members.size > 0 || this.leader !== null)) {
+      const members = [...this.setAside.values()].map((member) => member.name).join(', ');
+      this.events.notice?.(t('automation.party.reformFormed', { members }), REJOIN);
+      this.setAside.clear();
+      moved = true;
     }
     this.listed = false;
     if (moved) this.write();
@@ -523,6 +569,16 @@ export class PartyRejoin implements PartyCarrier {
   private expire(): boolean {
     let moved = false;
     const minutes = this.config.party.reinviteMinutes;
+    for (const [name, member] of this.setAside) {
+      if (this.owed(member)) continue;
+      this.setAside.delete(name);
+      moved = true;
+      if (minutes > 0)
+        this.events.notice?.(
+          t('automation.party.memberGaveUp', { member: member.name, minutes }),
+          REJOIN
+        );
+    }
     for (const [name, member] of this.members) {
       if (this.inIt(member) || this.owed(member)) continue;
       this.members.delete(name);
