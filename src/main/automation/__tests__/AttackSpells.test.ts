@@ -1147,6 +1147,93 @@ describe('casts per target for a spell whose landing names no caster', () => {
 });
 
 /*
+ * Issue 37: Alanon, a druid set to earthquake at three monsters, one a fight,
+ * then elemental fury. The caster sees `You make a sharp gesture!` (message
+ * 586, role 1) and one `An earthquake rocks the room for 175 damage!` a cast
+ * (message 585, spells 295|5011). No cast was counted, so the cap never held
+ * and the server repeated earthquake until every giant crab was dead.
+ */
+describe('AE casts per fight for a room spell', () => {
+  const EARTHQUAKE = { id: 295, name: 'earthquake' } as WorldSpell;
+  const crab = { name: 'giant crab', entity: null, remaining: null };
+  const crabs: CharacterState = {
+    ...EMPTY_CHARACTER,
+    combat: {
+      ...EMPTY_CHARACTER.combat,
+      attackers: ['giant crab', 'giant crab', 'giant crab']
+    }
+  };
+  const gesture = block('realm-message', { message: '586', role: '1', kind: 'spell' });
+  const quake = block('user-hits', {
+    line: 'An earthquake rocks the room',
+    damage: '175',
+    target: 'earthquake rocks the room',
+    message: '585',
+    role: '1',
+    spells: '295|5011'
+  });
+
+  function druid(areaCasts: number): AttackSpells {
+    const spells = new AttackSpells(
+      {
+        ...DEFAULT_CONFIG.automation.spells,
+        attack: 'elemental fury',
+        attackCasts: 99,
+        areaAttack: 'earthquake',
+        areaMinMobs: 3,
+        areaCasts,
+        areaMinMana: 0,
+        autoChoose: false,
+        minMana: 0
+      },
+      { castStartOf: (spell) => (spell === 'earthquake' ? 586 : null) },
+      (name) => (name === 'earthquake' ? EARTHQUAKE : null),
+      () => ({ combat: null, magery: null, crits: 0, family: null })
+    );
+    spells.onTarget(crab.name);
+    spells.sent({ kind: 'spell', spell: 'earthquake', area: true, by: 'module' });
+    spells.heard(block('combat-status', { status: 'Engaged' }), crabs);
+    return spells;
+  }
+
+  it('keeps earthquake repeating until one lands (the control)', () => {
+    const spells = druid(1);
+    spells.heard(gesture, crabs);
+    expect(spells.change(crabs, crab, 'a', 'a')).toBeNull();
+  });
+
+  it('casts elemental fury once one earthquake has landed', () => {
+    const spells = druid(1);
+    spells.heard(gesture, crabs);
+    spells.heard(quake, crabs);
+    expect(spells.change(crabs, crab, 'a', 'a')?.command).toBe('elemental fury giant crab');
+  });
+
+  it('casts no second earthquake after a kill with four crabs left, until the room is clear', () => {
+    const four: CharacterState = {
+      ...crabs,
+      combat: { ...crabs.combat, attackers: [...crabs.combat.attackers, 'giant crab'] }
+    };
+    const spells = druid(1);
+    spells.heard(gesture, four);
+    spells.heard(quake, four);
+    // The first crab's `*Combat Off*`.
+    spells.fightEnded();
+    expect(spells.change(four, crab, 'a', 'a')?.command).toBe('elemental fury giant crab');
+    spells.roomSeen(four, EMPTY_CHARACTER);
+    expect(spells.change(four, crab, 'a', 'a')?.command).toBe('earthquake');
+  });
+
+  it('keeps earthquake repeating with no cap', () => {
+    const spells = druid(0);
+    spells.heard(gesture, crabs);
+    spells.heard(quake, crabs);
+    spells.heard(quake, crabs);
+    expect(spells.change(crabs, crab, 'a', 'a')).toBeNull();
+  });
+});
+
+/*
  * The round spell is a chain (`attackChain`): the first of attack, fallback
  * and third that is not capped, under its mana floor or unpayable is cast.
  */
