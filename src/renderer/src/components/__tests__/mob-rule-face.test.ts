@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '../../hooks/__tests__/mount';
 import type { MonsterRuleState } from '../../hooks/useMonsterRule';
 import { t } from '../../lib/i18n';
-import { SOURCE_WORD, TREATMENT_NAME } from '../../lib/mobRuleWords';
+import { TREATMENT_NAME } from '../../lib/mobRuleWords';
 import MobRuleFace from '../MobRuleFace';
 import NameCombo, { type NameComboProps } from '../NameCombo';
 import Select from '../Select';
@@ -38,6 +38,14 @@ const remove = (): ReactTestInstance[] =>
   probe
     .root()
     .findAll((node) => node.type === 'button' && node.props.className?.includes('remove'));
+const inherited = (): boolean =>
+  probe.root().findAll((node) => node.props['data-inherited'] === '').length > 0;
+/** The settings drawn as tiles, in order. */
+const tiles = (): string[] =>
+  probe
+    .root()
+    .findAll((node) => node.type === 'span' && node.props['data-rule-setting'] !== undefined)
+    .map((node) => String(node.props['data-rule-setting']));
 
 describe("a monster's rule on its card", () => {
   it('says the rules are being read until they arrive', () => {
@@ -49,7 +57,6 @@ describe("a monster's rule on its card", () => {
     const write = draw(NONE);
     expect(scopePill('character').props['data-active']).toBe('true');
     expect(treat().value).toBe('default');
-    expect(textOf(probe.root())).toContain(t('cards.reference.mob.rule.none'));
     expect(remove()).toHaveLength(0);
 
     treat().onChange('first');
@@ -60,12 +67,7 @@ describe("a monster's rule on its card", () => {
     const megamud: MobRule = { mob: 'drunken brawler', treat: 'low', noBackstab: true };
     const write = draw({ ...NONE, megamud });
     expect(treat().value).toBe('low');
-    expect(textOf(probe.root())).toContain(
-      t('cards.reference.mob.rule.inherited', {
-        source: SOURCE_WORD.megamud(),
-        treat: TREATMENT_NAME.low()
-      })
-    );
+    expect(inherited()).toBe(true);
     treat().onChange('high');
     expect(write).toHaveBeenCalledWith('character', { ...megamud, treat: 'high' });
   });
@@ -74,12 +76,8 @@ describe("a monster's rule on its card", () => {
     const realm: MobRule = { mob: 'drunken brawler', treat: 'first' };
     const write = draw({ ...NONE, megamud: { mob: 'drunken brawler', treat: 'low' }, realm });
     expect(scopePill('realm').props['data-active']).toBe('true');
-    expect(textOf(probe.root())).toContain(
-      t('cards.reference.mob.rule.replaces', {
-        source: SOURCE_WORD.megamud(),
-        treat: TREATMENT_NAME.low()
-      })
-    );
+    expect(scopePill('realm').props['title']).toContain(TREATMENT_NAME.first());
+    expect(inherited()).toBe(false);
     remove()[0]!.props.onClick();
     expect(write).toHaveBeenCalledWith('realm', null);
   });
@@ -100,9 +98,6 @@ describe("a monster's rule on its card", () => {
       probe
         .root()
         .find((node) => node.type === 'input' && /-min-mana$/.test(String(node.props.name))).props;
-    draw(NONE);
-    expect(floor()).toMatchObject({ value: '', disabled: true });
-
     const cast = { spell: 'mmis', times: 2 };
     const row: MobRule = { mob: 'drunken brawler', treat: 'first', cast };
     let write = draw({ ...NONE, character: row });
@@ -133,16 +128,24 @@ describe("a monster's rule on its card", () => {
     const field = (name: RegExp): NameComboProps =>
       probe.root().find((node) => node.type === NameCombo && name.test(String(node.props.name)))
         .props as NameComboProps;
-    const row: MobRule = { mob: 'drunken brawler', treat: 'high', attack: 'smash' };
+    const row: MobRule = {
+      mob: 'drunken brawler',
+      treat: 'high',
+      attack: 'smash',
+      wield: 'ethereal dagger'
+    };
     const write = draw({ ...NONE, character: row }, ['ethereal dagger', 'wicked bone scythe']);
     expect(field(/-attack$/).options).toContain('smash');
-    expect(field(/-wield$/)).toMatchObject({
-      options: ['ethereal dagger', 'wicked bone scythe'],
-      value: ''
-    });
+    expect(field(/-wield$/).options).toEqual(['ethereal dagger', 'wicked bone scythe']);
     field(/-wield$/).onChange('wicked bone scythe');
     expect(write).toHaveBeenCalledWith('character', { ...row, wield: 'wicked bone scythe' });
     field(/-attack$/).onChange('');
-    expect(write).toHaveBeenLastCalledWith('character', { mob: 'drunken brawler', treat: 'high' });
+    expect(write).toHaveBeenLastCalledWith('character', {
+      mob: 'drunken brawler',
+      treat: 'high',
+      wield: 'ethereal dagger'
+    });
+    // A field cleared to type again stays on screen; the rest are behind the plus.
+    expect(tiles()).toEqual(['attack', 'wield']);
   });
 });

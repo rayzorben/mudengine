@@ -5565,10 +5565,13 @@ cards:
           realm: This realm
           global: All characters
         treatAria: How {mob} is treated
-        none: No list has a rule for it, so the normal rules apply.
-        inherited: '{source} has it as {treat}. A change here saves a rule in this list.'
-        own: This list has a rule for it.
-        replaces: 'Replaces the rule from {source}: {treat}.'
+        # The lists in a word, as the tabs show them; the tooltip has them whole.
+        short:
+          character: Character
+          realm: Realm
+          global: All
+        listSays: '{list}: {treat}'
+        listNone: '{list}: no rule'
         remove: Remove rule
       cashLabel: Cash
       cashFigure: up to {coins}
@@ -7168,13 +7171,12 @@ settings:
         name: Last
         hint: after everything else
     mobRuleNotHostile: Not Hostile
-    mobRuleNotHostileHint: It does not attack first, whatever the world data says. The character
-      rests next to it, and only attacks it when Attack All Monsters is set.
+    mobRuleNotHostileHint:
+      It does not attack first, so the character rests next to it. Attacked only
+      when Attack All Monsters is on.
     mobRuleStopToKill: Stop to Kill
-    mobRuleStopToKillHint:
-      MegaMUD's Stop to kill if able. It is attacked even with fewer monsters in
-      the room than Min Monsters in Room, and even when a player outside the party is fighting it
-      (Polite Attacks).
+    mobRuleStopToKillHint: Attacked even in a room under Min Monsters in Room, or when a player
+      outside the party is fighting it.
     # Todo 817: the rows beneath this list, MegaMUD's table among them.
     mobRuleFromMegamud: MegaMUD
     mobRuleFromGlobal: All characters
@@ -7192,35 +7194,36 @@ settings:
     mobRuleListFull: 'This list holds {most} monsters, the most one list keeps; remove one above to
       override another.'
     # Todo 816: how a banded row fights its monster.
+    # Each is a tile once it is set; the rest are in the menu behind the plus, with their hints.
+    mobRuleAddSetting: Add a setting
+    mobRuleAddSettingAria: 'Add a setting for monster {number}'
+    mobRuleDropSetting: 'Remove {setting}'
     mobRuleNoBackstab: No Backstab
+    mobRuleNoBackstabHint: The fight does not open with a backstab.
+    mobRuleSpell: Attack Spell
+    mobRuleSpellHint: Cast at this monster in place of the usual attack spell.
     mobRuleSpellAria: 'Spell for monster {number}'
-    mobRuleSpellPlaceholder: Attack spell (blank for the usual one)
-    mobRuleTimes: Casts
-    mobRuleTimesHint: How many times the spell is cast at this monster before the usual attack takes
-      over, 0 for no limit.
-    mobRuleMinMana: Cast Down to Mana %
+    mobRuleSpellPlaceholder: spell
+    mobRuleTimesHint: Most casts before the usual attack takes over. Blank is no limit.
     mobRuleMinManaAria: 'Mana % to cast the spell for monster {number} down to'
-    mobRuleMinManaHint:
-      The spell is cast at this monster while mana is at least this much of maximum,
-      whatever Melee Below Mana % says. 0 casts until there is not enough mana for it. Blank uses
-      Melee Below Mana %.
-    mobRuleWaitHealth: Wait for HP %
+    mobRuleMinManaHint: Cast while mana is at least this. Blank uses Melee Below Mana %, and 0 casts
+      until mana runs out.
+    mobRuleWaitHealth: Wait for HP
+    mobRuleWaitHealthHint: Rest to this much health before attacking it, unless it attacks first.
     mobRuleWaitHealthAria: 'Health % to wait for before attacking monster {number}'
-    mobRuleWaitMana: Wait for Mana %
+    mobRuleWaitMana: Wait for Mana
+    mobRuleWaitManaHint: Rest to this much mana before attacking it, unless it attacks first. A
+      character with no mana never starts the fight.
     mobRuleWaitManaAria: 'Mana % to wait for before attacking monster {number}'
-    mobRuleWaitHint: It is not attacked until health and mana are at least this much of maximum,
-      and the character rests until they are. Once the fight starts it goes on to the kill, however
-      low they fall. 0 does not wait. Auto-combat still hits it back if it attacks first. A
-      character with no mana never meets a mana wait.
     mobRuleAttack: Attack With
     mobRuleAttackAria: 'Attack command for monster {number}'
-    mobRuleAttackHint: The attack command used on this monster in place of the usual one, such as
-      smash or bash. Blank uses the usual attack.
+    mobRuleAttackHint: An attack command such as smash or bash, in place of the usual one.
+    mobRuleAttackPlaceholder: smash
     mobRuleWield: Wield
     mobRuleWieldAria: 'Weapon to wield for monster {number}'
-    mobRuleWieldHint: A weapon in your inventory, wielded before attacking this monster. The weapon
-      it replaces, and a shield a two-handed weapon took off, go back on once the monster is gone.
-      Blank uses Smash Weapon for a smash, and keeps the weapon in hand for any other attack.
+    mobRuleWieldHint: Wielded for this monster in place of your own weapon or Smash Weapon. What it
+      replaces goes back on after.
+    mobRuleWieldPlaceholder: weapon
     mobRuleTimesAria: 'Most casts at monster {number}'
     mobRuleNote: 'One row per monster: Never Attack, Avoid, Friend, Run and Hang Up are not attacked
       on sight, and the rest set the order monsters are attacked in.'

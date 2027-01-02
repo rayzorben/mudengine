@@ -1369,11 +1369,10 @@ import {
     ranked
   );
   /*
-   * A banded row draws how it is fought on a second line under the monster
-   * (todo 816). `.settings-steps li` is a flex row, so without the column rule
-   * the two lines sat side by side and the name field was squeezed to nothing
-   * (2026-10-22, a gravedigger row with no gravedigger on it). Measured, since
-   * the DOM was right the whole time.
+   * A banded row is one line: the monster, how it is treated, the plus that
+   * adds how it is fought (Ray, 2027-01-02). The name field was once squeezed
+   * to nothing beside its neighbours (2026-10-22, a gravedigger row with no
+   * gravedigger on it). Measured, since the DOM was right the whole time.
    */
   await dropdown.choose(MOB_PICKER, 'last');
   const banded = await readUntil(
@@ -1383,23 +1382,24 @@ import {
       const box = document.querySelector('.settings-form fieldset[data-fieldset="combat-mob-rules"]');
       const li = box?.querySelector('.settings-mob-rules li');
       const line = li?.querySelector('.mob-rule-line');
-      const detail = li?.querySelector('.mob-rule-detail');
+      const add = line?.querySelector('.mob-rule-add');
       const name = line?.querySelector('input[role="combobox"]');
       const select = line?.querySelector('button.select');
-      if (!line || !detail || !name || !select) return JSON.stringify({ detail: !!detail });
+      if (!line || !add || !name || !select) return JSON.stringify({ add: !!add });
       const l = line.getBoundingClientRect();
-      const d = detail.getBoundingClientRect();
+      const s = select.getBoundingClientRect();
+      const a = add.getBoundingClientRect();
       return JSON.stringify({
-        detail: true,
+        add: true,
         nameWidth: Math.round(name.getBoundingClientRect().width),
         selectWidth: Math.round(select.getBoundingClientRect().width),
         lineWidth: Math.round(l.width),
         liWidth: Math.round(li.getBoundingClientRect().width),
-        detailBelow: d.top >= l.bottom - 1
+        addBeside: a.left >= s.right && a.top < s.bottom && a.bottom > s.top
       });
     })()
   `),
-    (read) => /"detail":true/.test(read)
+    (read) => /"add":true/.test(read)
   );
   const bandedRow = (() => {
     try {
@@ -1409,14 +1409,13 @@ import {
     }
   })();
   check(
-    bandedRow.detail === true &&
-      bandedRow.detailBelow === true &&
+    bandedRow.add === true &&
+      bandedRow.addBeside === true &&
       bandedRow.lineWidth === bandedRow.liWidth,
-    'and a banded row draws how it is fought on a line of its own, under the monster',
+    'and a banded row has the plus that adds how it is fought, beside how it is treated',
     banded
   );
-  // The name takes the row's leftover (`minmax(0, 1fr)`), the dropdown only its
-  // own words; squeezed, the name was 0 wide beside a full dropdown.
+  // Squeezed, the name was 0 wide beside a full dropdown.
   check(
     bandedRow.nameWidth >= bandedRow.selectWidth,
     'and the monster name field is at least as wide as the treatment beside it',

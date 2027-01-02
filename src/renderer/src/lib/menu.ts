@@ -58,6 +58,24 @@ export function menuPosition(
 }
 
 /**
+ * Where a field's sentence goes: above the field and starting where it does,
+ * clear of the list the field opens below it. Below the field where the window
+ * has no room above, and clamped into the window sideways.
+ */
+export function bubblePosition(
+  anchor: Box,
+  bubble: Size,
+  viewport: Size
+): { top: number; left: number } {
+  const margin = tuning().menuMargin;
+  const above = anchor.top - bubble.height - margin;
+  return {
+    top: above < margin ? anchor.bottom + margin : above,
+    left: Math.max(margin, Math.min(anchor.left, viewport.width - bubble.width - margin))
+  };
+}
+
+/**
  * Where a tip that follows the pointer goes: below and right of it by
  * `offset`, clear of the cursor. Near the window's right or bottom edge it
  * goes to the other side of the pointer on that axis, so it neither leaves

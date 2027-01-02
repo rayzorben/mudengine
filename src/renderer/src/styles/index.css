@@ -14613,15 +14613,7 @@ input.switch:focus-visible {
   border-style: solid;
 }
 
-.chip-with-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.blessing-detail,
-.settings-mob-rules .mob-rule-detail,
-.settings-mob-rules .mob-rule-chips {
+.blessing-detail {
   flex-wrap: wrap;
   font-size: 0.85em;
   color: var(--text-lo-quiet);
@@ -14637,8 +14629,7 @@ input.switch:focus-visible {
   padding-left: calc(var(--row-grip-w) + 6px);
 }
 
-.blessing-detail label,
-.settings-mob-rules .mob-rule-detail label {
+.blessing-detail label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -14860,17 +14851,29 @@ input.switch:focus-visible {
 /*
  * The monster rules, as a grid rather than a flex row.
  *
- * Every row here has the same three parts — a monster, how it is treated, a
- * remove — so the columns are declared once and each row fills them, and the
+ * Every row here has the same three parts — a monster, how it is treated and
+ * fought (`.mob-rule-flow`), a remove — so the columns are declared once and each row fills them, and the
  * dropdowns line up down the page however long the monster names are.
  * `.blessing-line` next door is a flex row because its rows genuinely differ;
  * a column that is the same on every row is a grid's job.
  */
 .settings-mob-rules .mob-rule-line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
+  grid-template-columns: minmax(0, 24ch) minmax(0, 1fr) auto;
+  align-items: start;
   gap: 6px;
+}
+
+/* Under the form's 800px floor the name takes the line and the rest goes under it. */
+@media (max-width: 799px) {
+  .settings-mob-rules .mob-rule-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .settings-mob-rules .mob-rule-line > .mob-rule-flow {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 
 /*
@@ -15123,53 +15126,174 @@ button.gear-tile[data-missing='true'] {
   color: var(--pending);
 }
 
-/* How a banded row fights its monster (todo 816): the spell takes what the
-   line has and its casts and mana floor follow, so the placeholder shows
-   whole (ui_cleanup 04, F2), and the two waits sit under those two (issue
-   34: all five on one line left the spell no room). The three switches are
-   the row's last line. The row's own column gap keeps the lines apart. */
-.settings-mob-rules .mob-rule-detail {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+/*
+ * How a monster is treated and fought, on a line that wraps: the treatment,
+ * a tile for each setting the rule has, and the plus that adds one (Ray,
+ * 2027-01-02, mockup A). A setting with no value is not drawn.
+ */
+.mob-rule-flow {
   align-items: center;
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-}
-
-.settings-mob-rules .mob-rule-detail [data-field='waitHealth'] {
-  grid-column: 2;
-}
-
-/* The attack word and the weapon share the line under the waits: a weapon's
-   name is long, so its field takes the two figure columns. */
-.settings-mob-rules .mob-rule-detail [data-field='attack'] {
-  grid-column: 1;
-}
-
-.settings-mob-rules .mob-rule-detail [data-field='wield'] {
-  grid-column: 2 / -1;
-}
-
-.settings-mob-rules .mob-rule-detail [data-field] .spell-picker {
-  flex: 1 1 auto;
   min-width: 0;
 }
 
-/* Under the form's 800px floor the line stacks, as a check takes its row. */
-@media (max-width: 799px) {
-  .settings-mob-rules .mob-rule-detail {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* What a treatment does is said in its list, so the closed control is its name. */
+.treat-select > .select-hint {
+  display: none;
+}
 
-  .settings-mob-rules .mob-rule-detail [data-field='waitHealth'],
-  .settings-mob-rules .mob-rule-detail [data-field='wield'] {
-    grid-column: auto;
+/* The tiles are items of the line around them; the element is there to find one in. */
+.mob-rule-tiles {
+  display: contents;
+}
+
+.mob-rule-tile {
+  --tile-hue: var(--text-lo);
+  align-items: center;
+  background: color-mix(in srgb, var(--tile-hue) var(--tone-weak), var(--ink-raised));
+  border-radius: calc(var(--r-card) - 6px);
+  color: var(--text-hi);
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  max-width: 100%;
+  min-height: var(--control-h);
+  padding: 2px 4px 2px 8px;
+}
+
+.mob-rule-tile[data-rule-setting='cast'] {
+  --tile-hue: var(--marker);
+}
+
+.mob-rule-tile[data-rule-setting='waitHealth'] {
+  --tile-hue: var(--danger);
+}
+
+.mob-rule-tile[data-rule-setting='waitMana'] {
+  --tile-hue: var(--game-mana);
+}
+
+.mob-rule-tile:is([data-rule-setting='attack'], [data-rule-setting='stopToKill']) {
+  --tile-hue: var(--pending);
+}
+
+.mob-rule-tile[data-rule-setting='wield'] {
+  --tile-hue: var(--accent);
+}
+
+.mob-rule-tile[data-rule-setting='notHostile'] {
+  --tile-hue: var(--ok);
+}
+
+/* One field of a tile with its sentence, which opens over it while it is pointed at or typed in. */
+.mob-rule-part {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mob-rule-part > svg {
+  color: var(--tile-hue);
+  flex: 0 0 auto;
+}
+
+.mob-rule-part[data-part='minMana'] > svg {
+  color: var(--game-mana);
+}
+
+.mob-rule-part .unit {
+  color: var(--text-lo);
+}
+
+/* A portal, unlike a mark's own bubble: a card's panel scrolls and cut it off. Placed by `bubblePosition`; held back so passing over shows nothing. */
+.mob-rule-bubble {
+  animation: hint-appear var(--dur-tint) var(--ease-out) var(--dur-surface) backwards;
+  font-size: var(--font-micro);
+  pointer-events: none;
+  position: fixed;
+  z-index: 170;
+}
+
+@keyframes hint-appear {
+  from {
+    opacity: 0;
   }
 }
 
-.settings-mob-rules .mob-rule-chips {
-  display: flex;
+/* A field is as wide as what is in it. */
+.settings-mob-rules .mob-rule-tile input {
+  field-sizing: content;
+  max-width: 22ch;
+  min-width: 9ch;
+  padding: 2px 6px;
+  width: auto;
+}
+
+.settings-mob-rules .mob-rule-tile input.number {
+  min-width: calc(2ch + 14px);
+  text-align: right;
+}
+
+.mob-rule-tile .spell-options {
+  max-width: 28ch;
+  min-width: 100%;
+  right: auto;
+  width: max-content;
+}
+
+.settings-mob-rules :is(.mob-rule-drop, .mob-rule-add, .mob-rule-remove) {
   align-items: center;
-  gap: 6px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-content: center;
+}
+
+.settings-mob-rules .mob-rule-drop {
+  height: auto;
+  padding: 4px;
+}
+
+.settings-mob-rules .mob-rule-add {
+  border: var(--rule) dashed var(--ink-edge);
+  padding: 0 10px;
+}
+
+.settings-mob-rules .mob-rule-remove {
+  color: var(--danger);
+  padding: 0 8px;
+}
+
+/* The settings a rule does not have yet: a mark, its name, and what it does under the name. */
+.popup-menu.mob-rule-menu {
+  max-height: min(70vh, 540px);
+  max-width: min(44ch, calc(100vw - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 170;
+}
+
+.popup-menu.mob-rule-menu .entry {
+  align-items: start;
+  box-shadow: none;
+  display: grid;
+  flex: 0 0 auto;
+  gap: 2px 10px;
+  grid-template-columns: auto minmax(0, 1fr);
+  height: auto;
+  white-space: normal;
+}
+
+.mob-rule-menu .select-label {
+  color: var(--text-hi);
+  font-weight: 600;
+}
+
+.mob-rule-menu .entry-help {
+  color: var(--text-lo);
+  grid-column: 2;
 }
 
 /* A text field with the character's own book under it. */
@@ -15222,8 +15346,7 @@ button.gear-tile[data-missing='true'] {
   color: var(--text-lo-quiet);
 }
 
-.blessing-detail input.number,
-.settings-mob-rules .mob-rule-detail input.number {
+.blessing-detail input.number {
   width: 56px;
   flex: 0 0 auto;
 }
@@ -17208,47 +17331,55 @@ button.gear-tile[data-missing='true'] {
   padding-right: 0;
 }
 
-.mob-rule-face button.select {
-  width: 100%;
-}
-
-/* The three lists wrap as whole crumbs in a narrow panel; no crumb breaks its words. */
-.mob-rule-face > .crumbs {
+/* The lists and the delete keep one line until a narrow panel wraps them. */
+.mob-rule-lists {
+  align-items: center;
+  display: flex;
   flex-wrap: wrap;
+  gap: 6px;
 }
 
-.mob-rule-face > .crumbs > .crumb {
+.mob-rule-lists > .mob-rule-remove {
+  margin-left: auto;
+}
+
+.mob-rule-lists > .crumbs > .crumb {
+  gap: 7px;
   white-space: nowrap;
 }
 
-/* The spell on a line of its own and the four numbers wrapping whole under it: a panel is
-   narrower than the form, and a grid broke a label's words at 320px. */
-.settings-mob-rules.mob-rule-face .mob-rule-detail {
-  column-gap: 14px;
-  display: flex;
-}
-
-.settings-mob-rules.mob-rule-face .mob-rule-detail > .spell-picker {
-  flex: 1 0 100%;
-}
-
-.settings-mob-rules.mob-rule-face .mob-rule-detail > label {
+/* MegaMUD's own rule: shown with the lists, and not one that can be edited. */
+.mob-rule-source {
+  align-items: center;
+  border: var(--rule) dashed var(--ink-edge);
+  border-radius: var(--r-strip);
+  color: var(--text-lo);
+  display: inline-flex;
+  gap: 7px;
+  height: var(--strip-h);
+  padding: 0 8px;
   white-space: nowrap;
 }
 
-.mob-rule-foot {
-  align-items: baseline;
-  border-top: var(--rule) solid var(--ink-line);
-  display: flex;
-  gap: 10px;
-  justify-content: space-between;
-  margin: 2px 0 0;
-  padding-top: 8px;
+.mob-rule-lists .select-mark {
+  background: none;
+  height: auto;
+  width: auto;
 }
 
-.mob-rule-foot > .mob-rule-remove {
-  color: var(--danger);
-  flex: 0 0 auto;
+/* On the chosen tab's solid hue, the tab's own ink. */
+.mob-rule-lists .crumb[data-active='true'] > .select-mark {
+  color: inherit;
+}
+
+/* A rule a narrower list replaces. */
+.mob-rule-lists [data-replaced] > .select-mark {
+  opacity: 0.5;
+}
+
+/* The rule shown is a broader list's: dimmed until a change copies it here. */
+.mob-rule-face[data-inherited] > .mob-rule-flow:not(:hover, :focus-within) {
+  opacity: 0.65;
 }
 
 .item-face-count {

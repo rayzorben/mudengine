@@ -1,42 +1,32 @@
 /**
  * How a monster is treated, as a dropdown: the five that are not attacked on
  * sight, each with its glyph, then the five bands of the attack order with
- * bars for how early. The settings form's rows and the monster card's
+ * bars for how early. What each does is said in the list, not on the closed
+ * control. The settings form's rows and the monster card's
  * Settings face both draw it.
  */
 import { useMemo } from 'react';
 
-import Icon from './Icon';
-import LevelBars from './LevelBars';
 import Select from './Select';
+import TreatmentGlyph from './TreatmentGlyph';
 import {
-  bandLevel,
   TREATMENT_HINT,
-  TREATMENT_ICON,
   TREATMENT_NAME,
   TREATMENT_TONE,
   treatmentGroup
 } from '../lib/mobRuleWords';
 import type { SelectOption } from '../lib/select';
-import { MOB_PRIORITIES, MOB_TREATMENTS, type MobTreatment } from '@shared/mobRules';
+import { MOB_TREATMENTS, type MobTreatment } from '@shared/mobRules';
 
 function treatmentOptions(): Array<SelectOption<MobTreatment>> {
-  return MOB_TREATMENTS.map((treat) => {
-    const level = bandLevel(treat);
-    return {
-      value: treat,
-      label: TREATMENT_NAME[treat](),
-      hint: TREATMENT_HINT[treat](),
-      tone: TREATMENT_TONE[treat],
-      group: treatmentGroup(treat),
-      mark:
-        level === null ? (
-          <Icon name={TREATMENT_ICON[treat]} />
-        ) : (
-          <LevelBars lit={level} of={MOB_PRIORITIES.length - 1} />
-        )
-    };
-  });
+  return MOB_TREATMENTS.map((treat) => ({
+    value: treat,
+    label: TREATMENT_NAME[treat](),
+    hint: TREATMENT_HINT[treat](),
+    tone: TREATMENT_TONE[treat],
+    group: treatmentGroup(treat),
+    mark: <TreatmentGlyph treat={treat} />
+  }));
 }
 
 export default function TreatSelect({

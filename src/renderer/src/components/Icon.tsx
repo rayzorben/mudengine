@@ -117,9 +117,25 @@ export type IconName =
   | 'portal'
   | 'drop'
   | 'lock'
-  | 'userMinus';
+  | 'userMinus'
+  | 'daggerOff'
+  | 'calm';
 
 const ICONS: Record<IconName, ReactNode> = {
+  daggerOff: (
+    <>
+      <path d="M18.5 3.5 9 13l2 2 7.5-8Z" />
+      <path d="m7.5 12.5 4 4M9 15l-4.5 4.5" />
+      <path d="M4 4l16 16" />
+    </>
+  ),
+  calm: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M8.5 14.2c1 1.3 2.2 1.9 3.5 1.9s2.5-.6 3.5-1.9" />
+      <path d="M9 9.6h.01M15 9.6h.01" />
+    </>
+  ),
   drop: <path d="M12 3.5s6 6.6 6 10.6a6 6 0 0 1-12 0c0-4 6-10.6 6-10.6Z" />,
   lock: (
     <>

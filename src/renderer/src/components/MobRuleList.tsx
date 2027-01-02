@@ -97,7 +97,9 @@ export default function MobRuleList({
       {rows.length > 0 && (
         <ul className="settings-steps settings-mob-rules">
           {rows.map((row, index) => (
-            <li key={index}>
+            // By place, and by how many there are: a row added or removed moves the others to new
+            // places, where a tile opened and still blank would be drawn for the wrong monster.
+            <li key={`${rows.length}-${index}`}>
               <div className="mob-rule-line">
                 <NameCombo
                   ariaLabel={t('settings.combat.mobRuleNameAria', { number: index + 1 })}
@@ -107,36 +109,38 @@ export default function MobRuleList({
                   placeholder={t('settings.combat.mobRuleNamePlaceholder')}
                   value={row.mob}
                 />
-                <TreatSelect
-                  ariaLabel={t('settings.combat.mobRuleTreatAria', { number: index + 1 })}
-                  name={`${namePrefix}-${index}-treat`}
-                  onChange={(treat) => replace(index, treated(row, treat))}
-                  value={row.treat}
-                />
+                <div className="mob-rule-flow">
+                  <TreatSelect
+                    ariaLabel={t('settings.combat.mobRuleTreatAria', { number: index + 1 })}
+                    name={`${namePrefix}-${index}-treat`}
+                    onChange={(treat) => replace(index, treated(row, treat))}
+                    value={row.treat}
+                  />
+                  {isBanded(row) && (
+                    <MobRuleFighting
+                      attacks={attacks}
+                      name={`${namePrefix}-${index}`}
+                      number={index + 1}
+                      onChange={(next) => replace(index, next)}
+                      row={row}
+                      weapons={known.weapons}
+                    />
+                  )}
+                </div>
                 <button
                   aria-label={t('settings.combat.mobRuleRemoveAria', { number: index + 1 })}
-                  className="quiet"
+                  className="quiet mob-rule-remove"
                   onClick={() => onChange(rows.filter((_, at) => at !== index))}
                   title={t('settings.combat.mobRuleRemoveTitle')}
                   type="button"
                 >
-                  <Icon name="close" />
+                  <Icon name="trash" />
                 </button>
               </div>
               {duplicated(index) && (
                 <p className="settings-warn blessing-duplicate">
                   {t('settings.combat.mobRuleDuplicate')}
                 </p>
-              )}
-              {isBanded(row) && (
-                <MobRuleFighting
-                  attacks={attacks}
-                  name={`${namePrefix}-${index}`}
-                  number={index + 1}
-                  onChange={(next) => replace(index, next)}
-                  row={row}
-                  weapons={known.weapons}
-                />
               )}
             </li>
           ))}
