@@ -304,6 +304,34 @@ describe('resting in a lair with a short clock', () => {
   });
 
   /*
+   * Rayzor, 2027-01-01: a bladesman walked into the room rested in and swung
+   * at Yang, which ended the rest, and Rayzor stepped back into the lair.
+   */
+  it('fights a monster that walks in here and finishes the rest before stepping back', () => {
+    const auto = make();
+    auto.consider(hurtInTheLair(), true);
+    drain();
+    auto.consider(peeked(hurtInTheLair(), 'n', [], Date.now()), true);
+    drain();
+    here = '8/914';
+    auto.consider(hurtInTheLair(), true);
+    const joined = hurtInTheLair();
+    joined.room.occupants = [mob('thin nanati bladesman')];
+    auto.consider(joined, false);
+    auto.consider(joined, false);
+    drain();
+    expect(sent).toEqual(['l n', 'n']);
+    expect(
+      notices.filter((n) => n === t('automation.restAway.backFight', { direction: 's' }))
+    ).toHaveLength(1);
+    // The fight over, the rest is finished, then the step back goes.
+    auto.consider(hurtInTheLair(), true);
+    auto.consider(hurtInTheLair({ vitals: { ...hurtInTheLair().vitals, hp: 250 } }), false);
+    drain();
+    expect(sent).toEqual(['l n', 'n', 's']);
+  });
+
+  /*
    * Yang, 2026-12-14: rested in Lagoon, Reef, was moved to the Temple by
    * `sys go sil` during the rest, and stepped `sw` there once rested.
    */

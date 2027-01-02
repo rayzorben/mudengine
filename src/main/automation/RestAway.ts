@@ -15,7 +15,7 @@
 import type { CommandQueue } from './CommandQueue';
 import { FollowersWait } from './FollowersWait';
 import { lookAnswer } from './lookAnswer';
-import { fightIsHere, restWouldBreak } from './Recovery';
+import { restWouldBreak } from './Recovery';
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
 import type { SafetyDecision } from '../../shared/automation';
@@ -71,7 +71,7 @@ type Phase =
   | { kind: 'idle' }
   | { kind: 'peeking'; from: RoomId; direction: Direction; to: RoomId; name: string; since: number }
   | { kind: 'moving'; from: RoomId; direction: Direction; to: RoomId; since: number }
-  | { kind: 'resting'; from: RoomId; at: RoomId; back: Direction };
+  | { kind: 'resting'; from: RoomId; at: RoomId; back: Direction; held: boolean };
 
 const ACTION = 'rest away';
 const AWAY: DecisionKind = 'rest-away';
@@ -334,7 +334,7 @@ export class RestAway implements SessionModule {
     if (this.phase.kind !== 'moving') return 'not-mine';
     const { from, direction, to, since } = this.phase;
     if (here === to) {
-      this.phase = { kind: 'resting', from, at: to, back: OPPOSITE[direction] };
+      this.phase = { kind: 'resting', from, at: to, back: OPPOSITE[direction], held: false };
       this.events.decided?.({
         at: this.now(),
         action: ACTION,
@@ -367,6 +367,22 @@ export class RestAway implements SessionModule {
     if (this.phase.kind !== 'resting') return 'not-mine';
     const { from, at, back } = this.phase;
     if (wantsRest || state.vitals.resting) return 'not-mine';
+    /*
+     * A monster walking in ends the rest too, so no wish to rest is not yet
+     * rested: the fight is fought here and the rest finished before the step
+     * back. Rayzor stepped back into the nanati lair half-rested, a bladesman
+     * swinging at Yang beside him, and the sorceress came in (2027-01-01).
+     */
+    if (this.monstersHere(state)) {
+      if (!this.phase.held) {
+        this.phase = { ...this.phase, held: true };
+        this.events.notice?.(
+          t('automation.restAway.backFight', { direction: back }),
+          'rest-away-back-dropped'
+        );
+      }
+      return 'not-mine';
+    }
     this.phase = { kind: 'idle' };
     if (this.planner.roomHurts(from) !== null) return 'not-mine';
     /*
@@ -383,7 +399,6 @@ export class RestAway implements SessionModule {
     }
     if (this.planner.looping() || this.planner.moveInFlight()) return 'not-mine';
     if (this.planner.stayingReason() !== null) return 'not-mine';
-    if (fightIsHere(state)) return 'not-mine';
     this.events.notice?.(
       t('automation.restAway.steppingBack', { direction: back }),
       'rest-away-back'

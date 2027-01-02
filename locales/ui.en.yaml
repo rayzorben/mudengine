@@ -11427,6 +11427,7 @@ automation:
       rested in.'
     backWalk: 'Rested; not stepping {direction} back: the walk goes on from here.'
     backUnknown: 'Rested; not stepping {direction} back: the room the character is in is unknown.'
+    backFight: 'Not stepping {direction} back yet: a fight or a monster is here; resting again once it is over.'
     reasonPeek: 'looking into {name} before resting there'
     reasonStep: 'stepping into {name} to rest'
     reasonBack: stepping back after resting next door
