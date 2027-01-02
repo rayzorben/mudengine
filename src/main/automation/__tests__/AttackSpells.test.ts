@@ -1310,3 +1310,52 @@ describe('the attack spell chain', () => {
     expect(chain({ attack: '' }).opening(withMana(90), kobold, 'in the room', 'a')).toBeNull();
   });
 });
+
+/*
+ * Yang, 2027-01-02: Auto Choose Best Spell on and `attackMinMana` 0.9, and
+ * godstrike went out down to 20 of 221 mana, leaving nothing to heal with.
+ */
+describe('the spell Auto Choose Best Spell picks', () => {
+  const realm: Record<string, WorldSpell> = {
+    'fire jet': {
+      id: 9,
+      name: 'fire jet',
+      level: 6,
+      mana: 5,
+      targets: 8,
+      power: [30, 55],
+      abilities: [[17, 0]],
+      element: 'fire'
+    }
+  };
+  const caster = (attackMinMana: number, attackFallback = ''): AttackSpells =>
+    new AttackSpells(
+      {
+        ...DEFAULT_CONFIG.automation.spells,
+        autoChoose: true,
+        minMana: 0,
+        attackMinMana,
+        attack: attackFallback === '' ? '' : 'godstrike',
+        attackFallback
+      },
+      { notice: () => undefined },
+      (name) => realm[name] ?? null,
+      () => ({ combat: null, magery: null, crits: 0, family: null })
+    );
+  const fight: CharacterState = {
+    ...EMPTY_CHARACTER,
+    inCombat: true,
+    vitals: { ...EMPTY_CHARACTER.vitals, mana: 40, manaMax: 100, manaType: 'MA' },
+    progress: { ...EMPTY_CHARACTER.progress, level: 10 },
+    spellbook: [{ name: 'fire jet', short: 'fjet', level: 6, cost: 5 }],
+    combat: { ...EMPTY_CHARACTER.combat, engaged: true, target: 'mutant' }
+  };
+  const mutant = { name: 'mutant', entity: null, remaining: 100 };
+
+  it('is held below the attack floor, as the typed attack spell is', () => {
+    expect(caster(0).change(fight, mutant, 'a', 'a')?.command).toBe('fjet mutant');
+    expect(caster(0.5).change(fight, mutant, 'a', 'a')).toBeNull();
+    // Below it the typed fallback takes over; the chain needs a typed attack first.
+    expect(caster(0.5, 'fire jet').change(fight, mutant, 'a', 'a')?.command).toBe('fjet mutant');
+  });
+});

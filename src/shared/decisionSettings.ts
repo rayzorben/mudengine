@@ -133,6 +133,8 @@ export const DECISION_SETTINGS = {
   'auto-choose-spell': [
     'automation.spells.autoChoose',
     'automation.spells.attackCasts',
+    'automation.spells.attackMinMana',
+    'automation.spells.minMana',
     'automation.spells.killConfidence'
   ],
   'spell-held-melee': ['automation.spells.attack', 'automation.combat.attack'],

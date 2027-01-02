@@ -8373,8 +8373,8 @@ settings:
       may spend wielding it and putting your weapon back.
     autoChooseHint: 'Picks the attack spell each round from your spellbook and the world data: never
       one the monster resists, the cheapest one that would kill it, otherwise the strongest. Cures
-      are picked where their fields are blank. The spells below are cast when this is off, and when
-      it is on but the spellbook cannot answer.'
+      are picked where their fields are blank. The spells below are cast when this is off, when
+      mana is under Attack Not Below %, and when the spellbook cannot answer.'
     autoChooseHeal: Auto-Choose Heal
     autoChooseHealHint: 'Picks each heal from your spellbook and the world data against the health
       actually missing, and casts a party heal like healing rain when it does more than one heal on
@@ -8385,8 +8385,8 @@ settings:
     attackCastsHint: Casts of the attack spell per target, then the fallback spell takes over, or
       your regular attacks if there is none. 0 is no limit; MegaMUD's default is 1.
     attackCastsLabel: Casts Per Target
-    attackMinManaHint: Cast the attack spell only at or above this share of your mana. Below it the
-      fallback spell takes over. 0 is no floor.
+    attackMinManaHint: Cast the attack spell, or the one Auto Choose Best Spell picks, only at or
+      above this share of your mana. Below it the fallback spell takes over. 0 is no floor.
     attackMinManaLabel: Attack Not Below %
     fallbackCastsHint: Casts of the fallback spell per target, then the third spell takes over, or
       your regular attacks. 0 is no limit.

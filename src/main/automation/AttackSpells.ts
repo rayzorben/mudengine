@@ -819,8 +819,14 @@ export class AttackSpells {
       return null;
     }
     if (!aboveUsual) return null;
-    // *Auto Choose Best Spell*: the round spell is derived, not typed (todo 09).
-    if (this.spells.autoChoose) {
+    /*
+     * *Auto Choose Best Spell*: the round spell is derived, not typed (todo 09).
+     * Its pick stands in for `attack`, so `attackMinMana` is its floor as
+     * `attackCasts` is its cap; below it the chain's fallback takes over. Yang
+     * cast godstrike down to 20 of 221 mana with the floor at 0.9, and had
+     * nothing left to heal with when the sorceresses came (2027-01-02).
+     */
+    if (this.spells.autoChoose && above(this.spells.attackMinMana)) {
       const chosen = this.chosenSpell(state, target, passedOver);
       return chosen === null
         ? null
