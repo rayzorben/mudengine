@@ -59,6 +59,7 @@ const TITLE_START = /^[A-Z0-9&]/;
 const SENTENCE_MARKS = /[!?;:]/;
 const TWO_COLUMN_GAPS = /(?:\S\s{2,}\S.*){2}/;
 const PROSE_STOP = /(?<=[A-Za-z]{5})\.(?=\s|$)/;
+const SENTENCE_END = /[.!?"')\]]$/;
 const PRONOUN_LED = /^(You|He|She|It|They|We|I)\b/;
 const CAPITALISED_FIRST_WORD = /^([A-Z][\w'-]*)\s/;
 /*
@@ -418,6 +419,16 @@ export class Classifier {
   private inDescription = false;
 
   /**
+   * Whether the description's last line stopped inside a sentence. The server
+   * folds the prose with a real CRLF, so the line after one is the rest of
+   * that sentence whatever it looks like: Arlysia, City Entrance (17/2295)
+   * ends `To the north and south of you is` + `Seaside Way. `, and that last
+   * line was read as a room the client could not find, on every visit
+   * (issue 36).
+   */
+  private sentenceOpen = false;
+
+  /**
    * Where the monster in a combat or arrival line gets its name.
    *
    * Three patterns in the table capture the whole run of words between `The`
@@ -606,6 +617,7 @@ export class Classifier {
     this.blankAnswer = false;
     this.searching = false;
     this.inDescription = false;
+    this.sentenceOpen = false;
     this.batch = null;
   }
 
@@ -672,6 +684,7 @@ export class Classifier {
      */
     if (block.type === 'room-name') {
       this.inDescription = true;
+      this.sentenceOpen = false;
       return block;
     }
     if (block.type !== 'unknown') {
@@ -693,6 +706,7 @@ export class Classifier {
       return block;
     }
 
+    this.sentenceOpen = !SENTENCE_END.test(text.trimEnd());
     return this.build(line, 'room-description', {}, text, tuning().parse.baseConfidence);
   }
 
@@ -751,6 +765,7 @@ export class Classifier {
       const match = rule.pattern.exec(text);
       if (!match) continue;
       if (rule.type === 'room-name' && !this.namesRoom(text.trimEnd())) continue;
+      if (rule.type === 'room-name' && this.inDescription && this.sentenceOpen) continue;
       if (this.inDescription && rule.outsideDescription) continue;
       /*
        * Not a room while a listing is being read. A gang name wrapped onto its
