@@ -986,12 +986,21 @@ export class SessionHost {
     return true;
   }
 
-  /** A fight two or more of the party struck, said as one message when `ui.partyRecap` is on. */
+  /**
+   * A fight two or more of the party struck, written to the activity log when
+   * `ui.partyRecap` is on. It is not shown on the message pill: at two kills a
+   * minute the pill held nine recaps (Ray, 2027-01-02).
+   */
   private recap(id: SessionId, fight: FightRecord): void {
     if (!this.options.configFor(id).ui.partyRecap) return;
     const recap = partyRecap(fight);
     if (recap === null) return;
-    this.options.notice({ session: id, message: recapLines(recap).join('\n') });
+    const slot = this.slots.get(id);
+    // A record per line: one record is cut at `DEBUG_TEXT_LIMIT`.
+    for (const line of recapLines(recap)) {
+      slot?.debug.notice(line);
+      slot?.capture?.notice(line);
+    }
   }
 
   /** A character's own aliases, live as soon as written, as a switch is (`switchNow`). */

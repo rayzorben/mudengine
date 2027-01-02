@@ -513,8 +513,8 @@ export interface UiConfig {
    */
   showLogo: boolean;
   /**
-   * A notice after a fight two or more of the party struck: each member's
-   * damage, swings and the killing blow (todo 20261020-1654-01).
+   * Whether a fight two or more of the party struck is written to the activity
+   * log: each member's damage, swings and the killing blow (todo 20261020-1654-01).
    */
   partyRecap: boolean;
   /** How the console is painted when the chrome is light. See `ConsoleUiConfig`. */

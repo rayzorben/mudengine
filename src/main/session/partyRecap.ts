@@ -1,5 +1,5 @@
 /**
- * The party recap in words: a heading for the monster, then one notice line
+ * The party recap in words: a heading for the monster, then one line
  * per member, most damage first (todo 20261020-1654-01). The figures are
  * `partyRecap`'s; this only says them, and leaves out what was never measured.
  */

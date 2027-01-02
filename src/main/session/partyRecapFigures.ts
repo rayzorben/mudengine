@@ -2,7 +2,7 @@
  * What a fight two or more of the party were in came to, member by member
  * (todo 20261020-1654-01): read off the finished `FightRecord` and nothing
  * else, so the recap and the fight log can never tell the same fight two ways.
- * Main words it into notices (`session/partyRecap.ts`).
+ * Main words it for the session's record (`session/partyRecap.ts`).
  */
 import { NO_STRIKES, type FightRecord, type Strikes } from '../../shared/fights';
 
