@@ -71,6 +71,10 @@ export const DECISION_SETTINGS = {
   'assist-leader': ['automation.party.assistLeader'],
   'defend-party': ['automation.party.defendParty'],
   'attack-last': ['automation.party.attackLast'],
+  'silent-fight': {
+    exempt: 'the server says the fight is on and the character never swings',
+    since: '2027-01-02'
+  },
   'engage-gate': [
     'automation.combat.engage',
     'automation.combat.maxMobs',

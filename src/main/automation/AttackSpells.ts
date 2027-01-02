@@ -343,6 +343,11 @@ export class AttackSpells {
     return this.repeating?.kind === 'spell' && this.repeating.area;
   }
 
+  /** Whether the server repeats a spell as this character's attack, in place of its swings. */
+  get repeatsSpell(): boolean {
+    return this.repeated !== null;
+  }
+
   /** The first monster the repeating room spell is cast for (`roomCrowd`), or null. */
   roomAim(state: CharacterState): string | null {
     if (!this.repeatsArea) return null;

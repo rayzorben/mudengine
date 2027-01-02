@@ -155,6 +155,7 @@ import { NoEffect } from './NoEffect';
 import { RefusedAttack, type Refused } from './RefusedAttack';
 import { RowArms, type RowArmsEvents } from './RowArms';
 import { AttackLast, type Reattack } from './AttackLast';
+import { SilentFight } from './SilentFight';
 import { DeathLook } from './DeathLook';
 import type { AwaitedWeapon } from './SwapBack';
 import type { FightFigures } from '../../shared/runPast';
@@ -605,6 +606,8 @@ export class AutoCombat implements SessionModule {
   private readonly spell: AttackSpells;
   /** When a party member's attack is answered with this character's own (`party.attackLast`). */
   private readonly last: AttackLast;
+  /** The rounds of a fight that went by with no blow of this character's. */
+  private readonly silent: SilentFight;
   /**
    * The last attack or cast this module sent: its own answer is its whatever
    * the book and the realm say of the word (`offAnswering`).
@@ -711,6 +714,7 @@ export class AutoCombat implements SessionModule {
     );
     this.spell.configure(undefined, config.mobRules);
     this.rowArms = new RowArms(events, () => this.config);
+    this.silent = new SilentFight(() => this.events.realmSpeed?.() ?? 1);
     this.last = new AttackLast(this.party, { notice: (m, d) => this.events.notice?.(m, d) });
   }
 
@@ -816,6 +820,7 @@ export class AutoCombat implements SessionModule {
     this.rowArms.reset();
     this.spell.reset();
     this.last.reset();
+    this.silent.reset();
     this.sentAttack = null;
     this.sentEchoed = true;
     this.lastChosen = null;
@@ -1107,6 +1112,7 @@ export class AutoCombat implements SessionModule {
     if (answering !== null && answering === this.sentAttack?.command) this.sentEchoed = true;
     const owed = this.last.heard(block, this.state);
     if (owed !== null) this.reattack(owed);
+    if (this.silent.heard(block)) this.attackUnanswered();
     if (this.look.heard(block)) this.lookAnswer = true;
     this.deathHeard = block.type === 'mob-dies';
     this.endStated = STATES_AN_END.has(block.type);
@@ -3235,13 +3241,9 @@ export class AutoCombat implements SessionModule {
     }
     const why = t('automation.party.reasonAttackLast', { member, target });
     const open = opening ? this.backstabOwed(state, target) : { held: 'other' as const };
-    const blow = this.firstBlow(state, target, open, why, 'attack-last');
-    if (blow === null) {
-      this.decline(target, t('automation.combat.refusedCannotHurt', { target }));
-      return;
-    }
+    const blow = this.blowAgain(state, target, open, why, 'attack-last');
+    if (blow === null) return;
     const { proposal } = blow;
-    if (blow.plain) this.lastChosen = this.fightWord(target);
     // An opening or a switch is recorded as `swing` records one, so `stillEngaged` holds the room.
     if (opening) {
       this.opened.set(key, Date.now());
@@ -3249,22 +3251,89 @@ export class AutoCombat implements SessionModule {
       this.rowArms.arm(state, target, this.named(state, target), blow.reach);
     }
     if (proposal.decision === 'opener') this.openerSpent = true;
+    this.attackAgain(target, proposal, why, 'attack-last', opening, () => this.last.sent(owed));
+  }
+
+  /** `firstBlow` for an attack sent into a fight; where none can land, that is traced. */
+  private blowAgain(
+    state: CharacterState,
+    target: string,
+    open: { verb: string } | { held: OpenerHeld },
+    why: string,
+    decision: 'attack-last' | 'silent-fight'
+  ): ReturnType<AutoCombat['firstBlow']> {
+    const blow = this.firstBlow(state, target, open, why, decision);
+    if (blow === null) this.decline(target, t('automation.combat.refusedCannotHurt', { target }));
+    else if (blow.plain) this.lastChosen = this.fightWord(target);
+    return blow;
+  }
+
+  /** An attack at `target` whatever the fight is doing; a change of attack still waiting goes. */
+  private attackAgain(
+    target: string,
+    proposal: Proposal,
+    why: string,
+    decision: 'attack-last' | 'silent-fight',
+    opening: boolean,
+    onSent?: () => void
+  ): void {
+    const key = mobKey(target);
     this.note(target, true, undefined, why, proposal.command);
     this.queue.cancel((intent) => intent.coalesceKey === ROUND_ATTACK);
     this.queue.enqueue({
       command: proposal.command,
       priority: 'combat',
-      coalesceKey: 'attack-last',
+      coalesceKey: decision,
       ...(opening ? { opensFight: true } : {}),
       expiresAt: Date.now() + tuning().combat.roundCommandExpiryMs,
       stillWanted: () => this.state !== null && canStillHit(this.state, key),
       reason: proposal.reason,
-      decision: 'attack-last',
+      decision,
       onSent: () => {
         this.attackSent(proposal);
-        this.last.sent(owed);
+        onSent?.();
       }
     });
+  }
+
+  /**
+   * Several rounds have passed with no blow of this character's at the
+   * fight's target (`SilentFight`), so the attack is sent again: the fight's
+   * own, in place of one the player typed.
+   */
+  private attackUnanswered(): void {
+    const state = this.inAFight();
+    const target = state?.combat.target ?? null;
+    if (state === null || target === null) return;
+    const refused = this.silentRefusal(state, target);
+    if (refused !== null) {
+      this.decline(target, refused);
+      return;
+    }
+    const why = t('automation.combat.whySilent', { target });
+    const blow = this.blowAgain(state, target, { held: 'other' }, why, 'silent-fight');
+    if (blow === null) return;
+    const { command } = blow.proposal;
+    this.events.notice?.(t('automation.combat.silentFight', { target, command }), 'silent-fight');
+    this.attackAgain(target, blow.proposal, why, 'silent-fight', false);
+  }
+
+  /**
+   * Why an attack that never swung is not sent again, or null: a person, a
+   * monster gone or never hit back (`hitsBack`), any gate on swinging. A
+   * spell the server repeats is not sent again: an area spell's landing need
+   * not name its caster, so its silence proves nothing.
+   */
+  private silentRefusal(state: CharacterState, target: string): string | null {
+    if (this.isPlayer(state, target)) return t('automation.combat.refusedPerson', { target });
+    const who = mobListed(state.room.occupants, target);
+    if (who === undefined) return t('automation.party.attackLastNotHere', { target });
+    const row = mobRuleFor(this.config.mobRules, who);
+    if (row !== undefined && !isBanded(row) && !hitsBack(row)) {
+      return stanceRefusal(row.treat, target);
+    }
+    if (this.spell.repeatsSpell) return t('automation.combat.refusedSilentSpell');
+    return this.gateRefusal(state, true);
   }
 
   /** `opener`, with any opener but a backstab held: the member's attack started the fight. */

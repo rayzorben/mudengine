@@ -532,6 +532,11 @@ tuning:
     # no longer answered, until they leave the party or the setting changes.
     attackLastTries: 3
 
+    # Whole rounds of monsters' blows in a fight with none of this character's
+    # before the attack is sent again. Measured on MajorBBS: a fight that is
+    # really on never goes longer than three.
+    silentRounds: 3
+
     # The share of a fight's simulated runs survived, at full health, above
     # which a fight on a planned route costs no more than its fightCost. Below
     # it the route adds up to `survivalCost`. It prices routes only:

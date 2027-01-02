@@ -606,6 +606,13 @@ const TUNING_DEFAULTS = {
      */
     attackLastTries: 3,
     /**
+     * Whole rounds of monsters' blows in a fight with none of this character's
+     * before the attack is sent again (`SilentFight`). Measured 2027-01-02 over
+     * Soul's and Rayzor's MajorBBS logs from 2026-12-20: of some 22,000 waits
+     * between blows none was longer than three rounds, and nine were three.
+     */
+    silentRounds: 3,
+    /**
      * The share of a fight's simulated runs survived, at full health, above
      * which a planned fight costs no more than `automation.movement.fightCost`. Below it the
      * plan adds up to `world.survivalCost` (`navigation/plan.ts`). It prices a

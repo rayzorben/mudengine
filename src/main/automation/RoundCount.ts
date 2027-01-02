@@ -47,7 +47,8 @@ interface Round {
 }
 
 /** `You`, as the server names the character to itself. */
-const isYou = (name: string | undefined): boolean => name !== undefined && /^you$/i.test(name);
+export const isYou = (name: string | undefined): boolean =>
+  name !== undefined && /^you$/i.test(name);
 
 export class RoundCount implements SessionModule {
   private round: Round | null = null;
