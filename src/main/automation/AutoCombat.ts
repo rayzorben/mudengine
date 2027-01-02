@@ -1300,7 +1300,7 @@ export class AutoCombat implements SessionModule {
 
     if (!this.acting) return;
     if (state.phase !== 'in-game') return;
-    if (was !== null) this.breakEmptied(was, state);
+    if (was !== null) this.breakArea(was, state);
 
     /*
      * A verb the server refused with the weapon that is no longer in hand.
@@ -3327,11 +3327,11 @@ export class AutoCombat implements SessionModule {
       : { wait, why: waitRefusal(short, wait, who.name) };
   }
 
-  /** `break` for the area spell once the room has no monster left (`AttackSpells.breakEmptied`). */
-  private breakEmptied(was: CharacterState, state: CharacterState): void {
-    const stop = this.spell.breakEmptied(was, state);
+  /** `break` for the area spell once nothing here is left to cast it at (`AttackSpells.breakArea`). */
+  private breakArea(was: CharacterState, state: CharacterState): void {
+    const stop = this.spell.breakArea(was, state);
     if (stop === null) return;
-    // The break replaces any change of attack still waiting: it would go out at an empty room.
+    // The break replaces any change of attack still waiting: it would go out at a room with nothing to fight.
     this.queue.cancel((intent) => intent.coalesceKey === ROUND_ATTACK);
     this.queue.enqueue({
       command: stop.command,
@@ -3339,7 +3339,7 @@ export class AutoCombat implements SessionModule {
       coalesceKey: 'break-area',
       expiresAt: Date.now() + tuning().combat.roundCommandExpiryMs,
       reason: stop.reason,
-      stillWanted: () => this.state !== null && this.spell.breakWanted(this.state),
+      stillWanted: () => this.state !== null && stop.stillWanted(this.state),
       onSent: () => this.spell.fightEnded()
     });
   }

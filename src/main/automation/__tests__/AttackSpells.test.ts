@@ -191,9 +191,10 @@ describe('the name an instant spell is kept under for the realm', () => {
 
 /*
  * Todo 828: MegaMUD breaks an area spell that has finished the room on stock
- * realms only; GreaterMUD's `DoMagicRound` breaks it itself (`Player.cs:6326`).
+ * realms only; GreaterMUD's `DoMagicRound` breaks it itself (`Player.cs:6391`).
+ * Issue 38: a move carries it into the next room on any realm.
  */
-describe('breaking an area spell that has emptied the room', () => {
+describe('breaking an area spell with nothing left to cast it at', () => {
   const monster = (name: string): RoomOccupant => ({
     name,
     kind: 'mob',
@@ -211,12 +212,20 @@ describe('breaking an area spell that has emptied the room', () => {
   });
   const area: Action = { kind: 'spell', spell: 'fireball', area: true, by: 'module' };
 
-  function repeating(family: RealmFamily | null, action: Action = area): AttackSpells {
+  function repeating(
+    family: RealmFamily | null,
+    action: Action = area,
+    takenOn: (state: CharacterState) => readonly RoomOccupant[] = () => []
+  ): AttackSpells {
     const spells = new AttackSpells(
       { ...DEFAULT_CONFIG.automation.spells, areaAttack: 'fireball', minMana: 0 },
       {},
       () => null,
-      () => ({ combat: null, magery: null, crits: 0, family })
+      () => ({ combat: null, magery: null, crits: 0, family }),
+      undefined,
+      undefined,
+      undefined,
+      takenOn
     );
     spells.sent(action);
     return spells;
@@ -228,30 +237,52 @@ describe('breaking an area spell that has emptied the room', () => {
 
   it('breaks once when the last monster goes on a MajorMUD realm', () => {
     const spells = repeating('majormud');
-    expect(spells.breakEmptied(two, one)).toBe(null);
-    const stop = spells.breakEmptied(one, none);
+    expect(spells.breakArea(two, one)).toBe(null);
+    const stop = spells.breakArea(one, none);
     expect(stop?.command).toBe('break');
     expect(stop?.reason).toBe(t('automation.combat.reasonBreakEmptyRoom', { spell: 'fireball' }));
     // The break's send ends what the server repeats.
     spells.fightEnded();
-    expect(spells.breakEmptied(one, none)).toBe(null);
+    expect(spells.breakArea(one, none)).toBe(null);
   });
 
   it('sends nothing while a monster is left (the control)', () => {
     const spells = repeating('majormud');
-    expect(spells.breakEmptied(two, one)).toBe(null);
+    expect(spells.breakArea(two, one)).toBe(null);
     expect(spells.breakWanted(one)).toBe(false);
     expect(spells.breakWanted(none)).toBe(true);
   });
 
   it('leaves a GreaterMUD realm, an unknown one and a single-target spell alone', () => {
-    expect(repeating('greatermud').breakEmptied(one, none)).toBe(null);
-    expect(repeating(null).breakEmptied(one, none)).toBe(null);
-    expect(repeating('majormud', cast('harm')).breakEmptied(one, none)).toBe(null);
-    expect(repeating('majormud', { ...area, by: 'player' }).breakEmptied(one, none)).toBe(null);
+    expect(repeating('greatermud').breakArea(one, none)).toBe(null);
+    expect(repeating(null).breakArea(one, none)).toBe(null);
+    expect(repeating('majormud', cast('harm')).breakArea(one, none)).toBe(null);
+    expect(repeating('majormud', { ...area, by: 'player' }).breakArea(one, none)).toBe(null);
     // A move into an empty room: the server ends the fight on its own.
     const elsewhere = { ...none, room: { ...none.room, name: 'Dark Alley' } };
-    expect(repeating('majormud').breakEmptied(one, elsewhere)).toBe(null);
+    expect(repeating('majormud').breakArea(one, elsewhere)).toBe(null);
+  });
+
+  /*
+   * Issue 38 (Silvermere, 2027-01-02): Alanon's earthquake failed at the
+   * Entrance, followed the leader south, and the server cast it on the next
+   * round at an aged titan the player had set to never attack.
+   */
+  it('breaks a room spell a move carried into a room with nothing it is cast for', () => {
+    const titan = monster('aged titan');
+    const throne: CharacterState = {
+      ...EMPTY_CHARACTER,
+      room: { ...EMPTY_CHARACTER.room, name: 'Ancient Keep, Throne Room', occupants: [titan] }
+    };
+    const stop = repeating('majormud').breakArea(two, throne);
+    expect(stop?.command).toBe('break');
+    expect(stop?.reason).toBe(t('automation.combat.reasonBreakCarried', { spell: 'fireball' }));
+    expect(stop?.stillWanted(throne)).toBe(true);
+    // GreaterMUD's `EnteringRoom` breaks nothing either.
+    expect(repeating('greatermud').breakArea(two, throne)?.command).toBe('break');
+    // The control: a titan the attack choice takes on keeps the spell going.
+    expect(repeating('majormud', area, () => [titan]).breakArea(two, throne)).toBe(null);
+    expect(repeating('majormud', { ...area, by: 'player' }).breakArea(two, throne)).toBe(null);
   });
 });
 
