@@ -925,12 +925,14 @@ export class Travel implements SessionModule {
     });
     this.partyKeys = new PartyKeys({
       stoppers: this.remotes.stoppers,
-      getFor: (want, state, retry) => {
-        this.round.clear();
-        const outfitted = this.outfit.consider([want], state, false, retry);
-        // Refused, the outfit said why, and the route is owed no longer.
-        if (outfitted.kind === 'refused') this.errandOwes = null;
-        return outfitted.kind;
+      getFor: (want, state, retry, { answered, failed }) => {
+        const owed = this.errandOwes;
+        const keep = (): void => {
+          // Owed still: the player's choice walks it on.
+          this.errandOwes = owed;
+          failed();
+        };
+        return this.outfit.consider([want], state, false, retry, { answered, failed: keep }).kind;
       },
       goRound: (exits) => {
         const to = this.errandOwes?.to;
@@ -939,8 +941,7 @@ export class Travel implements SessionModule {
         if (to !== undefined) this.chosen.clear();
         return to !== undefined;
       },
-      notice: (message, decision) => this.session.notice(message, decision),
-      decided: (decision) => this.session.decided(decision)
+      notice: (message, decision) => this.session.notice(message, decision)
     });
     this.fareCash = new FareCash({
       queue: this.queue,
@@ -2357,7 +2358,14 @@ export class Travel implements SessionModule {
       { busy: () => this.areaSearch.busy, giveUp: (why) => this.areaSearch.stop(why) },
       { busy: () => this.itemErrand.running, giveUp: (why) => this.itemErrand.abandon(why) },
       { busy: () => this.questRunner.running, giveUp: (why) => this.questRunner.abandon(why) },
-      { busy: () => this.outfit.busy, giveUp: (why) => this.outfit.abandon(why) },
+      {
+        busy: () => this.outfit.busy,
+        giveUp: (why) => {
+          this.outfit.abandon(why);
+          // Nothing else walks on the route it was getting them ready for.
+          this.dropOwed(why);
+        }
+      },
       { busy: () => this.fareCash.busy, giveUp: (why) => this.fareCash.giveUp(why) }
     ];
     return this.tripRows;
@@ -3156,8 +3164,8 @@ export class Travel implements SessionModule {
   /**
    * Every member led along a boss leg gets what its rooms' spells and exits
    * ask of each of them, the way past a random landing read from one of its
-   * rooms. Nobody is there to choose on the card, so the running loop is the
-   * consent (`PartyKeys` asks the player before a route). `afresh` asks every
+   * rooms. Nobody is there to choose on the card where one cannot be got, so
+   * this asks the outfit itself and not `PartyKeys`. `afresh` asks every
    * member again: the last trip used up the potion they said they carry. An
    * `optional` want is worked on that first asking alone: whoever still goes
    * short would be asked again each time the leg is planned, until it is given up.
@@ -3670,23 +3678,24 @@ export class Travel implements SessionModule {
 
   /**
    * Before `way` is walked for the player's `route`: whether its `Item:`
-   * exits hold the walk while each member is asked for the item, or while
-   * the player chooses what to do about one who has none (`PartyKeys`). Held,
+   * exits hold the walk while each member is asked for the item and one is got for them,
+   * or while the player chooses where that failed (`PartyKeys`). Held,
    * the route is owed, and planned again from here once it may go. Asked by
    * `startAsked`, which every route of the player's starts through, and
    * before a key is bought for a way.
    */
   private heldForPartyKeys(way: Route, route: Route, run: boolean): boolean {
+    const before = this.errandOwes;
+    // Owed first: the item got for a member keeps what is owed where it fails.
+    this.errandOwes = carriedRoute(route, run) ?? before;
     const verdict = this.partyKeys.consider(
       this.keysAlong(way.steps),
       this.tracker.current,
       true,
       () => this.walkOnAfterPartyKeys()
     );
-    if (verdict.kind === 'go') return false;
-    const owed = carriedRoute(route, run);
-    if (owed !== null) this.errandOwes = owed;
-    return true;
+    if (verdict.kind === 'go') this.errandOwes = before;
+    return verdict.kind === 'held';
   }
 
   /** The members answered, or the player chose: the owed route planned again and walked, the keys bought as before. */
@@ -3699,13 +3708,14 @@ export class Travel implements SessionModule {
   }
 
   /**
-   * The player's answer on the Navigation card to a member without an item
-   * an exit asks of everyone (`PartyShort`). `get` buys each of them one and
-   * hands it over (`StopperOutfit`), then asks for the walk again;
+   * The player's answer on the Navigation card where no item an exit
+   * asks of everyone could be got for a member (`PartyShort`). `get` tries again;
    * `another-way` plans round every exit asking for it. Said either way, and
    * said where nothing waits on an answer.
    */
   answerPartyShort(choice: PartyShortChoice): void {
+    // Going through the exit is the choice now, whatever was walked round before.
+    if (choice === 'get' && this.partyKeys.shortfall !== null) this.round.clear();
     this.partyKeys.answer(choice, this.tracker.current);
   }
 
@@ -3797,8 +3807,9 @@ export class Travel implements SessionModule {
     // Kept before the step replaces it; a second press keeps the first's.
     const behind = this.playersUnfinished;
     this.errandOwes = null;
-    // And the party's question about the walk stepped away from, or the player's choice.
+    // And the party's question about the walk stepped away from, their item or the player's choice.
     this.partyKeys.letGo();
+    this.outfit.abandon(t('session.back.stoppedForBack'));
     // Unasked: a step, so a stopped lap or the route behind is still what Play picks up.
     const refused = this.walker.start(plan, state, { asked: false });
     if (refused !== null) return { refused };
@@ -3885,22 +3896,27 @@ export class Travel implements SessionModule {
     this.walker.stop(reason);
   }
 
+  /** The route owed after a trip, owed no longer, said. */
+  private dropOwed(reason: string): void {
+    const owed = this.errandOwes;
+    this.errandOwes = null;
+    if (owed !== null)
+      this.session.notice(t('session.walk.notResumed', { destination: owed.name, reason }));
+  }
+
   /** The stop itself. `pressed` is a person's Stop or `@stop`, which a cash run words its own way. */
   private stopFor(reason: string, pressed: boolean): void {
     // A walk home the player stops is not carried past the fight it stops in.
     this.dropWalkHome();
-    const owed = this.errandOwes;
-    this.errandOwes = null;
-    if (owed !== null) {
-      this.session.notice(t('session.walk.notResumed', { destination: owed.name, reason }));
-    }
+    this.dropOwed(reason);
     const held = this.keyBuying.drop();
     if (held !== null) {
       this.session.notice(t('session.walk.notResumed', { destination: held, reason }));
     }
     this.pressOwed.letGo(reason);
-    // The members' answers, or the player's choice, were for the walk now stopped.
+    // The members' answers, their item or the player's choice were for the walk now stopped.
     this.partyKeys.letGo();
+    this.outfit.abandon(reason);
     this.dropHeldStart(reason);
     this.round.clear();
     this.fareCash.reset();
@@ -4117,8 +4133,8 @@ export class Travel implements SessionModule {
     };
     /*
      * And held at its start for an item an exit on it asks of everyone
-     * (`PartyKeys`): the members are asked, and one without it leaves the
-     * player to get them one. A lap's stops fix its ways, so no other is offered.
+     * (`PartyKeys`): the members are asked, and one is got for whoever has none. A
+     * lap's stops fix its ways, so where that fails no other is offered.
      */
     const keyed =
       lap === null
@@ -4194,6 +4210,9 @@ export class Travel implements SessionModule {
     // The lap picked back up takes the place of one whose start waits on a raft.
     if (this.raft.holding) this.raft.letGo(t('session.loop.stoppedForLoop'));
     this.lapPlan.letGo(t('session.loop.stoppedForLoop'));
+    // And of a walk the party was asked about: a `{no}` would set off for a shop under the lap.
+    if (this.partyKeys.holding) this.dropOwed(t('session.loop.stoppedForLoop'));
+    this.partyKeys.letGo();
     const refused = this.autoRest.around('loop', () => this.loops.resume(state, by));
     if (refused !== null) return { refused };
     this.leaveTheBackSteps();

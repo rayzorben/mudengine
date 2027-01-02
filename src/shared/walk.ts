@@ -515,9 +515,9 @@ export function landed(
 
 /**
  * A party member without an item an `Item:` exit on the way asks of everyone
- * who walks it (the user, 2026-12-10): the server stops a follower there and
- * drops them from the party. The walk waits for the player to choose between
- * getting each of them one and walking another way.
+ * who walks it (the user, 2026-12-10), and none could be got for them: the
+ * server stops a follower there and drops them from the party. The walk waits
+ * for the player to choose between trying again and walking another way.
  */
 export interface PartyShort {
   /** The members who answered that they carry none. */

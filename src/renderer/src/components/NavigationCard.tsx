@@ -12,6 +12,7 @@ import Icon from './Icon';
 import Kpi from './viz/Kpi';
 import LoadLines from './LoadLines';
 import LoopTiles from './LoopTiles';
+import PartyShortAsk from './PartyShortAsk';
 import Select from './Select';
 import LapRing from './viz/LapRing';
 import ArrivalRoad from './ArrivalRoad';
@@ -242,23 +243,6 @@ function NavigationCard({
       icon: 'skip',
       run: onWalkOn
     });
-  }
-  // Beside Stop while the walk waits on the player: a member lacks an item an exit asks of everyone.
-  if (walk.partyShort !== null) {
-    controls.push({
-      id: 'party-get',
-      label: t('cards.navigation.actions.getForParty', { item: walk.partyShort.item }),
-      icon: 'download',
-      run: () => onPartyShort('get')
-    });
-    if (walk.partyShort.anotherWay) {
-      controls.push({
-        id: 'party-another-way',
-        label: t('cards.navigation.actions.anotherWay'),
-        icon: 'route',
-        run: () => onPartyShort('another-way')
-      });
-    }
   }
   if (live && loop.bounce) {
     controls.push({
@@ -628,6 +612,21 @@ function NavigationCard({
             }
           ];
 
+  // Above whichever face is up: the walk it holds has not started, so that may be the idle one.
+  const { partyShort } = walk;
+  const asking =
+    partyShort === null
+      ? tabs
+      : tabs.map((tab) => ({
+          ...tab,
+          content: (
+            <>
+              <PartyShortAsk onChoose={onPartyShort} short={partyShort} />
+              {tab.content}
+            </>
+          )
+        }));
+
   return (
     <BentoCard
       {...chrome}
@@ -642,7 +641,7 @@ function NavigationCard({
       }
       className="navigation-card"
       headingActions={controls}
-      tabs={tabs}
+      tabs={asking}
       title={t('cards.navigation.title')}
     />
   );
@@ -656,7 +655,7 @@ function shortChip(short: PartyShort) {
   return (
     <span
       className="chip warn"
-      title={t('cards.navigation.route.badgePartyShortTitle', {
+      title={t('cards.navigation.route.partyShortLine', {
         who: short.who.join(', '),
         item: short.item,
         into: short.into

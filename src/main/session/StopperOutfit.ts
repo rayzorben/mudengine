@@ -10,8 +10,7 @@
  * user, 2026-12-09). An `optional` want, the desert's, never refuses it. A `{no}`
  * is asked again at the next walk (issue 27).
  * One want at a time, then the walk is asked for again (`retry`). An item an
- * exit asks of everyone is bought the same way once the player chooses it
- * (`PartyKeys`). `mudengine-automation` › `parts/remotes.md`.
+ * exit asks of everyone is bought the same way (`PartyKeys`). `mudengine-automation` › `parts/remotes.md`.
  */
 import { t } from '../app/i18n';
 import { tuning } from '../app/tuning';
@@ -49,6 +48,14 @@ export function stopperWant(stopper: WayStopper): OutfitWant {
 /** What `consider` decided: the walk may go, this has the character, or the walk is refused. */
 export type OutfitVerdict =
   { kind: 'go' } | { kind: 'held'; said: string } | { kind: 'refused'; why: string };
+
+/** What a caller that has asked the members itself adds (`PartyKeys`). */
+export interface OutfitAsk {
+  /** Each `{no}` has just been said and stands, rather than being asked again. */
+  answered: boolean;
+  /** Called after any refusal, one this had the character for included; never for a job let go. */
+  failed(): void;
+}
 
 /** A counter whose item is asked for rather than bought. */
 export type AskedCounter = StopperCounter & Required<Pick<StopperCounter, 'asked'>>;
@@ -95,6 +102,8 @@ interface Job {
   readonly wentWithout: Set<string>;
   /** Asks for the walk again once everyone carries one. */
   retry(): void;
+  /** `OutfitAsk.failed`. */
+  failed?: () => void;
 }
 
 interface Buying {
@@ -152,18 +161,27 @@ export class StopperOutfit {
    * Before a walk over `way`: `go` where everyone carries what it wants, or
    * nothing is wanted; `held` where this takes the character, said, and
    * calls `retry` once everyone does; `refused`, said and traced, with
-   * `retry` never called. `self` outfits this character as well.
+   * `retry` never called. `self` outfits this character as well. `ask` is a
+   * caller's that has asked the members itself.
    */
   consider(
     way: readonly OutfitWant[],
     state: CharacterState,
     self: boolean,
-    retry: () => void
+    retry: () => void,
+    ask?: OutfitAsk
   ): OutfitVerdict {
     const wants = way.filter((want) => !this.skipping.has(want.key));
     if (wants.length === 0) return { kind: 'go' };
-    if (this.busy) return { kind: 'refused', why: t('automation.stoppers.busy') };
-    for (const want of wants) this.parts.stoppers.askAgainWhoLacked(want.key);
+    if (this.busy) {
+      const why = t('automation.stoppers.busy');
+      // A caller that answers `failed` is not handed the reason, so it is said here.
+      if (ask !== undefined) this.sayRefused(why);
+      ask?.failed();
+      return { kind: 'refused', why };
+    }
+    if (ask?.answered !== true)
+      for (const want of wants) this.parts.stoppers.askAgainWhoLacked(want.key);
     const job: Job = {
       way: wants,
       self,
@@ -171,7 +189,8 @@ export class StopperOutfit {
       silentSaid: new Set(),
       unaskedSaid: new Set(),
       wentWithout: new Set(this.skipping),
-      retry
+      retry,
+      ...(ask === undefined ? {} : { failed: ask.failed })
     };
     const said = this.decide(job, state);
     if (said === null) return { kind: 'go' };
@@ -635,15 +654,21 @@ export class StopperOutfit {
    */
   private fallShort(job: Job, state: CharacterState, why: string): string | null {
     const want = job.way[0];
-    if (want?.optional !== true) return this.refuse(why);
+    if (want?.optional !== true) return this.refuse(job, why);
     job.wentWithout.add(want.key);
     this.parts.notice(t('automation.stoppers.walkingWithout', { why }), KIND);
     this.phase = { kind: 'idle' };
     return this.decide({ ...job, way: job.way.slice(1) }, state);
   }
 
-  private refuse(why: string): string {
+  private refuse(job: Job, why: string): string {
     this.phase = { kind: 'idle' };
+    this.sayRefused(why);
+    job.failed?.();
+    return why;
+  }
+
+  private sayRefused(why: string): void {
     this.parts.notice(t('automation.stoppers.refused', { why }), KIND);
     this.parts.decided({
       at: this.now(),
@@ -652,7 +677,6 @@ export class StopperOutfit {
       acted: false,
       refused: why
     });
-    return why;
   }
 }
 

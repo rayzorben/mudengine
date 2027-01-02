@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { keyWant, PartyKeys, type PartyKeysParts } from '../PartyKeys';
 import { t } from '../../app/i18n';
 import type { StopperAnswer } from '../../automation/PartyStoppers';
-import type { SafetyDecision } from '../../../shared/automation';
 import { EMPTY_CHARACTER, partyMember, type CharacterState } from '../../../shared/character';
 import { DEFAULT_INTERNAL } from '../../../shared/internal';
 import type { RouteStep } from '../../../shared/world';
@@ -11,8 +10,10 @@ import { keysAlong, type WayKey } from '../../world/navigation/partyKeys';
 
 /*
  * The user, 2026-12-10: Festus bought his own climbing harness and led Brackle
- * and Squirrelsp to an exit that dropped both. The members are asked first,
- * and one without it leaves the choice to the player.
+ * and Squirrelsp to an exit that dropped both. The members are asked first, and
+ * one is got for whoever has none (Ray, 2027-01-01: Yang led Rayzor to the Iron Mine
+ * and stood at Khazarad until Ray bought the mine pass by hand). Where that
+ * fails the player chooses.
  */
 
 const HARNESS: WayKey = {
@@ -41,10 +42,11 @@ let answers: Map<string, StopperAnswer>;
 let asking: string[];
 let dropped: string[];
 let notices: string[];
-let decisions: SafetyDecision[];
 let retried: number;
 let now: number;
-let got: string[];
+/** Each getting: the want, and whether the {no} had just been said. */
+let got: Array<[string, boolean]>;
+let failed: () => void;
 let round: string[];
 let outfit: 'go' | 'held' | 'refused';
 let outfitted: (() => void) | null;
@@ -55,7 +57,6 @@ beforeEach(() => {
   asking = [];
   dropped = [];
   notices = [];
-  decisions = [];
   retried = 0;
   now = START;
   const parts: PartyKeysParts = {
@@ -80,15 +81,16 @@ beforeEach(() => {
         asking = [];
       }
     },
-    // As `StopperOutfit.consider`: `outfit` is its answer, and `retry` kept for when it is done.
-    getFor: (want, _state, again) => {
-      got.push(want.key);
+    // As `StopperOutfit.consider`: `outfit` is its answer, and the callbacks kept for when it is done.
+    getFor: (want, _state, again, ask) => {
+      got.push([want.key, ask.answered]);
       outfitted = again;
+      failed = ask.failed;
+      if (outfit === 'refused') ask.failed();
       return outfit;
     },
     goRound: (exits) => round.push(...exits.map((exit) => `${exit.from} ${exit.direction}`)) > 0,
-    notice: (message) => notices.push(message),
-    decided: (decision) => decisions.push(decision)
+    notice: (message) => notices.push(message)
   };
   got = [];
   round = [];
@@ -106,8 +108,9 @@ const lacks = (who: string): void => {
   answers.set(who, { kind: 'lacks', wards: false });
   asking = asking.filter((each) => each !== who);
 };
-/** A walk asked for, Squirrelsp carrying one and Brackle answering no while it is held. */
+/** A walk asked for, Squirrelsp carrying one, Brackle answering no, and none to be got for them. */
 const brackleSaysNo = (anotherWay: boolean): void => {
+  outfit = 'refused';
   asking = ['Brackle'];
   has('Squirrelsp');
   keys.consider([HARNESS], leading(), anotherWay, retry);
@@ -154,12 +157,27 @@ describe('an item an exit asks of everyone who walks through it', () => {
     expect(keys.shortfall).toBeNull();
   });
 
-  it('stops for the player where a member has none, and buys nothing by itself', () => {
+  it('gets one for a member who has none without asking them or the player, and walks', () => {
+    asking = ['Brackle'];
+    has('Squirrelsp');
+    keys.consider([HARNESS], leading(), true, retry);
+    lacks('Brackle');
+    keys.onCharacter(leading());
+    expect(got).toEqual([[keyWant(HARNESS).key, true]]);
+    expect(keys.shortfall).toBeNull();
+    expect(retried).toBe(0);
+    outfitted?.();
+    expect(retried).toBe(1);
+  });
+
+  it('stops for the player where the getting fails part-way', () => {
     asking = ['Brackle', 'Squirrelsp'];
     keys.consider([HARNESS], leading(), true, retry);
     has('Brackle');
     lacks('Squirrelsp');
     keys.onCharacter(leading());
+    expect(keys.shortfall).toBeNull();
+    failed();
     expect(keys.shortfall).toEqual({
       who: ['Squirrelsp'],
       item: 'climbing harness',
@@ -168,17 +186,10 @@ describe('an item an exit asks of everyone who walks through it', () => {
     });
     // The same object until it is answered: the walk push compares it by identity.
     expect(keys.shortfall).toBe(keys.shortfall);
-    const why = t('automation.partyKeys.short', {
-      who: 'Squirrelsp',
-      item: 'climbing harness',
-      into: 'Cliff Face'
-    });
     expect(notices.at(-1)).toBe(
-      t('automation.partyKeys.choose', { why, item: 'climbing harness' })
+      t('automation.partyKeys.choose', { who: 'Squirrelsp', item: 'climbing harness' })
     );
-    expect(decisions).toEqual([expect.objectContaining({ acted: false, refused: why })]);
     expect(retried).toBe(0);
-    expect(got).toEqual([]);
     expect(round).toEqual([]);
   });
 
@@ -188,17 +199,18 @@ describe('an item an exit asks of everyone who walks through it', () => {
     expect(round).toEqual(['14/100 d']);
     expect(retried).toBe(1);
     expect(keys.holding).toBe(false);
-    expect(got).toEqual([]);
+    expect(got).toHaveLength(1);
     // Answered: a second press finds nothing waiting, and says so.
     keys.answer('another-way', leading());
     expect(notices.at(-1)).toBe(t('automation.partyKeys.nothingWaits'));
     expect(retried).toBe(1);
   });
 
-  it('hands the item to the outfit when the player chooses to get it, and walks once it is done', () => {
+  it('tries again when the player chooses to get it, asking the member first, and walks once done', () => {
     brackleSaysNo(true);
+    outfit = 'held';
     keys.answer('get', leading());
-    expect(got).toEqual([keyWant(HARNESS).key]);
+    expect(got.at(-1)).toEqual([keyWant(HARNESS).key, false]);
     expect(keys.holding).toBe(false);
     expect(retried).toBe(0);
     outfitted?.();
@@ -218,7 +230,7 @@ describe('an item an exit asks of everyone who walks through it', () => {
     expect(keys.holding).toBe(true);
     expect(keys.shortfall?.anotherWay).toBe(false);
     const words = { who: 'Brackle', item: 'climbing harness', into: 'Cliff Face' };
-    expect(notices.at(-1)).toContain(t('automation.partyKeys.short', words));
+    expect(notices.at(-1)).toBe(t('automation.partyKeys.chooseLap', words));
     keys.answer('another-way', leading());
     expect(notices.at(-1)).toBe(t('automation.partyKeys.noOtherWay', words));
     expect(keys.shortfall).not.toBeNull();
@@ -243,7 +255,7 @@ describe('an item an exit asks of everyone who walks through it', () => {
         into: 'Cliff Face'
       })
     );
-    expect(decisions).toEqual([]);
+    expect(got).toEqual([]);
   });
 
   it('asks a member who said no again at the next walk, and nobody else', () => {

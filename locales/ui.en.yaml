@@ -5014,7 +5014,7 @@ cards:
       badgeDark: lighting
       badgeRegrouping: waiting for party
       badgePartyShort: party lacks {item}
-      badgePartyShortTitle: '{who}: no {item}, which the exit into {into} asks of everyone.'
+      partyShortLine: '{who} has no {item}, which the exit into {into} asks of everyone.'
       badgePartyFighting: party fighting
       badgeStopped: stopped
       endedReason: 'Ended: {reason}'
@@ -9419,7 +9419,8 @@ automation:
     reasonGive: 'giving {item} to {who} for the way ahead'
     reasonLook: 'printing the room again to see whether {who} is here'
   # An item an exit on the way asks of everyone who walks through it -- `PartyKeys`.
-  # The leader asks each member; one without it leaves the choice to the player.
+  # The leader asks each member and gets one for whoever has none; where that
+  # fails the player chooses on the Navigation card.
   partyKeys:
     exit: the exit into {into}
     asking: 'Asking {who} whether they carry {item} before walking: the exit into {into} lets
@@ -9428,13 +9429,11 @@ automation:
       '{who} did not say whether they carry {item}, which the exit into {into} asks of everyone,
       so the party walks on. Grant @stoppers or @have to this character on their client and they
       will be asked next time.'
-    short: 'no {item} carried by {who}, and the exit into {into} lets through only those who
-      carry one'
-    choose: 'Not walking: {why}. Choose Get {item} for the Party or Walk Another Way on the
-      Navigation card.'
-    chooseLap: 'Not looping: {why}. Choose Get {item} for the Party on the Navigation card, or
-      stop.'
-    because: an exit on the way lets through only those who carry its item
+    short: '{who} has no {item}, which the exit into {into} asks of everyone. Getting one first.'
+    choose: 'The walk waits: {who} still has no {item}. On the Navigation card, press Get {item}
+      for the Party to try again, or Walk Another Way.'
+    chooseLap: 'The loop waits: {who} still has no {item}. On the Navigation card, press Get {item}
+      for the Party to try again, or Stop.'
     getting: Getting {item} for {who}.
     goingRound: Walking another way, round the exit into {into}.
     noOtherWay: No other way round the exit into {into} can be asked for here.

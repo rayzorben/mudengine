@@ -2047,8 +2047,8 @@ describe('a walk that buys its key on the way', () => {
 /*
  * The user, 2026-12-10: Festus bought his own climbing harness for an exit
  * that then dropped Brackle and Squirrelsp, who had none. The party is asked
- * before anything is bought, and a member without one leaves the choice to
- * the player.
+ * before anything is bought, and one is got for a member without; where none
+ * can be got the choice is the player's.
  */
 describe('a walk through an exit that asks its item of everyone', () => {
   const ROUND = {
@@ -2115,14 +2115,50 @@ describe('a walk through an exit that asks its item of everyone', () => {
     expect(moving.walkOwed.partyShort).toBeNull();
   });
 
-  it('buys nothing and walks nowhere where a member has none, and says who', () => {
-    const { travel: moving, parts, notices, decisions } = leading('lacks');
+  /* Yang led Rayzor to the Iron Mine and stood at Khazarad, the pass 18 steps off (Ray, 2027-01-01). */
+  const buyingOne = () => {
+    const made = leading('lacks');
+    const { travel: moving, parts } = made;
+    vi.mocked(parts.roomHazards.counterFor).mockReturnValue({
+      room: '1/5',
+      at: { map: 1, room: 5 },
+      shop: 'Guild',
+      item: harness
+    } as never);
+    parts.tracker.current.inventory.wealth = 1000;
+    moving.walkRoute(ROUND);
+    return made;
+  };
+
+  it('sets off to buy one for a member who has none, with nobody pressing anything', () => {
+    const { travel: moving, parts } = buyingOne();
+    expect(parts.supplies.fetch).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'climbing harness', min: 1, max: 1, shop: 'Guild' }),
+      expect.anything()
+    );
+    // Asked once before the walk; the answer just given stands.
+    expect(parts.remotes.stoppers.askAgainWhoLacked).toHaveBeenCalledTimes(1);
+    expect(moving.walkOwed).toMatchObject({ pickUpOwed: true, partyShort: null });
+    // Control for Stop below: the trip over with none bought, the choice comes.
+    moving.beforeWalkTick(parts.tracker.current);
+    expect(moving.walkOwed.partyShort).toMatchObject({ who: ['Brackle'] });
+  });
+
+  it('gives the buying up on Stop, and brings no walk or choice back after', () => {
+    const { travel: moving, parts } = buyingOne();
+    moving.stopMoving();
+    moving.beforeWalkTick(parts.tracker.current);
+    expect(moving.walkOwed).toMatchObject({ pickUpOwed: false, partyShort: null });
+  });
+
+  it('goes to get one where a member has none, and walks nowhere where none is sold', () => {
+    const { travel: moving, parts, notices } = leading('lacks');
     expect(moving.walkRoute(ROUND)).toBeNull();
     expect(parts.itemErrand.collect).not.toHaveBeenCalled();
     expect(parts.walker.start).not.toHaveBeenCalled();
-    const why = t('automation.partyKeys.short', words);
-    expect(notices).toContain(t('automation.partyKeys.choose', { why, item: 'climbing harness' }));
-    expect(decisions.at(-1)).toMatchObject({ acted: false, refused: why });
+    // No counter within reach in this rig.
+    expect(parts.roomHazards.counterFor).toHaveBeenCalledWith([77]);
+    expect(notices).toContain(t('automation.partyKeys.choose', words));
     // The card is told, and the transport keeps Stop while the player chooses.
     expect(moving.walkOwed).toMatchObject({
       pickUpOwed: true,
@@ -2150,14 +2186,18 @@ describe('a walk through an exit that asks its item of everyone', () => {
     expect(moving.walkOwed.partyShort).toBeNull();
   });
 
-  it('hands the item to the outfit when the player chooses to get it, which says why it cannot', () => {
+  it('tries again when the player chooses to get it, and leaves the choice where it still cannot', () => {
     const { travel: moving, parts, notices } = leading('lacks');
     moving.walkRoute(ROUND);
+    vi.mocked(parts.roomHazards.counterFor).mockClear();
     moving.answerPartyShort('get');
     expect(notices).toContain(t('automation.partyKeys.getting', words));
-    // No counter within reach in this rig: the outfit refuses, and the route is owed no longer.
     expect(parts.roomHazards.counterFor).toHaveBeenCalledWith([77]);
-    expect(moving.walkOwed).toMatchObject({ pickUpOwed: false, partyShort: null });
+    // The route is owed still, so Walk Another Way has one to walk.
+    expect(moving.walkOwed).toMatchObject({
+      pickUpOwed: true,
+      partyShort: { who: ['Brackle'], anotherWay: true }
+    });
     expect(parts.walker.start).not.toHaveBeenCalled();
   });
 

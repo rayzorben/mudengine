@@ -3,35 +3,39 @@
  * 2026-12-10): Festus bought his own climbing harness and led Brackle and
  * Squirrelsp to an exit that dropped both. Before a route or a lap the leader
  * asks each joined member (`PartyStoppers`); a member silent past
- * `remotes.stopperReplyMs` is walked on with, said. A member who answers no
- * stops the walk before it starts, and the player chooses on the Navigation
- * card: get each of them one (`StopperOutfit`), or walk another way
- * (`GoingRound`). Nothing is bought until they choose. A member who said no
- * is asked again at the next walk. `mudengine-automation` › `parts/remotes.md`.
+ * `remotes.stopperReplyMs` is walked on with, said. The leader
+ * gets one for a member who answers no and hands it over (`StopperOutfit`),
+ * then the walk goes (Ray, 2027-01-01). Where that fails the player chooses on the Navigation card: try
+ * again, or walk another way (`GoingRound`). A member who said no is asked
+ * again at the next walk. `mudengine-automation` › `parts/remotes.md`.
  */
 import { t } from '../app/i18n';
 import type { PartyStoppers } from '../automation/PartyStoppers';
-import type { SafetyDecision } from '../../shared/automation';
 import { ledMembers, type CharacterState } from '../../shared/character';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import type { PartyShort, PartyShortChoice } from '../../shared/walk';
 import type { KeyedExit, WayKey } from '../world/navigation/partyKeys';
-import type { OutfitVerdict, OutfitWant } from './StopperOutfit';
+import type { OutfitAsk, OutfitVerdict, OutfitWant } from './StopperOutfit';
 
-/** What `consider` decided: the walk may go, or it waits on the members' answers or the player's. */
+/** What `consider` decided: the walk may go, or it waits on the members' answers, their item or the player. */
 export type KeysVerdict = { kind: 'go' } | { kind: 'held'; said: string };
 
 export interface PartyKeysParts {
   stoppers: Pick<PartyStoppers, 'settle' | 'askAgainWhoLacked' | 'sweep'>;
   /**
-   * The player's Get: each member without one is bought the item and handed
-   * it, and `retry` is called once they carry it (`StopperOutfit.consider`).
+   * Each member without one is bought the item and handed it: `retry` is
+   * called once they carry it, `ask.failed` where none can be got
+   * (`StopperOutfit.consider`).
    */
-  getFor(want: OutfitWant, state: CharacterState, retry: () => void): OutfitVerdict['kind'];
+  getFor(
+    want: OutfitWant,
+    state: CharacterState,
+    retry: () => void,
+    ask: OutfitAsk
+  ): OutfitVerdict['kind'];
   /** The player's Walk Another Way: the owed route goes round these exits (`GoingRound`); false where none is owed. */
   goRound(exits: readonly KeyedExit[]): boolean;
   notice: NoticeSink;
-  decided(decision: SafetyDecision): void;
 }
 
 interface Job {
@@ -50,7 +54,6 @@ type Phase =
   | { kind: 'asking'; job: Job; said: number | null }
   | { kind: 'short'; job: Job; key: WayKey; shortfall: PartyShort };
 
-const ACTION = 'party keys';
 const KIND: DecisionKind = 'party-stoppers';
 
 /** An exit's item as the question put to a member, and the want the outfit buys for. */
@@ -75,7 +78,7 @@ export class PartyKeys {
     return this.phase.kind === 'short' ? this.phase.shortfall : null;
   }
 
-  /** Whether the members are being asked, or the player is. */
+  /** Whether the members are being asked, or the player is; the getting is `StopperOutfit.busy`. */
   get holding(): boolean {
     return this.phase.kind !== 'idle';
   }
@@ -83,10 +86,10 @@ export class PartyKeys {
   /**
    * Before a walk whose exits ask for `keys`: `go` where nobody is led, no
    * exit asks for anything, or every member carries one or stayed silent;
-   * `held`, said, while a member is asked or the player chooses. `retry`
-   * asks for the walk again once every member has answered and none lacks
-   * one, or once the player has chosen (`answer`). `anotherWay` is whether
-   * the walk can be planned round the exits.
+   * `held`, said, while a member is asked or one is got for them, or the player chooses.
+   * `retry` asks for the walk again once every member has answered and none
+   * lacks one, or once the player has chosen (`answer`). `anotherWay` is
+   * whether the walk can be planned round the exits.
    */
   consider(
     keys: readonly WayKey[],
@@ -120,9 +123,9 @@ export class PartyKeys {
   }
 
   /**
-   * The player's answer on the Navigation card (`PartyShort`). `get` buys
-   * each member without one the item and hands it over, then asks for the
-   * walk again; `another-way` plans the walk again round every exit asking
+   * The player's answer on the Navigation card (`PartyShort`). `get` tries
+   * again to get each member without one the item, asking them first, since
+   * they may have got one; `another-way` plans the walk again round every exit asking
    * for it. Said either way, and said where nothing waits on an answer or a
    * lap has no other way, which leaves the choice standing.
    */
@@ -136,10 +139,8 @@ export class PartyKeys {
     const words = wordsOf(key, shortfall.who);
     switch (choice) {
       case 'get': {
-        this.phase = { kind: 'idle' };
         this.parts.notice(t('automation.partyKeys.getting', words), KIND);
-        // Everyone carrying one already, the walk is asked for again at once.
-        if (this.parts.getFor(keyWant(key), state, job.retry) === 'go') job.retry();
+        this.getOne(job, key, shortfall.who, state, false);
         return;
       }
       case 'another-way': {
@@ -183,7 +184,12 @@ export class PartyKeys {
       return line;
     }
     const lacking = members.filter((who) => answers.get(who)?.kind === 'lacks');
-    if (lacking.length > 0) return this.stop(job, key, lacking);
+    if (lacking.length > 0) {
+      const line = t('automation.partyKeys.short', wordsOf(key, lacking));
+      this.parts.notice(line, KIND);
+      this.getOne(job, key, lacking, state, true);
+      return line;
+    }
     const silent = members.filter((who) => answers.get(who)?.kind === 'silent');
     if (silent.length > 0 && !job.silentSaid.has(key.item.id)) {
       job.silentSaid.add(key.item.id);
@@ -193,8 +199,26 @@ export class PartyKeys {
     return this.decide({ ...job, keys: job.keys.slice(1) }, state);
   }
 
-  /** A member carries none: the walk waits on the player, said and recorded. */
-  private stop(job: Job, key: WayKey, who: string[]): string {
+  /**
+   * One got for each of `who`, then the walk asked for again. `answered` where
+   * their `{no}` has just come, so it stands and nobody is asked twice.
+   */
+  private getOne(
+    job: Job,
+    key: WayKey,
+    who: string[],
+    state: CharacterState,
+    answered: boolean
+  ): void {
+    this.phase = { kind: 'idle' };
+    const failed = (): void => this.choose(job, key, who);
+    const got = this.parts.getFor(keyWant(key), state, job.retry, { answered, failed });
+    // Everyone carrying one already, the walk is asked for again at once.
+    if (got === 'go') job.retry();
+  }
+
+  /** None could be got for them, which the outfit said and recorded: the walk waits on the player. */
+  private choose(job: Job, key: WayKey, who: string[]): void {
     const words = wordsOf(key, who);
     const shortfall: PartyShort = {
       who,
@@ -203,19 +227,12 @@ export class PartyKeys {
       anotherWay: job.anotherWay
     };
     this.phase = { kind: 'short', job, key, shortfall };
-    const why = t('automation.partyKeys.short', words);
-    const choose = job.anotherWay
-      ? t('automation.partyKeys.choose', { why, item: words.item })
-      : t('automation.partyKeys.chooseLap', { why, item: words.item });
-    this.parts.notice(choose, KIND);
-    this.parts.decided({
-      at: this.now(),
-      action: ACTION,
-      because: t('automation.partyKeys.because'),
-      acted: false,
-      refused: why
-    });
-    return why;
+    this.parts.notice(
+      job.anotherWay
+        ? t('automation.partyKeys.choose', words)
+        : t('automation.partyKeys.chooseLap', words),
+      KIND
+    );
   }
 
   /** Everyone carries one. A walk this held is asked for again; one it never held goes on itself. */

@@ -75,7 +75,7 @@ describe('the rooms ahead on the Navigation card', () => {
   });
 });
 
-/* The user, 2026-12-10: a member without an exit's item leaves the choice to the player. */
+/* The user, 2026-12-10, and Ray, 2027-01-01: where no item can be got for a member, the player chooses. */
 describe('a party member without an item an exit asks of everyone', () => {
   const card = (walk: WalkProgress, onPartyShort: (choice: string) => void) =>
     probe.render(

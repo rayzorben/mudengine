@@ -1458,8 +1458,9 @@ button.quest-banner-dismiss {
   z-index: 120;
 }
 
-/* What leaving the party costs, as a tinted block with the party's own glyph. */
-.follower-warning {
+/* What leaving the party costs, and what it lacks: a tinted block with a glyph. */
+.follower-warning,
+.party-short {
   align-items: center;
   background: color-mix(in srgb, var(--pending) var(--tone), transparent);
   border-radius: var(--r-control);
@@ -1470,7 +1471,8 @@ button.quest-banner-dismiss {
   padding: var(--gap);
 }
 
-.follower-warning svg {
+.follower-warning svg,
+.party-short svg {
   color: var(--pending);
   flex: 0 0 auto;
 }
@@ -4328,6 +4330,24 @@ kbd {
   color: var(--text-lo);
   font-size: var(--font-micro);
   margin-top: 6px;
+}
+
+/* The walk waits on the player over an item a party member lacks (`PartyShortAsk`). */
+.party-short {
+  flex-direction: column;
+  align-items: stretch;
+  margin-bottom: var(--gap);
+}
+
+.party-short-line {
+  align-items: center;
+  display: flex;
+  gap: var(--gap);
+  margin: 0;
+}
+
+.party-short .quiet {
+  color: var(--text-hi);
 }
 
 /*
@@ -7268,6 +7288,7 @@ button.quest-tile-name:hover:not(:disabled) {
   font-size: var(--font-micro);
 }
 
+.party-short .loop-controls,
 .hunt-sheet .loop-controls,
 .hunt-gear .loop-controls {
   flex-wrap: wrap;
