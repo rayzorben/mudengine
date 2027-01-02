@@ -375,6 +375,8 @@ describe('looksLikeRoomName', () => {
     expect(classifier.classify(line('Jungle trail')).block.type).toBe('room-name');
     // Positive control: a line the realm does not spell so is still not a name.
     expect(classifier.classify(line('Jungle path')).block.type).not.toBe('room-name');
+    // That line is the trail's description, and its sentence is still open (issue 36).
+    classifier.reset();
     // A lower-case first letter reaches the realm's spelling too, and only that spelling.
     expect(classifier.classify(line('mausoleum, Stone Hallway')).block.type).toBe('room-name');
     // Padded as the server printed it, the name is still the realm's trimmed spelling.
@@ -1482,6 +1484,27 @@ describe('a room sentence the server wrapped', () => {
     const { batch } = classifier.classify(line('rusty key here.'));
     expect(batch?.type).toBe('room-hidden-items');
     expect(batch?.groups['items']).toBe('4 copper farthings, scroll of minor healing, rusty key');
+  });
+
+  it("never reads the rest of a description's sentence as a room", () => {
+    // Issue 36, the reporter's wire: Arlysia, City Entrance (17/2295) on MajorMUD 1.11p.
+    const classifier = new Classifier(NAMES);
+    const types = [
+      'Arlysia, City Entrance',
+      '    The western entrance to Arlysia has light, but steady traffic as people',
+      'is the local market and several small shops. To the north and south of you is',
+      'Seaside Way. ',
+      'Obvious exits: north, south, east, west',
+      'Seaside Way'
+    ].map((text) => classifier.classify(line(text)).block.type);
+    expect(types).toEqual([
+      'room-name',
+      'room-description',
+      'room-description',
+      'room-description',
+      'room-exits',
+      'room-name'
+    ]);
   });
 });
 
