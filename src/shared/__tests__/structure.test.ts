@@ -108,6 +108,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Held by the prompt's and the bare Return's comments, condensed as the unread lines came (2026-12-28).
   // Held by the waiting step's comment, condensed as the hang-up came to wait on the teleport (2026-12-30).
   // Lowered by the looks' comment, condensed as they came to be counted by their answer (2027-01-01).
+  // Held by the dial's size comment, condensed as a failed dial came to be a pill (2027-01-01).
   'src/main/session/SessionManager.ts': 3029,
   // Lowered by `mobRow`, read by nothing but a test, gone as `itemsOfKind` came (todo 11).
   // Lowered by the lever cell's reader, out with the row lists' (`roomColumns.ts`, todo 25).
@@ -176,6 +177,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // Held by the route panel's two comments, said on its props, as the whole way's map came (2026-12-23).
   // Lowered by the map style's palette switch, gone with the old map (2026-12-27).
   // Lowered by the settings sheet's comment, condensed as Tab completion at the statline came (2026-12-30).
+  // Held by the run banner's comment, said on its props, as the message pill came (2027-01-01).
   'src/renderer/src/App.tsx': 1390,
   // Lowered by the sneak before each step, out whole (`walk/Sneak.ts`), and by
   // the move timing, out whole (`walk/StepTimes.ts`, todo 00).

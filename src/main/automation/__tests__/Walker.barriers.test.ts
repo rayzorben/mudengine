@@ -10,6 +10,7 @@ import { Walker } from '../Walker';
 import { CONFIG as config, ROUTE, at, moves, routeOf, stepOf } from '../walk/__tests__/walking';
 import { EMPTY_CHARACTER, type CharacterState } from '../../../shared/character';
 import type { AutomationConfig } from '../../../shared/config';
+import type { Brief } from '../../../shared/pills';
 import type { Direction, RemoteLever, Route, RouteStep } from '../../../shared/world';
 import { wireExit } from '../../../shared/entities';
 import {
@@ -930,6 +931,23 @@ describe('a hidden exit in the way', () => {
         (line) => line === t('automation.walk.searchHolding', { stepName: 'Second Room' })
       ).length
     ).toBeGreaterThan(1);
+    walk.dispose();
+  });
+
+  it('ends the search message with the walk', () => {
+    const held = printing(['n', null]);
+    const briefs: Brief[] = [];
+    const walk = new Walker(config, queue, {
+      notice: (_message, _decision, brief) => {
+        if (brief) briefs.push(brief);
+      },
+      stateNow: () => held
+    });
+    walk.start(hidden, held);
+    vi.advanceTimersByTime(TUNING.walk.searchRetryMs);
+    expect(briefs.map((brief) => brief.end(held))).toEqual(['up']);
+    walk.stop('stopped');
+    expect(briefs.map((brief) => brief.end(held))).toEqual(['over']);
     walk.dispose();
   });
 

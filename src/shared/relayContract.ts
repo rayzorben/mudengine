@@ -19,6 +19,7 @@ import { NO_LOOPS_THROUGH } from './movement';
 import { NO_PARTY_HOLD } from './partyHold';
 import { byWire } from './peerRelay';
 import type { PeerSheet } from './peers';
+import { NO_PILLS } from './pills';
 import { NO_TALLY } from './tally';
 import { isRecord } from './values';
 import { IDLE_WALK } from './walk';
@@ -84,6 +85,7 @@ const SNAPSHOT_EMPTY = {
   bossDue: null,
   bosses: [],
   partyHold: NO_PARTY_HOLD,
+  pills: NO_PILLS,
   weeklies: NO_WEEKLIES
 };
 
@@ -326,6 +328,7 @@ const PUSH_FILLS: { readonly [K in keyof typeof Push]: Fill } = {
   gearTrip: asSent,
   sellRun: asSent,
   partyHold: filledAs(NO_PARTY_HOLD),
+  pills: asSent,
   bossDue: asSent,
   bosses: asSent,
   huntSearch: asSent

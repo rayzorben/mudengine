@@ -4,6 +4,8 @@ import QuestRunBanner from './QuestRunBanner';
 import ReadBackConsole from './ReadBackConsole';
 import TerminalView, { type TerminalHandle } from './TerminalView';
 import PeerControl from './PeerControl';
+import MessagePill from './MessagePill';
+import { NO_PILLS, type Pill } from '@shared/pills';
 import { errorMessage } from '@shared/values';
 import { t } from '../lib/i18n';
 import { attaches, restores } from '../lib/restore';
@@ -70,6 +72,8 @@ export interface SessionTerminalProps {
   /** The state this character was in when the terminal attached to it. */
   onSnapshot(session: SessionId, snapshot: AttachSnapshot): void;
   onSearchResult(result: { index: number; count: number } | undefined): void;
+  /** The messages shown over the console while they are true; none before the character's view is. */
+  pills?: readonly Pill[];
   /** The run of a quest plan main reports for this character, drawn over the console. */
   run: QuestRunProgress;
   /** How far through the walk a running quest is, for the banner. */
@@ -126,6 +130,7 @@ function SessionTerminal({
   onSelectSlot,
   onChooseRoom,
   recentMenu,
+  pills = NO_PILLS,
   run,
   walk,
   onStopRun,
@@ -437,6 +442,7 @@ function SessionTerminal({
       <QuestRunBanner onSettled={focusConsole} onStop={stopRun} run={run} walk={walk} />
       {/* Another player controlling this character (todo 20261031-1156-01). */}
       <PeerControl api={api} session={session} />
+      <MessagePill pills={pills} />
       <TerminalView
         fontStack={fontStack}
         index={index}

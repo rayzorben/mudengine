@@ -114,6 +114,8 @@ import {
 } from '../../shared/spellchoice';
 import { healTargets, planHeal } from './healplan';
 import { healingToCome } from '../../shared/healOverTime';
+import type { Brief } from '../../shared/pills';
+import { capitalised } from '../../shared/values';
 import type { ProwessClass } from '../../shared/prowess';
 import { prowessSheetOf } from '../../shared/verdict';
 import type { RealmFamily } from '../../shared/realm';
@@ -129,7 +131,10 @@ const DARK_FORCE = '@dark-force';
 /** The key a party-wide heal's cooldown is filed under: it has no one target. */
 const AREA = '@party';
 /** Whose heal a choice or a cast is, as the settings behind it file it. */
-const HEAL_KIND: Record<HealAim, DecisionKind> = { self: 'heal-self', party: 'heal-party' };
+const HEAL_KIND = { self: 'heal-self', party: 'heal-party' } as const satisfies Record<
+  HealAim,
+  DecisionKind
+>;
 
 export interface AutoHealSources {
   notice?: NoticeSink;
@@ -568,10 +573,17 @@ export class AutoHeal implements SessionModule {
         }
         return configured;
       case 'refused':
-        this.sayOnce(aim, `refused:${pick.refusal}`, () =>
-          configured.length > 0
-            ? t('automation.heal.noChoice', { spell: configured })
-            : t('automation.heal.noChoiceNoSpell')
+        this.sayOnce(
+          aim,
+          `refused:${pick.refusal}`,
+          () =>
+            configured.length > 0
+              ? t('automation.heal.noChoice', { spell: configured })
+              : t('automation.heal.noChoiceNoSpell'),
+          () =>
+            configured.length > 0
+              ? this.brief(aim, 'heal', t('pills.healConfigured', { spell: configured }))
+              : this.brief(aim, 'trouble', t('pills.healNone'))
         );
         return configured;
       case 'chosen':
@@ -638,19 +650,44 @@ export class AutoHeal implements SessionModule {
   private sayChoice(aim: HealAim, choice: HealChoice, deficit: number): void {
     const chosen = choice.chosen;
     if (chosen === null) return;
-    this.sayOnce(aim, `${chosen.spell.name}|${choice.why}`, () => {
-      const params = {
-        spell: chosen.spell.name,
-        min: chosen.min,
-        max: chosen.max,
-        expected: Math.round(chosen.expected),
-        cost: chosen.cost ?? '?',
-        deficit
-      };
-      return choice.why === 'covers'
-        ? t('automation.heal.choseCovers', params)
-        : t('automation.heal.choseMost', params);
-    });
+    const covers = choice.why === 'covers';
+    this.sayOnce(
+      aim,
+      `${chosen.spell.name}|${choice.why}`,
+      () => {
+        const params = {
+          spell: chosen.spell.name,
+          min: chosen.min,
+          max: chosen.max,
+          expected: Math.round(chosen.expected),
+          cost: chosen.cost ?? '?',
+          deficit
+        };
+        return covers
+          ? t('automation.heal.choseCovers', params)
+          : t('automation.heal.choseMost', params);
+      },
+      () => {
+        // No figure: the pill outlasts the deficit it was said for.
+        const spell = capitalised(chosen.spell.name);
+        const text = covers ? t('pills.healCovers', { spell }) : t('pills.healMost', { spell });
+        return this.brief(aim, 'heal', text);
+      }
+    );
+  }
+
+  /** A heal's pill: this character's stays while it needs healing, a member's a moment. */
+  private brief(aim: HealAim, look: Brief['look'], text: string): Brief {
+    return {
+      topic: HEAL_KIND[aim],
+      look,
+      text,
+      end: (state) => {
+        if (!this.enabled) return 'over';
+        const share = aim === 'self' ? this.selfFraction(state) : null;
+        return share !== null && share < healFloor(this.config, state.inCombat) ? 'up' : 'settling';
+      }
+    };
   }
 
   /**
@@ -660,10 +697,10 @@ export class AutoHeal implements SessionModule {
    * every blow, so a *covers* line rebuilt per status line would format a
    * string a hundred times a fight to throw it away.
    */
-  private sayOnce(aim: HealAim, key: string, message: () => string): void {
+  private sayOnce(aim: HealAim, key: string, message: () => string, brief?: () => Brief): void {
     if (this.saidChoice.get(aim) === key) return;
     this.saidChoice.set(aim, key);
-    this.sources.notice?.(message(), HEAL_KIND[aim]);
+    this.sources.notice?.(message(), HEAL_KIND[aim], brief?.());
   }
 
   /** This character's health as a fraction of maximum, or null while unknown. */

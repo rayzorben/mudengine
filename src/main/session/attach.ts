@@ -19,6 +19,7 @@ import { NO_PLAYERS } from '../../shared/players';
 import { IDLE_WALK } from '../../shared/walk';
 import { NO_LOOP } from '../../shared/loops';
 import { NO_PARTY_HOLD } from '../../shared/partyHold';
+import { NO_PILLS } from '../../shared/pills';
 import { EMPTY_AUTOMATION } from '../../shared/automation';
 import { EMPTY_ROOM_VERDICT } from '../../shared/verdict';
 import { IDLE_QUEST_RUN } from '../../shared/quests';
@@ -59,6 +60,7 @@ export interface AttachSlot {
   /** The marks of the page's lines, read once it is in hand so none is older than a push (todo 143). */
   readonly marks: { pageOf(page: BackscrollText): BackscrollPage };
   readonly lowLives: { readonly open: AttachSnapshot['lowLives'] };
+  readonly pills: { readonly current: AttachSnapshot['pills'] };
 }
 
 /** Where attach looks a character up, and what it reads beside the session. */
@@ -128,6 +130,7 @@ export async function attachSnapshot(
     gearTrip: manager?.gearDesk.progress ?? null,
     sellRun: manager?.hostTrips.sale.progress ?? null,
     partyHold: manager?.moves.partyHold.current ?? NO_PARTY_HOLD,
+    pills: slot?.pills.current ?? NO_PILLS,
     bossDue: slot ? sources.bossDue(session) : null,
     bosses: slot ? sources.bosses(session) : [],
     talk: slot ? sources.talk(session) : NO_TALK_PAGE

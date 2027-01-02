@@ -99,6 +99,7 @@ import {
   type CastGate
 } from '../../shared/spellcraft';
 import { keptByParts } from '../../shared/keptByParts';
+import { whileResting } from '../../shared/pills';
 import { wornOffSpells } from '../../shared/spell-messages';
 import type { WorldSpell } from '../../shared/world';
 import type { NoticeSink } from '../../shared/decisionSettings';
@@ -787,7 +788,13 @@ export class Blessings implements SessionModule, BlessingsDue {
   ): boolean {
     if (!waitsOutTheRest(entry, state)) return false;
     if (!this.saidRest.has(key)) {
-      if (this.saidRest.size === 0) this.notice?.(t('automation.blessing.allWaitOutRest'), 'bless');
+      if (this.saidRest.size === 0)
+        this.notice?.(t('automation.blessing.allWaitOutRest'), 'bless', {
+          topic: 'bless-rest',
+          look: 'rest',
+          text: t('pills.blessWaits'),
+          end: whileResting(state)
+        });
       this.saidRest.add(key);
       this.notice?.(t('automation.blessing.waitsOutRest', { spell: cast }), 'bless-waits-rest');
     }

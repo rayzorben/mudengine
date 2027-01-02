@@ -11,6 +11,7 @@ import type { BossEvent, BossReading, BossStanding, Boss } from '@shared/bosses'
 import { clockText } from '@shared/clockText';
 import { flagsRunning, type ChargeSource, type PersonalSpawns } from '@shared/personalSpawns';
 import { isOwnName } from '@shared/players';
+import { capitalised } from '@shared/values';
 
 export interface StandingFace {
   /** On its filter chip. */
@@ -68,19 +69,15 @@ export function eventText(event: BossEvent, self: string | null): string {
       return t('cards.bosses.event.gone');
     case 'killed':
       if (event.by === null) return t('cards.bosses.event.killed');
+      // The fight log keeps a killer in lower case; the server spells every player with a capital.
       return isOwnName(self, event.by)
         ? t('cards.bosses.event.killedByYou')
-        : t('cards.bosses.event.killedBy', { name: properName(event.by) });
+        : t('cards.bosses.event.killedBy', { name: capitalised(event.by) });
     default: {
       const never: never = event.kind;
       return never;
     }
   }
-}
-
-/** The fight log keeps a killer in lower case; the server spells every player with a capital. */
-function properName(name: string): string {
-  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** The newest of each kind on record, newest first: `Killed by you 36m ago · Seen 1h ago`. */

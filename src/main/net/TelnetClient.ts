@@ -33,6 +33,9 @@ import { tuning } from '../app/tuning';
  */
 export class DialCancelled extends Error {}
 
+/** A dial nothing answered within the connect timeout. */
+export class DialUnanswered extends Error {}
+
 export interface TelnetClientEvents {
   /** Socket is open; Telnet negotiation may still be in flight. */
   connect: [];
@@ -208,7 +211,7 @@ export class TelnetClient extends EventEmitter {
         socket.removeListener('error', onConnectError);
         this.teardown();
         reject(
-          new Error(
+          new DialUnanswered(
             `No answer from ${target.host}:${target.port} after ${this.connectTimeoutMs / 1000}s.`
           )
         );

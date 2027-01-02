@@ -22,6 +22,7 @@ import type { SafetyDecision } from '../../shared/automation';
 import { NO_FIGHT_SIGNS, type CharacterState, type FightSigns } from '../../shared/character';
 import type { AutomationConfig, CombatConfig, HealthConfig } from '../../shared/config';
 import type { MobRule } from '../../shared/mobRules';
+import { whileResting } from '../../shared/pills';
 import { OPPOSITE, type Direction, type RoomId } from '../../shared/world';
 import type { SessionModule } from './Module';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
@@ -208,7 +209,13 @@ export class RestAway implements SessionModule {
       this.allowedIn = here;
       this.events.notice?.(
         t('automation.restAway.noSafeRoom', { seconds: Math.round(seconds) }),
-        AWAY
+        AWAY,
+        {
+          topic: 'rest-place',
+          look: 'rest',
+          text: t('pills.restNoSafeRoom'),
+          end: whileResting(state)
+        }
       );
       this.events.decided?.({
         at: this.now(),
@@ -223,7 +230,18 @@ export class RestAway implements SessionModule {
       this.saidIn = here;
       this.events.notice?.(
         t('automation.restAway.refusingHere', { seconds: Math.round(seconds), name: next.name }),
-        AWAY
+        AWAY,
+        {
+          topic: 'rest-place',
+          look: 'rest',
+          text: t('pills.restElsewhere', { name: next.name }),
+          // Up while the next room is looked into and walked to, and over once the rest starts there.
+          end: () => {
+            const off = !this.enabled || !this.config.restNextDoor;
+            if (off || this.phase.kind === 'resting') return 'over';
+            return this.phase.kind === 'idle' ? 'settling' : 'up';
+          }
+        }
       );
     }
     this.queue.enqueue({

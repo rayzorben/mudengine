@@ -2277,6 +2277,30 @@ terminal:
     previousLabel: Previous match
   backscrollRestoreFailed: Could not restore this character's backscroll ({message}). Showing new
     output only.
+# The short version of a message shown over the console while it is true
+# (`src/shared/pills.ts`). Each says what its whole message says, in a few
+# words: the whole one is a point or a tap away.
+pills:
+  more: '+{count}'
+  blessWaits: Bless waits until rest ends
+  loopHurt: 'Loop paused: resting for HP'
+  loopHurtBeside: 'Loop paused: waiting for HP'
+  loopDrained: 'Loop paused: meditating for mana'
+  loopDrainedBeside: 'Loop paused: waiting for mana'
+  restElsewhere: Can't rest here, trying {name} first
+  restNoSafeRoom: Resting here, no safe room nearby
+  healCovers: '{spell}: the cheapest that heals enough'
+  healMost: '{spell}: heals the most at once'
+  healConfigured: 'No heal fits: casting {spell}'
+  healNone: 'Not healing: no spell fits'
+  attackKills: '{spell}: sure to kill'
+  attackHardest: '{spell}: the strongest you can cast'
+  roomFinish: '{spell}: kills the whole room {chance}% of the time'
+  searching: Searching for the way to {name}
+  refillEmpty: '{stop} empty, looking again in {left}s'
+  linkUnanswered: "Can't connect: no answer"
+  linkFailed: Can't connect to the realm
+  gearSet: 'Changing into {set}'
 # The character rail: tabs, dial buttons, the kebab.
 # What each toolbar button is called. The row shows only a glyph, so this is
 # the tooltip, the accessible name and the row in the button picker — the

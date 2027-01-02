@@ -29,6 +29,7 @@ import type { Shelf } from './shops';
 import type { CharacterIdentity, ResetSignal } from './reset';
 import type { CharacterState } from './character';
 import type { PartyHold } from './partyHold';
+import type { Pill } from './pills';
 import type { PlayerRegistry } from './players';
 import type { PortraitChange, PortraitView } from './portrait';
 import type { ShareView } from './peers';
@@ -385,6 +386,8 @@ export interface AttachSnapshot {
   sellRun: SellRunProgress | null;
   /** Whom the party is stopped for and why. See `PartyHoldReport`. */
   partyHold: PartyHold;
+  /** The messages shown over the console while they are true, most urgent first. See `MessagePills`. */
+  pills: readonly Pill[];
   /** The newest boss warning this launch, or null before any. See `BossWatch`. */
   bossDue: BossWarning | null;
   /** The bosses this realm's characters have seen or killed. See `Push.bosses`. */
@@ -1563,6 +1566,8 @@ export const Push = {
   sellRun: 'world:sell-run-progress',
   /** Whom the party is stopped for and why, on every change. See `PartyHold`. */
   partyHold: 'session:party-hold',
+  /** The messages shown over the console, whole, whenever one comes, changes or goes. */
+  pills: 'session:pills',
   /** A boss this character killed, nearly back. See `BossWatch`. */
   bossDue: 'world:boss-due',
   /** The bosses this realm's characters have seen or killed, whole. See `BossRecords`. */
@@ -2373,6 +2378,7 @@ export interface IpcApi {
   onGearTrip(handler: (message: Addressed<GearTripProgress | null>) => void): () => void;
   onSellRun(handler: (message: Addressed<SellRunProgress | null>) => void): () => void;
   onPartyHold(handler: (message: Addressed<PartyHold>) => void): () => void;
+  onPills(handler: (message: Addressed<readonly Pill[]>) => void): () => void;
   onBossDue(handler: (message: Addressed<BossWarning>) => void): () => void;
   onBosses(handler: (message: Addressed<Boss[]>) => void): () => void;
   onHuntSearch(handler: (message: Addressed<HuntSearchProgress>) => void): () => void;
@@ -2424,6 +2430,7 @@ export const PUSH_METHODS = [
   'onGearTrip',
   'onSellRun',
   'onPartyHold',
+  'onPills',
   'onBossDue',
   'onBosses',
   'onHuntSearch',

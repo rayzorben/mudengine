@@ -2266,6 +2266,102 @@ kbd {
   }
 }
 
+/* ========================================================== message pill */
+
+/*
+ * A message that is still true, over the console's bottom right corner (Ray,
+ * 2027-01-01): one console row tall, square, solid. Opened, it is the whole
+ * message and grows upward. It sits above Jump to latest, and above the remote
+ * control banner, while either is up.
+ */
+.message-pill {
+  --pill: var(--accent);
+  align-items: flex-start;
+  animation: jump-enter var(--dur-control) var(--ease-out);
+  background: var(--pill);
+  border: 0;
+  border-radius: var(--r-strip);
+  bottom: 8px;
+  color: var(--on-accent);
+  display: flex;
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  font-weight: 600;
+  gap: 6px;
+  height: auto;
+  line-height: 18px;
+  max-width: min(560px, calc(100% - 32px));
+  min-height: 0;
+  padding: 1px 8px 1px 6px;
+  position: absolute;
+  right: 16px;
+  text-align: left;
+  z-index: 5;
+}
+
+.message-pill:hover:not(:disabled) {
+  background: var(--pill);
+  color: var(--on-accent);
+}
+
+.terminal-layer:has(.jump-latest, .peer-banner) .message-pill {
+  bottom: 56px;
+}
+
+.message-pill[data-look='trouble'] {
+  --pill: var(--danger);
+}
+
+.message-pill[data-look='hold'],
+.message-pill[data-look='wait'] {
+  --pill: var(--pending);
+}
+
+.message-pill[data-look='heal'] {
+  --pill: var(--ok);
+}
+
+.message-pill[data-look='search'],
+.message-pill[data-look='attack'],
+.message-pill[data-look='gear'] {
+  --pill: var(--marker);
+}
+
+.message-pill .icon {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
+.message-pill-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Over: it goes up with the text and takes no click on the way. */
+.message-pill[data-leaving='true'] {
+  animation: pill-leave var(--dur-enter) var(--ease-out) forwards;
+  pointer-events: none;
+}
+
+@keyframes pill-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-96px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message-pill {
+    animation: none;
+  }
+
+  .message-pill[data-leaving='true'] {
+    display: none;
+  }
+}
+
 /* ============================================================ traffic log */
 
 .telnet-log {

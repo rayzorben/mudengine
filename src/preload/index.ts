@@ -293,6 +293,7 @@ const api: WireApi = {
   onGearTrip: (handler) => subscribe(Push.gearTrip, handler),
   onSellRun: (handler) => subscribe(Push.sellRun, handler),
   onPartyHold: (handler) => subscribe(Push.partyHold, handler),
+  onPills: (handler) => subscribe(Push.pills, handler),
   onBossDue: (handler) => subscribe(Push.bossDue, handler),
   onBosses: (handler) => subscribe(Push.bosses, handler),
   onHuntSearch: (handler) => subscribe(Push.huntSearch, handler),

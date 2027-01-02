@@ -1106,7 +1106,7 @@ export default function App() {
                   // No pane: parked hidden in the focused one, measurable, out of the tab order.
                   pane={at >= 0 ? at : paneAt}
                   palette={game.paint(consolePalette)}
-                  // The run banner over this pane, and the walk its step count reads (todo 03).
+                  pills={views[entry.id]?.pills}
                   run={views[entry.id]?.questRun ?? IDLE_QUEST_RUN}
                   walk={views[entry.id]?.walk ?? null}
                   onStopRun={stopRunFor}

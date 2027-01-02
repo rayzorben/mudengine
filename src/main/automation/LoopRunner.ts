@@ -26,6 +26,7 @@ import {
 } from '../../shared/loops';
 
 export { NO_LOOP, type LoopProgress, type LoopStatus };
+import { PILL_LEFT } from '../../shared/pills';
 import { clockOf } from '../../shared/values';
 import { isSaidBy, t } from '../app/i18n';
 import {
@@ -97,6 +98,9 @@ const NO_SUPPLIES: readonly SupplyItem[] = [];
  * word in the copy, which the user rewords at will (2026-09-25).
  */
 const LOST = ['automation.walk.reasonAmbiguous', 'automation.walk.reasonTimeout'] as const;
+
+/** What a lap waits for between legs. */
+type LapVital = 'health' | 'mana';
 
 export interface LoopEvents extends LoopFightEvents {
   /** Progress changed, so the renderer can redraw. */
@@ -398,6 +402,8 @@ export class LoopRunner implements SessionModule {
   private hurt = false;
   /** Holding for mana, `restBelowMana` to `restToMana` (todo 825). */
   private drained = false;
+  /** Holds that stood through a stop or a lost connection, which took their pill, to say again. */
+  private readonly holdUnsaid = new Set<LapVital>();
   /**
    * Holding for a stated affliction — blind, held, poisoned or confused —
    * between legs; see `afflictionHolding`. The walker holds the step *within*
@@ -884,6 +890,7 @@ export class LoopRunner implements SessionModule {
     this.fighting = fightIsRunning(state);
     // The player asked for the lap back, which outranks the beat an escape takes.
     this.escaped = false;
+    this.holdUnsaid.add('health').add('mana');
     // And outranks an errand: whoever owns it hears the walk superseded.
     this.errand = false;
     this.sheetWait.reset();
@@ -1099,6 +1106,7 @@ export class LoopRunner implements SessionModule {
     if (this.status !== 'running') return;
     this.locates = 0;
     this.sheetWait.reset();
+    this.holdUnsaid.add('health').add('mana');
     // An hour offline is not an hour at no experience: the rate starts over
     // from the first state that arrives back in the realm.
     this.reanchor = true;
@@ -2169,7 +2177,40 @@ export class LoopRunner implements SessionModule {
     return this.events.roomHurts?.(state) ?? null;
   }
 
-  private holdForVital(vital: 'health' | 'mana', state: CharacterState): boolean {
+  /**
+   * What the lap is holding for. `Recovery` rests only where nothing in the
+   * room attacks first, and after a heal's `*Combat Off*` the room still holds
+   * the fight with no flag up (todo 20), so the notice says resting only in a
+   * room with nothing else in it.
+   */
+  private sayHold(vital: LapVital, state: CharacterState): void {
+    const beside = monstersHere(state);
+    if (vital === 'health') {
+      this.events.notice?.(
+        beside ? t('automation.loops.tooHurtBeside') : t('automation.loops.tooHurt'),
+        'loop-vitals-hold',
+        {
+          topic: 'loop-health',
+          look: 'hold',
+          text: beside ? t('pills.loopHurtBeside') : t('pills.loopHurt'),
+          end: () => (this.hurt && this.status === 'running' ? 'up' : 'over')
+        }
+      );
+    } else {
+      this.events.notice?.(
+        beside ? t('automation.loops.tooDrainedBeside') : t('automation.loops.tooDrained'),
+        'loop-vitals-hold',
+        {
+          topic: 'loop-mana',
+          look: 'hold',
+          text: beside ? t('pills.loopDrainedBeside') : t('pills.loopDrained'),
+          end: () => (this.drained && this.status === 'running' ? 'up' : 'over')
+        }
+      );
+    }
+  }
+
+  private holdForVital(vital: LapVital, state: CharacterState): boolean {
     const was = vital === 'health' ? this.hurt : this.drained;
     const margin = tuning().loop.resumeMarginWhenUncapped;
     // Never in a room on a timer (`keepsMoving`), and a lap held coming in goes on.
@@ -2204,41 +2245,27 @@ export class LoopRunner implements SessionModule {
     }
     const still = wanted && restless === null;
     const held = (was || this.status === 'running') && still;
-    if (held === was) return held;
+    const unsaid = this.holdUnsaid.delete(vital);
+    if (held === was) {
+      if (held && unsaid) this.sayHold(vital, state);
+      return held;
+    }
     if (vital === 'health') this.hurt = held;
     else this.drained = held;
     if (held) this.waiting = true;
-    /*
-     * `Recovery` rests only where nothing in the room attacks first, and after
-     * a heal's `*Combat Off*` the room still holds the fight with no flag up
-     * (todo 20), so the notice says resting only in a room with nothing else in it.
-     */
-    const beside = monstersHere(state);
     if (leaving) {
       // Health and mana are let go together, health first: said once, for the last.
       if (vital === 'mana' || !this.drained)
         this.events.notice?.(t('automation.loops.runningOnHurt'), 'loop-vitals-hold');
     } else if (hurts !== null) {
       // Let go because the room hurts, said above: nothing is mended.
-    } else if (vital === 'health') {
+    } else if (!held) {
+      // Recorded: on screen the hold's pill goes.
       this.events.notice?.(
-        !held
-          ? t('automation.loops.mended')
-          : beside
-            ? t('automation.loops.tooHurtBeside')
-            : t('automation.loops.tooHurt'),
-        'loop-vitals-hold'
+        vital === 'health' ? t('automation.loops.mended') : t('automation.loops.manaBack'),
+        'loop-vitals-back'
       );
-    } else {
-      this.events.notice?.(
-        !held
-          ? t('automation.loops.manaBack')
-          : beside
-            ? t('automation.loops.tooDrainedBeside')
-            : t('automation.loops.tooDrained'),
-        'loop-vitals-hold'
-      );
-    }
+    } else this.sayHold(vital, state);
     /*
      * A hold that starts with a leg under way ends the leg here. The walker
      * leaves a lap's vitals to the lap (`lapWalk`), so the leg walked on:
@@ -2364,12 +2391,17 @@ export class LoopRunner implements SessionModule {
     if (!this.loop || stop === undefined) return;
     const set = this.clocks.leaving(this.loop, stop, visit, this.clearedAt, this.now());
     if (set?.kind === 'refill') {
+      const seconds = tuning().loop.refillRecheckSeconds;
       this.events.notice?.(
-        t('automation.loops.refillEmpty', {
-          stop: stop.room,
-          seconds: tuning().loop.refillRecheckSeconds
-        }),
-        'loop-refill-empty'
+        t('automation.loops.refillEmpty', { stop: stop.room, seconds }),
+        'loop-refill-empty',
+        {
+          topic: 'refill',
+          look: 'wait',
+          text: t('pills.refillEmpty', { stop: splitStop(stop).name, left: PILL_LEFT }),
+          end: () => (this.status === 'running' ? 'up' : 'over'),
+          lastsMs: seconds * 1000
+        }
       );
     } else if (set?.kind === 'boss') {
       this.events.notice?.(
@@ -2700,7 +2732,7 @@ export class LoopRunner implements SessionModule {
 }
 
 /** Why the hold for `vital` ended a leg: the walker's reason, and what `onWalkEnded` knows it by. */
-function legHeldFor(vital: 'health' | 'mana'): string {
+function legHeldFor(vital: LapVital): string {
   return vital === 'health'
     ? t('automation.loops.reasonHurt')
     : t('automation.loops.reasonDrained');

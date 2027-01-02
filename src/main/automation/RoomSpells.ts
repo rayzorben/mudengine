@@ -18,6 +18,8 @@ import {
 import type { SpellsConfig } from '../../shared/config';
 import type { NoticeSink } from '../../shared/decisionSettings';
 import { attacksFirst, type MobRule } from '../../shared/mobRules';
+import { untilFightEnds } from '../../shared/pills';
+import { capitalised } from '../../shared/values';
 import type { ProwessClass } from '../../shared/prowess';
 import type { RealmFamily } from '../../shared/realm';
 import {
@@ -144,15 +146,22 @@ export class RoomSpells {
     const key = `${spell}\u0000${bookName(first, state)}`;
     if (key !== this.saidFinish) {
       this.saidFinish = key;
+      const chance = Math.round(kill.chance * 100);
       this.notice(
         t('automation.spells.roomFinish', {
           spell,
           first: bookName(first, state),
-          chance: Math.round(kill.chance * 100),
+          chance,
           cost: kill.cost,
           firstCost
         }),
-        'room-spell'
+        'room-spell',
+        {
+          topic: 'room-spell',
+          look: 'attack',
+          text: t('pills.roomFinish', { spell: capitalised(spell), chance }),
+          end: untilFightEnds()
+        }
       );
     }
     return spell;

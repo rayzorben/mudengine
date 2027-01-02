@@ -97,6 +97,7 @@ import { Classifier } from '../parse/Classifier';
 import { actsOf, applyAct, readLine, type LineAct, type LineRead } from '../parse/lineActs';
 import { LineTokenizer, plainText } from '../net/LineTokenizer';
 import { DialCancelled, TelnetClient } from '../net/TelnetClient';
+import { sayDialFailed } from './dialFailed';
 import { LinkWatch, type HangUp } from './LinkWatch';
 import { acknowledges, saysNoExit, type Block } from '../../shared/blocks';
 import { joinedMembers, type CharacterState, type SessionPhase } from '../../shared/character';
@@ -548,7 +549,7 @@ export class SessionManager {
       huntRater = NO_HUNT_RATER,
       marks = new MarkBook({ lines: DEFAULT_CONFIG.terminal.scrollback })
     } = deps;
-    const notice: SessionSink['notice'] = (message, decision) => sink.notice(message, decision);
+    const notice: SessionSink['notice'] = (...said) => sink.notice(...said);
     const sneakGivenUp = (state: CharacterState): boolean => this.sneakGiveUp.gaveUp(state);
     this.probeEntry = deps.entersRealmWithAutomationOff === true;
     this.tracker = new CharacterTracker(
@@ -1920,8 +1921,7 @@ export class SessionManager {
 
     try {
       await this.client.connect(target);
-      // Report the geometry the renderer last measured, so the server sizes its
-      // output correctly from the first screen rather than after a resize.
+      // The size the window last measured, so the server's first screen already fits it.
       this.client.resize(this.lastSize);
       this.publisher.patch({ phase: 'connected', connectedAt: Date.now(), detail: null });
       this.sink.notice(t('session.connection.connected', { host: target.host, port: target.port }));
@@ -1929,7 +1929,7 @@ export class SessionManager {
     } catch (error) {
       if (error instanceof DialCancelled) return this.publisher.state; // `close` reports it
       this.publisher.patch({ phase: 'error', detail: errorMessage(error) });
-      this.sink.notice(t('session.connection.failed', { detail: errorMessage(error) }));
+      sayDialFailed(this.sink.notice, error, () => this.publisher.state.phase);
     }
 
     return this.publisher.state;

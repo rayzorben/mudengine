@@ -26,6 +26,7 @@ export type IconName =
   | 'server'
   | 'play'
   | 'stop'
+  | 'pause'
   | 'skip'
   | 'reverse'
   | 'loop'
@@ -181,10 +182,12 @@ const ICONS: Record<IconName, ReactNode> = {
   /*
    * The transport family beside play and stop, filled like them: a bar with a
    * triangle against it, and a pair of arrows. Filled because an outlined skip
-   * is a diagram; the silhouettes are what forty years of players read. There
-   * is no pause — a stop keeps its place, so play is the resume
-   * (`src/shared/movement.ts`), and a glyph nothing draws is dead vocabulary.
+   * is a diagram; the silhouettes are what forty years of players read. Pause
+   * is no control: a stop keeps its place, so play is the resume
+   * (`src/shared/movement.ts`). It marks a loop holding for health or mana
+   * (`MessagePill`).
    */
+  pause: <path d="M7 5.5h3.5v13H7ZM13.5 5.5H17v13h-3.5Z" fill="currentColor" stroke="none" />,
   skip: (
     <>
       <path d="M6 5.5v13l9-6.5Z" fill="currentColor" stroke="none" />

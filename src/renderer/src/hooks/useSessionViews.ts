@@ -29,6 +29,7 @@ import type { Shelf } from '@shared/shops';
 import type { AttachSnapshot, IpcApi, SessionId } from '@shared/ipc';
 import { NO_LOOP, type LoopProgress } from '@shared/loops';
 import { NO_PARTY_HOLD, type PartyHold } from '@shared/partyHold';
+import { NO_PILLS, type Pill } from '@shared/pills';
 import type { Discovery } from '@shared/memory';
 import { readByEveryWindow, type Notice } from '@shared/notifications';
 import { NO_PLAYERS, type PlayerRegistry } from '@shared/players';
@@ -152,6 +153,8 @@ export interface SessionView extends TalkBacklog {
   sellRun: SellRunProgress | null;
   /** Whom the party is stopped for and why, for the Party card. */
   partyHold: PartyHold;
+  /** The messages shown over this character's console, most urgent first. */
+  pills: readonly Pill[];
   /** The newest boss warning, or null before any. See `BossWatch`. */
   bossDue: BossWarning | null;
   /** The bosses this realm's characters have seen or killed. See `src/shared/bosses.ts`. */
@@ -188,6 +191,7 @@ export const EMPTY_VIEW: SessionView = {
   gearTrip: null,
   sellRun: null,
   partyHold: NO_PARTY_HOLD,
+  pills: NO_PILLS,
   bossDue: null,
   bosses: [],
   attached: false
@@ -237,6 +241,7 @@ export type ViewFeeds = Pick<
   | 'onGearTrip'
   | 'onSellRun'
   | 'onPartyHold'
+  | 'onPills'
   | 'onBossDue'
   | 'onBosses'
   | 'onAutomation'
@@ -377,6 +382,7 @@ export function useSessionViews(
         gearTrip: snapshot.gearTrip,
         sellRun: snapshot.sellRun,
         partyHold: snapshot.partyHold,
+        pills: snapshot.pills,
         bossDue: snapshot.bossDue,
         bosses: snapshot.bosses,
         attached: true
@@ -483,6 +489,7 @@ export function useSessionViews(
         patchView(id, (v) => ({ ...v, bosses: payload }))
       ),
       feeds.onShops(({ session: id, payload }) => patchView(id, (v) => ({ ...v, shops: payload }))),
+      feeds.onPills(({ session: id, payload }) => patchView(id, (v) => ({ ...v, pills: payload }))),
       feeds.onPartyHold(({ session: id, payload }) =>
         patchView(id, (v) => ({ ...v, partyHold: payload }))
       ),

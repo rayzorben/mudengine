@@ -311,6 +311,7 @@ export const RELAY_PUSH: { readonly [K in keyof typeof Push]: boolean } = {
   gearTrip: true,
   sellRun: true,
   partyHold: true,
+  pills: true,
   bossDue: true,
   bosses: true,
   huntSearch: true

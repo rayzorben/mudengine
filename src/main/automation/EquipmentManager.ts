@@ -885,7 +885,13 @@ export class EquipmentManager implements SessionModule {
     }
     // Said when something went, so the walker asking before each step does not repeat it.
     if (asked > 0 && set !== null) {
-      this.events.notice?.(t('automation.gear.wearing', { set: set.name }), 'gear-set-overlay');
+      this.events.notice?.(t('automation.gear.wearing', { set: set.name }), 'gear-set-overlay', {
+        topic: 'gear',
+        look: 'gear',
+        text: t('pills.gearSet', { set: set.name }),
+        end: () => 'up',
+        lastsMs: tuning().view.pillOpenMs
+      });
     }
     for (const item of plan.missing) {
       if (this.saidMissing.has(item)) continue;

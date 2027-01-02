@@ -35,6 +35,7 @@ import type { RoomReference } from '../../shared/world';
 import { isPrinted } from '../../shared/decisionSettings';
 import { Backscroll } from './Backscroll';
 import { MarkBook } from './MarkBook';
+import { MessagePills } from './MessagePills';
 import { MARKS_FILE } from './markFile';
 import { SessionCapture } from './SessionCapture';
 import { ACTIVITY_SUFFIX } from './filename';
@@ -126,6 +127,8 @@ export interface SessionSlot {
   readonly reconnect: Reconnect;
   /** Every dial asks it first: a character low on lives waits for the player. See `LowLivesHold`. */
   readonly lowLives: LowLivesHold;
+  /** The messages shown over its console while they are true. See `MessagePills`. */
+  readonly pills: MessagePills;
   log: SessionLog | null;
   /** The client's own record of the session beside the log: see `activityLine`. Open whenever `log` is. */
   activity: SessionLog | null;
@@ -586,6 +589,15 @@ export class SessionHost {
       onProblem: (message) => this.options.notice({ session: id, message })
     });
 
+    const pills = new MessagePills((shown) =>
+      this.options.toAll(Push.pills, { session: id, payload: shown })
+    );
+    // A walk or a lap stopped ends what it was held for, and an idle character says nothing more.
+    const moved = (): void => {
+      const mine = this.slots.get(id);
+      if (mine) pills.observe(mine.manager.character);
+    };
+
     // Where what each room says is written down, opened once for the session.
     const descriptions = this.options.descriptionsFor?.(id);
     const floor = this.options.floorFor?.(id);
@@ -651,6 +663,7 @@ export class SessionHost {
            * session's modules are still told of each (`SessionManager.act`).
            */
           slot.walked.seen(state, Date.now());
+          pills.observe(state);
           if (slot.shown === null || saysMore(slot.shown, state)) {
             slot.shown = state;
             debug.characterState(state);
@@ -680,6 +693,7 @@ export class SessionHost {
         walk: (progress) => {
           debug.walk(progress);
           this.options.toAll(Push.walk, { session: id, payload: progress });
+          moved();
         },
         // Where a walk was headed. Nothing is pushed to a window: the palette
         // asks for the recent list when somebody types, so a record kept on
@@ -689,6 +703,7 @@ export class SessionHost {
         loop: (progress) => {
           debug.loop(progress);
           this.options.toAll(Push.loop, { session: id, payload: progress });
+          moved();
         },
         automation: (snapshot) => {
           debug.automation(snapshot);
@@ -744,6 +759,8 @@ export class SessionHost {
           // Where a lost connection would be dialled back to, and whether it
           // had lasted long enough to count as settled.
           reconnect.observe(state);
+          if (state.phase === 'closed') pills.disconnected();
+          pills.observe(slot.manager.character);
           if (state.phase === 'closed') this.relog(slot);
           // The realm took the party with the socket, and no remote hears that state.
           if (state.phase === 'closed') this.options.partyUpdateFor?.(id)?.following(null);
@@ -758,11 +775,12 @@ export class SessionHost {
           debug.telnet(event);
           this.options.toAll(Push.telnet, { session: id, payload: event });
         },
-        notice: (message, decision) => {
+        notice: (message, decision, brief) => {
           debug.notice(message);
           // In the capture too: a refusal said only on screen left nothing to read afterwards.
           this.slots.get(id)?.capture?.notice(message, decision);
-          if (isPrinted(decision)) this.options.notice({ session: id, message });
+          if (brief !== undefined) pills.show(message, brief);
+          else if (isPrinted(decision)) this.options.notice({ session: id, message });
         },
         legRefused: (leg) => this.slots.get(id)?.capture?.legRefused(leg),
         learned: (discoveries) =>
@@ -860,6 +878,7 @@ export class SessionHost {
       walked: new WalkedRooms(),
       reconnect,
       lowLives,
+      pills,
       log: null,
       activity: null,
       capture: null,
@@ -1165,6 +1184,8 @@ export class SessionHost {
       slot.manager.configureInternal(this.options.internal());
       slot.backscroll.setLimit(config.terminal.scrollback);
       slot.marks.setLimit(config.terminal.scrollback);
+      // A switch turned off ends what it was behind.
+      slot.pills.observe(slot.manager.character);
     }
   }
 
@@ -1183,6 +1204,7 @@ export class SessionHost {
     if (!slot) return null;
     slot.reconnect.cancel();
     slot.lowLives.release();
+    slot.pills.givenUp();
     return slot.manager.disconnect();
   }
 
@@ -1194,6 +1216,7 @@ export class SessionHost {
     // armed on a slot that has left the map would dial a session nobody owns.
     slot.reconnect.dispose();
     slot.manager.dispose();
+    slot.pills.dispose();
     void slot.log?.close();
     void slot.activity?.close();
     void slot.capture?.close();

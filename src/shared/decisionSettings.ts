@@ -8,6 +8,7 @@
  */
 import type { AppConfig, Server } from './config';
 import type { Loop, LoopStop } from './loops';
+import type { Brief } from './pills';
 import type { Profile } from './profiles';
 
 /** A value a path stops at: a scalar or a list. */
@@ -577,6 +578,8 @@ export const DECISION_SETTINGS = {
     'automation.health.restBelowMana',
     'automation.health.restToMana'
   ],
+  // And let go again, where the hold's pill goes with no line of its own.
+  'loop-vitals-back': ['automation.health.restTo', 'automation.health.restToMana'],
   // The stop names the better spot within `betterSpotRadius`.
   'loop-rate-floor': [
     'automation.walk.minExpPerHour',
@@ -849,8 +852,9 @@ export type DecisionKind = keyof typeof DECISION_SETTINGS;
 /**
  * Where a module says a line in the console, naming the decision it reports
  * where the client made one on its own: the capture records the kind with it.
+ * With a `brief` it is shown over the console while it is true, and not printed.
  */
-export type NoticeSink = (message: string, decision?: DecisionKind) => void;
+export type NoticeSink = (message: string, decision?: DecisionKind, brief?: Brief) => void;
 
 export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly DecisionKind[];
 
@@ -894,7 +898,7 @@ const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
   'reread-shared',
   'unread-lapsed',
   'loop-refill-leg',
-  'loop-refill-empty',
+  'loop-vitals-back',
   // The Spells page's switch says what it does; which spells it found is for the record.
   'bless-armour',
   'bless-waits-rest',

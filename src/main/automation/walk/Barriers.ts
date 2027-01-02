@@ -568,7 +568,15 @@ export class Barriers {
       this.searchSaidAt = now;
       this.events.notice?.(
         t('automation.walk.searchHolding', { stepName: step.name }),
-        'hidden-search'
+        'hidden-search',
+        {
+          topic: 'search',
+          look: 'search',
+          text: t('pills.searching', { name: step.name }),
+          // A walk stopped here leaves `searched` standing until the next step is sent.
+          end: () =>
+            this.walk.walking() && this.walk.step() === step && this.searched > 0 ? 'up' : 'over'
+        }
       );
     }
     this.searched += 1;

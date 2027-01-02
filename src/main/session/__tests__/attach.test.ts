@@ -56,7 +56,8 @@ function loaded() {
       }
     },
     marks: book,
-    lowLives: { open: null }
+    lowLives: { open: null },
+    pills: { current: [] }
   };
   return {
     slot,

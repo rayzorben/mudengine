@@ -25,6 +25,8 @@ import { t } from '../app/i18n';
 import { castAimedAt, typedCast } from '../../shared/aim';
 import type { Block } from '../../shared/blocks';
 import { sameVisit, type CharacterState, type RoomOccupant } from '../../shared/character';
+import { untilFightEnds } from '../../shared/pills';
+import { capitalised } from '../../shared/values';
 import type { DecisionKind, NoticeSink } from '../../shared/decisionSettings';
 import { attackChain } from './attackChain';
 import { BREAK } from '../../shared/commands';
@@ -214,7 +216,7 @@ export class AttackSpells {
     );
     this.room = new RoomSpells(
       spells,
-      (message, decision) => events.notice?.(message, decision),
+      (...said) => events.notice?.(...said),
       realmSpell,
       realmClass
     );
@@ -1055,11 +1057,19 @@ export class AttackSpells {
       perRound: Math.round(chosen.perRound),
       cost: chosen.cost ?? '?'
     };
+    const kills = choice.why === 'kills';
+    const spell = capitalised(params.spell);
     this.events.notice?.(
-      choice.why === 'kills'
+      kills
         ? t('automation.spells.choseKills', params)
         : t('automation.spells.choseHardest', params),
-      AUTO_CHOOSE
+      AUTO_CHOOSE,
+      {
+        topic: 'attack',
+        look: 'attack',
+        text: kills ? t('pills.attackKills', { spell }) : t('pills.attackHardest', { spell }),
+        end: untilFightEnds()
+      }
     );
   }
 

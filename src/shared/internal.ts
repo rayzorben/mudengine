@@ -3503,6 +3503,13 @@ const TUNING_DEFAULTS = {
     /** How many of the realm's last lines `/characters/ID/screen` answers when no count is asked for. */
     screenLines: 200
   },
+  /** The messages shown over the console while they are true (`MessagePills`). */
+  pills: {
+    /** How long one stays after it stops being true, in case it is true again: a heal cast mid-rest. */
+    settleMs: 8000,
+    /** How long after a message was said it comes back closed, and not opened in full. */
+    repeatMs: 600_000
+  },
   /**
    * The window's own numbers.
    *
@@ -3513,6 +3520,12 @@ const TUNING_DEFAULTS = {
   view: {
     /** Diagnostics log kept in renderer memory. */
     telnetLogLimit: 500,
+    /**
+     * How long a new message over the console stays open in full before it
+     * closes to its short version, and how long a gear change is shown at all.
+     * Main and the window both read it.
+     */
+    pillOpenMs: 4000,
     /**
      * How far through its regen time a boss is warned about (`BossWatch`), and
      * what the monster card's bell says: 0.99 is about 10 minutes of 17 hours.
