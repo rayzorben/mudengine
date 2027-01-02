@@ -2586,7 +2586,7 @@ export class AutoCombat implements SessionModule {
   /** A `*Combat Off*` answering `by`, which `OffEcho` took from before the prompt when `answering` is null. */
   private offAnswered(by: string | null, answering: string | null): void {
     if (by !== answering && by !== null)
-      this.events.notice?.(t('automation.combat.offReadAs', { command: by }), 'broken-fight-owed');
+      this.events.notice?.(t('automation.combat.offReadAs', { command: by }), 'combat-off-read');
     switch (this.offAnswering(by)) {
       case 'attack':
         this.look.killEnded();

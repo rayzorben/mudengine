@@ -9858,7 +9858,7 @@ automation:
     reasonRefresh: 'auto-combat: re-reading the room'
     killUnpaid: The monster is gone and no experience or *Combat Off* came, so the fight is over.
     # Soul, MajorBBS 2026-12-22: the server repainted a bare prompt between the echo and the Off.
-    offReadAs: '*Combat Off* came after a prompt with no command on it; read as the answer to {command}.'
+    offReadAs: '*Combat Off* is for {command}, though a prompt came between them.'
     roundDropped: '{command} not sent: {why}.'
     roundDroppedOff: the fight is over
     roundReplaced: '{command} is wanted now'

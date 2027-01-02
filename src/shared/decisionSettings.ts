@@ -68,6 +68,10 @@ export const DECISION_SETTINGS = {
     exempt: 'bookkeeping: the fight the server broke off is still owed',
     since: '2026-10-13'
   },
+  'combat-off-read': {
+    exempt: 'a record of which command a *Combat Off* answered; nothing is sent for it',
+    since: '2027-01-02'
+  },
   'assist-leader': ['automation.party.assistLeader'],
   'defend-party': ['automation.party.defendParty'],
   'attack-last': ['automation.party.attackLast'],
@@ -890,6 +894,8 @@ export const DECISION_KINDS = Object.keys(DECISION_SETTINGS) as readonly Decisio
  * swap and what they wear a set for are said by the console row itself.
  */
 const RECORDED_ONLY: ReadonlySet<DecisionKind> = new Set<DecisionKind>([
+  // The Off of any command, mostly a heal or bless spell in a fight: about 1,050 lines in the OCI logs (Ray, 2027-01-02).
+  'combat-off-read',
   // The window that asked prints the refusal itself.
   'party-removal-refused',
   // The card the player pressed shows it.
