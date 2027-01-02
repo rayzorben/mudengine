@@ -2169,6 +2169,40 @@ describe('a fight a heal broke', () => {
     auto.onCharacter(fight('big stitched zombie', all));
   };
 
+  /*
+   * Soul, themajorbbs, 2027-01-02 (`2027-01-02_03-06-01_soul.mudcap.jsonl`
+   * t=5488372): an `aa` naming what the server would not match was answered
+   * `Your command had no effect.`, the monster was taken out of the room, the
+   * re-read listed it, and the same `aa` went again, 140 times in 14 seconds.
+   */
+  it('sends an attack that finds nothing once more, then waits', () => {
+    const auto = festus();
+    swungAt(auto);
+    auto.onBlock(block('combat-status', { status: 'Off' }), 'mihe');
+    const attack = 'aa big stitched zombie';
+    const refusedAndListed = (): void => {
+      auto.onBlock(block('command-no-effect'), attack);
+      auto.onCharacter(at({ room: { ...trail, occupants: [] } }));
+      auto.onCharacter(fight(null, []));
+      vi.advanceTimersByTime(100);
+    };
+    auto.onCharacter(fight(null, []));
+    vi.advanceTimersByTime(100);
+    expect(sent).toEqual([attack, attack]);
+    refusedAndListed();
+    expect(sent).toEqual([attack, attack, attack]);
+    refusedAndListed();
+    refusedAndListed();
+    expect(sent).toEqual([attack, attack, attack]);
+    expect(refusals().join()).toContain(
+      t('automation.combat.refusedFoundNothing', { command: attack })
+    );
+    vi.advanceTimersByTime(tuning().combat.engageCooldownMs);
+    auto.onCharacter(fight(null, []));
+    drain();
+    expect(sent).toEqual([attack, attack, attack, attack]);
+  });
+
   it('goes back at the monster at once after the heal', () => {
     const auto = festus();
     swungAt(auto);

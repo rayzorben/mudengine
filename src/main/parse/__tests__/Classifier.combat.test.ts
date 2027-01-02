@@ -477,7 +477,7 @@ describe('combat, anchored on the frame', () => {
     ).toMatchObject({ target: 'adult she-dragon', weapon: 'starsteel greatsword' });
     expect(
       expectType('The massive ice dragon snaps at Cercio with its fangs!', 'player-misses')
-    ).toMatchObject({ attacker: 'The massive ice dragon', target: 'Cercio' });
+    ).toMatchObject({ attacker: 'massive ice dragon', target: 'Cercio' });
     expect(
       expectType(
         " Shooting's swing at ancient sand dragon hits, but glances off its armour.",
@@ -980,9 +980,9 @@ describe('a monster’s hit on somebody else', () => {
  */
 describe('a miss between two others with a two-word verb', () => {
   it('names the monster, not the monster and its verb', () => {
-    // The article stays on the name, as the tracker expects and drops.
+    // The article is left off the name.
     expect(expectType('The giant rat swoops down at Fatty!', 'player-misses')).toMatchObject({
-      attacker: 'The giant rat',
+      attacker: 'giant rat',
       target: 'Fatty'
     });
   });
@@ -996,7 +996,7 @@ describe('a miss between two others with a two-word verb', () => {
   it('reads paramud’s miss at another player, which ends in a space', () => {
     // Paramud's wire, 2026-10-08: the server writes a space before the CRLF.
     expect(expectType('The big cave worm lunges at Beanis! ', 'player-misses')).toMatchObject({
-      attacker: 'The big cave worm',
+      attacker: 'big cave worm',
       target: 'Beanis'
     });
   });

@@ -9838,6 +9838,7 @@ automation:
     refusedMovePending: a step is still waiting for its room
     refusedWeaponAwaited: '{back} goes back in your hand first, after using {bless}'
     refusedOwedBack: 'waiting for {items} to go back on first'
+    refusedFoundNothing: the game twice found nothing by the name in {command}, so it waits a few seconds
     refusedLookOwed: the room is being looked at after deaths that could be more than one monster
     refusedPlayerCast: your {spell} is still waiting for an answer
     refusedNotHostile: the world data does not say {target} attacks first

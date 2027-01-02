@@ -152,6 +152,7 @@ import type { SessionModule } from './Module';
 import { BrokenFight } from './BrokenFight';
 import { OffEcho } from './OffEcho';
 import { NoEffect } from './NoEffect';
+import { RefusedAttack, type Refused } from './RefusedAttack';
 import { RowArms, type RowArmsEvents } from './RowArms';
 import { AttackLast, type Reattack } from './AttackLast';
 import { DeathLook } from './DeathLook';
@@ -576,17 +577,8 @@ export class AutoCombat implements SessionModule {
    * nothing, and the room's occupants are the only names ever put in it.
    */
   private readonly opened = new Map<string, number>();
-  /**
-   * The last attack the server said no to (`answeredNo`): the wait it ended
-   * still holds for that same command from the same `hand`, so a refusal that
-   * changed nothing cannot be answered by sending it straight back.
-   */
-  private refusedLast: {
-    key: string;
-    command: string;
-    hand: string | null;
-    at: number;
-  } | null = null;
+  /** The attacks the server said no to (`answeredNo`, `foundNothing`), not sent straight back. */
+  private readonly refusedLast = new RefusedAttack();
   /** Whose attack went last: an answer to the player's is theirs (`answeredNo`). */
   private lastAttackBy: 'module' | 'player' = 'module';
 
@@ -827,7 +819,7 @@ export class AutoCombat implements SessionModule {
     this.sentAttack = null;
     this.sentEchoed = true;
     this.lastChosen = null;
-    this.refusedLast = null;
+    this.refusedLast.reset();
     this.lastAttackBy = 'module';
     this.offBy = null;
     this.broken.forget();
@@ -1130,7 +1122,10 @@ export class AutoCombat implements SessionModule {
        */
       case 'combat-status':
         this.spell.heard(block, this.state);
-        if (block.groups['status'] !== 'Off') return;
+        if (block.groups['status'] !== 'Off') {
+          this.refusedLast.engaged();
+          return;
+        }
         this.broken.off(this.state);
         this.offAnswered(this.offEcho.off(answering), answering);
         return;
@@ -1266,6 +1261,10 @@ export class AutoCombat implements SessionModule {
         this.answeredNo(target);
         return;
       }
+
+      case 'command-no-effect':
+        this.foundNothing(answering);
+        return;
       default:
         return;
     }
@@ -1413,15 +1412,34 @@ export class AutoCombat implements SessionModule {
    */
   private answeredNo(named: string | null): void {
     const state = this.state;
-    const focus = this.focus;
-    const sent = this.sentAttack;
-    if (state === null || focus === null || sent === null || this.lastAttackBy === 'player') return;
-    if (named !== null && mobKey(named) !== focus) return;
-    const hand = weaponInHand(state);
-    this.refusedLast = { key: focus, command: sent.command, hand, at: Date.now() };
-    this.opened.delete(focus);
+    const sent = this.ownAttack();
+    if (state === null || sent === null) return;
+    if (named !== null && mobKey(named) !== sent.key) return;
+    this.refusedLast.refuse(sent);
+    this.opened.delete(sent.key);
     if (!this.acting || state.phase !== 'in-game' || this.events.onTheGround()) return;
     this.decide(state);
+  }
+
+  /**
+   * `Your command had no effect.` answering this module's own attack. The
+   * tracker takes the monster out of the room on it and the re-read lists it
+   * again, which ends the attack's wait each time; a second one is held here.
+   */
+  private foundNothing(answering: string | null): void {
+    const sent = this.ownAttack();
+    if (sent === null || answering !== sent.command) return;
+    if (this.refusedLast.foundNothing(sent, this.engageCooldown)) {
+      this.decline(sent.key, t('automation.combat.refusedFoundNothing', { command: sent.command }));
+    }
+  }
+
+  /** The attack an answer now would be about, or null where the last was the player's. */
+  private ownAttack(): Refused | null {
+    const { state, focus: key, sentAttack: sent } = this;
+    if (state === null || key === null || sent === null || this.lastAttackBy === 'player')
+      return null;
+    return { key, command: sent.command, hand: weaponInHand(state), at: Date.now() };
   }
 
   /** How long an attack on one monster waits for its answer: `engageCooldownMs` at the realm's speed. */
@@ -2690,15 +2708,10 @@ export class AutoCombat implements SessionModule {
     if (blow === null) return false;
     const { proposal, reach } = blow;
     if (blow.plain) this.lastChosen = this.fightWord(target);
-    const refused = this.refusedLast;
-    if (
-      refused !== null &&
-      refused.key === key &&
-      refused.command === proposal.command &&
-      (state === null || refused.hand === weaponInHand(state)) &&
-      now - refused.at < cooldown
-    )
+    const hand = state === null ? null : weaponInHand(state);
+    if (this.refusedLast.holds({ key, command: proposal.command, hand, at: now }, cooldown)) {
       return false;
+    }
 
     // Past the cooldown an entry answers nothing, so the map holds only what
     // is still deciding something — the room's occupants, at most.

@@ -734,8 +734,9 @@ export function nameInMessage(middle: string, sources: NameSources): string | nu
   }
   if (best !== null) return best;
 
-  // 2. The realm data, longest prefix that ends in a name it knows.
-  const words = text.split(/\s+/);
+  // 2. The realm data, longest prefix that ends in a name it knows. Never with the
+  // article, which no attack finds: `aa The angry stone giant shaman` (Soul, 2027-01-02).
+  const words = text.slice(article).split(/\s+/);
   for (let end = words.length; end >= 1; end -= 1) {
     for (let start = 0; start < end; start += 1) {
       if (sources.mob(words.slice(start, end).join(' '))) return words.slice(0, end).join(' ');

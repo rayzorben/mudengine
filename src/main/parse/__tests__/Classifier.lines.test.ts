@@ -956,6 +956,25 @@ describe('the receipt for an addressed message carries what was said', () => {
     });
   });
 
+  /*
+   * Soul, themajorbbs, 2027-01-02: the shaman's arrival listed it without its
+   * `angry`, and the article stayed on the name its swing was read by. The tail
+   * is 33 characters, one past the miss rule that leaves the article out.
+   */
+  it('leaves the article off a monster whose swing adds to the name the room lists', () => {
+    const swing = new Classifier({
+      present: () => ['stone giant shaman'],
+      mob: (name: string) =>
+        name.toLowerCase() === 'stone giant shaman'
+          ? ({ disposition: 'hostile', uncertain: false, costly: 'never' } as const)
+          : undefined
+    }).classify(
+      line('The angry stone giant shaman swipes at you with their gargantuan stone maul!')
+    ).block;
+    expect(swing.type).toBe('mob-misses');
+    expect(swing.groups['attacker']).toBe('angry stone giant shaman');
+  });
+
   describe('a send the server threw away', () => {
     const rows = MessageBook.fromRows(
       parseMessagesCsv(
