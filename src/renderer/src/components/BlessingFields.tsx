@@ -70,7 +70,8 @@ export default function BlessingFields({
     />
   );
   return (
-    <>
+    <fieldset className="settings-menus" data-fieldset="spells-blessings">
+      <legend>{t('settings.spells.blessingsLegend')}</legend>
       <p className="settings-note">{t('settings.spells.blessingsNote')}</p>
       <div className="settings-inline">
         <CheckField
@@ -151,6 +152,6 @@ export default function BlessingFields({
         onChange={onBlessings}
         spells={spells}
       />
-    </>
+    </fieldset>
   );
 }

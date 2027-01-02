@@ -38,7 +38,8 @@ import {
   spellWounds
 } from './abilities';
 import type { Block } from './blocks';
-import { CURES, type Cure, type SpellsConfig } from './config';
+import { CURES, type Cure } from './castOrder';
+import type { SpellsConfig } from './config';
 import { buffNames, type ActiveBuff, type KnownSpell } from './character';
 import type { WorldSpell } from './world';
 import { NIGHT_VISION_ABILITY, pastLighting } from './light';

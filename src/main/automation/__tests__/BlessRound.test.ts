@@ -21,7 +21,6 @@ const spells: SpellsConfig = {
       spell: 'mageshield',
       target: 'self',
       minMana: 0,
-      prioritizeOverHeal: false,
       inCombat: true,
       whileResting: false
     }

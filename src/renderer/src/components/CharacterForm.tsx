@@ -25,6 +25,7 @@ import LoginSwitchFields from './LoginSwitchFields';
 import { CheckField, NumberField, SelectField, TextField } from './FormField';
 import CarrySections from './CarrySections';
 import BlessingFields from './BlessingFields';
+import CastOrderFieldset from './CastOrderFieldset';
 import CureFields from './CureFields';
 import RestFields from './RestFields';
 import DoorsFieldset from './DoorsFieldset';
@@ -70,6 +71,8 @@ import {
   DRAIN_KEYS,
   drainValuesOf,
   HEAL_KEYS,
+  castOrderPatch,
+  castOrderValuesOf,
   healValuesOf,
   walksAnotherWorld,
   type CharacterFields,
@@ -485,55 +488,50 @@ export default function CharacterForm({
             values={attackValuesOf(form)}
           />
 
-          <fieldset className="settings-menus" data-fieldset="spells-drain">
-            <legend>{t('settings.spells.drainLegend')}</legend>
-            <DrainFields
-              bands={bands.hp}
-              hpMax={sheet.hpMax}
-              namePrefix=""
-              onChange={(field, value) => patch({ [DRAIN_KEYS[field]]: value })}
-              spells={shownBook.spells}
-              values={drainValuesOf(form)}
-            />
-          </fieldset>
+          <DrainFields
+            bands={bands.hp}
+            hpMax={sheet.hpMax}
+            namePrefix=""
+            onChange={(field, value) => patch({ [DRAIN_KEYS[field]]: value })}
+            spells={shownBook.spells}
+            values={drainValuesOf(form)}
+          />
 
-          <fieldset className="settings-menus" data-fieldset="spells-heal">
-            <legend>{t('settings.spells.healLegend')}</legend>
-            <HealFields
-              bands={bands}
-              maxima={sheet}
-              namePrefix=""
-              onChange={(field, value) => patch({ [HEAL_KEYS[field]]: value })}
-              onToggle={(field, value) => patch({ [HEAL_KEYS[field]]: value })}
-              spells={shownBook.spells}
-              values={healValuesOf(form)}
-            />
-          </fieldset>
+          <CastOrderFieldset
+            bands={bands.hp}
+            hpMax={sheet.hpMax}
+            namePrefix=""
+            onChange={(change) => patch(castOrderPatch(change))}
+            values={castOrderValuesOf(form)}
+          />
 
-          <fieldset className="settings-menus" data-fieldset="spells-cures">
-            <legend>{t('settings.spells.cureLegend')}</legend>
-            <p className="settings-note">{t('settings.spells.cureNote')}</p>
-            <CureFields
-              cures={form.spellCures}
-              gates={shownBook.gates}
-              namePrefix="character"
-              onChange={(spellCures) => patch({ spellCures })}
-              spells={shownBook.spells}
-            />
-          </fieldset>
+          <HealFields
+            bands={bands}
+            maxima={sheet}
+            namePrefix=""
+            onChange={(field, value) => patch({ [HEAL_KEYS[field]]: value })}
+            onToggle={(field, value) => patch({ [HEAL_KEYS[field]]: value })}
+            spells={shownBook.spells}
+            values={healValuesOf(form)}
+          />
 
-          <fieldset className="settings-menus" data-fieldset="spells-blessings">
-            <legend>{t('settings.spells.blessingsLegend')}</legend>
-            <BlessingFields
-              caster={sheet}
-              namePrefix=""
-              onBlessings={(spellBlessings) => patch({ spellBlessings })}
-              onChange={(field, value) => patch({ [BLESSING_KEYS[field]]: value })}
-              onToggle={(field, value) => patch({ [BLESSING_KEYS[field]]: value })}
-              spells={shownBook.spells}
-              values={blessingValuesOf(form)}
-            />
-          </fieldset>
+          <CureFields
+            cures={form.spellCures}
+            gates={shownBook.gates}
+            namePrefix="character"
+            onChange={(spellCures) => patch({ spellCures })}
+            spells={shownBook.spells}
+          />
+
+          <BlessingFields
+            caster={sheet}
+            namePrefix=""
+            onBlessings={(spellBlessings) => patch({ spellBlessings })}
+            onChange={(field, value) => patch({ [BLESSING_KEYS[field]]: value })}
+            onToggle={(field, value) => patch({ [BLESSING_KEYS[field]]: value })}
+            spells={shownBook.spells}
+            values={blessingValuesOf(form)}
+          />
 
           <InvokeFields
             asks={form.asks}

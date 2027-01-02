@@ -34,7 +34,6 @@ const row = (name: string, minMana = 0): BlessingConfig => ({
   spell: name,
   target: 'self',
   minMana,
-  prioritizeOverHeal: false,
   inCombat: true,
   whileResting: false
 });

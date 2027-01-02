@@ -161,12 +161,12 @@ describe('a MegaMUD character file', () => {
         ].join('\n')
       )
     );
+    expect(at(writes, 'spells.castOrder')).toEqual(['cures', 'blessings', 'heal']);
     expect(at(writes, 'spells.blessings')).toEqual([
       {
         spell: 'bles',
         target: 'self',
         minMana: 0.4,
-        prioritizeOverHeal: true,
         inCombat: true,
         whileResting: false,
         fallbackSeconds: 30
@@ -175,7 +175,6 @@ describe('a MegaMUD character file', () => {
         spell: 'prot',
         target: 'self',
         minMana: 0.4,
-        prioritizeOverHeal: false,
         inCombat: true,
         whileResting: false
       },
@@ -183,7 +182,6 @@ describe('a MegaMUD character file', () => {
         spell: 'bles',
         target: 'party',
         minMana: 0.4,
-        prioritizeOverHeal: false,
         inCombat: true,
         whileResting: false
       }

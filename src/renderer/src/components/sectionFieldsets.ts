@@ -30,6 +30,7 @@ export const HEALTH_FIELDSETS: readonly NavFieldset[] = [
 export const SPELLS_FIELDSETS: readonly NavFieldset[] = [
   { id: 'spells-round', label: t('settings.spells.legend') },
   { id: 'spells-drain', label: t('settings.spells.drainLegend') },
+  { id: 'spells-order', label: t('settings.spells.castOrderLegend') },
   { id: 'spells-heal', label: t('settings.spells.healLegend') },
   { id: 'spells-cures', label: t('settings.spells.cureLegend') },
   { id: 'spells-blessings', label: t('settings.spells.blessingsLegend') },

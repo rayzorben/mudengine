@@ -14356,6 +14356,76 @@ button.shelf-tile:hover {
 }
 
 /*
+ * What Goes First: a row a cast, on a ground of its own colour, so the order
+ * reads at a glance. The emergency heal stands over the list, apart from the
+ * rows that can move and a shade stronger.
+ */
+.cast-row {
+  --cast: var(--ok);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 7px 10px;
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--cast) var(--tone-weak), transparent);
+}
+
+.cast-row[data-cast='emergency'] {
+  --cast: var(--danger);
+  background: color-mix(in srgb, var(--cast) var(--tone), transparent);
+}
+
+.cast-row[data-cast='cure'] {
+  --cast: var(--marker);
+}
+
+.cast-row[data-cast='bless'] {
+  --cast: var(--pending);
+}
+
+.cast-row > .icon,
+.cast-place {
+  flex: 0 0 auto;
+  color: var(--cast);
+}
+
+.cast-place {
+  min-width: 1.2em;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-align: center;
+}
+
+.cast-row-words {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cast-row-words strong {
+  color: var(--text-hi);
+}
+
+.cast-row > .settings-inline {
+  flex: 2 1 340px;
+}
+
+.settings-steps.cast-order {
+  margin-top: 6px;
+}
+
+.settings-steps.cast-order > li {
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+
+.settings-steps.cast-order > li[data-dragging] {
+  background: color-mix(in srgb, var(--cast) var(--tone-strong), transparent);
+}
+
+/*
  * A blessing carries more than a menu answer, so its row is two lines: the
  * identity — order, name, spell, target — and the numbers and switches under
  * it. The list keeps the steps' rhythm; the second line is quieter and

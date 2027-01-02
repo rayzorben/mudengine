@@ -707,6 +707,8 @@ describe('a fight that draws monsters in', () => {
     )!;
     expect(run.worstRound).toBeGreaterThan(10);
     expect(run.worstRound).toBeLessThanOrEqual(19);
+    expect(run.badRound).toBeGreaterThan(0);
+    expect(run.badRound).toBeLessThanOrEqual(run.worstRound);
   });
 
   it('is no answer while a monster it may draw in is unread', () => {

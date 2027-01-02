@@ -113,6 +113,7 @@ import {
   type HealPick
 } from '../../shared/spellchoice';
 import { healTargets, planHeal } from './healplan';
+import type { EmergencyLine } from '../../shared/castOrder';
 import { healingToCome } from '../../shared/healOverTime';
 import type { Brief } from '../../shared/pills';
 import { capitalised } from '../../shared/values';
@@ -135,6 +136,16 @@ const HEAL_KIND = { self: 'heal-self', party: 'heal-party' } as const satisfies 
   HealAim,
   DecisionKind
 >;
+
+/** The other casts of a round, which an emergency heal is offered ahead of. */
+const AFTER_EMERGENCY = ['cure-self', 'cure-party', 'bless'] as const satisfies DecisionKind[];
+
+/**
+ * The heal before every other cast: whose was offered, `waiting` where somebody
+ * is under the line and it cannot go yet (healed a moment ago, no mana), or
+ * `none`.
+ */
+export type EmergencyHeal = HealAim | 'waiting' | 'none';
 
 export interface AutoHealSources {
   notice?: NoticeSink;
@@ -172,6 +183,10 @@ export class AutoHeal implements SessionModule {
   private saidRefusal = new Map<string, string>();
   /** The casts that heal every tick last said as counted, by when each landed. */
   private saidOverTime: string | null = null;
+  /** The line this pass heals under ahead of the other casts (`emergency`); null for the ordinary heal. */
+  private under: EmergencyLine | null = null;
+  /** What this pass found under that line, and whose heal it offered the queue. */
+  private found: EmergencyHeal = 'none';
 
   constructor(
     private config: SpellsConfig,
@@ -311,6 +326,22 @@ export class AutoHeal implements SessionModule {
     this.healMembers(state, members);
   }
 
+  /**
+   * The heal that goes before every other cast (`CastOrder`): only on somebody
+   * under their line, chosen as any heal is. See `EmergencyHeal`.
+   */
+  emergency(state: CharacterState, line: EmergencyLine): EmergencyHeal {
+    this.found = 'none';
+    if (line.self <= 0 && line.party <= 0) return 'none';
+    this.under = line;
+    try {
+      this.onCharacter(state);
+      return this.found;
+    } finally {
+      this.under = null;
+    }
+  }
+
   /** The first of `members` a party heal answers, cast; false where none does. */
   private healMembers(state: CharacterState, members: readonly WantedMember[]): boolean {
     const party = this.config.healPartyWith.trim();
@@ -362,7 +393,8 @@ export class AutoHeal implements SessionModule {
       const low =
         member.health !== null &&
         this.wants(member.name.toLowerCase(), member.health, state.inCombat);
-      if (asked || low) {
+      // A member's word is for the ordinary heal: it says nothing of how low they are.
+      if ((asked && this.under === null) || low) {
         wanted.push({ member, share: member.health, asked });
       }
     }
@@ -388,7 +420,7 @@ export class AutoHeal implements SessionModule {
       state,
       this.config.healParty,
       (key, share) => this.wants(key ?? SELF, share, state.inCombat),
-      (key) => this.asked.has(key)
+      (key) => this.under === null && this.asked.has(key)
     );
     const { unfigured } = targets;
     // This character's bar as its own heal over time leaves it a round on,
@@ -629,6 +661,17 @@ export class AutoHeal implements SessionModule {
     return canPayFor(state, spellCost(resolveSpell(spell, state.spellbook, this.realmSpell)));
   }
 
+  /** This character's ordinary heal is wanted now, up to `healTo` once started. */
+  selfHealWanted(state: CharacterState): boolean {
+    if (!this.mayHeal(state) || !this.healsSelf()) return false;
+    return this.ordinarilyWants(SELF, this.selfFraction(state), state.inCombat);
+  }
+
+  /** A joined member's heal is wanted now, or asked for. */
+  memberHealWanted(state: CharacterState): boolean {
+    return this.mayHeal(state) && this.membersWanting(state).length > 0;
+  }
+
   /** This character's own heal left at or after `at` (`HealFirst`: the heal went, not another cast). */
   selfHealSentSince(at: number): boolean {
     const last = this.lastCastAt.get(SELF);
@@ -720,6 +763,15 @@ export class AutoHeal implements SessionModule {
    * come back mid-heal on a figure nothing has restated.
    */
   private wants(key: string, fraction: number | null, inCombat: boolean): boolean {
+    const due = this.ordinarilyWants(key, fraction, inCombat);
+    if (this.under === null || fraction === null) return due;
+    if (!due || fraction >= (key === SELF ? this.under.self : this.under.party)) return false;
+    if (this.found === 'none') this.found = 'waiting';
+    // Healed a moment ago, and the bar may not show it: the ordinary pass plans for everybody.
+    return !this.coolingDown(key, this.now());
+  }
+
+  private ordinarilyWants(key: string, fraction: number | null, inCombat: boolean): boolean {
     if (fraction === null) {
       this.healing.delete(key);
       return false;
@@ -786,6 +838,11 @@ export class AutoHeal implements SessionModule {
      * through to the named form, which is what the configuration asked for.
      */
     const bare = target === null || castsBare(reach);
+    if (this.under !== null) {
+      this.found = target === null && decision === 'heal-self' ? 'self' : 'party';
+      // A cure or a blessing waiting for the window is older, and would go first.
+      this.queue.cancel((waiting) => AFTER_EMERGENCY.some((kind) => kind === waiting.decision));
+    }
     // The cooldown is spent when the cast leaves: a refused enqueue or a
     // round already cast is *not now*, never a cast (todo 113's rule).
     this.queue.enqueue({

@@ -45,6 +45,7 @@ import {
   type PvpAction
 } from '@shared/safety';
 import { int, sameJson } from '@shared/values';
+import { castOrderSettings, type CastOrderSettings, type CastRow } from '@shared/castOrder';
 import type { MobRule } from '@shared/mobRules';
 import { asReconnectTries, DEFAULT_RECONNECT_TRIES, type ProfileAccent } from '@shared/profiles';
 import type { LocateWord } from '@shared/locate';
@@ -75,6 +76,7 @@ import type {
   BlessingWeight
 } from '../components/BlessingFields';
 import type { DrainField, DrainFieldsProps } from '../components/DrainFields';
+import type { CastOrderFieldsetProps, CastOrderValues } from '../components/CastOrderFieldset';
 import type { HealField, HealFieldsProps, HealSwitch } from '../components/HealFields';
 import { pairsRecord, type StatedPair } from '@shared/pairs';
 
@@ -351,6 +353,10 @@ export interface CharacterFields {
   spellHealMinManaInCombat: string;
   /** Cures by affliction, and the blessings kept up by events. */
   spellCures: CuresDraft;
+  /** What Goes First, and the emergency heal's two lines. */
+  spellCastOrder: CastRow[];
+  spellEmergencyRounds: string;
+  spellEmergencyBelow: string;
   spellBlessings: BlessingDraft[];
   spellNotifyWearOff: boolean;
   spellAutoBless: boolean;
@@ -497,6 +503,38 @@ export interface CharacterFields {
   remoteMaxGets: string;
   /** `@relog` and `@panic!` let through to a grant. */
   remoteRelogAndPanic: boolean;
+}
+
+/** What Goes First as the form holds it, its share a percent. */
+function castOrderForm(
+  spells: CastOrderSettings
+): Pick<CharacterFields, 'spellCastOrder' | 'spellEmergencyRounds' | 'spellEmergencyBelow'> {
+  return {
+    spellCastOrder: [...spells.castOrder],
+    spellEmergencyRounds: String(spells.emergencyRounds),
+    spellEmergencyBelow: percent(spells.emergencyBelow)
+  };
+}
+
+/** The form's order, in the shape `CastOrderFieldset` draws. */
+export function castOrderValuesOf(form: CharacterFields): CastOrderFieldsetProps['values'] {
+  return {
+    castOrder: form.spellCastOrder,
+    emergencyRounds: form.spellEmergencyRounds,
+    emergencyBelow: form.spellEmergencyBelow,
+    healBelow: form.spellHealBelow,
+    healTo: form.spellHealTo
+  };
+}
+
+/** A change to the order as a change to this form. */
+export function castOrderPatch(change: Partial<CastOrderValues>): Partial<CharacterFields> {
+  const { castOrder, emergencyRounds, emergencyBelow } = change;
+  return {
+    ...(castOrder === undefined ? {} : { spellCastOrder: [...castOrder] }),
+    ...(emergencyRounds === undefined ? {} : { spellEmergencyRounds: emergencyRounds }),
+    ...(emergencyBelow === undefined ? {} : { spellEmergencyBelow: String(emergencyBelow) })
+  };
 }
 
 /** Where each of `HealFields`' values lives on this form. */
@@ -712,6 +750,7 @@ export function formOf(entry: ProfileEditable): CharacterFields {
     spellHealMinMana: percent(entry.spells.healMinMana),
     spellHealMinManaInCombat: percent(entry.spells.healMinManaInCombat),
     spellCures: { ...entry.spells.cures },
+    ...castOrderForm(entry.spells),
     spellBlessings: entry.spells.blessings.map((blessing) => ({ ...blessing })),
     spellNotifyWearOff: entry.spells.notifyPartyOnWearOff,
     spellAutoBless: entry.spells.autoBless,
@@ -932,6 +971,11 @@ export function draftOf(form: CharacterFields): ProfileDraft {
         disease: form.spellCures.disease.trim(),
         freedom: form.spellCures.freedom.trim()
       },
+      ...castOrderSettings({
+        castOrder: form.spellCastOrder,
+        emergencyRounds: form.spellEmergencyRounds,
+        emergencyBelow: fractionOf(form.spellEmergencyBelow)
+      }),
       blessings: form.spellBlessings.map((blessing) => ({
         ...blessing,
         spell: blessing.spell.trim()
@@ -1293,6 +1337,7 @@ export function emptyForm(
     spellHealMinMana: percent(spells.healMinMana),
     spellHealMinManaInCombat: percent(spells.healMinManaInCombat),
     spellCures: { ...spells.cures },
+    ...castOrderForm(spells),
     spellBlessings: spells.blessings.map((blessing) => ({ ...blessing })),
     spellNotifyWearOff: spells.notifyPartyOnWearOff,
     spellAutoBless: spells.autoBless,

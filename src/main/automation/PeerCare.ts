@@ -13,7 +13,7 @@ import {
   type Afflictions,
   type CharacterState
 } from '../../shared/character';
-import { CURES, type Cure } from '../../shared/config';
+import { CURES, type Cure } from '../../shared/castOrder';
 import { newestSheets, type SharedSheet } from '../../shared/peers';
 import { playerKey } from '../../shared/players';
 import { CURE_CONDITION } from '../../shared/spellcraft';

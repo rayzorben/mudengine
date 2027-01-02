@@ -73,7 +73,8 @@ export default function DrainFields({
     );
   };
   return (
-    <>
+    <fieldset className="settings-menus" data-fieldset="spells-drain">
+      <legend>{t('settings.spells.drainLegend')}</legend>
       <p className="settings-note">{t('settings.spells.drainNote')}</p>
       <div className="settings-inline">
         <SpellField
@@ -109,6 +110,6 @@ export default function DrainFields({
           setting: 'automation.spells.drainTo'
         })}
       </div>
-    </>
+    </fieldset>
   );
 }

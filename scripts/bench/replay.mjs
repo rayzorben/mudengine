@@ -39,7 +39,6 @@ function automation(world) {
     spell,
     target: 'self',
     minMana: 0,
-    prioritizeOverHeal: false,
     inCombat: true
   });
   return {

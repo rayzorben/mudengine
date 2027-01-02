@@ -14,6 +14,7 @@
  */
 import { DENOMINATIONS, type Denomination } from './character';
 import { BLESSING_FALLBACK_MIN_S, type BlessingConfig } from './blessings';
+import type { CastRow } from './castOrder';
 import type { LayerWrite } from './extensions';
 import type { SaneChange } from './saneDefaults';
 
@@ -219,25 +220,21 @@ function attack(ini: IniSections): string | undefined {
 
 /**
  * `BlessCmd1..10` for this character and `PartyBless1..4` for the party, with
- * `BlessTim` as the recast clock, `BlessPri` or the Other page's
- * `BlessPriority` as before a heal, `BlessCombat` and `ManaBless%`. None
+ * `BlessTim` as the recast clock, `BlessCombat` and `ManaBless%`. None
  * filled in says nothing, so a list kept here is not emptied.
  */
 function blessings(ini: IniSections): BlessingConfig[] | undefined {
   const minMana = shareOf(keyOf(ini, 'Health', 'ManaBless%')) ?? 0;
-  const allFirst = switchOf(keyOf(ini, 'Other', 'BlessPriority')) === true;
   const inCombat = switchOf(keyOf(ini, 'Other', 'BlessCombat')) === true;
   const rows: BlessingConfig[] = [];
   for (let n = 1; n <= 10; n++) {
     const spell = spellOf(keyOf(ini, 'Spells', `BlessCmd${n}`));
     if (spell === undefined) continue;
     const seconds = wholeOf(keyOf(ini, 'Spells', `BlessTim${n}`)) ?? 0;
-    const first = allFirst || switchOf(keyOf(ini, 'Spells', `BlessPri${n}`)) === true;
     rows.push({
       spell,
       target: 'self',
       minMana,
-      prioritizeOverHeal: first,
       inCombat,
       whileResting: false,
       ...(seconds > 0 ? { fallbackSeconds: Math.max(BLESSING_FALLBACK_MIN_S, seconds) } : {})
@@ -250,12 +247,26 @@ function blessings(ini: IniSections): BlessingConfig[] | undefined {
       spell,
       target: 'party',
       minMana,
-      prioritizeOverHeal: allFirst,
       inCombat,
       whileResting: false
     });
   }
   return rows.length > 0 ? rows : undefined;
+}
+
+/**
+ * What Goes First: the cures, then the bless spells before the heals where
+ * `BlessPri` marks a spell or the Other page's `BlessPriority` marks them all,
+ * else after. Nothing where the file lists no bless spell.
+ */
+function castOrder(ini: IniSections): CastRow[] | undefined {
+  if (blessings(ini) === undefined) return undefined;
+  const first =
+    switchOf(keyOf(ini, 'Other', 'BlessPriority')) === true ||
+    Array.from({ length: 10 }, (_, at) => switchOf(keyOf(ini, 'Spells', `BlessPri${at + 1}`))).some(
+      (marked) => marked === true
+    );
+  return first ? ['cures', 'blessings', 'heal'] : ['cures', 'heal', 'blessings'];
 }
 
 /** A section and a key in it. */
@@ -353,6 +364,7 @@ export function megamudWrites(file: IniSections): LayerWrite[] {
   put('loot.coinKinds', coinKinds(ini));
   put('loot.stopAtGrade', stopAtGrade(ini));
   put('spells.blessings', blessings(ini));
+  put('spells.castOrder', castOrder(ini));
   return writes;
 }
 

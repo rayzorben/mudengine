@@ -216,12 +216,6 @@ export default function BlessingList({
                   onChange={(whileResting) => update(index, { whileResting })}
                   title={t('settings.spells.blessingWhileRestingTitle')}
                 />
-                <ToggleChip
-                  checked={blessing.prioritizeOverHeal}
-                  label={t('settings.spells.blessingOverHeal')}
-                  name={`${namePrefix}-${index}-over-heal`}
-                  onChange={(prioritizeOverHeal) => update(index, { prioritizeOverHeal })}
-                />
                 {blessing.target === 'self' && (
                   <ToggleChip
                     checked={blessing.until !== undefined}
@@ -263,7 +257,6 @@ export default function BlessingList({
               spell: '',
               target: 'self',
               minMana: 0,
-              prioritizeOverHeal: false,
               inCombat: true,
               whileResting: false
             }

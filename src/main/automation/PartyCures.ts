@@ -26,7 +26,8 @@ import {
   type PartyMember
 } from '../../shared/character';
 import type { Block } from '../../shared/blocks';
-import { CURES, type AutomationConfig, type Cure, type SpellsConfig } from '../../shared/config';
+import { CURES, type Cure } from '../../shared/castOrder';
+import type { AutomationConfig, SpellsConfig } from '../../shared/config';
 import type { SharedSheet } from '../../shared/peers';
 import { readWaitReason, type MemberWord } from '../../shared/remotes';
 import {
@@ -196,7 +197,7 @@ export class PartyCures implements SessionModule {
     return this.now() - (wait.at - wait.wait) < tuning().spells.onsetWindowMs;
   }
 
-  onCharacter(state: CharacterState): void {
+  onCharacter(state: CharacterState, only: readonly Cure[] = CURES): void {
     if (!this.enabled || !this.config.healParty || state.phase !== 'in-game') return;
     this.expireAsked();
     const needs = this.needs(state);
@@ -215,6 +216,7 @@ export class PartyCures implements SessionModule {
     if (needs.length === 0 || !manaAtLeast(state, this.config.minMana)) return;
     const at = this.now();
     for (const need of needs) {
+      if (!only.includes(need.cure)) continue;
       const key = keyOf(need);
       const waited = this.waits.get(key);
       if (waited !== undefined && at < waited.at) continue;

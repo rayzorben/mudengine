@@ -26,7 +26,6 @@ import {
   normalizeTrain,
   type RewritesUiConfig,
   type TrainConfig,
-  type Cure,
   type DensityPreference,
   type EngagePolicy,
   POTION_WHENS,
@@ -49,6 +48,7 @@ import {
   type QuestsConfig,
   type SearchConfig
 } from './config';
+import { castOrderSettings, type CastOrderSettings, type Cure } from './castOrder';
 import {
   DEFAULT_DROP,
   normalizeSupplies,
@@ -374,7 +374,8 @@ export interface GlobalDraft {
       armourSpells: boolean;
       invokeItems: boolean;
       invokeWith: string[];
-    } & SpellWeights;
+    } & SpellWeights &
+      CastOrderSettings;
     loot: ProfileDraft['loot'];
     drop: ProfileDraft['drop'];
     outgrown: ProfileDraft['outgrown'];
@@ -431,7 +432,6 @@ export interface BlessingDraft {
   spell: string;
   target: BlessingTarget;
   minMana: number;
-  prioritizeOverHeal: boolean;
   inCombat: boolean;
   whileResting: boolean;
   /** Party rows only, as in the config; a self row carries none. */
@@ -743,7 +743,8 @@ export interface ProfileDraft {
     invokeItems: boolean;
     /** The items the switch above may use. See `SpellsConfig`. */
     invokeWith: string[];
-  } & SpellWeights;
+  } & SpellWeights &
+    CastOrderSettings;
   /**
    * Which alerts this character raises — `ui.alerts`, not `automation.*`.
    *
@@ -1418,7 +1419,8 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
       armourSpells: spells['armourSpells'] !== false,
       invokeItems: spells['invokeItems'] === true,
       invokeWith: words(spells['invokeWith'], 32),
-      ...spellWeights(spells)
+      ...spellWeights(spells),
+      ...castOrderSettings(spells)
     },
     alerts: {
       /*
@@ -1681,7 +1683,8 @@ export function asGlobalDraft(value: unknown): GlobalDraft | null {
         armourSpells: spells['armourSpells'] !== false,
         invokeItems: spells['invokeItems'] === true,
         invokeWith: words(spells['invokeWith'], 32),
-        ...spellWeights(spells)
+        ...spellWeights(spells),
+        ...castOrderSettings(spells)
       },
       // Read by the function that already knows how, like the blocks above.
       loot: asIf.loot,
@@ -1845,7 +1848,6 @@ function asBlessings(value: unknown): BlessingDraft[] {
       spell,
       target,
       minMana: unit(row['minMana']),
-      prioritizeOverHeal: row['prioritizeOverHeal'] === true,
       inCombat: typeof row['inCombat'] === 'boolean' ? row['inCombat'] : target === 'self',
       whileResting: row['whileResting'] === true,
       ...(target === 'party'

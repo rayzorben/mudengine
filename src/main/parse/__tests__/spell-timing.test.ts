@@ -300,7 +300,6 @@ describe('the kai powers, replayed through the real tracker and Blessings', () =
     spell,
     target: 'self',
     minMana: 0,
-    prioritizeOverHeal: false,
     inCombat: true,
     whileResting: false
   });
@@ -511,7 +510,6 @@ describe("a wear-off in the realm's own words, replayed through the tracker and 
     spell,
     target: 'self',
     minMana: 0,
-    prioritizeOverHeal: false,
     inCombat: true,
     whileResting: false
   });

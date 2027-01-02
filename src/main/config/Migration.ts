@@ -397,6 +397,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheRaftDrops(home, note, options.template);
   statedTheArmourSpells(home, note, options.template);
   statedTheSmashWeapon(home, note, options.template);
+  statedTheCastOrder(home, note, options.template);
 }
 
 /**
@@ -6186,6 +6187,60 @@ function statedTheSmashWeapon(
   );
 }
 
+/** What the shipped paragraphs over `blessings:` said of `prioritizeOverHeal`, and what they say without it. */
+const BEFORE_HEALING_WORDS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/;\s+`prioritizeOverHeal` recasts it ahead of the\s+heal when both are due\./, '.'],
+  [/`inCombat` and `prioritizeOverHeal` are per-entry/, '`inCombat` is per-entry']
+];
+
+/**
+ * What Goes First (Ray, 2027-01-02) into every file stating `spells:` without
+ * it, after `cures`, as the template ships it: a heal held a cure up for a few
+ * points, so cures and bless spells go before the ordinary heal and only an
+ * emergency heal before them. `prioritizeOverHeal` comes off every bless row,
+ * since the shipped order already has them all before that heal.
+ */
+function statedTheCastOrder(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const { castOrder, emergencyRounds, emergencyBelow } = DEFAULT_CONFIG.automation.spells;
+  const stated = stateKeysIn(home, template, SPELLS_BLOCK, 'cures', [
+    ['castOrder', castOrder],
+    ['emergencyRounds', emergencyRounds],
+    ['emergencyBelow', emergencyBelow]
+  ]);
+  for (const file of everySettingsFile(home)) {
+    edit(file, (document) => {
+      const rows = document.getIn([...SPELLS_BLOCK, 'blessings'], true);
+      if (!isSeq(rows)) return false;
+      const marked = rows.items.filter(
+        (row): row is YAMLMap => isMap(row) && row.has('prioritizeOverHeal')
+      );
+      for (const row of marked) row.delete('prioritizeOverHeal');
+      const spells = document.getIn([...SPELLS_BLOCK], true);
+      const key = isMap(spells)
+        ? spells.items.find((pair) => isScalar(pair.key) && pair.key.value === 'blessings')?.key
+        : undefined;
+      const words = isScalar(key) ? key.commentBefore : undefined;
+      const kept = BEFORE_HEALING_WORDS.reduce<string | null | undefined>(
+        (text, [was, now]) => text?.replace(was, now),
+        words
+      );
+      if (isScalar(key) && kept !== words) key.commentBefore = kept;
+      return marked.length > 0 || kept !== words;
+    });
+  }
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', ') };
+  note(
+    stated.length === 1
+      ? t('notices.migration.castOrder.one', params)
+      : t('notices.migration.castOrder.many', params)
+  );
+}
+
 /**
  * The one weapon every smashing row of `combat.mobRules` wields, taken off
  * them; null, and nothing touched, where they differ or one names none, since
@@ -8527,9 +8582,8 @@ const BLESSINGS_COMMENT = ` Blessings kept up on this character and the party, i
  confirmation establishes a buff and the wear-off sentence recasts it the
  moment it ends; on a party row \`fallbackSeconds\` (was intervalSeconds)
  is the recast clock, and a self row's watchdog is measured from your own
- casts instead. \`target\` is self or party;
- \`inCombat\` and \`prioritizeOverHeal\` are per-entry -- the template
- explains all of them.`;
+ casts instead. \`target\` is self or party; \`inCombat\` is per-entry --
+ the template explains all of them.`;
 
 /**
  * A blessing row lost its separate display name and its always-on clock

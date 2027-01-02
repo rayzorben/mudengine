@@ -88,7 +88,8 @@ export default function HealFields({
     );
   };
   return (
-    <>
+    <fieldset className="settings-menus" data-fieldset="spells-heal">
+      <legend>{t('settings.spells.healLegend')}</legend>
       <div className="settings-inline">
         <CheckField
           checked={values.autoChooseHeal}
@@ -182,6 +183,6 @@ export default function HealFields({
             : undefined
         }
       />
-    </>
+    </fieldset>
   );
 }

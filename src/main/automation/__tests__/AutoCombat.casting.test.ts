@@ -319,6 +319,9 @@ describe('casting in a fight', () => {
       blessMinGain: 0.02,
       blessHealReserve: 2,
       blessSwapCommandsPerHour: 120,
+      castOrder: ['cures', 'blessings', 'heal'],
+      emergencyRounds: 2,
+      emergencyBelow: 0.4,
       autoChoose: false
     });
     auto.onCharacter(fighting());
@@ -393,6 +396,9 @@ describe('casting in a fight', () => {
       blessMinGain: 0.02,
       blessHealReserve: 2,
       blessSwapCommandsPerHour: 120,
+      castOrder: ['cures', 'blessings', 'heal'],
+      emergencyRounds: 2,
+      emergencyBelow: 0.4,
       autoChoose: false
     });
     auto.onCharacter(fighting());
@@ -448,6 +454,9 @@ describe('casting in a fight', () => {
       blessMinGain: 0.02,
       blessHealReserve: 2,
       blessSwapCommandsPerHour: 120,
+      castOrder: ['cures', 'blessings', 'heal'],
+      emergencyRounds: 2,
+      emergencyBelow: 0.4,
       autoChoose: false
     });
     auto.onCharacter(fighting());
@@ -502,6 +511,9 @@ describe('casting in a fight', () => {
       blessMinGain: 0.02,
       blessHealReserve: 2,
       blessSwapCommandsPerHour: 120,
+      castOrder: ['cures', 'blessings', 'heal'],
+      emergencyRounds: 2,
+      emergencyBelow: 0.4,
       autoChoose: false
     });
     auto.onCharacter(
@@ -564,6 +576,9 @@ describe('casting in a fight', () => {
       blessMinGain: 0.02,
       blessHealReserve: 2,
       blessSwapCommandsPerHour: 120,
+      castOrder: ['cures', 'blessings', 'heal'],
+      emergencyRounds: 2,
+      emergencyBelow: 0.4,
       autoChoose: false
     });
     auto.onCharacter(fighting());
@@ -632,6 +647,9 @@ describe('casting in a fight', () => {
       blessMinGain: 0.02,
       blessHealReserve: 2,
       blessSwapCommandsPerHour: 120,
+      castOrder: ['cures', 'blessings', 'heal'],
+      emergencyRounds: 2,
+      emergencyBelow: 0.4,
       autoChoose: false,
       ...over
     });

@@ -31,7 +31,8 @@ import { canPayFor, manaAtLeast } from './mana';
 import { t } from '../app/i18n';
 import type { Block } from '../../shared/blocks';
 import type { Affliction, CharacterState } from '../../shared/character';
-import { CURES, type Cure, type SpellsConfig } from '../../shared/config';
+import { CURES, type Cure } from '../../shared/castOrder';
+import type { SpellsConfig } from '../../shared/config';
 import {
   cheapestCure,
   CURE_CONDITION,
@@ -129,14 +130,15 @@ export class Cures implements SessionModule {
     return best;
   }
 
-  onCharacter(state: CharacterState): void {
+  /** The cures of `only`, this character's before a member's (`CastOrder` asks for one row's at a time). */
+  onCharacter(state: CharacterState, only: readonly Cure[] = CURES): void {
     if (!this.enabled || state.phase !== 'in-game') return;
-    this.cureSelf(state);
-    this.party?.onCharacter(state);
+    this.cureSelf(state, only);
+    this.party?.onCharacter(state, only);
   }
 
-  private cureSelf(state: CharacterState): void {
-    for (const cure of CURES) {
+  private cureSelf(state: CharacterState, only: readonly Cure[]): void {
+    for (const cure of only) {
       const current = state.afflictions[CURE_CONDITION[cure]];
       const before = this.previous.get(cure);
       this.previous.set(cure, current);

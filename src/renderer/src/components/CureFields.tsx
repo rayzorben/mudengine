@@ -1,6 +1,6 @@
 import SpellField, { usedFor } from './SpellPicker';
 import { t } from '../lib/i18n';
-import { CURES, type Cure } from '@shared/config';
+import { CURES, type Cure } from '@shared/castOrder';
 import type { CuresDraft } from '@shared/drafts';
 import type { SpellOption } from '@shared/ipc';
 import { CURE_CONDITION, type CureGates } from '@shared/spellcraft';
@@ -71,23 +71,27 @@ export default function CureFields({
   namePrefix
 }: CureFieldsProps): React.JSX.Element {
   return (
-    <div className="settings-inline">
-      {CURES.map((cure) => {
-        const closed = gates !== null && !gates[cure];
-        return (
-          <SpellField
-            disabled={closed}
-            {...(closed ? { hint: t('settings.spells.cureClosedHint') } : {})}
-            key={cure}
-            label={labelOf(cure)}
-            name={`${namePrefix}-cure-${cure}`}
-            setting="automation.spells.cures"
-            onChange={(value) => onChange({ ...cures, [cure]: value })}
-            spells={serving(spells, cure)}
-            value={cures[cure]}
-          />
-        );
-      })}
-    </div>
+    <fieldset className="settings-menus" data-fieldset="spells-cures">
+      <legend>{t('settings.spells.cureLegend')}</legend>
+      <p className="settings-note">{t('settings.spells.cureNote')}</p>
+      <div className="settings-inline">
+        {CURES.map((cure) => {
+          const closed = gates !== null && !gates[cure];
+          return (
+            <SpellField
+              disabled={closed}
+              {...(closed ? { hint: t('settings.spells.cureClosedHint') } : {})}
+              key={cure}
+              label={labelOf(cure)}
+              name={`${namePrefix}-cure-${cure}`}
+              setting="automation.spells.cures"
+              onChange={(value) => onChange({ ...cures, [cure]: value })}
+              spells={serving(spells, cure)}
+              value={cures[cure]}
+            />
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }

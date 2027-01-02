@@ -53,6 +53,7 @@ import type { AutoInvoke } from '../automation/AutoInvoke';
 import { ItemCharges } from '../automation/ItemCharges';
 import type { Blessings } from '../automation/Blessings';
 import type { BlessingChoiceReport } from '../../shared/blessingchoice';
+import { CastOrder } from '../automation/CastOrder';
 import { CastRound } from '../automation/CastRound';
 import { RestSpell } from '../automation/RestSpell';
 import { Cures } from '../automation/Cures';
@@ -462,6 +463,7 @@ export class SessionManager {
   private readonly afk: Afk;
   private readonly heal: AutoHeal;
   private readonly castRound: CastRound;
+  private readonly castOrder: CastOrder;
   private readonly potions: Potions;
   private readonly cures: Cures;
   private readonly restSpell: RestSpell;
@@ -1245,7 +1247,8 @@ export class SessionManager {
       healRequested: (from) => {
         const state = this.acting();
         this.heal.request(from, state);
-        if (!this.grounded.standsDown(state)) this.heal.onCharacter(state);
+        if (this.grounded.standsDown(state)) return;
+        (this.travel.isRetreating() ? this.heal : this.castOrder).onCharacter(state);
       },
       handAnswered: (from, answer) => this.walker.handAnswered(from, answer)
     });
@@ -1440,14 +1443,18 @@ export class SessionManager {
       { ...reports, config: () => this.automationConfig },
       automation
     ));
-    this.appraisal = new Appraisal(
+    const appraisal = (this.appraisal = new Appraisal(
       { tracker: this.tracker, world, errands: this.errands, ...book },
       {
         config: () => this.automationConfig,
         watched: () => this.questWatch.watched,
         ran: () => this.publisher.publishVerdict()
       }
-    );
+    ));
+    const { heal, cures, blessings } = this;
+    this.castOrder = new CastOrder(automation.spells, {
+      ...{ heal, cures, blessings, notice, badRound: () => appraisal.badRound }
+    });
     this.resetWatch = new ResetWatch({
       tracker: this.tracker,
       record: () => this.belongings,
@@ -1620,6 +1627,7 @@ export class SessionManager {
       { module: this.afk, configure: (a) => this.afk.configure(a.afk, a.enabled) },
       { module: this.heal, configure: (a) => this.heal.configure(a.spells, a.enabled) },
       { module: this.castRound },
+      { module: this.castOrder, configure: (a) => this.castOrder.configure(a.spells) },
       { module: this.potions, configure: (a) => this.potions.configure(a.health, a.enabled) },
       { module: this.cures, configure: (a) => this.cures.configure(a.spells, a.enabled) },
       { module: this.blessings, configure: (a) => this.blessings.configure(a.spells, a.enabled) },
@@ -2754,16 +2762,12 @@ export class SessionManager {
        * needs no guard of its own — but it does need to come after, because a
        * character that has just been told to run is not one to rest.
        */
-      // A blessing marked prioritizeOverHeal goes ahead of the heal: a caster's shield first.
-      if (!this.travel.isRetreating()) this.blessings.urgent(state);
-      // Healing before resting, and on the way out: a run for health waits for it (`HealFirst`).
-      this.heal.onCharacter(state);
-      // A potion beside the spell; nothing drunk on the way out (the move is the escape).
-      if (!this.travel.isRetreating()) this.potions.onCharacter(state);
-      // A cure is a heal chosen by a sentence; a buff refuses combat itself. Not on the way out.
-      if (!this.travel.isRetreating()) {
-        this.cures.onCharacter(state);
-        this.blessings.onCharacter(state);
+      // On the way out only the heal: a run for health waits for it (`HealFirst`), the move is the escape.
+      if (this.travel.isRetreating()) this.heal.onCharacter(state);
+      else {
+        // Before resting: the round's one cast in the player's order, and a potion beside it.
+        this.castOrder.onCharacter(state);
+        this.potions.onCharacter(state);
         // The pack's blesses, after the casts: the book's bless is the one configured.
         this.invoke.consider(state);
         // Drop list, then sell list at a shop here; each refuses combat and rest itself.
@@ -2863,12 +2867,9 @@ export class SessionManager {
   }
 
   /**
-   * Re-decide what changes on a clock of its own (a heal or potion off
-   * cooldown, a cure's thirty seconds, a lapsed `rest`); each refuses for
-   * itself, so a quiet tick proposes nothing. Not here: `Blessings`, which owns
-   * this clock; the walker, the loop, the rules, auto-combat and both escapes,
-   * which decide from a fact the wire delivers and would act twice on one event;
-   * shedding, searching and banking, driven by a listing. The block path's order.
+   * Re-decide what changes on a clock of its own (a heal or potion off cooldown, a cure's thirty
+   * seconds, a lapsed `rest`); each refuses for itself. Not here: what a listing drives, and what
+   * acts once on a fact (the walker, loop, rules, auto-combat, escapes). The block path's order.
    */
   private reconsider(behind: SettledBy = 'tick'): void {
     const state = this.acting();
@@ -2886,9 +2887,8 @@ export class SessionManager {
     this.travel.beforeWalkClock(state);
     if (this.passage.over(state) !== null) return;
     this.itemErrand.tick(state);
-    this.heal.onCharacter(state);
+    this.castOrder.onCharacter(state);
     this.potions.onCharacter(state);
-    this.cures.onCharacter(state);
     if (!this.travel.movesOnly(state)) this.invoke.consider(state); // a swap held for the off-round
     const away = this.restAway.consider(state, this.recovery.wouldRest(state) && this.mayRest());
     if (away !== 'took-over' && this.mayRest()) this.restNow(state);

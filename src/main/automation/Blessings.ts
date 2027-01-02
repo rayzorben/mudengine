@@ -25,11 +25,10 @@
  * recast first, and **one cast is proposed per pass** — the server refuses a
  * second spell in a round (`You have already cast a spell this round!`), so
  * proposing three at once buys two refusals out of the budget the fight is
- * fought with. Entries marked `prioritizeOverHeal` are proposed from
- * `urgent()`, which `SessionManager` consults *before* `AutoHeal`; the rest
- * from `onCharacter`, after the heal, the potion and the cures have had
- * their say. Self blessings outrank party ones, always: the caster that
- * keeps its own shield up is the one still standing to bless anybody else.
+ * fought with. Where the list stands against the heals and the cures is the
+ * player's (`CastOrder`, *What Goes First*). Self blessings outrank party
+ * ones, always: the caster that keeps its own shield up is the one still
+ * standing to bless anybody else.
  *
  * ## Chosen rather than listed
  *
@@ -164,6 +163,9 @@ function armourWhy(why: ArmourRefusal): string {
   }
 }
 
+/** Where these stand in What Goes First now: see `CastOrder.blessStanding`. */
+export type BlessStanding = 'ahead' | 'behind' | 'free';
+
 /** What the clocks read besides their configuration, named (todo 760). */
 export interface BlessingsDeps {
   /** The clock; `Date.now` when omitted. */
@@ -255,6 +257,7 @@ export class Blessings implements SessionModule, BlessingsDue {
    * thirds of which is refused.
    */
   private lastProposalAt = 0;
+  private standing: BlessStanding = 'free';
   /**
    * When `st` was last asked about each self blessing still listed past its
    * watchdog (`clockKey` → epoch ms). The sheet takes an ended buff off the
@@ -425,6 +428,7 @@ export class Blessings implements SessionModule, BlessingsDue {
   }
 
   reset(): void {
+    this.standing = 'free';
     this.heldBuff = this.keptHeld();
     this.armour = this.keptArmour();
     this.saidArmour = null;
@@ -535,23 +539,9 @@ export class Blessings implements SessionModule, BlessingsDue {
     this.check();
   }
 
-  /**
-   * The pass `SessionManager` runs *before* `AutoHeal`: only the entries
-   * marked `prioritizeOverHeal`, so the shield a caster dies without goes out
-   * ahead of the heal when both are due. Self targets only — a party
-   * blessing never outranks this character's own heal.
-   */
-  urgent(state: CharacterState): void {
+  onCharacter(state: CharacterState, standing: BlessStanding = 'free'): void {
     this.state = state;
-    // The master switch, here as at every other entry point: `SessionManager`
-    // has no outer gate around these calls, so a pass that skipped this check
-    // would cast with automation off.
-    if (!this.enabled || state.phase !== 'in-game') return;
-    this.propose(state, true);
-  }
-
-  onCharacter(state: CharacterState): void {
-    this.state = state;
+    this.standing = standing;
     this.source?.refresh(state);
     if (state.phase !== 'in-game') {
       this.stop();
@@ -570,7 +560,7 @@ export class Blessings implements SessionModule, BlessingsDue {
   /** One pass over the list; the interval calls it, and so does every state change. */
   check(): void {
     const state = this.standingInRealm();
-    if (state !== null) this.propose(state, false);
+    if (state !== null) this.propose(state);
   }
 
   /**
@@ -585,14 +575,8 @@ export class Blessings implements SessionModule, BlessingsDue {
     return state;
   }
 
-  /**
-   * At most one proposal per pass, first due entry in list order wins.
-   *
-   * The urgent pass takes only the prioritized entries and the normal pass
-   * only the rest, so an entry is considered exactly once per state change —
-   * on whichever side of the heal its flag puts it.
-   */
-  private propose(state: CharacterState, prioritized: boolean): void {
+  /** At most one proposal per pass, first due entry in list order wins. */
+  private propose(state: CharacterState): void {
     const now = this.now();
     // A Cast Until row is attended inside the casting pace too: its roll is
     // asked for right behind the cast, and a short roll is cast again on the
@@ -601,18 +585,15 @@ export class Blessings implements SessionModule, BlessingsDue {
     if (!restingOrMeditating(state.vitals)) this.saidRest.clear();
 
     for (const entry of this.entries()) {
-      if (entry.prioritizeOverHeal !== prioritized) continue;
       if (entry.target !== 'self') continue;
       if (paced && entry.until === undefined) continue;
       if (this.castSelf(entry, state, now, paced)) return;
     }
     if (paced) return;
     /*
-     * Party blessings are strictly below every self blessing, whatever the
-     * flags say: they are considered only after both passes' self entries
-     * have found nothing to do, which the normal pass is the tail of.
+     * Party blessings are strictly below every self blessing: they are
+     * considered only after the self entries have found nothing to do.
      */
-    if (prioritized) return;
     for (const entry of this.entries()) {
       if (entry.target !== 'party') continue;
       if (this.castParty(entry, state, now)) return;
@@ -917,7 +898,8 @@ export class Blessings implements SessionModule, BlessingsDue {
       command: target === null ? word : `${word} ${target}`,
       // Mid-fight a recast competes for the round like a heal; idle it is the
       // least urgent thing in the client, below walking and the player.
-      priority: state.inCombat ? 'combat' : 'probe',
+      priority:
+        state.inCombat || (target === null && this.standing === 'ahead') ? 'combat' : 'probe',
       coalesceKey: `blessing:${key}`,
       decision: 'bless',
       expiresAt: now + tuning().spells.buffExpiresMs,
@@ -995,17 +977,10 @@ export class Blessings implements SessionModule, BlessingsDue {
   private arm(): void {
     if (this.timer !== null) return;
     if (!this.enabled || this.entries().length === 0) return;
+    // An idle character gets no state changes, so the list is asked on a clock too, and never
+    // takes the round from a heal it was last told it stands behind.
     this.timer = setInterval(() => {
-      /*
-       * The clock tick runs both passes back to back — an idle character gets
-       * no state changes, and a prioritized entry must not be one only a
-       * fight can recast. Priority against the heal is meaningless on a tick
-       * where nothing else is being decided.
-       */
-      const state = this.standingInRealm();
-      if (state === null) return;
-      this.propose(state, true);
-      this.propose(state, false);
+      if (this.standing !== 'behind') this.check();
     }, tuning().spells.buffTickMs);
     // Never hold the process open for a clock nobody is watching.
     this.timer.unref?.();

@@ -693,7 +693,6 @@ describe('cures and blessings', () => {
         spell: 'protection',
         target: 'self',
         minMana: 0.3,
-        prioritizeOverHeal: false,
         inCombat: true,
         whileResting: true
       },
@@ -701,7 +700,6 @@ describe('cures and blessings', () => {
         spell: 'Protection',
         target: 'party',
         minMana: 0,
-        prioritizeOverHeal: false,
         inCombat: false,
         whileResting: false,
         fallbackSeconds: 300
@@ -710,7 +708,6 @@ describe('cures and blessings', () => {
         spell: 'bless',
         target: 'party',
         minMana: 0,
-        prioritizeOverHeal: false,
         inCombat: false,
         whileResting: false,
         fallbackSeconds: 30

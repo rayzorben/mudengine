@@ -49,6 +49,12 @@ export type { BankingConfig } from './packConfig';
 import { DEFAULT_HUNT_CHOICES, huntChoices, type HuntChoices } from './huntChoices';
 import { DEFAULT_ASKS, normalizeAsks, type AsksConfig } from './asks';
 import { normalizeBlessings, type BlessingConfig } from './blessings';
+import {
+  DEFAULT_CAST_ORDER_SETTINGS,
+  castOrderSettings,
+  type CastOrderSettings,
+  type Cure
+} from './castOrder';
 import { asEvents, type ScheduledEvent } from './events';
 import { GEAR_WHENS, type GearSet, type GearWhen } from './gear';
 import { asLoops, mergeNamed, type Loop } from './loops';
@@ -1775,14 +1781,6 @@ export interface TrainConfig {
 }
 
 /**
- * The cures the client automates, one per condition the tracker keeps a flag
- * for and a spell can end — MegaMUD's `BlindCmd`, `PoisonCmd`, `DiseaseCmd`
- * and `FreedomCmd`. `freedom` answers `held` (todo 810).
- */
-export const CURES = ['blindness', 'poison', 'disease', 'freedom'] as const;
-export type Cure = (typeof CURES)[number];
-
-/**
  * Casting — MegaMUD's **Spells** tab.
  *
  * MegaMUD's spell handling is a table per spell with a condition each, and
@@ -1794,7 +1792,7 @@ export type Cure = (typeof CURES)[number];
  * sentence (the cures), and the blessings, whose trigger is a wire *event*
  * (the wear-off) with a clock behind it. Utility casting stays rules.
  */
-export interface SpellsConfig {
+export interface SpellsConfig extends CastOrderSettings {
   /**
    * *Auto Choose Best Spell* (todo 09, 2026-09-12). On, the round spell is
    * derived every round from the spellbook the client has read and the
@@ -2903,6 +2901,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       healMinMana: 0.15,
       healMinManaInCombat: 0,
       cures: { blindness: '', poison: '', disease: '', freedom: '' },
+      ...DEFAULT_CAST_ORDER_SETTINGS,
       blessings: [],
       notifyPartyOnWearOff: false,
       autoBless: true,
@@ -4136,6 +4135,7 @@ function normalizeSpells(value: unknown): SpellsConfig {
     healMinMana: fraction(raw['healMinMana'], d.healMinMana),
     healMinManaInCombat: fraction(raw['healMinManaInCombat'], d.healMinManaInCombat),
     cures: normalizeCures(raw['cures']),
+    ...castOrderSettings(raw),
     blessings: normalizeBlessings(raw['blessings']),
     notifyPartyOnWearOff: bool(raw['notifyPartyOnWearOff'], d.notifyPartyOnWearOff),
     autoBless: bool(raw['autoBless'], d.autoBless),

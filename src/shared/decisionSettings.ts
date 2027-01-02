@@ -225,6 +225,7 @@ export const DECISION_SETTINGS = {
   'rest-spell': ['automation.health.restSpell'],
   'auto-rest-back': ['automation.health.autoRest'],
   'heal-self': [
+    'automation.spells.castOrder',
     'automation.spells.heal',
     'automation.spells.healBelow',
     'automation.spells.healBelowInCombat',
@@ -235,6 +236,7 @@ export const DECISION_SETTINGS = {
     'automation.spells.healMinManaInCombat'
   ],
   'heal-party': [
+    'automation.spells.castOrder',
     'automation.spells.healParty',
     'automation.spells.healPartyWith',
     'automation.spells.healBelow',
@@ -244,6 +246,11 @@ export const DECISION_SETTINGS = {
     'automation.spells.healMinMana',
     'automation.spells.healMinManaInCombat'
   ],
+  'emergency-heal': [
+    'automation.spells.castOrder',
+    'automation.spells.emergencyRounds',
+    'automation.spells.emergencyBelow'
+  ],
   'heal-over-time': ['automation.spells.autoChooseHeal'],
   'heal-request': [
     'automation.spells.healBelow',
@@ -252,17 +259,20 @@ export const DECISION_SETTINGS = {
     'automation.spells.autoChooseHeal'
   ],
   'cure-self': [
+    'automation.spells.castOrder',
     'automation.spells.cures',
     'automation.spells.autoChoose',
     'automation.spells.minMana'
   ],
   'cure-party': [
+    'automation.spells.castOrder',
     'automation.spells.healParty',
     'automation.spells.cures',
     'automation.spells.minMana'
   ],
   potion: ['automation.health.potions'],
   bless: [
+    'automation.spells.castOrder',
     'automation.spells.autoBless',
     'automation.spells.blessings',
     'automation.spells.autoChooseBlessings',

@@ -28,7 +28,6 @@ const spells: SpellsConfig = {
       spell: 'protection',
       target: 'self',
       minMana: 0,
-      prioritizeOverHeal: false,
       inCombat: true,
       whileResting: false
     }

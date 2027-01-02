@@ -2401,6 +2401,26 @@ automation:
       disease: ''
       freedom: ''
 
+    # What goes first. The game takes one heal, cure or bless spell a round, so
+    # with several wanted this is the order they are tried in, top first:
+    # `cures`, `blessings` (your own; the party's go last) and `heal`. A cure
+    # can have a row of its own, `poison`, `blindness`, `disease` or `freedom`,
+    # and `cures` is then the ones without. A row left out is put back.
+    #
+    # A heal under the emergency line goes before all of them, whatever the
+    # order. The line is where `emergencyRounds` bad rounds in a row from the
+    # monsters here would kill you, a bad round being one that only one in a
+    # hundred beats. `emergencyBelow` is the same line as a share of health: for
+    # party members, and for you when the monsters here are not known or
+    # `emergencyRounds` is 0. 0 for both has no emergency heal. Neither line
+    # starts a heal above `healBelow`.
+    castOrder:
+      - cures
+      - blessings
+      - heal
+    emergencyRounds: 2
+    emergencyBelow: 0.4
+
     # Blessings kept up on this character and the party, in priority order --
     # the first entry is recast first when several are down. The spell names
     # the row: the whole name, resolved to the realm's short word when it is
@@ -2414,8 +2434,8 @@ automation:
     # `self` or `party`; `inCombat` allows the recast mid-fight (defaults on
     # for self, off for party); `whileResting` allows it while resting or
     # meditating with no monster in the room (default off: it waits for the
-    # rest to end); `prioritizeOverHeal` recasts it ahead of the
-    # heal when both are due. `until`, on a self row, is for a spell whose
+    # rest to end). `castOrder` above says whether your own go before a heal.
+    # `until`, on a self row, is for a spell whose
     # effect is rolled each cast: the row is cast again while the `abil` list's
     # Spell effects show `ability` under `atLeast`, and waits under `minMana`.
     # A row asking for more than its spell rolls at your level is not cast.

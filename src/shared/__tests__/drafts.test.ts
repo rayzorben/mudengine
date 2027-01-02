@@ -10,6 +10,7 @@ import {
 import { UNCATEGORISED } from '../loops';
 import { DEFAULT_MOVEMENT_CHOICES } from '../walkChoices';
 import { DEFAULT_CONFIG } from '../config';
+import { DEFAULT_CAST_ORDER_SETTINGS } from '../castOrder';
 import { DEFAULT_HUNT_CHOICES } from '../huntChoices';
 import { DEFAULT_OUTGROWN, DEFAULT_SUPPLIES } from '../packConfig';
 
@@ -203,7 +204,6 @@ describe('a character', () => {
         spell: 'protection',
         target: 'self',
         minMana: 0,
-        prioritizeOverHeal: false,
         inCombat: true,
         whileResting: false
       },
@@ -211,7 +211,6 @@ describe('a character', () => {
         spell: 'Protection',
         target: 'party',
         minMana: 0,
-        prioritizeOverHeal: false,
         inCombat: false,
         whileResting: false,
         fallbackSeconds: 300
@@ -220,7 +219,6 @@ describe('a character', () => {
         spell: 'bless',
         target: 'party',
         minMana: 0,
-        prioritizeOverHeal: false,
         inCombat: false,
         whileResting: false,
         fallbackSeconds: 300
@@ -434,7 +432,8 @@ describe('a character', () => {
         armourMinMana: 0.3,
         blessMinGain: 0.02,
         blessHealReserve: 2,
-        blessSwapCommandsPerHour: 120
+        blessSwapCommandsPerHour: 120,
+        ...DEFAULT_CAST_ORDER_SETTINGS
       });
     });
 
@@ -566,7 +565,8 @@ describe('a character', () => {
         armourMinMana: 0.3,
         blessMinGain: 0.02,
         blessHealReserve: 2,
-        blessSwapCommandsPerHour: 120
+        blessSwapCommandsPerHour: 120,
+        ...DEFAULT_CAST_ORDER_SETTINGS
       });
     });
 

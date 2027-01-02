@@ -643,6 +643,9 @@ notices:
     armourSpells:
       many: 'Keep Armour Spells Up was added, on, to {count} files: {fileList}'
       one: 'Keep Armour Spells Up was added, on, to {fileList}'
+    castOrder:
+      many: 'What Goes First was added to {count} files: cures and bless spells go before a heal, except an emergency heal. {fileList}'
+      one: 'What Goes First was added to {fileList}: cures and bless spells go before a heal, except an emergency heal.'
     smashWeapon:
       many: 'Smash Weapon was added, blank, to {count} files: {fileList}'
       one: 'Smash Weapon was added, blank, to {fileList}'
@@ -8254,7 +8257,6 @@ settings:
     blessingInCombat: In Combat
     blessingMinMana: Not Below Mana %
     blessingMinManaAria: Blessing {number} mana floor %
-    blessingOverHeal: Before Healing
     blessingBelowHealth: Only Below HP %
     blessingBelowHealthAria: Blessing {number} cast only below health %
     blessingBelowHealthTitle: Cast this only while health is under this percent, for a spell that
@@ -8332,6 +8334,31 @@ settings:
       and again after thirty seconds if it is still there. A blank field casts the cheapest spell
       in your spellbook that cures it. A field is grayed out when your spellbook has nothing that
       cures it.
+    castOrderLegend: What Goes First
+    castOrderNote:
+      The game takes one heal, cure or bless spell a round. When several are wanted, the
+      highest row goes.
+    castOrderGripAria: 'Move {row}: drag it, or press the up and down arrows'
+    castOrderGripTitle: Drag to change the order. The highest row that is wanted is cast.
+    castRowCures: Cures
+    castRowCuresRest: Other Cures
+    castRowCuresNote: Poison, blindness, disease and being held
+    castRowBlessings: Bless Spells
+    castRowBlessingsNote: Your own, in the order of their list. The party's go last
+    castRowHeal: Heal
+    castRowHealNote: 'Below {below}%, up to {to}%'
+    castRowHealOff: Off while Heal If Below HP % is 0
+    castOrderSplit: One Row Each
+    castOrderJoin: Back to One Row
+    emergencyTitle: Emergency Heal
+    emergencyNote: Always first
+    emergencyRoundsLabel: Bad Rounds From Death
+    emergencyRoundsHint: A heal goes before everything while this many bad rounds in a row from the
+      monsters here would kill. 0 uses the percentage beside it.
+    emergencyBelowLabel: Otherwise Below HP %
+    emergencyBelowHint:
+      For party members, and for you when the monsters here are not known. 0 has no
+      emergency heal there.
     curePoisonLabel: Cure Poison
     cureClosedHint: Your spellbook has no spell that cures this, so there is nothing to cast.
     bookUnreadNote: This character's spellbook has not been read yet. The client reads it
@@ -10598,6 +10625,10 @@ automation:
     reasonPvpUnplaced: '{name} is in the fight and may be a player'
     reasonPvpNamed: PvP with {name} in the last five minutes ({minutes} to go)
     reasonPvpUnnamed: PvP in the last five minutes ({minutes} to go)
+  castOrder:
+    emergencyBelow: 'Emergency heal: health is under {percent}%. Cures and bless spells wait.'
+    emergencyParty: 'Emergency heal: a party member is under {percent}%. Cures and bless spells wait.'
+    emergencyRounds: 'Emergency heal: under {hp} hp, {rounds} bad rounds here would kill. Cures and bless spells wait.'
   heal:
     reasonParty: 'heal: {memberName} is at {percent}%'
     reasonRequested: 'heal: {memberName} asked (@heal)'

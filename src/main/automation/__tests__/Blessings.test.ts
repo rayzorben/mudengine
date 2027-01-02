@@ -27,7 +27,6 @@ const armour: BlessingConfig = {
   spell: 'protection',
   target: 'self',
   minMana: 0.3,
-  prioritizeOverHeal: false,
   inCombat: true,
   whileResting: false
 };
@@ -507,25 +506,6 @@ describe('keeping a blessing up on this character', () => {
     blessings.dispose();
   });
 
-  it('proposes a prioritized entry from the urgent pass and not the normal one', () => {
-    const first: BlessingConfig = { ...armour, prioritizeOverHeal: true };
-    const blessings = new Blessings(spells([first]), true, queue, standing);
-    blessings.onCharacter(state());
-    expect(sent).toEqual([]);
-    blessings.urgent(state());
-    expect(sent).toEqual(['protection']);
-    blessings.dispose();
-  });
-
-  /* The master switch gates every entry point, the urgent pass included. */
-  it('never casts from the urgent pass with automation off', () => {
-    const first: BlessingConfig = { ...armour, prioritizeOverHeal: true };
-    const blessings = new Blessings(spells([first]), false, queue, standing);
-    blessings.urgent(state());
-    expect(sent).toEqual([]);
-    blessings.dispose();
-  });
-
   /* A self cast goes out bare, so it needs no name at all. */
   it('casts on itself before the character name has arrived', () => {
     const blessings = new Blessings(spells([armour]), true, queue, standing);
@@ -588,19 +568,17 @@ describe('keeping a blessing up on this character', () => {
 
   /* The toolbar's own switch, under the master one (todo 04). */
   it('is off with auto-bless off, and comes back when it is turned on', () => {
-    const first: BlessingConfig = { ...armour, prioritizeOverHeal: true };
     const blessings = new Blessings(
-      { ...spells([first]), autoBless: false },
+      { ...spells([armour]), autoBless: false },
       true,
       queue,
       standing
     );
     blessings.onCharacter(state());
-    blessings.urgent(state());
     vi.advanceTimersByTime(120_000);
     expect(sent).toEqual([]);
-    blessings.configure(spells([first]), true);
-    blessings.urgent(state());
+    blessings.configure(spells([armour]), true);
+    blessings.onCharacter(state());
     expect(sent).toEqual(['protection']);
     blessings.dispose();
   });
@@ -611,7 +589,6 @@ describe('blessing the party', () => {
     spell: 'bless',
     target: 'party',
     minMana: 0,
-    prioritizeOverHeal: false,
     inCombat: false,
     whileResting: false,
     fallbackSeconds: 60

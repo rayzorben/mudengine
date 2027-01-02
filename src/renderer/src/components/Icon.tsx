@@ -100,6 +100,7 @@ export type IconName =
   | 'eye'
   | 'eyeOff'
   | 'heart'
+  | 'flask'
   | 'alertOctagon'
   | 'alertTriangle'
   | 'info'
@@ -657,6 +658,12 @@ const ICONS: Record<IconName, ReactNode> = {
     <path d="M3 5v14M3 10h15a3 3 0 0 1 3 3v6M3 16h18M7 10V8.5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 12 8.5V10" />
   ),
   // A four-point star: a blessing, the glint every game draws on a buff.
+  flask: (
+    <>
+      <path d="M9.5 3h5M10.5 3v5.5L5.6 17A2.7 2.7 0 0 0 8 21h8a2.7 2.7 0 0 0 2.4-4l-4.9-8.5V3" />
+      <path d="M7.6 14.5h8.8" />
+    </>
+  ),
   sparkle: <path d="M12 3l2.2 6.3 6.3 2.2-6.3 2.2L12 20l-2.2-6.3L3.5 11.5l6.3-2.2Z" />,
   // A torch's flame: the light switch. One outer tongue and a smaller inner
   // one, because a single outline reads as a leaf at 14px.

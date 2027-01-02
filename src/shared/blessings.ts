@@ -30,11 +30,6 @@ export interface BlessingConfig {
   /** Fraction of maximum mana below which this blessing waits. 0 never waits. */
   minMana: number;
   /**
-   * Recast this before healing when both are due — for the shield a caster
-   * dies without. Default off: a heal answers a number that is already bad.
-   */
-  prioritizeOverHeal: boolean;
-  /**
    * Allow the recast mid-fight, in the combat band. Off, it waits for
    * `*Combat Off*`. Defaults on for `self` and off for `party` when absent,
    * because a follower's shield mid-fight is its own business and a cast on
@@ -77,7 +72,6 @@ export function selfRow(spell: string, minMana: number): BlessingConfig {
     spell,
     target: 'self',
     minMana,
-    prioritizeOverHeal: false,
     inCombat: true,
     whileResting: false
   };
@@ -122,7 +116,6 @@ export function normalizeBlessings(value: unknown): BlessingConfig[] {
       spell,
       target,
       minMana: fraction(entry['minMana'], 0),
-      prioritizeOverHeal: bool(entry['prioritizeOverHeal'], false),
       inCombat: bool(entry['inCombat'], target === 'self'),
       whileResting: bool(entry['whileResting'], false),
       ...(target === 'party'

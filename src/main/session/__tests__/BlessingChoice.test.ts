@@ -333,7 +333,6 @@ describe('choosing blessings for the fight being hunted', () => {
       spell,
       target: 'self',
       minMana: 0.2,
-      prioritizeOverHeal: false,
       inCombat: false,
       whileResting: false
     });

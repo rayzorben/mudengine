@@ -219,6 +219,8 @@ export interface Survival {
   lostMean: number;
   /** The most health lost in any one round of any fight. */
   worstRound: number;
+  /** A bad round: the health lost in one that only one in a hundred beats (`BAD_ROUND_SHARE`). */
+  badRound: number;
   /** Mana spent a fight on casts, heals and recasts, the mean over every fight: what resting for mana gives back; null with the pool unread. */
   manaMean: number | null;
   horizons: SurvivalHorizon[];
@@ -381,6 +383,8 @@ export function startFight(input: SurvivalInput): FightTrials | null {
   let downTotal = 0;
   let manaTotal = 0;
   let worstRound = 0;
+  /** How many rounds took each loss, for `badRound`. */
+  const roundLosses = new Map<number, number>();
   const leftovers: number[] = [];
 
   /** Whether the pool is at or above a fraction of its maximum (`manaAtLeast`); 0 is no floor. */
@@ -534,7 +538,9 @@ export function startFight(input: SurvivalInput): FightTrials | null {
       }
       hp -= harm;
       lost += harm;
-      worstRound = Math.max(worstRound, harm + struckBack);
+      const taken = harm + struckBack;
+      worstRound = Math.max(worstRound, taken);
+      roundLosses.set(taken, (roundLosses.get(taken) ?? 0) + 1);
       // Those called come in after the round, and swing from the next.
       summon(called);
     }
@@ -690,6 +696,7 @@ export function startFight(input: SurvivalInput): FightTrials | null {
         lostMean: downTotal / trials,
         manaMean: input.mana === null ? null : manaTotal / trials,
         worstRound,
+        badRound: lossAt(roundLosses, BAD_ROUND_SHARE),
         horizons: horizons.map((rounds, at) => {
           const { standing, won, lost } = reads[at]!;
           return {
@@ -707,6 +714,24 @@ export function startFight(input: SurvivalInput): FightTrials | null {
       };
     }
   };
+}
+
+/**
+ * Where a bad round sits among a fight's rounds. The worst of every trial is a
+ * freak: over Festus's 21,623 rounds on OCI the mean was 85, this share 203 and
+ * the worst 560 (2027-01-02).
+ */
+const BAD_ROUND_SHARE = 0.99;
+
+/** The loss `share` of the counted rounds are at or under; 0 with none. */
+function lossAt(losses: ReadonlyMap<number, number>, share: number): number {
+  const sorted = [...losses].sort(([a], [b]) => a - b);
+  let left = sorted.reduce((sum, [, times]) => sum + times, 0) * share;
+  for (const [loss, times] of sorted) {
+    left -= times;
+    if (left <= 0) return loss;
+  }
+  return 0;
 }
 
 /**

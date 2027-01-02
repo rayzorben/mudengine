@@ -3232,3 +3232,41 @@ describe('the party rank says none', () => {
     ).toEqual([]);
   });
 });
+
+describe('What Goes First', () => {
+  it('is stated after the cures, and takes Before Healing off the bless rows', () => {
+    fs.mkdirSync(at.home.globalDir, { recursive: true });
+    const row = '{ spell: bless, minMana: 0.3, prioritizeOverHeal: true }';
+    fs.writeFileSync(
+      at.home.options,
+      `automation:\n  spells:\n    cures: {}\n    # Mid-fight; \`prioritizeOverHeal\` recasts it ahead of the\n    # heal when both are due. Mine.\n    blessings:\n      - ${row} # mine\n`,
+      'utf8'
+    );
+    migrate(true);
+    const text = fs.readFileSync(at.home.options, 'utf8');
+    const spells = parse(text).automation.spells;
+    expect(spells).toMatchObject({
+      castOrder: ['cures', 'blessings', 'heal'],
+      emergencyRounds: 2,
+      emergencyBelow: 0.4
+    });
+    expect(spells.blessings).toEqual([{ spell: 'bless', minMana: 0.3 }]);
+    expect(text).toContain('# mine');
+    expect(text).toContain('# Mid-fight. Mine.');
+    expect(text).not.toContain('prioritizeOverHeal');
+  });
+
+  it('leaves an order the file already states alone', () => {
+    fs.mkdirSync(at.home.globalDir, { recursive: true });
+    fs.writeFileSync(
+      at.home.options,
+      'automation:\n  spells:\n    castOrder: [heal, cures, blessings]\n    emergencyRounds: 0\n',
+      'utf8'
+    );
+    migrate();
+    expect(parse(fs.readFileSync(at.home.options, 'utf8')).automation.spells).toMatchObject({
+      castOrder: ['heal', 'cures', 'blessings'],
+      emergencyRounds: 0
+    });
+  });
+});

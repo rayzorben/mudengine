@@ -241,6 +241,13 @@ export class Appraisal {
     return settled?.foes === foes ? { survival: settled.survival, survivalNow: false } : unknown;
   }
 
+  /** What a bad round from the monsters here takes; null with nothing to fight, or no answer yet. */
+  get badRound(): number | null {
+    const state = this.tracker.current;
+    if (state.phase !== 'in-game' || state.room.occupants.length === 0) return null;
+    return this.survivalOf(state).survival?.badRound ?? null;
+  }
+
   private ask(run: FightRun): void {
     if (this.out?.run.key === run.key) {
       // Back to the state already being run: what waited behind it is older now.

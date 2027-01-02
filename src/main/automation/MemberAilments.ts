@@ -9,7 +9,7 @@
 import { carriesAbility, HAZARD_ABILITY } from '../../shared/abilities';
 import type { Block } from '../../shared/blocks';
 import { joinedMember, type CharacterState, type PartyMember } from '../../shared/character';
-import type { Cure } from '../../shared/config';
+import type { Cure } from '../../shared/castOrder';
 import { isRoomLine } from '../../shared/messages';
 import { splitSpells } from '../../shared/spell-messages';
 import {

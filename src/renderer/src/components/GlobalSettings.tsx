@@ -3,6 +3,7 @@ import AddButton from './AddButton';
 import Advanced from './Advanced';
 import AlertsFieldset from './AlertsFieldset';
 import BlessingFields from './BlessingFields';
+import CastOrderFieldset, { type CastOrderFieldsetProps } from './CastOrderFieldset';
 import CureFields from './CureFields';
 import RestFields from './RestFields';
 import HuntingFieldset from './HuntingFieldset';
@@ -81,6 +82,7 @@ import AliasFields from './AliasFields';
 import KeyFields from './KeyFields';
 import { useLoopingMacros } from '../hooks/useLoopingMacros';
 import ExtensionSwitches from './ExtensionSwitches';
+import { castOrderSettings } from '@shared/castOrder';
 import { ACTIONABLE_REMOTES } from '@shared/remotes';
 import LoopSection from './LoopSection';
 import RewritesDesigner from './RewriteDesigner';
@@ -960,102 +962,108 @@ export default function GlobalSettings({
                 killConfidence: percent(draft.automation.spells.killConfidence)
               }}
             />
-            <fieldset className="settings-menus" data-fieldset="spells-drain">
-              <legend>{t('settings.spells.drainLegend')}</legend>
-              <DrainFields
-                bands={draft.ui.vitals.hp}
-                namePrefix="global-"
-                onChange={(field, value) =>
-                  automation({
-                    spells: {
+            <DrainFields
+              bands={draft.ui.vitals.hp}
+              namePrefix="global-"
+              onChange={(field, value) =>
+                automation({
+                  spells: {
+                    ...draft.automation.spells,
+                    [field]: isDrainText(field) ? value : fraction(value)
+                  }
+                })
+              }
+              spells={realmSpells}
+              values={{
+                ...draft.automation.spells,
+                drainBelow: percent(draft.automation.spells.drainBelow),
+                drainTo: percent(draft.automation.spells.drainTo)
+              }}
+            />
+            <CastOrderFieldset
+              bands={draft.ui.vitals.hp}
+              namePrefix="global-"
+              onChange={(change) =>
+                automation({
+                  spells: {
+                    ...draft.automation.spells,
+                    ...castOrderSettings({
                       ...draft.automation.spells,
-                      [field]: isDrainText(field) ? value : fraction(value)
-                    }
-                  })
-                }
-                spells={realmSpells}
-                values={{
-                  ...draft.automation.spells,
-                  drainBelow: percent(draft.automation.spells.drainBelow),
-                  drainTo: percent(draft.automation.spells.drainTo)
-                }}
-              />
-            </fieldset>
-            <fieldset className="settings-menus" data-fieldset="spells-heal">
-              <legend>{t('settings.spells.healLegend')}</legend>
-              <HealFields
-                bands={draft.ui.vitals}
-                namePrefix="global-"
-                onChange={(field, value) =>
-                  automation({
-                    spells: {
-                      ...draft.automation.spells,
-                      [field]:
-                        field === 'heal' || field === 'healPartyWith'
-                          ? value
-                          : field === 'healUrgency'
-                            ? whole(value)
-                            : fraction(value)
-                    }
-                  })
-                }
-                onToggle={(field, value) =>
-                  automation({ spells: { ...draft.automation.spells, [field]: value } })
-                }
-                spells={realmSpells}
-                values={{
-                  ...draft.automation.spells,
-                  healBelow: percent(draft.automation.spells.healBelow),
-                  healBelowInCombat: percent(draft.automation.spells.healBelowInCombat),
-                  healTo: percent(draft.automation.spells.healTo),
-                  healMinMana: percent(draft.automation.spells.healMinMana),
-                  healMinManaInCombat: percent(draft.automation.spells.healMinManaInCombat)
-                }}
-              />
-            </fieldset>
+                      ...change,
+                      ...(change.emergencyBelow === undefined
+                        ? {}
+                        : { emergencyBelow: fraction(String(change.emergencyBelow)) })
+                    })
+                  }
+                })
+              }
+              values={castOrderValuesOf(draft.automation.spells)}
+            />
+            <HealFields
+              bands={draft.ui.vitals}
+              namePrefix="global-"
+              onChange={(field, value) =>
+                automation({
+                  spells: {
+                    ...draft.automation.spells,
+                    [field]:
+                      field === 'heal' || field === 'healPartyWith'
+                        ? value
+                        : field === 'healUrgency'
+                          ? whole(value)
+                          : fraction(value)
+                  }
+                })
+              }
+              onToggle={(field, value) =>
+                automation({ spells: { ...draft.automation.spells, [field]: value } })
+              }
+              spells={realmSpells}
+              values={{
+                ...draft.automation.spells,
+                healBelow: percent(draft.automation.spells.healBelow),
+                healBelowInCombat: percent(draft.automation.spells.healBelowInCombat),
+                healTo: percent(draft.automation.spells.healTo),
+                healMinMana: percent(draft.automation.spells.healMinMana),
+                healMinManaInCombat: percent(draft.automation.spells.healMinManaInCombat)
+              }}
+            />
 
-            <fieldset className="settings-menus" data-fieldset="spells-cures">
-              <legend>{t('settings.spells.cureLegend')}</legend>
-              <p className="settings-note">{t('settings.spells.cureNote')}</p>
-              <CureFields
-                cures={draft.automation.spells.cures}
-                // No character here to read a book from, so nothing to gate on.
-                gates={null}
-                namePrefix="global"
-                onChange={(cures) => automation({ spells: { ...draft.automation.spells, cures } })}
-                spells={realmSpells}
-              />
-            </fieldset>
+            <CureFields
+              cures={draft.automation.spells.cures}
+              // No character here to read a book from, so nothing to gate on.
+              gates={null}
+              namePrefix="global"
+              onChange={(cures) => automation({ spells: { ...draft.automation.spells, cures } })}
+              spells={realmSpells}
+            />
 
-            <fieldset className="settings-menus" data-fieldset="spells-blessings">
-              <legend>{t('settings.spells.blessingsLegend')}</legend>
-              <BlessingFields
-                namePrefix="global-"
-                onBlessings={(blessings) =>
-                  automation({ spells: { ...draft.automation.spells, blessings } })
-                }
-                onChange={(field, value) =>
-                  automation({
-                    spells: {
-                      ...draft.automation.spells,
-                      [field]:
-                        field === 'blessMinGain' || field === 'armourMinMana'
-                          ? fraction(value)
-                          : whole(value)
-                    }
-                  })
-                }
-                onToggle={(field, value) =>
-                  automation({ spells: { ...draft.automation.spells, [field]: value } })
-                }
-                spells={realmSpells}
-                values={{
-                  ...draft.automation.spells,
-                  armourMinMana: percent(draft.automation.spells.armourMinMana),
-                  blessMinGain: percent(draft.automation.spells.blessMinGain)
-                }}
-              />
-            </fieldset>
+            <BlessingFields
+              namePrefix="global-"
+              onBlessings={(blessings) =>
+                automation({ spells: { ...draft.automation.spells, blessings } })
+              }
+              onChange={(field, value) =>
+                automation({
+                  spells: {
+                    ...draft.automation.spells,
+                    [field]:
+                      field === 'blessMinGain' || field === 'armourMinMana'
+                        ? fraction(value)
+                        : whole(value)
+                  }
+                })
+              }
+              onToggle={(field, value) =>
+                automation({ spells: { ...draft.automation.spells, [field]: value } })
+              }
+              spells={realmSpells}
+              values={{
+                ...draft.automation.spells,
+                armourMinMana: percent(draft.automation.spells.armourMinMana),
+                blessMinGain: percent(draft.automation.spells.blessMinGain)
+              }}
+            />
 
             <InvokeFields
               asks={draft.automation.asks}
@@ -1690,4 +1698,17 @@ export default function GlobalSettings({
       </form>
     </>
   );
+}
+
+/** What Goes First as the page draws it, its shares percents. */
+function castOrderValuesOf(
+  spells: GlobalDraft['automation']['spells']
+): CastOrderFieldsetProps['values'] {
+  return {
+    castOrder: spells.castOrder,
+    emergencyRounds: String(spells.emergencyRounds),
+    emergencyBelow: percent(spells.emergencyBelow),
+    healBelow: percent(spells.healBelow),
+    healTo: percent(spells.healTo)
+  };
 }
