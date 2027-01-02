@@ -143,6 +143,13 @@ export class AttackSpells {
   private readonly saidNoEffect = new Set<string>();
   /** Confirmed casts against the book's monster, by `keyOf` — the caps. */
   private readonly casts = new Map<string, number>();
+  /**
+   * Confirmed casts of a room spell this visit, by `keyOf`. AE Casts Per Fight
+   * is the room's, so neither a kill's `*Combat Off*` nor the next monster
+   * clears it: five crabs, which one earthquake left standing, drew a second
+   * earthquake after the first kill (issue 37).
+   */
+  private readonly roomCasts = new Map<string, number>();
   /** The character's spellbook as of the last state handed in: what `keyOf` resolves against. */
   private book: CharacterState['spellbook'] = null;
   /**
@@ -231,6 +238,7 @@ export class AttackSpells {
   /** A new connection. */
   reset(): void {
     this.fightEnded();
+    this.roomCasts.clear();
     this.inFlight.clear();
     this.instant.clear();
     this.saidNoEffect.clear();
@@ -272,7 +280,9 @@ export class AttackSpells {
   roomSeen(was: CharacterState | null, state: CharacterState): void {
     const moved = was !== null && !sameVisit(was.room, state.room);
     const empty = !state.inCombat && countMobs(state.room.occupants) === 0;
-    if (moved || empty) this.closeBook();
+    if (!moved && !empty) return;
+    this.closeBook();
+    this.roomCasts.clear();
   }
 
   /**
@@ -558,13 +568,14 @@ export class AttackSpells {
   }
 
   /**
-   * The single-target spell the server repeats, as its unnamed landing lines
-   * identify it. An area spell prints one landing per monster, so its casts
-   * are not counted off them, as `noteHit` counts none of its blows.
+   * The spell the server repeats, as its unnamed landing lines identify it.
+   * An area spell shows its caster one landing a cast, naming no monster
+   * (`shouldShowAreaCastMessageOnce`, `Spell.cs:1323`; `An earthquake rocks
+   * the room for 175 damage!`, issue 37), so its casts count here too.
    */
   private unnamedSpell(book: CharacterState['spellbook']): UnnamedSpell | null {
     const cast = this.repeated;
-    if (cast === null || cast.area) return null;
+    if (cast === null) return null;
     const row = resolveSpell(cast.spell, book, this.realmSpell).realm;
     const key = this.keyOf(cast.spell);
     return {
@@ -583,14 +594,14 @@ export class AttackSpells {
   private countUnnamed(): void {
     const cast = this.repeated;
     if (cast === null) return;
-    this.count(cast.spell);
+    this.count(cast.spell, cast.area);
     const key = this.keyOf(cast.spell);
     if (this.saidUnnamed.has(key)) return;
     this.saidUnnamed.add(key);
-    this.events.notice?.(
-      t('automation.combat.spellCountedUnnamed', { spell: key }),
-      'attack-spell'
-    );
+    const said = cast.area
+      ? t('automation.combat.roomSpellCountedUnnamed', { spell: key })
+      : t('automation.combat.spellCountedUnnamed', { spell: key });
+    this.events.notice?.(said, 'attack-spell');
   }
 
   /**
@@ -862,7 +873,7 @@ export class AttackSpells {
         ? [area]
         : [];
     for (const spell of candidates) {
-      if (!this.usable(spell, this.spells.areaCasts)) continue;
+      if (!this.usable(spell, this.spells.areaCasts, this.roomCasts)) continue;
       const cast = this.payable(state, spell, true, opening, decision);
       if (cast === null) continue;
       if (!ranked) return cast;
@@ -941,10 +952,10 @@ export class AttackSpells {
   }
 
   /** Neither refused on this monster nor past `cap` confirmed casts (0 is no cap). */
-  private usable(spell: string, cap: number): boolean {
+  private usable(spell: string, cap: number, counted = this.casts): boolean {
     const key = this.keyOf(spell);
     if (this.ineffective.has(key)) return false;
-    return cap <= 0 || (this.casts.get(key) ?? 0) < cap;
+    return cap <= 0 || (counted.get(key) ?? 0) < cap;
   }
 
   /**
@@ -1208,7 +1219,8 @@ export class AttackSpells {
    * A single-target cast that landed prints as a blow — `You cast harm at
    * tall kobold thief for 15 damage!` — once per cast the server repeats,
    * two a round where the energy allows. Each is one of the cap's casts.
-   * Not an area spell's, which prints one of these per monster it lands on.
+   * A room spell is counted once a cast off its landing that names no caster
+   * (`UnnamedCasts`), so a blow that names one is not counted again here.
    */
   private noteHit(block: Block, book: CharacterState['spellbook']): void {
     if (block.groups['attacker'] !== 'You') return;
@@ -1230,8 +1242,9 @@ export class AttackSpells {
     if (names(cast.spell) !== undefined) this.count(cast.spell);
   }
 
-  private count(spell: string): void {
+  private count(spell: string, area = false): void {
     const key = this.keyOf(spell);
-    this.casts.set(key, (this.casts.get(key) ?? 0) + 1);
+    const counted = area ? this.roomCasts : this.casts;
+    counted.set(key, (counted.get(key) ?? 0) + 1);
   }
 }
