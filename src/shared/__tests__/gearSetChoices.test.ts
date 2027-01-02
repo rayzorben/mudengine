@@ -55,9 +55,15 @@ describe('what an equipment set can name', () => {
     };
     expect(gearSetChoicesFor(null, ['nexus spear', 'mystery orb'], realm)).toEqual({
       carried: null,
+      unplaced: [],
       slots: { 'nexus spear': 'Weapon Hand' }
     });
-    expect(gearSetChoicesFor([], [], realm)).toEqual({ carried: [], slots: {} });
+    expect(gearSetChoicesFor([], [], realm)).toEqual({ carried: [], unplaced: [], slots: {} });
+  });
+
+  it('keeps the name of a listed item no slot is known for', () => {
+    const listed = [item({ name: 'gold ring', realmSlot: 'Finger' }), item({ name: 'odd charm' })];
+    expect(gearSetChoicesFor(listed, ['odd charm'], null).unplaced).toEqual(['odd charm']);
   });
 
   it('places a saved name by the pack’s own row over the realm’s', () => {

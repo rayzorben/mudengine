@@ -18,6 +18,8 @@ export interface GearSetChoice {
 export interface GearSetChoices {
   /** The inventory's items that go in a slot; null while nobody has listed it. */
   carried: GearSetChoice[] | null;
+  /** The listed items nothing gives a slot for: held, so a set naming one is not lacking it. */
+  unplaced: string[];
   /** The slot of each asked name the realm or the pack can place, by the name as asked. */
   slots: Record<string, string>;
 }
@@ -63,5 +65,9 @@ export function gearSetChoicesFor(
     const slot = gearSlotOf(listed ?? [], name, realm);
     if (slot !== null) slots[name] = word(slot);
   }
-  return { carried: listed === null ? null : gearSetChoices(listed), slots };
+  const carried = listed === null ? null : gearSetChoices(listed);
+  const unplaced = (listed ?? [])
+    .map((item) => item.name)
+    .filter((name) => !carried?.some((each) => sameItem(each.name, name)));
+  return { carried, unplaced, slots };
 }

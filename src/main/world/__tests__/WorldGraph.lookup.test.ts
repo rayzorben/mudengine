@@ -634,7 +634,8 @@ describe('reading an item kind back off disk', () => {
           { id: 336, n: 'padded boots', type: 0, worn: 5, arm: { ac: 10, dr: 1, kind: 1 } },
           { id: 500, n: 'scroll of flash', type: 9, uses: 1 },
           { id: 7, n: 'brass key' },
-          { id: 8, n: 'odd thing', type: 42, worn: 13 }
+          { id: 1656, n: 'morningstar ring', type: 0, worn: 13 },
+          { id: 8, n: 'odd thing', type: 42, worn: 18 }
         ]
       }) + '\n';
     fs.writeFileSync(file, zlib.gzipSync(body));
@@ -673,6 +674,12 @@ describe('reading an item kind back off disk', () => {
     expect(graph.itemsWornIn(1).map((item) => item.name)).toContain('blades of balance');
   });
 
+  // MajorMUD v1.11p states 13 on 13 rings (Soul's morningstar ring, 2027-01-02).
+  it('reads the second finger code as the finger', () => {
+    expect(graph.item(1656)).toMatchObject({ slot: 'Finger', worn: 4 });
+    expect(graph.itemsWornIn(4).map((item) => item.name)).toContain('morningstar ring');
+  });
+
   it('names armour, its slot and its material', () => {
     expect(graph.item(336)).toEqual({
       id: 336,
@@ -700,7 +707,7 @@ describe('reading an item kind back off disk', () => {
    * what the server prints for it (`shared/lore.ts`, `SlotLoreEntry`).
    */
   it('leaves an unrecognised kind or slot unnamed, and keeps the code', () => {
-    expect(graph.item(8)).toEqual({ id: 8, name: 'odd thing', worn: 13 });
+    expect(graph.item(8)).toEqual({ id: 8, name: 'odd thing', worn: 18 });
   });
 });
 

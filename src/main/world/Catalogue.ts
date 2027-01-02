@@ -59,6 +59,7 @@ import {
   WEAPON_TYPE,
   WEAPON_WORN,
   WORN_SLOT,
+  wornCodeOf,
   bareName,
   itemInvocation,
   itemKind
@@ -2683,7 +2684,7 @@ function readItemKind(record: Record<string, unknown>, item: WorldItem): void {
    * called it "not carried".
    */
   const stated = Number(record['worn']);
-  const worn = kind === 'weapon' && !(stated > 0) ? WEAPON_WORN : stated;
+  const worn = kind === 'weapon' && !(stated > 0) ? WEAPON_WORN : wornCodeOf(stated);
   if (Number.isInteger(worn) && worn > 0) item.worn = worn;
   const slot = Number.isInteger(worn) ? WORN_SLOT[worn] : undefined;
   if (slot !== undefined) item.slot = slot;

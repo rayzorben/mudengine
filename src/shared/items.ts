@@ -101,8 +101,9 @@ export const READIED = 'Readied';
  * The same twelve-and-some slots the legacy client enumerated, which is the
  * list MegaMUD's inventory screen used — and the words the server's own `i`
  * listing prints in the trailing parenthesis, as far as it has been seen to
- * print them (`Weapon Hand`, `Head`, `Torso`, `Feet`, `Hands`). The numbers
- * 13 and 18 do not occur in the realm and are not named.
+ * print them (`Weapon Hand`, `Head`, `Torso`, `Feet`, `Hands`). 13 is a second
+ * code for the finger (`wornCodeOf`); 18 occurs in no shipped realm and is not
+ * named.
  */
 export const WORN_SLOT: Readonly<Record<number, string>> = {
   1: 'Weapon Hand',
@@ -131,6 +132,19 @@ export const WORN_SLOT: Readonly<Record<number, string>> = {
   17: READIED,
   19: 'Face'
 };
+
+/**
+ * The `Worn` codes that are a second number for a slot `WORN_SLOT` names.
+ * MajorMUD v1.11p states 13 on 13 rings and 4 on the other 15; its listing
+ * prints `(Finger)` for both (`silver ring` is 13, `sapphire ring` is 4, worn
+ * together, live 2027-01-02).
+ */
+const SAME_SLOT: Readonly<Record<number, number>> = { 13: 4 };
+
+/** The one code a slot is known by here, for a `Worn` code as the realm states it. */
+export function wornCodeOf(stated: number): number {
+  return SAME_SLOT[stated] ?? stated;
+}
 
 /**
  * `Worn` code 1 — the hand a weapon is swung with, by the word the listing

@@ -246,7 +246,7 @@ const ANSWER_FILLS: { readonly [K in keyof typeof Invoke]: Fill } = {
   itemsServing: asSent,
   wards: asSent,
   invokeChoices: asSent,
-  gearSetChoices: asSent,
+  gearSetChoices: filledAs({ unplaced: [] }),
   blessingChoice: asSent,
   searchRooms: asSent,
   mobNames: asSent,

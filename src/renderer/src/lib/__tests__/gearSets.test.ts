@@ -32,6 +32,7 @@ const CHOICES: GearSetChoices = {
     { name: 'sparkling pendant', slot: 'Neck', worn: false },
     { name: 'ring of warding', slot: 'Finger', worn: false }
   ],
+  unplaced: ['odd charm'],
   slots: { 'nexus spear': 'Weapon Hand' }
 };
 const RESTING: GearSet = {
@@ -83,10 +84,13 @@ describe('the situations listed', () => {
   });
 
   it('names what the inventory lacks, and nothing off an unread inventory', () => {
-    expect(missingFrom(['trollskin belt', 'sash of the mage'], CHOICES)).toEqual([
+    // `odd charm` is held, in no slot anything knows.
+    expect(missingFrom(['trollskin belt', 'odd charm', 'sash of the mage'], CHOICES)).toEqual([
       'sash of the mage'
     ]);
-    expect(missingFrom(['sash of the mage'], { carried: null, slots: {} })).toEqual([]);
+    expect(missingFrom(['sash of the mage'], { carried: null, unplaced: [], slots: {} })).toEqual(
+      []
+    );
   });
 
   it('fills the default set’s empty slots from what is worn, and keeps what it names', () => {

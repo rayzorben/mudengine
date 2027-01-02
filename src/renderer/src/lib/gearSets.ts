@@ -201,13 +201,14 @@ export function withoutSet(sets: readonly GearSet[], at: Situation): GearSet[] {
 
 /**
  * The set's items the inventory does not hold, as named; none while the
- * inventory is unread, since an unread pack is not an empty one.
+ * inventory is unread, since an unread pack is not an empty one. An item held
+ * with no known slot is not missing.
  */
 export function missingFrom(wear: readonly string[], choices: GearSetChoices | null): string[] {
-  const carried = choices?.carried;
-  if (carried == null) return [];
+  if (choices?.carried == null) return [];
+  const held = [...choices.carried.map((each) => each.name), ...choices.unplaced];
   return wear.filter(
-    (name) => name.trim().length > 0 && !carried.some((each) => sameItem(each.name, name))
+    (name) => name.trim().length > 0 && !held.some((each) => sameItem(each, name))
   );
 }
 

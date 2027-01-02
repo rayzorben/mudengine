@@ -18,6 +18,7 @@ const CHOICES: GearSetChoices = {
     { name: 'trollskin belt', slot: 'Waist', worn: false },
     { name: 'padded boots', slot: 'Feet', worn: false }
   ],
+  unplaced: [],
   // A saved set's item the pack no longer holds, placed by the realm.
   slots: { 'sash of the mage': 'Waist' }
 };

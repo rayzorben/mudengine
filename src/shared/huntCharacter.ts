@@ -5,6 +5,7 @@
  * value once, with the coercion the planner's page applies where it reads it.
  */
 import type { HuntItem } from './huntData';
+import { wornCodeOf } from './items';
 import { isRecord } from './values';
 
 export const HUNT_SLOT_IDS = [
@@ -56,8 +57,8 @@ export const SLOTS: readonly HuntSlot[] = [
   slot('wrist1', 'Wrist', [14]),
   slot('wrist2', 'Wrist', [14]),
   slot('hands', 'Hands', [3]),
-  slot('finger1', 'Finger', [4, 13]),
-  slot('finger2', 'Finger', [4, 13]),
+  slot('finger1', 'Finger', [4]),
+  slot('finger2', 'Finger', [4]),
   slot('waist', 'Waist', [10]),
   slot('legs', 'Legs', [9]),
   slot('feet', 'Feet', [5]),
@@ -82,7 +83,7 @@ export const twoHanded = (item: HuntItem | null | undefined): boolean =>
 
 export function slotAccepts(at: HuntSlot, item: HuntItem): boolean {
   if (at.worn === null) return item.t === 1;
-  return item.t === 0 && at.worn.includes(item.w);
+  return item.t === 0 && at.worn.includes(wornCodeOf(item.w));
 }
 
 /** `gear` with item `n` in a slot. A two-handed weapon empties the off-hand. */
