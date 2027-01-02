@@ -160,7 +160,8 @@ export const REMOTE_NAMES = [
    * Also mudengine's own (the user, 2026-10-29): where this character last
    * died, from the realm's own `death` listing (`pro` where the realm lacks
    * the word). `{2026-10-30 1:49AM - 7/773, 2026-10-28 7:03PM - 1/297}`, the
-   * newest first, at most `DEATHS_TOLD`. See `formatDeaths`.
+   * newest first, at most `DEATHS_TOLD`. See `formatDeaths`. Heard as
+   * `@deaths` too (`ALSO_SPELLED`).
    */
   'death',
   /*
@@ -220,6 +221,13 @@ export const REMOTE_NAMES = [
 ] as const;
 
 export type RemoteName = (typeof REMOTE_NAMES)[number];
+
+/**
+ * Other words a call is read under, each to the remote it asks for (Ray,
+ * 2027-01-02). Read off the chat line only, never off a file or a grant, so a
+ * second word is not a second permission.
+ */
+const ALSO_SPELLED: ReadonlyMap<string, RemoteName> = new Map([['deaths', 'death']]);
 
 /**
  * How far this client can go with one of them.
@@ -588,10 +596,10 @@ export function parseRemoteCall(message: string): RemoteCall | null {
   const call = remoteWord(message);
   if (call === null) return null;
   const argument = callArgument(call.rest);
-  return argument === undefined ? null : { name: call.name, argument, raw: call.name };
+  return argument === undefined ? null : { name: call.name, argument, raw: call.word };
 }
 
-/** An `@` word with no entry in `REMOTE_NAMES`, read the way a call is (`parseUnknownCall`). */
+/** An `@` word that names no remote, read the way a call is (`parseUnknownCall`). */
 export interface UnknownCall {
   /** The word as sent, lowercased: `auto-attack`. */
   word: string;
@@ -611,7 +619,7 @@ export interface UnknownCall {
  */
 export function parseUnknownCall(message: string): UnknownCall | null {
   const call = atWord(message);
-  if (call === null || isRemoteName(call.word) || !/^[a-z]/.test(call.word)) return null;
+  if (call === null || remoteNamed(call.word) !== null || !/^[a-z]/.test(call.word)) return null;
   const argument = callArgument(call.rest);
   return argument === undefined ? null : { word: call.word, argument };
 }
@@ -629,13 +637,19 @@ function callArgument(rest: string): string | null | undefined {
 }
 
 /**
- * The `@` word a message opens with, when it is one of `REMOTE_NAMES`, and
- * what follows it. The one reader of a call's word, for `parseRemoteCall` and
+ * The `@` word a message opens with, when it names a remote, and what follows
+ * it. The one reader of a call's word, for `parseRemoteCall` and
  * `isRemoteTalk` both.
  */
-function remoteWord(message: string): { name: RemoteName; rest: string } | null {
+function remoteWord(message: string): { name: RemoteName; word: string; rest: string } | null {
   const call = atWord(message);
-  return call !== null && isRemoteName(call.word) ? { name: call.word, rest: call.rest } : null;
+  const name = call === null ? null : remoteNamed(call.word);
+  return call === null || name === null ? null : { name, ...call };
+}
+
+/** The remote a lowercased call word asks for: its own name, or one in `ALSO_SPELLED`. */
+function remoteNamed(word: string): RemoteName | null {
+  return isRemoteName(word) ? word : (ALSO_SPELLED.get(word) ?? null);
 }
 
 /** The `@` word a message opens with, lowercased, known or not, and what follows it. */

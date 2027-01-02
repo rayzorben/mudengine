@@ -83,6 +83,11 @@ describe('reading a command out of a chat message', () => {
     expect(parseRemoteCall('@panic!')?.name).toBe('panic!');
   });
 
+  it('reads @deaths as @death', () => {
+    expect(parseRemoteCall('@deaths')).toEqual({ name: 'death', argument: null, raw: 'deaths' });
+    expect(parseUnknownCall('@deaths')).toBeNull();
+  });
+
   /*
    * captures/074: MegaMUD annotates its own `@wait`. The annotation is not part
    * of the vocabulary — a realm's version may word it differently — so it is
