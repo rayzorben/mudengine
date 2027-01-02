@@ -9841,6 +9841,8 @@ automation:
     reason: 'auto-combat: {why}'
     # Todo 828: a MajorMUD server goes on casting the area spell into an empty room.
     reasonBreakEmptyRoom: 'auto-combat: {spell} has no monsters left in the room, breaking'
+    # Issue 38: a move does not stop a repeating room spell, and the server casts it in the next room.
+    reasonBreakCarried: 'auto-combat: {spell} is still going after the move and nothing here is to be attacked, breaking'
     reasonRefresh: 'auto-combat: re-reading the room'
     killUnpaid: The monster is gone and no experience or *Combat Off* came, so the fight is over.
     # Soul, MajorBBS 2026-12-22: the server repainted a bare prompt between the echo and the Off.

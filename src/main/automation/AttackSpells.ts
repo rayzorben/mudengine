@@ -74,6 +74,11 @@ export interface Proposal {
   then?: Proposal;
 }
 
+/** The `break` that stops the room spell, and whether it still has something to stop at its send. */
+export interface AreaBreak extends Pick<Proposal, 'command' | 'reason'> {
+  stillWanted: (state: CharacterState) => boolean;
+}
+
 /** The monster a spell is chosen for: the fight's target, or the one about to be opened on. */
 export interface SpellTarget {
   name: string;
@@ -507,27 +512,54 @@ export class AttackSpells {
   }
 
   /**
-   * `break`, when the area spell this module cast has just emptied the room
-   * on a MajorMUD realm, or null. The server there goes on casting it with
-   * nothing to land on, and MegaMUD breaks it for stock realms only ("When an
-   * area spell finishes a mob, the client now sends break"). GreaterMUD
-   * stops the spell itself (`DoMagicRound`, `BreakCombat(true)`,
-   * `Player.cs:6326`). No capture of a stock realm shows it (todo 828).
+   * `break` for the area spell this module cast, or null, with what is asked
+   * again at the send. On a MajorMUD realm, once it has just emptied the room:
+   * the server there goes on casting it with nothing to land on, and MegaMUD
+   * breaks it for stock realms only ("When an area spell finishes a mob, the
+   * client now sends break"). GreaterMUD stops the spell itself
+   * (`DoMagicRound`, `BreakCombat(true)`, `Player.cs:6391`). No capture of a
+   * stock realm shows it (todo 828). On any realm, once a move has carried it
+   * into a room whose monsters are none it is cast for (`carriedAway`).
    * Once, because the break's send ends what the server repeats.
    */
-  breakEmptied(
-    was: CharacterState,
-    state: CharacterState
-  ): Pick<Proposal, 'command' | 'reason'> | null {
+  breakArea(was: CharacterState, state: CharacterState): AreaBreak | null {
     const cast = this.repeated;
-    // The same room: a new one listed empty is a move, which ends the fight on its own.
-    if (cast === null || !sameVisit(was.room, state.room) || countMobs(was.room.occupants) === 0)
-      return null;
-    if (!this.breakWanted(state)) return null;
+    if (cast === null) return null;
+    if (!sameVisit(was.room, state.room)) {
+      return this.carriedAway(state)
+        ? {
+            command: BREAK,
+            reason: t('automation.combat.reasonBreakCarried', { spell: cast.spell }),
+            stillWanted: (now) => this.carriedAway(now)
+          }
+        : null;
+    }
+    if (countMobs(was.room.occupants) === 0 || !this.breakWanted(state)) return null;
     return {
       command: BREAK,
-      reason: t('automation.combat.reasonBreakEmptyRoom', { spell: cast.spell })
+      reason: t('automation.combat.reasonBreakEmptyRoom', { spell: cast.spell }),
+      stillWanted: (now) => this.breakWanted(now)
     };
+  }
+
+  /**
+   * Whether this module's area spell repeats into a room that lists monsters,
+   * none of them in its crowd (`roomCrowd`). A move ends no repeating spell:
+   * the server casts it at the next room's monsters on the next round
+   * (GreaterMUD's `EnteringRoom` breaks nothing, `Player.cs:842`). Alanon's
+   * earthquake failed at the Entrance, followed the leader south, and landed
+   * on an aged titan set to never attack (issue 38, Silvermere, 2027-01-02).
+   * A room listed empty is left as before.
+   */
+  private carriedAway(state: CharacterState): boolean {
+    const cast = this.repeated;
+    return (
+      cast !== null &&
+      cast.area &&
+      cast.by === 'module' &&
+      countMobs(state.room.occupants) > 0 &&
+      roomCrowd(state, this.rules, this.takenOn(state)).length === 0
+    );
   }
 
   /**
