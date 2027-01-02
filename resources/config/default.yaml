@@ -519,9 +519,9 @@ ui:
   # if you would rather the tabs held nothing but characters.
   showLogo: true
 
-  # After a fight two or more of your party struck, a few lines in the console:
+  # After a fight two or more of your party struck, a message over the console:
   # each member's damage and share, hits, misses, crits, backstabs, biggest
-  # blow, and who landed the killing blow. Off prints nothing.
+  # blow, and who landed the killing blow. Off says nothing.
   partyRecap: true
 
   # What the console draws in place of what the realm printed: a list of

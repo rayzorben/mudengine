@@ -29,7 +29,7 @@ import { TOOLBAR_ACTIONS } from './lib/toolbar';
 import { liveSheetOf } from './lib/liveSheet';
 import { useToolbarPins } from './hooks/useToolbarPins';
 import { useCaretHome } from './hooks/useCaretHome';
-import { type TerminalHandle } from './components/TerminalView';
+import { type SessionConsole } from './components/SessionTerminal';
 import { useConfig } from './hooks/useConfig';
 import { useConnection } from './hooks/useConnection';
 import { useConsoleResize } from './hooks/useConsoleResize';
@@ -126,10 +126,10 @@ export default function App() {
 
   /**
    * Every mounted terminal, by character. They all stay mounted (see
-   * `SessionTerminal`); this reaches the shown one to focus, search or print.
+   * `SessionTerminal`); this reaches the shown one to focus, search or say.
    */
-  const terminals = useRef(new Map<SessionId, TerminalHandle>());
-  /** A sentence into one character's console: a refusal, said where it applies. */
+  const terminals = useRef(new Map<SessionId, SessionConsole>());
+  /** A sentence on one character's message pill: a refusal, said where it applies. */
   const noticeTo = useCallback((sid: SessionId, message: string): void => {
     terminals.current.get(sid)?.notice(message);
   }, []);
@@ -207,7 +207,7 @@ export default function App() {
      * the palette shelf and the toolbar row are drawn from it.
      */
     const take = (next: InternalConfig): void => {
-      setTuning(next.tuning.view);
+      setTuning(next.tuning);
       setInternalConfig(next);
     };
     void api.getInternal().then(take);
@@ -370,14 +370,14 @@ export default function App() {
     activeRef.current = session;
   }, [session]);
 
-  const registerHandle = useCallback((id: SessionId, handle: TerminalHandle | null) => {
+  const registerHandle = useCallback((id: SessionId, handle: SessionConsole | null) => {
     if (handle) terminals.current.set(id, handle);
     else terminals.current.delete(id);
     setHandleTick((n) => n + 1);
   }, []);
 
   const activeTerminal = useCallback(
-    (): TerminalHandle | null => terminals.current.get(activeRef.current) ?? null,
+    (): SessionConsole | null => terminals.current.get(activeRef.current) ?? null,
     []
   );
 

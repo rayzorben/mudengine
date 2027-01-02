@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Terminal } from '@xterm/xterm';
 
-import { consoleWriter, noticeSequence } from '../console';
+import { consoleWriter } from '../console';
 import { typedLineDraw, typedLineSurface } from '../typedLineDraw';
 import { STAMP_OSC, stampOf } from '@shared/stamps';
 
 /*
  * A real xterm behind the real console writer, bracketed as
- * `TerminalView.write` and its notices bracket them. The statline and the
- * repaint before each line are the realm's own bytes (`localEcho.test.ts`).
+ * `TerminalView.write` brackets them. The statline and the repaint before each line are the realm's own bytes (`localEcho.test.ts`).
  */
 const STATLINE = '\x1b[0;36m[HP=36/MA=8]:\x1b[0m';
 const REPAINT = '\x1b[79D\x1b[K';
@@ -35,12 +34,6 @@ function consoleOf(cols = 40, rows = 6, giveUpMs = GIVE_UP_MS) {
       const typing = typed.lift();
       writer.write(text);
       typed.printed(text, prompt);
-      if (typing) typed.settle();
-    },
-    notice: (message: string): void => {
-      const typing = typed.lift();
-      writer.settled(() => term.write(noticeSequence(message, term.buffer.active.cursorX === 0)));
-      typed.moved();
       if (typing) typed.settle();
     },
     /** Every line held, scrollback included, without the empty ones at the end. */
@@ -196,16 +189,6 @@ describe('the kept line on the last row', () => {
     // The positive control: the next chunk's lift runs, and the menu is still there.
     chunk('\x1b[1;7H');
     expect(await lines()).toEqual(['Name:', '', 'STR 50', 'SAVE']);
-  });
-
-  it('moves under a notice, with the statline drawn again', async () => {
-    const { typed, notice, lines } = atStatline();
-    typed.show('.song', false, 5);
-    notice('Resting: HP is low');
-    const held = await lines();
-    expect(held[1]).toBe('[HP=36/MA=8]:');
-    expect(held.at(-1)).toBe('[HP=36/MA=8]:.song');
-    expect(held.some((line) => line.includes('Resting: HP is low'))).toBe(true);
   });
 
   it('carries no line id or time from the statline it draws again', async () => {

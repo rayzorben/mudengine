@@ -3518,7 +3518,7 @@ const TUNING_DEFAULTS = {
     /** How many of the realm's last lines `/characters/ID/screen` answers when no count is asked for. */
     screenLines: 200
   },
-  /** The messages shown over the console while they are true (`MessagePills`). */
+  /** The messages shown over the console (`MessagePills`, and the window's `SaidPills`). */
   pills: {
     /** How long one stays after it stops being true, in case it is true again: a heal cast mid-rest. */
     settleMs: 8000,
@@ -3541,6 +3541,16 @@ const TUNING_DEFAULTS = {
      * Main and the window both read it.
      */
     pillOpenMs: 4000,
+    /** How much longer than that a long message stays open: this much a character, where it comes to more. */
+    pillReadMsPerChar: 45,
+    /** How long a message said once stays over the console, counted while its console is on screen. */
+    pillKeepMs: 60_000,
+    /** The same for one that says something failed, stopped or needs the player. */
+    pillTroubleKeepMs: 600_000,
+    /** How many messages said once are kept over one console; the oldest goes first. */
+    pillsKept: 12,
+    /** Messages said within this of each other stand together; later ones on a subject replace the older. */
+    pillBreathMs: 1000,
     /**
      * How far through its regen time a boss is warned about (`BossWatch`), and
      * what the monster card's bell says: 0.99 is about 10 minutes of 17 hours.

@@ -21,14 +21,22 @@
  */
 import { DEFAULT_INTERNAL, type TuningConfig } from '@shared/internal';
 
-let current: TuningConfig['view'] = DEFAULT_INTERNAL.tuning.view;
+/** What the window reads of the block: its own numbers, and the pills' it shares with main. */
+type WindowTuning = Pick<TuningConfig, 'view' | 'pills'>;
+
+let current: WindowTuning = DEFAULT_INTERNAL.tuning;
 
 /** Called by `App.tsx` when the internal settings arrive or change. */
-export function setTuning(next: TuningConfig['view']): void {
+export function setTuning(next: WindowTuning): void {
   current = next;
 }
 
 /** The numbers in force. Read where they are used, never captured. */
 export function tuning(): TuningConfig['view'] {
-  return current;
+  return current.view;
+}
+
+/** The message pills' numbers that main reads too. */
+export function pillTuning(): TuningConfig['pills'] {
+  return current.pills;
 }

@@ -1,11 +1,11 @@
 /**
- * Where an engine message (`Push.notice`) is printed, and what waits for a
- * console that is not there yet. A character's notices are printed in that
- * character's console and no other: queued as one list, they were all printed
- * into whichever console was on screen, so one character's tab showed
+ * Which console's message pill says an engine message (`Push.notice`), and
+ * what waits for a console that is not there yet. A character's notices are
+ * said over that character's console and no other: queued as one list, they
+ * all went to whichever console was on screen, so one character's tab showed
  * another's notices at every launch (user, 2026-10-06). A notice with no
  * session is about the client (an options file that failed to parse belongs
- * to nobody) and is printed in the console on screen.
+ * to nobody) and is said over the console on screen.
  *
  * Main sends a character's notice only to the windows that have its tab
  * (`pushNotice` in `client.ts`), so what was waiting for a character whose
@@ -19,14 +19,14 @@ export interface NoticeConsole {
   notice(message: string): void;
 }
 
-/** Prints one notice. */
-const print = (to: NoticeConsole, { message }: Notice): void => to.notice(message);
+/** Says one notice. */
+const sayOn = (to: NoticeConsole, { message }: Notice): void => to.notice(message);
 
 export interface HeldNotices {
-  /** Prints the notice where it belongs, or keeps it until that console is there. */
+  /** Says the notice where it belongs, or keeps it until that console is there. */
   deliver(notice: Notice, consoles: ReadonlyMap<SessionId, NoticeConsole>, shown: SessionId): void;
   /**
-   * Prints what each console now present was waiting for, and drops what was
+   * Says what each console now present was waiting for, and drops what was
    * waiting for a character whose tab is no longer in `tabs`.
    */
   release(
@@ -41,17 +41,17 @@ export function heldNotices(): HeldNotices {
   let client: Notice[] = [];
   let lastTabs: ReadonlySet<SessionId> = new Set();
 
-  /** What waited for `id`'s console, printed into it, oldest first. */
+  /** What waited for `id`'s console, said over it, oldest first. */
   const flushOwn = (id: SessionId, to: NoticeConsole): void => {
     const waiting = own.get(id);
     if (waiting === undefined) return;
     own.delete(id);
-    for (const notice of waiting) print(to, notice);
+    for (const notice of waiting) sayOn(to, notice);
   };
   const flushClient = (to: NoticeConsole): void => {
     const waiting = client;
     client = [];
-    for (const notice of waiting) print(to, notice);
+    for (const notice of waiting) sayOn(to, notice);
   };
 
   return {
@@ -67,7 +67,7 @@ export function heldNotices(): HeldNotices {
       // it goes first, so its lines stay in the order they were said.
       if (about === null) flushClient(to);
       else flushOwn(about, to);
-      print(to, notice);
+      sayOn(to, notice);
     },
 
     release(consoles, shown, tabs) {

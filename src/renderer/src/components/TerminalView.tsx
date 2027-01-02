@@ -27,14 +27,12 @@ import type {
   TerminalSize
 } from '@shared/types';
 import type { RoomReference } from '@shared/world';
-import { consoleWriter, type ConsoleWriter } from '../lib/console';
-import { screenNotices, terminalSurface, type ScreenNotices } from '../lib/screenNotices';
+import { consoleWriter } from '../lib/console';
 import { typedLineDraw, typedLineSurface } from '../lib/typedLineDraw';
 import type { NameIndex, SpanHit } from '../lib/names';
 import type { Box } from '../lib/menu';
 import { anchorRect, type PopoverAnchor } from '../lib/popover';
 import { MARK_GLYPH } from './marks';
-import { SGR_RESET } from '@shared/template';
 import { sliceLines } from '../lib/chunks';
 import { tuning } from '../lib/tuning';
 import { silenceQueries } from '../lib/terminalQueries';
@@ -76,8 +74,6 @@ export interface TerminalHandle {
    * worse than losing it: the reader cannot tell where one ends.
    */
   reset(): void;
-  /** Print an engine message inline, in the game's own visual language. */
-  notice(message: string): void;
   /** The cursor blinks green while on (`lib/consoleCursor.ts`). */
   offRound(on: boolean): void;
   jumpToLatest(): void;
@@ -104,6 +100,8 @@ export interface TerminalViewProps {
   onResize(size: TerminalSize): void;
   /** A plain Enter this console never sent, for the capture (todo 00). */
   onLostEnter(report: LostEnter): void;
+  /** What this console has to say about itself, for the message pill. */
+  onNotice(message: string): void;
   /** Registers the handle the parent uses to push output in. */
   onReady(handle: TerminalHandle): void;
   /** Reports match counts as the query changes. */
@@ -209,6 +207,7 @@ export default function TerminalView({
   onInput,
   onResize,
   onLostEnter,
+  onNotice,
   onReady,
   onSearchResult,
   index,
@@ -283,18 +282,6 @@ export default function TerminalView({
   const followingRef = useRef(true);
 
   /**
-   * The one thing that writes to this console, once the terminal exists.
-   *
-   * A ref because the console has more than one author and they are in
-   * different effects: the stream's chunks and the client's notices are
-   * handed out through the handle below, and the font warning is raised by
-   * the effect that measures the face. A second author calling `term.write`
-   * directly would be a second queue, which is precisely what having one is
-   * for.
-   */
-  const writerRef = useRef<ConsoleWriter | null>(null);
-
-  /**
    * Options at mount time. The terminal is constructed exactly once — throwing
    * away the xterm instance on a font change would throw away the backscroll
    * with it — so the initial values are read through a ref and every later
@@ -311,6 +298,7 @@ export default function TerminalView({
     onInput,
     onResize,
     onLostEnter,
+    onNotice,
     onReady,
     onSearchResult,
     onInspect,
@@ -326,6 +314,7 @@ export default function TerminalView({
     onInput,
     onResize,
     onLostEnter,
+    onNotice,
     onReady,
     onSearchResult,
     onInspect,
@@ -788,7 +777,7 @@ export default function TerminalView({
            * last line, with Jump to latest up at the live edge.
            */
           refit();
-          postNotice(t('terminal.webglLost'));
+          handlers.current.onNotice(t('terminal.webglLost'));
         });
         term.loadAddon(webgl);
         cursor.drawnBy(webgl);
@@ -940,8 +929,8 @@ export default function TerminalView({
       enterTimer = setTimeout(() => {
         enterTimer = null;
         if (enterTaken) return;
-        postNotice(t('terminal.enterNotTaken', { where, code }));
-        // The notice is paint only; the capture is what lines it up with the wire.
+        handlers.current.onNotice(t('terminal.enterNotTaken', { where, code }));
+        // The pill is paint only; the capture is what lines it up with the wire.
         handlers.current.onLostEnter({ place, control, code });
       }, tuning().enterTakenMs);
     };
@@ -1015,43 +1004,26 @@ export default function TerminalView({
     /**
      * The one thing that writes to this console, for as long as it lives.
      *
-     * The server's chunks, the client's notices, the font warning and the
-     * reset between two characters all go through it in the order they were
-     * asked for. Two of them have to *read* the screen first — where a marked
-     * line lands, whether a notice already has a line of its own — and
-     * `term.buffer` answers for what has been parsed rather than for what has
-     * been queued. See `consoleWriter`: waiting for that answer is exactly the
-     * window in which the next chunk off the socket used to overtake the line
-     * still waiting to be written.
+     * The server's chunks, the kept line and the reset between two characters
+     * all go through it in the order they were asked for. A marked line has to
+     * *read* the screen first, for where it lands, and `term.buffer` answers
+     * for what has been parsed rather than for what has been queued. See
+     * `consoleWriter`: waiting for that answer is exactly the window in which
+     * the next chunk off the socket used to overtake the line still waiting to
+     * be written.
      */
     const writer = consoleWriter(term);
-    writerRef.current = writer;
-    const notices: ScreenNotices = screenNotices(() => terminalSurface(term));
     /** The line kept until Enter, on the last row: off before every write and back after it. */
     const typed = typedLineDraw(
       () => typedLineSurface(term),
       writer.settled,
       () => tuning().localEchoGiveUpMs
     );
-    /** The screen emptied, with the notices and marked rows it held. */
+    /** The screen emptied, with the marked rows it held. */
     const wipe = (): void => {
-      notices.forget();
       typed.forget();
       term.reset();
       marks.cleared();
-    };
-    /**
-     * Every notice, at the writer's `settled` moment. `term.buffer` answers
-     * for what has been **parsed**, not for what has been queued: three
-     * notices raised in one turn would all read the cursor as it was before
-     * any of them. Where the bytes go is `screenNotices`'s.
-     */
-    const postNotice = (message: string): void => {
-      notices.expect();
-      const typing = typed.lift();
-      writer.settled(() => notices.notice(message));
-      typed.moved();
-      if (typing) typed.settle();
     };
 
     handlers.current.onReady({
@@ -1079,11 +1051,7 @@ export default function TerminalView({
           }
           if (wasPinned) term.scrollToBottom();
         };
-        // Notices on a screen the server is drawing come off before its bytes
-        // and go back after them, under whatever it drew.
         const typing = typed.lift();
-        const bracketed = notices.active;
-        if (bracketed) writer.settled(notices.lift);
         /*
          * A marked line's id registers its marker as it is parsed
          * (`consoleMarks`), and its mark is drawn once the chunk is: a
@@ -1093,7 +1061,6 @@ export default function TerminalView({
         writer.write(chunk.text, settle);
         const marked = chunk.marks;
         if (marked !== undefined) writer.settled(() => marks.apply(marked));
-        if (bracketed) writer.settled(notices.settle);
         typed.printed(chunk.text, chunk.prompt === true);
         if (typing) typed.settle();
       },
@@ -1145,7 +1112,6 @@ export default function TerminalView({
       },
       atCapacity: () => term.buffer.active.baseY >= (term.options.scrollback ?? 0),
       reset: () => writer.settled(wipe),
-      notice: postNotice,
       offRound: cursor.offRound,
       jumpToLatest,
       place: () => {
@@ -1228,9 +1194,6 @@ export default function TerminalView({
       cursorRef.current = null;
       marksRef.current = null;
       fitRef.current = null;
-      // The writer holds the disposed terminal; the font measurement resolves
-      // on its own schedule and must not write into it.
-      writerRef.current = null;
     };
   }, []);
 
@@ -1291,8 +1254,8 @@ export default function TerminalView({
    * first choice can still resolve to a proportional face that happens to be
    * installed, and a font can be monospace for Latin while falling back to a
    * differently-sized face for CP437 block glyphs. Either shears every map and
-   * frame the game draws, so it is reported in the stream rather than left for
-   * the user to discover by eye.
+   * frame the game draws, so it is said rather than left for the user to
+   * discover by eye.
    */
   useEffect(() => {
     // `document.fonts.ready` matters on the first paint: measuring before the
@@ -1300,19 +1263,15 @@ export default function TerminalView({
     let live = true;
     void document.fonts.ready.then(() => {
       if (!live) return;
-      const writer = writerRef.current;
-      if (!writer) return;
       const pitch = measurePitch(fontStack, settings.font.size);
       if (pitch.monospace) return;
-      const warning = t('terminal.fontNotFixedPitch', {
-        fontName: fontStack.split(',')[0]?.trim() ?? fontStack,
-        widest: pitch.widest,
-        narrowest: pitch.narrowest
-      });
-      // Through the writer like everything else: the faces resolve while the
-      // opening banner is arriving, and a warning written past the queue
-      // would land in the middle of a line the server was halfway through.
-      writer.write(`\r\n\x1b[1;30;43m ${warning} ${SGR_RESET}\r\n`);
+      handlers.current.onNotice(
+        t('terminal.fontNotFixedPitch', {
+          fontName: fontStack.split(',')[0]?.trim() ?? fontStack,
+          widest: pitch.widest,
+          narrowest: pitch.narrowest
+        })
+      );
     });
 
     return () => {

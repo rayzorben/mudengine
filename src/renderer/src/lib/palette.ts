@@ -18,6 +18,7 @@ import {
   type CardLayoutApi
 } from './cards';
 import type { NamedLayoutsApi, RailLayoutsApi } from './cardLayouts';
+import type { NoticeConsole } from './heldNotices';
 import { t } from './i18n';
 import type { HeldLoop } from './loops';
 import type { Command } from './paletteCommand';
@@ -69,7 +70,7 @@ export type PaletteApi = Pick<
 >;
 
 /** What a command does to the console on screen. */
-export type PaletteTerminal = Pick<TerminalHandle, 'notice' | 'jumpToLatest' | 'focus'>;
+export type PaletteTerminal = Pick<TerminalHandle, 'jumpToLatest' | 'focus'> & NoticeConsole;
 
 /** Everything the list is built from. `App` gathers it inside the memo. */
 export interface PaletteDeps {

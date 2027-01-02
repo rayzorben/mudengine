@@ -1,10 +1,10 @@
 /**
  * The kept line (`lib/typedLine.ts`) drawn after the statline, on the
  * console's last row. It comes off before anything else is written and goes
- * back after, so the realm's bytes and a notice land on the screen the realm
- * left; where the text no longer ends on a statline, the last one is drawn
- * again under it with the line. A line sent at Enter stays drawn until the
- * realm's echo of it arrives, or `giveUpMs` passes without one.
+ * back after, so the realm's bytes land on the screen the realm left; where the
+ * text no longer ends on a statline, the last one is drawn again under it with
+ * the line. A line sent at Enter stays drawn until the realm's echo of it
+ * arrives, or `giveUpMs` passes without one.
  *
  * `show`, `lift` and `settle` are called as text is handed to the writer and
  * act at its `settled` moment, in that order, when the buffer answers for
@@ -16,7 +16,7 @@ import type { Terminal } from '@xterm/xterm';
 
 import { RESTORE_CURSOR as RESTORE, SAVE_CURSOR as SAVE } from './console';
 import { visible } from './localEcho';
-import { drawnBelow, terminalSurface, type NoticeSurface } from './screenNotices';
+import { drawnBelow, terminalSurface, type ScreenSurface } from './screenSurface';
 import { unstamped } from '@shared/stamps';
 import { withoutSgr } from '@shared/template';
 
@@ -28,7 +28,7 @@ export interface LineMark {
 }
 
 /** The part of a terminal this reads and writes: the screen as parsed. */
-export interface TypedLineSurface extends NoticeSurface {
+export interface TypedLineSurface extends ScreenSurface {
   /** Marks the buffer line the cursor is on. */
   mark(): LineMark;
 }
@@ -47,7 +47,7 @@ export interface TypedLineDraw {
   settle(): void;
   /** Text handed to the writer: whether it ends on a statline, and that statline. */
   printed(text: string, prompt: boolean): void;
-  /** A notice or a page of backscroll was handed to the writer: the cursor is no longer after a statline the realm just printed. */
+  /** A page of backscroll was handed to the writer: the cursor is no longer after a statline the realm just printed. */
   moved(): void;
   /** The terminal was reset, and everything on it is gone. */
   forget(): void;

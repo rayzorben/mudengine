@@ -6,7 +6,8 @@
  * nothing. The notice itself is recorded by the host, pill or not.
  */
 import type { CharacterState } from '../../shared/character';
-import { PILL_LOOKS, type Brief, type Pill, type PillTopic } from '../../shared/pills';
+import { byUrgency, type Brief, type Pill, type PillTopic } from '../../shared/pills';
+import { SaidLately } from '../../shared/saidLately';
 import { tuning } from '../app/tuning';
 
 interface Shown {
@@ -21,8 +22,7 @@ const shapeOf = (message: string): string => message.replace(/\d[\d.,]*/g, '#');
 
 export class MessagePills {
   private readonly shown = new Map<PillTopic, Shown>();
-  /** When each message was last said, by its shape, for `Pill.opens`. */
-  private readonly saidAt = new Map<string, number>();
+  private readonly lately = new SaidLately(() => tuning().pills.repeatMs);
   private timer: NodeJS.Timeout | null = null;
   private lastId = 0;
   private published: readonly Pill[] = [];
@@ -39,11 +39,7 @@ export class MessagePills {
 
   show(message: string, brief: Brief): void {
     const at = this.now();
-    const { repeatMs } = tuning().pills;
-    for (const [shape, said] of this.saidAt) if (at - said >= repeatMs) this.saidAt.delete(shape);
-    const shape = shapeOf(message);
-    const opens = !this.saidAt.has(shape);
-    this.saidAt.set(shape, at);
+    const opens = !this.lately.again(shapeOf(message), at);
     this.lastId += 1;
     this.shown.set(brief.topic, {
       pill: {
@@ -110,7 +106,7 @@ export class MessagePills {
     this.arm(at);
     const next = [...this.shown.values()]
       .map((entry) => entry.pill)
-      .sort((a, b) => PILL_LOOKS.indexOf(a.look) - PILL_LOOKS.indexOf(b.look) || b.id - a.id);
+      .sort((a, b) => byUrgency(a, b) || b.id - a.id);
     const same =
       next.length === this.published.length &&
       next.every((pill, index) => pill === this.published[index]);

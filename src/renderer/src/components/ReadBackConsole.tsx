@@ -33,7 +33,7 @@ export interface ReadBackConsoleProps {
   onGone(): void;
   /** A key typed while it is up: the live console's, and it closes the copy. */
   onInput(data: string): void;
-  /** Said in the live console, which outlives the copy. */
+  /** Said on the live console's pill, which outlives the copy. */
   onFailed(message: string): void;
   onSearchResult(result: { index: number; count: number } | undefined): void;
   settings: TerminalConfig;
@@ -76,7 +76,7 @@ function ReadBackConsole({
   const handleRef = useRef<TerminalHandle | null>(null);
   const [shown, setShown] = useState(false);
   const shownRef = useRef(false);
-  const pages = useBackscrollPages(api, session, handleRef, settings.scrollback);
+  const pages = useBackscrollPages(api, session, handleRef, settings.scrollback, onFailed);
   const loadingRef = useRef(false);
   loadingRef.current = pages.loading;
   const { attached, onEdge: pageEdge } = pages;
@@ -103,7 +103,6 @@ function ReadBackConsole({
   const ready = useCallback(
     (handle: TerminalHandle) => {
       handleRef.current = handle;
-      // A failure is said in the live console, which outlives the copy.
       const into = { refill: handle.refill, notice: onFailed };
       fillFrom(api, session, firstPage.current, firstPage.current, into, (older) => {
         if (!mounted.current) return;
@@ -117,7 +116,7 @@ function ReadBackConsole({
         queueMicrotask(() => {
           if (!mounted.current) return;
           shownRef.current = true;
-          if (place !== null && !handle.showPlace(place)) handle.notice(t('terminal.readBackLost'));
+          if (place !== null && !handle.showPlace(place)) onFailed(t('terminal.readBackLost'));
           setShown(true);
           onShown(handle);
         });
@@ -161,6 +160,7 @@ function ReadBackConsole({
         onReady={ready}
         onResize={NO_RESIZE}
         onLostEnter={NO_LOST_ENTER}
+        onNotice={onFailed}
         onSearchResult={onSearchResult}
         palette={palette}
         reportSize={false}

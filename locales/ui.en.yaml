@@ -229,7 +229,7 @@ app:
     notSigned: The update channel's answer is not signed by the project's key, so it was not used.
     olderThanSeen: The update channel answered with an older build than it had before, so it was not used.
   windowTitle: mudengine
-# Lines the client itself prints into the terminal or pushes as one-off notices.
+# Messages the client says on the pill over the console.
 notices:
   config:
     servers:
@@ -687,7 +687,7 @@ notices:
     markStated: '"ui.showLogo" was added to {file}, turned on. The client shows its logo at the head
       of the character tabs. Turn it off there, or on the MudEngine settings page.'
     partyRecapStated: '"ui.partyRecap" was added to {file}, turned on. After a fight two or more
-      of your party struck, the console shows each member''s damage.'
+      of your party struck, a message over the console shows each member''s damage.'
     tabsAutoHideStated: '"ui.tabsAutoHide" was added to {file}, turned off. Turn it on to put the
       character tabs away behind a strip of their pictures.'
     cardsSideStated: '"ui.cards" was added to {file}, set to right. The cards no longer follow the
@@ -1265,6 +1265,7 @@ notices:
     # Connect pressed on a character already playing there, from a tab that
     # had not caught up: dialling again would hang up on the game.
     alreadyConnected: Already connected to {address}.
+    capturing: Capturing this session to {file}
     relogFailed: '@relog hung up, and dialing back failed: {reason}'
     # Connect pressed while a dial was still waiting for the far end to answer.
     dialAgain: The last dial had no answer yet. Giving it up and dialing again.
@@ -2307,6 +2308,1624 @@ pills:
   linkUnanswered: "Can't connect: no answer"
   linkFailed: Can't connect
   gearSet: 'Changing into {set}'
+# The short version of each message the client says, drawn on the message pill
+# while it is closed (`src/shared/shortCopy.ts`). Each is filed under the key of
+# the whole message, in the group that gives the pill its colour: trouble, hold,
+# wait or note. It may use the whole message's placeholders and no others. A message
+# of a few words needs none.
+shorts:
+  trouble:
+    api.couldNotListen: "Control API: can't listen on {port}"
+    api.noPassword: 'Control API off: no password set'
+    api.passwordTooLong: 'Password too long: {most} at most'
+    api.portInUse: 'Control API: port {port} in use'
+    app.area.invalid: 'Area search: whole numbers only'
+    app.automation.noSession: 'Not switched: character not open'
+    app.cardLayout.notALayout: Not a mudengine card layout
+    app.cardLayout.saveFailed: Card layout not saved
+    app.cashRun.invalid: 'Cash run: pick a loop, coins and tokens'
+    app.clipboard.none: No clipboard on this host
+    app.clipboard.notAPicture: Picture not copied
+    app.config.refusedAlias: 'Alias {name} not loaded'
+    app.config.refusedCharacterAlias: '{character}: alias {name} not loaded'
+    app.config.refusedCharacterFilter: '{character}: filter {name} not loaded'
+    app.config.refusedCharacterKey: '{character}: key {name} not loaded'
+    app.config.refusedFilter: 'Filter {name} not loaded'
+    app.config.refusedKey: 'Key {name} not loaded'
+    app.config.refusedRoomName: 'Room name {code} not loaded'
+    app.config.reloadFailed: 'Options not reloaded: {error}'
+    app.config.templateReconcileFailed: 'Options file not changed: {error}'
+    app.connect.invalidTarget: Invalid address
+    app.connect.noCharacterFile: "Can't connect: {id} has no realm"
+    app.crash.guardNotice: 'Client error: {message}'
+    app.debug.noSession: No session to report on
+    app.debug.realmDataUnknown: No world database loaded
+    app.debug.secretFound: 'Report not written: it holds a password'
+    app.drop.invalidItem: 'Auto-drop not saved: item name unreadable'
+    app.drop.notSaved: 'Auto-drop not saved: {item}'
+    app.files.notPicked: '{file} not read: not picked here'
+    app.gpu.softwareCompositing: 'Slow drawing: no GPU in use'
+    app.home.outside: 'Not listed: outside the home folder'
+    app.input.notText: 'Not sent to {name}: not a line of text'
+    app.input.notThisWindow: 'Not sent: {name} has no tab here'
+    app.instance.homeHeld: 'Another mudengine is using {home}'
+    app.logs.notDeleted.many: Old logs not deleted
+    app.logs.notDeleted.one: Old logs not deleted
+    app.logs.unreadable: 'Old logs not deleted: folder unreadable'
+    app.loop.importNoRealm: "Can't import a path: no realm data"
+    app.loop.importTooMany: 'Import {max} path files at most'
+    app.loop.invalidPicks: 'Loop builder: rooms not understood'
+    app.loop.notFound: 'No loop named {name}'
+    app.megamud.badPaths: 'Import: settings list unreadable'
+    app.megamud.badPlayers: '{file}: player list unreadable'
+    app.megamud.changed: 'Nothing written: MegaMUD files changed'
+    app.megamud.notIni: Not a MegaMUD character file
+    app.mobFind.invalid: "Type the monster's name"
+    app.portals.avoidNotSaved: Do Not Use Vortex or NPP not saved
+    app.portals.invalid: Vortex not saved
+    app.portals.notSaved: Portal choice not saved
+    app.portrait.none: No portrait to save yet
+    app.portrait.saveFailed: Portrait not saved
+    app.profiles.closedTabsNotSaved: Closed tabs not saved
+    app.profiles.closedTabsUnreadable: 'Closed tabs unreadable: showing everyone'
+    app.profiles.fileGoneStillConnected: '{id}: file gone, still connected'
+    app.profiles.incompleteDraft: Character needs a realm
+    app.profiles.invalidId: 'File name: letters, numbers, - and _ only'
+    app.profiles.loadFailed: 'Character not loaded: {error}'
+    app.profiles.noSuchCharacter: No such character
+    app.profiles.stillConnected: '{name} is still connected'
+    app.route.invalidPayload: Invalid route
+    app.route.unknownRoom: 'Room unknown: move or look'
+    app.sell.invalidItem: Auto-sell not saved
+    app.sell.notSaved: 'Auto-sell not saved: {item}'
+    app.servers.invalidDraft: 'Realm needs a name, host and port'
+    app.servers.noSuchServer: No such realm
+    app.session.notConnected: Not connected
+    app.stash.invalidList: Stash list not saved
+    app.supplies.invalidList: Supplies list not saved
+    app.transfer.databaseMissing: 'World database for {realm} missing'
+    app.transfer.exportFailed: 'Export failed: {message}'
+    app.transfer.noRealm: 'No realm called {realm}'
+    app.transfer.notACharacter: Not a mudengine character file
+    app.transfer.unreadable: "Can't read {file}"
+    app.transfer.writeFailed: 'Import stopped: {message}'
+    app.update.checkFailed: "Can't check for updates"
+    app.update.didNotStart: "Update {commit} didn't start: old version running"
+    app.update.downloadFailed: 'Update not downloaded: {reason}'
+    app.update.notSigned: 'Update not used: not signed'
+    app.update.olderThanSeen: 'Update not used: older build'
+    app.window.createFailed: Window could not be opened
+    app.window.noSecondWindow: No second window in a browser tab
+    art.roomIndexUnread: 'Room pictures: index unreadable'
+    automation.areaSearch.endedAttacked: 'Search stopped: attacked, auto-combat off'
+    automation.areaSearch.endedDied: 'Search stopped: you died'
+    automation.areaSearch.endedLeftRealm: 'Search stopped: left the realm'
+    automation.areaSearch.endedMissed: 'Search stopped: {missed} rooms unreachable'
+    automation.areaSearch.endedRanAway: 'Search stopped: ran away'
+    automation.areaSearch.endedStopped: 'Search stopped: {why}'
+    automation.areaSearch.endedSwitchedOff: 'Search stopped: automation off'
+    automation.autoRest.onArrivedRefused: 'Arrived: auto-rest not turned back on'
+    automation.autoRest.onConnectedRefused: Auto-rest not turned back on
+    automation.autoRest.onForLoopRefused: Auto-rest still off for this loop
+    automation.autoRest.onForWalkRefused: Auto-rest still off for this walk
+    automation.banking.notAtCounter: 'Not deposited: not a bank'
+    automation.banking.notYourBank: 'Not deposited: not your bank'
+    automation.blessing.armourPassed: 'Armour spells not cast: {spells}'
+    automation.blessing.rollOutOfReach: "Not casting {spell}: can't roll {wanted}"
+    automation.cashRun.ended.many: 'Cash run stopped: {why}'
+    automation.cashRun.ended.one: 'Cash run stopped: {why}'
+    automation.cashRun.notBanked: 'No deposit at {bank}: back to the loop'
+    automation.cashRun.notDropped: 'Still carrying: {coins}'
+    automation.cashRun.notSold: 'Not selling at {shop}: {why}'
+    automation.cashRun.refused: 'No cash run: {why}'
+    automation.cashRun.unsold: 'Not sold: {items}'
+    automation.collect.refusalAskedNothing: 'No {item} for the words: not walking'
+    automation.collect.refusalDropperUnplaced: 'Only {mobs} drops it, and it is summoned'
+    automation.collect.refusalDropperUnreachable: 'Only {mobs} drops it: out of reach'
+    automation.collect.refusalHandoverUnlisted: 'No {item} after asking: not walking'
+    automation.collect.refusalLapStopped: 'Hunt for {item} stopped'
+    automation.collect.refusalNotAround: 'Gave up on {item} after {tries} tries'
+    automation.collect.refusalNotBought: '{item} not bought: not walking'
+    automation.collect.refusalNotReached: 'Not collecting: {room} not reached'
+    automation.collect.refusalPackUnread: Inventory unread after the handover
+    automation.collect.refusalRouteRefused: 'Way open, route not started: {why}'
+    automation.collect.refusalTriesSpent: 'Gave up on {item} after {tries} tries'
+    automation.collect.refusalUnsent: 'Never said "{say}": not walking'
+    automation.collect.replacingLap: '{loopName} stopped to go and get it'
+    automation.combat.attackStandsIn: '{verb} refused: attacking with {plain}'
+    automation.combat.bossFlagged: 'Flagged for {target}: {left} left'
+    automation.combat.openerWrongClass: "{verb} can't work: you can't sneak"
+    automation.combat.roundDropped: '{command} not sent: {why}'
+    automation.combat.verbRefused: '{verb} refused: dropped for this session'
+    automation.combat.verbRefusedWeapon: '{verb} refused with this weapon'
+    automation.cure.cannotEnd: "{spell} can't cure this blindness"
+    automation.cure.notAgain: 'Still blind: not casting {spell} again'
+    automation.cure.partyBlindNone: 'Party blind: no cure to cast'
+    automation.cure.partyDiseaseNone: 'Party diseased: no cure to cast'
+    automation.cure.partyFreeNone: 'Party held: no spell to free them'
+    automation.cure.partyNone: 'Party poisoned: no cure to cast'
+    automation.deathPile.missing: 'Death pile, still missing: {items}'
+    automation.dig.combatOff: 'Auto-combat off: nothing clears the room'
+    automation.dig.masterOff: 'Automation off: nothing sent'
+    automation.dig.noGround: '{room}: nothing to dig'
+    automation.dig.notQueued: 'Not sent: {reason}'
+    automation.dig.refused: 'Dig stopped: refused'
+    automation.dig.stoppedByReset: 'Dig stopped: connection or realm lost'
+    automation.drop.raftFailed: 'Keeping {item}: check failed'
+    automation.drop.raftLoopOff: '{loopName} not started: {reason}'
+    automation.drop.raftLoopPassed: '{loopName} not started: already moving'
+    automation.drop.raftRefused: '{item} not dropped: {why}'
+    automation.gear.capped: 'Only {max} sent, {more} left'
+    automation.gear.handsClash: 'Two hands needed: not wearing {items}'
+    automation.gear.missing: 'Missing from inventory: {items}'
+    automation.gear.missingFromSet: '{item}: in a set, not in inventory'
+    automation.gear.noneRecorded: 'No worn gear recorded: type i'
+    automation.gear.offRoundMissing: '{item}: between-rounds item not carried'
+    automation.gear.placeRefused: "Can't wear {item}"
+    automation.gear.reachBackFailed: 'Put {items} back on by hand'
+    automation.gear.reachBackNone: '{items} not put back on: not carried'
+    automation.gear.reachRefused: "Can't wield {weapon}"
+    automation.gear.rowWeaponBarred: "You can't use {weapon} for {target}"
+    automation.gear.rowWeaponMisses: '{weapon} has no effect on {target}'
+    automation.gear.rowWeaponMissing: '{weapon} for {target}: not carried'
+    automation.gear.rowWeaponNotWeapon: '{weapon} for {target}: not a weapon'
+    automation.gear.rowWeaponRefused: '{weapon} for {target}: refused'
+    automation.gearLocks.released: 'Corpse hours out: saving worn gear again'
+    automation.gearRecovery.refusalLives: 'Not going back for gear: {lives} lives left'
+    automation.gearRecovery.refusalTries: 'Not going back for gear: {tries} trips failed'
+    automation.gearRecovery.refused: 'Not fetching your gear: {refused}'
+    automation.gearRecovery.takingGone: '{gone} gear items not here'
+    automation.gearTrip.notSold: 'Not bought: {items}'
+    automation.gearTrip.notWorn: 'Gear not sent: queue refused'
+    automation.gearTrip.refused: 'No gear trip: {why}'
+    automation.gearTrip.roundUsed: 'Gear not read: item used this round'
+    automation.heal.darkForce: 'No party heals: flagged boss here'
+    automation.heal.noChoiceNoSpell: 'Not healing: no spell fits'
+    automation.heal.partyThresholdOff: 'Party heals off: Heal If Below HP % is 0'
+    automation.heal.requestHealOff: '{from} wants a heal: healing is off'
+    automation.heal.requestNoSpell: '{from} wants a heal: no spell set'
+    automation.heal.requestPartyOff: '{from} wants a heal: party heals are off'
+    automation.houseSort.endedAttacked: 'Sort stopped: attacked, auto-combat off'
+    automation.houseSort.endedLeftRealm: 'Sort stopped: left the realm'
+    automation.houseSort.endedRanAway: 'Sort stopped: ran away'
+    automation.houseSort.endedStopped: 'Sort stopped: {why}'
+    automation.houseSort.endedSwitchedOff: 'Sort stopped: automation off'
+    automation.houseSort.notDropped: "Sort: couldn't drop {items}"
+    automation.houseSort.notTaken: "Sort: couldn't pick up {items}"
+    automation.houseSort.refused: 'Not sorting: {why}'
+    automation.hunt.refusalLoop: '{loopName} not started: {why}'
+    automation.hunt.refusalNoRate: 'Nothing in reach pays {floor} exp/hr'
+    automation.hunt.refusalNoRooms: Best lair has no room to stand in
+    automation.hunt.refusalNoRoute: 'No route to {room}: {why}'
+    automation.hunt.refusalNotReached: '{room} not reached: {why}'
+    automation.hunt.refusalNothingReachable: Nothing worth hunting in reach
+    automation.hunt.refusalSteeredGone: Chosen hunting spot is gone
+    automation.invoke.notPutBack: '{weapon} not back in hand'
+    automation.invoke.notWornBack: '{back} not back on'
+    automation.invoke.swapCutOff: '{back} may not be back on'
+    automation.keys.ambiguous: '{item} left: may be the wrong one'
+    automation.light.askPartyAllAsked: 'Too dark: everyone has been asked'
+    automation.light.askPartyDarkToo: 'Too dark for {who} too'
+    automation.light.askPartyNobody: 'Too dark: nobody to ask for a light'
+    automation.lightAhead.refusalCollect: 'Looping without a light: {why}'
+    automation.lightAhead.refusalNoShop: 'Dark rooms ahead, no shop in reach'
+    automation.lightAhead.refusalNothingReaches: 'Dark rooms ahead, no light bright enough'
+    automation.lightAhead.refusalNothingSold: 'Dark rooms ahead, no light sold'
+    automation.lightAhead.refusalUnlisted: 'Dark rooms ahead, inventory unread'
+    automation.login.credentialMissing: 'No {credentialType} set: log in yourself'
+    automation.login.lockedOut: 'Login locked out: {minutes} min'
+    automation.login.noAccountRow: Login steps never send the username
+    automation.login.promptRepeated: 'Login stopped: asked twice'
+    automation.login.rejected: 'Login rejected: check the password'
+    automation.login.unknownPlaceholder: 'Login stopped: {placeholder} unknown'
+    automation.loopRetry.noWalkBack: 'No way back to {room}: trying from here'
+    automation.loopRetry.notCollected: 'Loop: nothing collected'
+    automation.loopRetry.notResumed: 'Loop not walked on: {why}'
+    automation.loops.killsUnread: Boss clocks start at first visit
+    automation.loops.knockRefused: 'No more stepping out of {room}: {why}'
+    automation.loops.refusalNotBounce: "Can't reverse: not a there-and-back loop"
+    automation.loops.refusalNotInRealm: Not in the realm
+    automation.loops.refusalNotLooping: Nothing is looping
+    automation.loops.refusalNotStopped: No stopped loop to resume
+    automation.loops.stashRefused: "{stop}: couldn't hide {items}"
+    automation.loot.notWorn: '{item} picked up, not put on'
+    automation.lootbox.realmOff: 'Lootbox here: turn on Lootboxes'
+    automation.lootbox.remains: 'Lootbox not empty: make room'
+    automation.lootbox.switchedOff: 'Lootbox here: automation is off'
+    automation.mobFind.endedAttacked: 'Find stopped: attacked, auto-combat off'
+    automation.mobFind.endedDied: 'Find stopped: you died'
+    automation.mobFind.endedLeftRealm: 'Find stopped: left the realm'
+    automation.mobFind.endedMissed: 'Find stopped: {missed} lairs unreachable'
+    automation.mobFind.endedNotFound: '{mob} not in any of its lairs'
+    automation.mobFind.endedRanAway: 'Find stopped: ran away'
+    automation.mobFind.endedSwitchedOff: 'Find stopped: automation off'
+    automation.mobFind.endedUnseen: '{mob} not found: some lairs not seen'
+    automation.mobFind.refused: 'Not looking for {mob}: {why}'
+    automation.outgrown.abandoned: 'Outgrown gear trip canceled: {why}'
+    automation.outgrown.abandonedDied: 'Died: outgrown gear trip canceled'
+    automation.outgrown.refused: "Couldn't {verb} {item}: {why}"
+    automation.party.helpDoorCannot: "Can't help with the {barrier}: no skill"
+    automation.party.helpDoorKeyOnly: "Can't help: the {barrier} needs its key"
+    automation.party.leaderGaveUp: 'No invite from {leader} in {minutes} min'
+    automation.party.memberGaveUp: '{member} not back in {minutes} min'
+    automation.party.notSeenUnanswered: "{member} didn't say where: walking on"
+    automation.party.regroupGaveUp: "{members} didn't rejoin: not waiting"
+    automation.party.regroupNoTime: 'No time to wait: {members} left behind'
+    automation.party.regroupSpellOut: "{members} didn't rejoin in time"
+    automation.partyKeys.choose: 'Walk waits: {who} has no {item}'
+    automation.partyKeys.chooseLap: 'Loop waits: {who} has no {item}'
+    automation.partyKeys.noOtherWay: 'No way round the exit into {into}'
+    automation.potion.noneCarried: 'No {name} to {verb}'
+    automation.quests.abandoned: 'Quest stopped: {why}'
+    automation.quests.party.behind: '{who} not at rank {low} yet'
+    automation.quests.party.lacks: '{who} has no {item}: left out of this step'
+    automation.quests.party.notGot: 'Not enough {item} for {who}'
+    automation.quests.party.notTaken: "{who} wasn't handed {item}"
+    automation.quests.party.refusalFollowing: Only the leader can take members along
+    automation.quests.party.refusalNames: 'Members to take: not player names'
+    automation.quests.party.relayRefused: '{who} not told to {command}'
+    automation.quests.party.unmoved: "{who} didn't get step {nth}"
+    automation.quests.party.unsettled: 'Step {nth}: party not confirmed'
+    automation.quests.party.without: 'Step not started: {who} has no {item}'
+    automation.quests.refusalAskerNotHere: "Step {nth}: {who} didn't turn up"
+    automation.quests.refusalBusy: A quest is already running
+    automation.quests.refusalCombatOff: '{mob} not fought: auto-combat is off'
+    automation.quests.refusalCounterUnmoved: 'Step {nth}: counter still {rank}, not {to}'
+    automation.quests.refusalEscaping: 'Running away: no quest'
+    automation.quests.refusalHandoverUnanswered: "Asked for {item}, didn't get one"
+    automation.quests.refusalHandoverUnsent: '{item} never asked for'
+    automation.quests.refusalHuntStopped: 'Hunt for {item} stopped'
+    automation.quests.refusalItemGone: 'Step {nth}: {item} is gone'
+    automation.quests.refusalItemUnnamed: 'Item {id} has no name'
+    automation.quests.refusalItemUnplaced: 'Nowhere known to get {item}'
+    automation.quests.refusalMobNotHere: "Step {nth}: {mob} didn't turn up"
+    automation.quests.refusalNoPlan: No plan for this step
+    automation.quests.refusalNoRoute: 'No way to {room}: {why}'
+    automation.quests.refusalNoWords: 'No words known for {item}'
+    automation.quests.refusalNotBought: '{item} not bought: {why}'
+    automation.quests.refusalNotHandedOver: 'No {item} from the step at rank {rank}'
+    automation.quests.refusalNotHunted: 'No hunt for {item}: {why}'
+    automation.quests.refusalNotQueued: '{command} not sent: queue refused'
+    automation.quests.refusalNotReached: '{room} not reached: {why}'
+    automation.quests.refusalNothing: Nothing to run in the plan
+    automation.quests.refusalPackUnmoved: "Step {nth}: inventory didn't change"
+    automation.quests.refusalPackUnread: Inventory not answered
+    automation.quests.refusalRollFailed: 'Step {nth}: {tries} rolls, none passed'
+    automation.quests.refusalRollUnreadable: 'Step {nth}: do the roll by hand'
+    automation.quests.refusalSwitchedOff: Auto-Quest is off
+    automation.quests.refusalUnplaced: "Room unknown: can't walk"
+    automation.quests.refusalUntraced: 'Step {nth}: nothing known to do'
+    automation.quests.refusalUnwatched: "Step {nth}: can't tell if it worked"
+    automation.quests.refusalWalking: Stop the route first
+    automation.recovery.restHurts: 'Not resting: {spell} hurts here'
+    automation.recovery.restPoisoned: "Can't rest while poisoned: no cure set"
+    automation.recovery.verbRefused: '{verb} had no effect: not tried again'
+    automation.remotes.abilNoQuests: '{from} @abil: no world database'
+    automation.remotes.abilUnread: '{from} @abil: not understood'
+    automation.remotes.answerUnknown: '{from} @{raw}: number not known yet'
+    automation.remotes.askedSwitchBare: '@{raw} needs on or off'
+    automation.remotes.autoJoinDenied: 'Not joining {from}: @join denied'
+    automation.remotes.autoJoinNotGranted: 'Not joining {from}: @join not granted'
+    automation.remotes.bankNotHere: '{from} @{raw}: not at a bank'
+    automation.remotes.barrierGaveUp: '@{job} {direction} failed {count} times'
+    automation.remotes.barrierKeyOnly: '{from} @{job}: door needs its key'
+    automation.remotes.barrierNoOdds: '{from} @{job}: {skill} too low'
+    automation.remotes.barrierNoWay: '{from} @{job}: no direction given'
+    automation.remotes.barrierTrapKills: '{from} @{job}: trap would kill you'
+    automation.remotes.comebackUnplaced: 'Room unknown: {who} not asked back'
+    automation.remotes.comebackUnreadable: '{from} @comeback-room: no room number'
+    automation.remotes.gotoUnnamed: '{from} @goto: no room given'
+    automation.remotes.heardFailed: "{who}: @{raw} couldn't start"
+    automation.remotes.heardRefused: '{who}: @{raw} not allowed'
+    automation.remotes.heardUnknown: '{who}: nothing called "{request}"'
+    automation.remotes.killAmbiguous: '{from} @kill {player}: more than one'
+    automation.remotes.killNobody: '{from} @kill: no name given'
+    automation.remotes.killNotHere: '{from} @kill: {player} not here'
+    automation.remotes.lightCastGaveUp: '{from} @light: {spell} kept failing'
+    automation.remotes.lightCastMana: '{from} @light: not enough mana'
+    automation.remotes.lightNotSent: '{from} @light: not sent'
+    automation.remotes.listingNeverSent: '{from} {remote}: never sent'
+    automation.remotes.listingNoWord: '{from} {remote}: not on this realm'
+    automation.remotes.listingNotAsked: '{from} {remote}: queue refused'
+    automation.remotes.listingUnanswered: "{from} {remote}: realm didn't answer"
+    automation.remotes.loopUnnamed: '{from} @loop: no loop given'
+    automation.remotes.notAskingBlind: "Blind: cure blindness won't help"
+    automation.remotes.notAskingBlindAgain: 'Still blind: not asking again'
+    automation.remotes.partyStepLineRefused: '{from} @party: queue refused'
+    automation.remotes.refusedDenied: '{from} @{raw}: denied by name'
+    automation.remotes.refusedGangpathOff: '{from} @{raw}: gangpath answers are off'
+    automation.remotes.refusedNotGranted: '{from} @{raw}: not granted'
+    automation.remotes.refusedRealmWide: '{from} @{raw}: not on a public channel'
+    automation.remotes.refusedSwitchedOff: '{from} @{raw}: automation is off'
+    automation.remotes.refusedUnknown: '{from} @{raw}: no such remote'
+    automation.remotes.refusedUnsupported: '{from} @{raw}: {reason}'
+    automation.remotes.stoppersUnlisted: '{from} @stoppers: inventory unread'
+    automation.remotes.switchNotWritten: '{from} @{remote}: {setting} not changed'
+    automation.remotes.switchUnread: '{from} @{remote}: needs on or off'
+    automation.remotes.telepathRefusedGaveUp: '{who}: telepath not sent, gave up'
+    automation.remotes.tooMany: '{from}: line over {limit} commands'
+    automation.remotes.unread: '{from} @{raw}: not supported'
+    automation.remotes.withdrawLeft: '{from} @withdraw-all: left {bank}'
+    automation.remotes.withdrawSilent: '{from} @withdraw-all: {bank} silent'
+    automation.routines.playerLookGaveUp: '{command}: no answer, gave up looking'
+    automation.routines.selfLookGaveUp: 'Portrait not updated: no answer to look'
+    automation.routines.statAllGaveUp: '{command}: no figures, not asking again'
+    automation.routines.unreadGaveUp: 'No answer to {commands}: gave up'
+    automation.sellRun.ended: 'Selling stopped: {why}'
+    automation.sellRun.notCarried: 'Not sold, not carried: {items}'
+    automation.sellRun.notSold: "{shop} didn't buy {items}"
+    automation.sellRun.notTaken: 'Not picked up: {items}'
+    automation.sellRun.notThere: 'Gone from {place}: {items}'
+    automation.sellRun.refused: 'Not going to sell: {why}'
+    automation.sellTrip.refused: 'Not selling: {why}'
+    automation.shopCatalog.endedAttacked: 'Shop listing stopped: attacked'
+    automation.shopCatalog.endedLeftRealm: 'Shop listing stopped: left the realm'
+    automation.shopCatalog.endedRanAway: 'Shop listing stopped: ran away'
+    automation.shopCatalog.endedStopped: 'Shop listing stopped: {why}'
+    automation.shopCatalog.endedSwitchedOff: 'Shop listing stopped: automation off'
+    automation.shopCatalog.refused: 'Not listing the shops: {why}'
+    automation.spells.allResisted: 'All spells resisted: regular attacks'
+    automation.spells.emptyBook: 'No spells yet: nothing to choose'
+    automation.spells.noAttackSpells: No attack spell in the spellbook
+    automation.stashFetch.refused: 'Not fetching the stash: {why}'
+    automation.stealth.giveUp: 'No sneaking while carrying {item}'
+    automation.stealth.noSkill: 'No Stealth: no sneaking opener'
+    automation.stealth.noSkillMove: 'No Stealth: not sneaking on moves'
+    automation.stoppers.abandoned: 'Party buying stopped: {reason}'
+    automation.stoppers.refusalMemberPurse: "{who} can't pay for {item}"
+    automation.stoppers.refusalNotHere: '{who} not here for {item}'
+    automation.stoppers.refusalStillLacks: '{who} still has no {items}'
+    automation.stoppers.walkingOnUnsold: '{who} open to {spell}: {items} not sold'
+    automation.supplies.bankShort: '{bank}: {short} copper short'
+    automation.supplies.doneOnFoundNotWritten: 'Found {item}: list not saved'
+    automation.supplies.refusalCannotAfford: "Can't afford {item}: {price} copper"
+    automation.train.abandoned: 'Trainer walk canceled: {why}'
+    automation.train.abandonedDied: 'Died: trainer walk canceled'
+    automation.train.capped: "{attributes}: over the race's maximum"
+    automation.train.desync: 'Stat screen: {attribute} {shown}, not {expected}'
+    automation.train.echoed: 'Stat screen: {attribute} typed wrong'
+    automation.train.lapsed: 'Stat screen stuck: press Enter to SAVE'
+    automation.train.notName: 'Stat screen on your name: finish by hand'
+    automation.train.refusalNoRoute: 'No way to train: {why}'
+    automation.train.refusalNotReached: 'Trainer not reached: {why}'
+    automation.train.refusalNowhere: 'Level {level} waiting: no trainer known'
+    automation.train.refusalPoor: 'Level waiting: {trainer} wants {cost} copper'
+    automation.train.refusalTrainerStale: "Level waiting: chosen trainer won't do"
+    automation.train.refusalUnanswered: "{trainer}: level didn't change"
+    automation.train.refusalUnreachable: 'Level {level} waiting: no trainer in reach'
+    automation.train.refused: 'Stat screen refused: {sentence}'
+    automation.walk.barrierTooHard: 'Door too hard: needs {wanted}'
+    automation.walk.chanceGaveUp: "{command} didn't work: another way"
+    automation.walk.darkLightSpent: '{stepName} is dark: {lightName} burned out'
+    automation.walk.disarmGaveUp: 'Trap not disarmed: walking through'
+    automation.walk.gateMissed: 'Landed in {roomName}: planning again'
+    automation.walk.handFailed: "{who} couldn't {job} {direction}"
+    automation.walk.handLapsed: "{who} didn't answer: {job} {direction}"
+    automation.walk.leverResumeRefused: 'Not going back for the levers: {reason}'
+    automation.walk.leverRunRefused: 'Levers out of reach: {reason}'
+    automation.walk.leverUnreachable: 'Lever in {roomName} out of reach'
+    automation.walk.leversScattered: '{roomCount} levers: pull them by hand'
+    automation.walk.leversSwitchedOff: 'Route stops: Auto-Pull Levers is off'
+    automation.walk.reasonBarrier: '{barrier} blocked {command}'
+    automation.walk.reasonDarkUnresolved: Too dark to tell the room
+    automation.walk.reasonWrongRoom: 'Off the path: {roomName}'
+    automation.walk.refusalDisabled: Automation is off
+    automation.walk.refusalInCombat: "In combat: can't start a route"
+    automation.walk.refusalMoveInFlight: 'Still moving: try again'
+    automation.walk.refusalNoRoute: No route to there
+    automation.walk.refusalStaleRoute: 'Route starts elsewhere: plan it again'
+    automation.walk.refusalUnknownStart: "Room unknown: can't start walking"
+    automation.walk.roomCommandStuck: '{command} refused, and no other way'
+    automation.walk.roomSpellGaveUp: 'Room spell never came: another way'
+    automation.walk.searchSwitchedOff: 'Hidden way: Auto-Search is off'
+    automation.walk.sneakNoSkill: 'No Stealth: not sneaking'
+    automation.walk.sneakRefusedSpent: 'Sneak refused: walking without it'
+    automation.walk.teleportBreakAgain: '{command} refused again: attack on'
+    automation.walk.waitBackRefused: 'Rested: no way back to {target}'
+    automation.wards.notUsed: '{hazard} ahead: use {item} yourself'
+    automation.wards.nothingCarried: '{hazard} ahead: nothing to block it'
+    automation.wards.passageNoneCarried: 'Stopped: wear {items} against {spell}'
+    automation.wards.passageNotWorn: "Stopped: {item} didn't go on"
+    automation.wards.passageNothing: 'Stopped: nothing blocks {spell}'
+    automation.wards.passageUnlisted: 'Stopped: inventory unread for {spell}'
+    automation.wards.stopperGone: 'Stopped: nothing left against {spell}'
+    automation.wards.wearNotAgainPassage: "{item} won't go on: {hazard} not blocked"
+    automation.weekly.refusalNoGiver: '{quest}: giver not known yet'
+    automation.weekly.refusalNoWorld: 'Weekly quest: no world data'
+    cards.player.ask.refused: 'Not asked: {name}'
+    cards.quests.errand.noWay: Nowhere in reach has these
+    cards.quests.errand.tooMany: '{items} items: too many to plan'
+    cards.route.portal.off: Vortex and NPP routes are off
+    errors.settings.aliasNotLoaded: 'Alias {word} not loaded'
+    errors.settings.artServerInvalid: 'Art server must start with https://'
+    errors.settings.characterExists: 'File name {id} is taken'
+    errors.settings.loopScopeUnknown: 'Loop not saved: nowhere to put it'
+    errors.settings.mobRuleScopeUnknown: Monster rule not saved
+    errors.settings.mobRulesFull: Monster rule list is full
+    errors.settings.peersServerInvalid: 'Sharing server must start with https://'
+    errors.settings.realmInUse: '{name} still has characters'
+    errors.settings.sshKeyUnwritten: SSH key not saved
+    errors.settings.unknownSettings: 'Settings unknown: nothing written'
+    extensions.badCall: Extension button without a name
+    extensions.badManifest: 'Extension {name}: manifest unreadable'
+    extensions.failed: 'Extension {name} failed'
+    extensions.loadFailed: "Extension {name} didn't load"
+    extensions.loadingFailed: Extensions folder unreadable
+    extensions.noAction: 'Extension {name}: no button {action}'
+    extensions.noMain: 'Extension {name}: {file} missing'
+    extensions.notAManifest: 'Extension {name}: manifest incomplete'
+    extensions.notAnExtension: 'Extension {name}: not an extension'
+    extensions.switchesUnread: 'No extensions: options file unreadable'
+    loops.catalogueFailed: Built-in loops unreadable
+    loops.throughFailed: 'Loops through this room: {reason}'
+    notices.bossClock.failed: 'Boss warning failed: {name}'
+    notices.bossClock.passFailed: Boss warnings delayed
+    notices.config.servers.seedFailed: 'Realms not copied: trying next start'
+    notices.desktopAlerts.refused: Desktop notifications are blocked
+    notices.desktopAlerts.unavailable: No desktop notifications here
+    notices.fights.unfolded: Fight totals not saved
+    notices.fights.unreadable: Fight log unreadable
+    notices.fights.unreadableSegment: 'Fight log: {file} unreadable'
+    notices.fights.unwritable: Fights not saved
+    notices.huntPlans.jobFailed: 'Hunting planner: {kind} failed'
+    notices.huntPlans.lapsFailed: 'Hunting planner: no laps to price'
+    notices.huntPlans.noRealm: 'Hunting planner not saved: no world'
+    notices.huntPlans.oldWorld: 'Hunting spots: convert the world again'
+    notices.huntPlans.ratingFailed: '{name} not rated for hunting'
+    notices.huntPlans.saveRefused: Hunting planner not saved
+    notices.huntPlans.workerFailed: 'Hunting planner slower: may lag'
+    notices.routeWorker.failed: 'Loops and Quests slower: may lag'
+    notices.routeWorker.readsFailed: Long routes may lag
+    notices.session.backscroll.readError: Backscroll unreadable
+    notices.session.backscroll.saveError: Backscroll not saved
+    notices.session.closeRefused: Disconnect before closing the tab
+    notices.session.learnedLogin.readError: Learned login unreadable
+    notices.session.learnedLogin.writeError: Learned login not saved
+    notices.session.marks.readError: Room pictures in the console lost
+    notices.session.marks.saveError: Room pictures in the console not saved
+    notices.session.marks.skipped: '{count} room pictures lost'
+    notices.session.recentLoops.readError: Recent loops unreadable
+    notices.session.recentLoops.writeError: 'Not written: {file}'
+    notices.session.relogFailed: '@relog failed: {reason}'
+    notices.simulator.workerFailed: 'Fight odds slower: may lag'
+    notices.world.belongings.invalidField: '{fileName}: {field} unreadable'
+    notices.world.belongings.invalidFile: '{fileName}: not a record file'
+    notices.world.belongings.notSaved: Bank and worn gear not saved
+    notices.world.belongings.readError: '{fileName} unreadable'
+    notices.world.bosses.invalidFile: Boss record starts empty
+    notices.world.bosses.readError: 'Unreadable: {fileName}'
+    notices.world.bosses.saveError: 'Not saved: {fileName}'
+    notices.world.descriptions.invalidFile: Room descriptions start empty
+    notices.world.fallback: 'Using the {world} world: {problem}'
+    notices.world.finds.invalidFile: Find log starts empty
+    notices.world.floor.invalidFile: Floor record starts empty
+    notices.world.gearHabits.invalidFile: "Players' gear record starts empty"
+    notices.world.huntPlans.invalidFile: Hunting planner starts empty
+    notices.world.lore.parseSuspended: '{fileName} unreadable: not learning'
+    notices.world.memory.invalidFile: Memory starts empty
+    notices.world.nicknameRefused: 'Room name {code} not loaded'
+    notices.world.ownRoomsUnfit: "Room names don't fit here: {codes}"
+    notices.world.players.parseSuspended: '{fileName} unreadable: players not saved'
+    notices.world.problemConvertFailed: 'World database unreadable: {file}'
+    notices.world.problemEmptyConversion: World database has no rooms
+    notices.world.problemUnreadableIdentity: World database unreadable
+    notices.world.records.notKeptAside: 'Damaged {fileName} will be replaced'
+    notices.world.shops.invalidFile: Shop record starts empty
+    peers.control.lost: 'Sharing server lost: no remote control'
+    peers.control.lostControl: 'Sharing server lost: {name} released'
+    peers.control.noAnswer: No answer from the other client
+    peers.control.noLink: Sharing server out of reach
+    peers.control.notOffered: '{name} gives no remote control'
+    peers.control.notSharing: Sharing is off here
+    peers.control.otherContract: '{name}: older client, update first'
+    peers.control.otherControls: 'Another character controls {name}'
+    peers.control.refused: '{from}: action refused, {why}'
+    peers.keyNot: 'Not shared: key not kept'
+    peers.relay.notControlling: No longer controlled from here
+    peers.relay.refused: "Left to the character's own player"
+    peers.relay.stillConnected: 'Still connected: would hang up'
+    peers.relay.tooLarge: Answer too large to send
+    peers.trouble: 'Sharing: {message}'
+    session.alias.noFile: 'Aliases: use the settings screen'
+    session.alias.refused: '{word} not set: {reason}'
+    session.alias.unknown: 'No alias {word}'
+    session.alias.unreadable: 'Own aliases not marked: file unreadable'
+    session.back.moveInFlight: 'Still moving: try again'
+    session.back.noWay: 'No way back: {reason}'
+    session.back.notInRealm: Not in the realm
+    session.back.nothingBehind: No move to go back over
+    session.clientCommand.sellAllNone: 'No unworn {item} to sell'
+    session.clientCommand.sellAllSeveral: '"{item}" fits several: {names}'
+    session.clientCommand.sellAllUnlisted: 'Inventory unread: type i first'
+    session.comeBack.gaveUp: '{who} not found: going on'
+    session.comeBack.noWay: "Can't go back for {who}: {reason}"
+    session.comeBack.notFound: '{who} not there: going on'
+    session.comeBack.nothingBehind: 'Not going back for {who}: no move known'
+    session.comeBack.returnHurts: 'Not going back for {who}: room hurts'
+    session.comeBack.returnTooFar: 'Not going back for {who}: {steps} steps'
+    session.connection.closedByRemote: Connection closed by the realm
+    session.connection.deadLink: 'No answer for {seconds}s: connection lost'
+    session.connection.disconnected: Disconnected
+    session.connection.hungUpLogin: 'Hung up: login had stopped'
+    session.connection.loginShortOfRealm: 'Login stopped short: connection lost'
+    session.connection.loginShortOfRealmAt: 'Login stuck at "{promptText}"'
+    session.connection.loginStalled: 'Login stuck {seconds}s: connection lost'
+    session.connection.socketError: 'Connection error: {message}'
+    session.connection.sshClosedEarly: SSH server hung up
+    session.connection.sshKeyPublic: 'SSH: that is the public key'
+    session.connection.sshKeyUnread: SSH key unusable
+    session.connection.sshLoginDropped: 'SSH login dropped: check the password'
+    session.connection.sshLoginRefused: 'SSH login refused: check the password'
+    session.connection.sshNoAccount: No character file to log in with
+    session.connection.sshNoKey: 'SSH: no key file chosen'
+    session.connection.sshServerChanged: "SSH: the server's key has changed"
+    session.corridor.enteredNoWayOut: '{spell}: moving only, no way out known'
+    session.deathPile.lost: 'Death pile cut off: {things}'
+    session.deathPile.notTaken: 'Death pile, not taken: {things}'
+    session.harm.leftBehind: 'Health low: leaving {who} behind'
+    session.harm.staying: 'Staying in {room}: {refused}'
+    session.hunt.noRealmData: "No world data: can't say where to hunt"
+    session.hunt.unknownRoom: 'Room unknown: move or look'
+    session.hunt.unrated.failed: 'Hunting: character not rated'
+    session.hunt.unrated.oldWorld: 'Hunting: convert the world again'
+    session.hunt.unrated.sheetUnread: 'Hunting: type stat first'
+    session.loop.ambiguousStopName: '{count} rooms called {name}'
+    session.loop.locateExpired: 'Location not asked: too late'
+    session.loop.locateHeld: 'Location not asked: another screen is up'
+    session.loop.locateNone: No location command on this realm
+    session.loop.locateNotInRealm: 'Location not asked: not in the realm'
+    session.loop.locateOffline: 'Location not asked: not connected'
+    session.loop.locateSwitchedOff: 'Location not asked: automation off'
+    session.loop.locateUnresolved: '{command}: no room found'
+    session.loop.placingGaveUp: 'Lost: walk to a room you know'
+    session.loop.planLetGo: '{loopName} not started: {reason}'
+    session.loop.planMoved: '{loopName} not started: you moved'
+    session.loop.planOverdue: '{loopName} not planned: press Play'
+    session.loop.planPassed: '{loopName} not started: already moving'
+    session.loop.preferUnresolved: "Route {loopName}: a stop isn't known"
+    session.loop.unknownRoom: Room unknown
+    session.loop.unknownStopName: 'No room called {name}'
+    session.lowLives.held: '{lives} lives left: not logged in'
+    session.lowLives.notSwitchedOff: 'Not logged in: automation still on'
+    session.macro.cannotSneak: "Macro dropped: can't sneak here"
+    session.macro.droppedDied.many: 'You died: {count} commands dropped'
+    session.macro.droppedDied.one: 'You died: {count} commands dropped'
+    session.macro.droppedRest: '{line} dropped'
+    session.macro.gotoNone: 'Macro dropped: no room {request}'
+    session.macro.gotoRefused: 'Macro dropped: no walk to {request}'
+    session.macro.gotoSeveral: 'Macro dropped: several rooms {request}'
+    session.macro.held: 'Not sent: {reason}'
+    session.macro.inside: 'Not sent: {name} is not a value'
+    session.macro.loops: 'Not sent: the line runs itself'
+    session.macro.missing: 'Not sent: no key or alias {name}'
+    session.macro.moveSneakSpent: 'Sneak refused: moving without it'
+    session.macro.noMob: 'Stopped at {command}: nothing to attack'
+    session.macro.noRoom: 'Not sent: {goto} needs a room'
+    session.macro.noValue: 'Stopped at {command}: {name} unknown'
+    session.macro.notSneaking: 'Macro dropped: not sneaking'
+    session.macro.offline: 'Not sent: not connected'
+    session.macro.restHeld: 'Stopped at {command}: {reason}'
+    session.macro.restRefused: 'Stopped at {command}: queue refused'
+    session.macro.sneakUnanswered: 'Macro dropped: no answer to sn'
+    session.macro.tooMany: 'Not sent: over {limit} commands'
+    session.macro.walkElsewhere: 'Macro dropped: {room} not reached'
+    session.macro.walkEnded: 'Macro dropped: walk to {room} stopped'
+    session.macro.walkStopped: 'Macro dropped: {reason}'
+    session.move.alreadyMoving: Already moving
+    session.move.noSuchLoop: 'No loop called {name}'
+    session.move.nothingToResume: Nothing to go on with
+    session.move.tooFarForRemote: '{who} is ready: press Play, {name} is far'
+    session.parser.fault: A line could not be read
+    session.partyRemoval.notInParty: '{who} is not in the party'
+    session.partyRemoval.notLeading: 'Only {leader} can remove {who}'
+    session.partyRemoval.notSent: '{who}: not sent, party unchanged'
+    session.probe.refused: Card command not sent
+    session.realm.commandMissing: 'No {command} on this realm'
+    session.realm.commandUnavailable: 'No {command} here: it was said out loud'
+    session.realm.familyDisagrees: 'Realm is {server}, world data is {data}'
+    session.realm.worldDisagrees: 'Realm is {realm}, world is {world}'
+    session.reconnect.dialFailed: "Can't reconnect: {detail}"
+    session.reconnect.gaveUp: 'Gave up reconnecting: press Connect'
+    session.reconnect.keptDropping: 'Dropped {count} times: not reconnecting'
+    session.reconnect.keptStalling: 'Login stuck {count} times: press Connect'
+    session.reconnect.loginRefused: 'Login refused: not reconnecting'
+    session.reconnect.noTarget: 'Connection lost: no address'
+    session.reconnect.sshRefused: 'SSH login refused: press Connect'
+    session.remotes.describedNoWalkBack: '{who} is in {room}: not looking for it'
+    session.remotes.describedNoWorld: '{who} is in {room}: no world database'
+    session.remotes.describedNowhere: '{who} is in {room}: not found near here'
+    session.remotes.describedSeveral: '{who} is in {room}: several fit'
+    session.remotes.describedSeveralMore: '{who} is in {room}: several fit'
+    session.remotes.describedUnplaced: '{who} is in {room}: own room unknown'
+    session.remotes.gotoNone: '{who} @goto: no room {request}'
+    session.remotes.gotoRefused: '{who} @goto refused: {reason}'
+    session.remotes.gotoSeveral: '{who} @goto: {count} rooms {request}'
+    session.remotes.loopNone: '{who} @loop: no loop {request}'
+    session.remotes.loopRefused: '{who} @loop refused: {reason}'
+    session.remotes.loopSeveral: '{who} @loop: {count} loops {request}'
+    session.remotes.regoRefused: '{who} @rego refused: {reason}'
+    session.reset.noticed: 'A different character? {signals}'
+    session.return.gone: 'No longer carried: {things}'
+    session.return.neverFound: "{player}'s, not picked up: {things}"
+    session.return.refused: 'Not given to {player}: {things}'
+    session.return.several: '{name} could be {players}'
+    session.safety.escapeNoExit: "Can't run: no exits"
+    session.safety.escapeOnlyBack.many: 'Not running: only exits lead back'
+    session.safety.escapeOnlyBack.one: 'Not running: only exits lead back'
+    session.safety.escapeStaying: 'Not running: nothing is moving you'
+    session.safety.escapeSwitchedOff: 'Not running: {reason}'
+    session.safety.hangUpRefused: 'Not hanging up: {reasons}'
+    session.safety.hangUpRunCaught: 'Run failed: monster here or health lost'
+    session.safety.hangUpStaysOff: 'Hung up, staying offline: {notice}'
+    session.safety.hangingUpClean: 'Hanging up: {why}'
+    session.safety.hangingUpNakedCharged: 'Hanging up: {why}'
+    session.safety.hangingUpUncharged: 'Hanging up: {why}'
+    session.safety.hangingUpUnchargedSetting: 'Hanging up: {why}'
+    session.safety.launchHungUp: 'Offline after a safety hangup: press Connect'
+    session.safety.mortallyWounded: 'Mortally wounded: nothing is sent'
+    session.safety.pvpAlerted: 'Gang told: {attacker} is attacking'
+    session.safety.pvpHangUpLater: 'Hanging up in {minutes} min: PvP timer'
+    session.safety.pvpNoGang: '{attacker} attacks: no gang to tell'
+    session.safety.pvpUnlisted: '{attacker} attacked: PvP {minutes} min'
+    session.safety.retreatDropped: 'You died: not walking to {room}'
+    session.safety.retreatGaveUp: 'Not walking to {room}: fight goes on'
+    session.safety.retreatRefused: "Can't walk to {room}: {reason}"
+    session.safety.retreatUnplaced: 'Room unknown: not walking to {room}'
+    session.safety.teleportGaveUp: '{command}: no room came, gave up'
+    session.safety.teleportRefused: '{command} refused: {answer}'
+    session.saneDefaults.badPaths: 'Sane defaults: list unreadable'
+    session.saneDefaults.noFile: 'Sane defaults: no character file'
+    session.saneDefaults.noTree: Sane defaults not loaded
+    session.saneDefaults.notKnown: 'Sane defaults: character not read yet'
+    session.saneDefaults.refused: Sane defaults not written
+    session.statline.loose: 'Statline not understood: usual pattern'
+    session.statline.mismatch: 'Statline changed: asking pro again'
+    session.statline.tooWide: 'Your statline is too wide: {cells} of {max}'
+    session.walk.automationNotOn: 'Not walking: automation is off'
+    session.walk.chosenNoWay: 'Chosen route blocked: pick another'
+    session.walk.claimLapsed: '{command}: no answer, not waiting'
+    session.walk.claimLapsedUntyped: 'Last move: no answer, not waiting'
+    session.walk.exitChecked: '{direction} refused: avoiding it'
+    session.walk.exitForNow: '{direction} refused: avoided {seconds}s'
+    session.walk.exitRefused: '{direction} refused: avoiding it'
+    session.walk.exitShut: '{direction} is closed: avoiding it'
+    session.walk.fareCash.bankShort: 'Fare: {bank} is {short} short'
+    session.walk.fareCash.bankSilent: "Fare: {bank} didn't answer"
+    session.walk.fareCash.givenUp: 'Fare not withdrawn: not walking'
+    session.walk.fareCash.noBank: 'Fare: {short} short, withdraw it first'
+    session.walk.fareCash.notReached: 'Fare: {bank} not reached'
+    session.walk.fareDrawFirst: 'Fare {fare}: {short} short'
+    session.walk.fareOverShare: 'Fare {fare}: over your Highest Fare'
+    session.walk.fareUnread: 'Fare {fare}: your cash is unread'
+    session.walk.portalAskRemote: 'Not walking: {portalList} on the way'
+    session.walk.throughRanFrom: 'Through {rooms}: you ran there'
+    session.world.realmMismatch: "Room {map},{room} isn't in the world data"
+    tasks.badCall: No such automation
+    terminal.backscrollRestoreFailed: Backscroll not restored
+    terminal.enterNotTaken: 'Enter not sent: the cursor was in {where}'
+    terminal.fontNotFixedPitch: '{fontName} is not fixed-width'
+    terminal.loadMoreFailed: Earlier lines not loaded
+    terminal.webglLost: 'Console drawn slowly: reopen the tab'
+    web.clipboard.imageRefused: 'Picture not copied: save it instead'
+    web.clipboard.readRefused: Paste with Ctrl+V or Shift+Insert
+    web.clipboard.writeRefused: 'Not copied: select and copy it yourself'
+    web.picker.unavailable: Can't choose a world database here
+  hold:
+    automation.areaSearch.refused: 'Not searching: {why}'
+    automation.collect.abandoned: 'Gave up on {item}: {why}'
+    automation.gearTrip.ended: 'Gear trip stopped: {why}'
+    automation.loopRetry.cancelled: 'Loop not tried again: {why}'
+    automation.loops.skippingStop: 'Skipping {stopName}: {why}'
+    automation.loops.stopped: 'Loop stopped: {reason}'
+    automation.mobFind.endedStopped: 'Find stopped: {why}'
+    automation.stoppers.refused: 'Not walking: {why}'
+    automation.supplies.refused: 'Not buying {item}: {why}'
+    automation.walk.stopped: 'Walk stopped: {reason}'
+    session.comeBack.stopped: 'Not going back for {who}: {reason}'
+    session.walk.notResumed: 'Not going on to {destination}: {reason}'
+  wait:
+    automation.blessing.allWaitOutRest: Bless waits for rest to end
+    automation.blessing.leftToSheet: '{spell}: asking st if it is still up'
+    automation.blessing.partyHeld: '{spell} waits: flagged boss here'
+    automation.blessing.rollWaitsMana: '{spell}: {value} of {wanted}, waiting for mana'
+    automation.blessing.waitsForHealth: '{spell} waits: health not under {below}%'
+    automation.blessing.waitsOutRest: '{spell} waits for rest to end'
+    automation.cashRun.blessingsHeld: 'Full: no bless spells until {token} is used'
+    automation.collect.askingWaits: '{item}: walk not started, trying again'
+    automation.collect.waitingForParty: 'Got {item}: waiting for the party'
+    automation.combat.onWhilePassing: 'Waiting out a condition, auto-combat on'
+    automation.combat.onWhileWaiting: 'Run held by a condition, auto-combat on'
+    automation.combat.refusedWeaponAwaited: 'Waiting to wield {back} again'
+    automation.combat.standDown: Auto-combat paused until you move or attack
+    automation.cure.partyAway: '{member} wants a {cure} cure, not here'
+    automation.dig.unfought: 'Dig waits: not attacking {monsters}'
+    automation.drop.heldForTrip: Auto-drop waits for the ganghouse sort
+    automation.heal.requestLowMana: '{from} wants a heal: waiting for mana'
+    automation.houseSort.waitingForRoom: 'Sort: waiting for {place} to print'
+    automation.hunt.stoodDown: 'Auto-Hunt paused: you stopped {loopName}'
+    automation.invoke.partyHeld: '{item} waits: flagged boss here'
+    automation.lightAhead.keptForMove: Light check waits for the move
+    automation.lightAhead.keptForShop: Light check waits for the shopping
+    automation.login.heldAtMenu: 'Automation off: press E to enter'
+    automation.login.leftOnPurpose: 'Auto-login paused: you left the realm'
+    automation.loopRetry.held: 'Loop waits: {why}'
+    automation.loopRetry.waiting: 'Loop: trying again in {seconds}s ({attempt} of {tries})'
+    automation.loops.afflicted: Loop waits out a condition
+    automation.loops.fetching: 'Loop waits: getting {items}'
+    automation.loops.heldAfterEscape: 'Ran away: loop waits for health'
+    automation.loops.heldAfterPvp: 'Ran from a player: loop waits {minutes} min'
+    automation.loops.heldForErrand: 'Loop paused: going shopping'
+    automation.loops.heldForManaAfterEscape: 'Ran away: loop waits for mana'
+    automation.loops.heldOffline: 'Loop waits: disconnected'
+    automation.loops.heldOfflineForParty: 'Loop waits: disconnected, party missing'
+    automation.loops.knockNone: 'Waiting in {room}: nowhere to step out'
+    automation.loops.refillEmpty: '{stop} empty: looking again soon'
+    automation.loops.tooDrained: 'Loop: meditating for mana'
+    automation.loops.tooDrainedBeside: 'Loop: waiting for mana'
+    automation.loops.tooHurt: 'Loop: resting for HP'
+    automation.loops.tooHurtBeside: 'Loop: waiting for HP'
+    automation.loops.waitingForSheet: 'Loop waits: reading your character'
+    automation.loot.discardBlocked: '{coin} not dropped yet: realm type unknown'
+    automation.party.leaderDropped: '{leader} disconnected: joining again after'
+    automation.party.leaderQuit: '{leader} left the Realm: joining again after'
+    automation.party.leaderTeleported: '{leader} teleported out: joining again after'
+    automation.party.memberBehind: '{member} left behind: lap waits'
+    automation.party.memberDropped: '{member} disconnected: inviting back'
+    automation.party.memberStranded: "{member} didn't follow: lap waits"
+    automation.party.portalArrivalWait: 'Waiting for {members} to come in'
+    automation.party.reformFollowing: "Reconnected: waiting for {leader}'s invite"
+    automation.party.regroupUnderSpell: 'Waiting {seconds}s at most for {members}'
+    automation.party.regrouping: 'Waiting for {members} to rejoin'
+    automation.party.regroupingUntilBack: 'Waiting for {members} to rejoin'
+    automation.partyKeys.asking: 'Asking {who} about {item}'
+    automation.quests.heldUp: 'Quest held up: {why}'
+    automation.queue.fumbledStunned: 'Stunned: {command} goes again after'
+    automation.queue.typeAheadHeld: 'Waiting for {command} to finish'
+    automation.remotes.followerHeld: '{from} is held: party waits'
+    automation.remotes.followerWait: '{from} asked to wait'
+    automation.remotes.lightWaiting: '{from} @light: after {other}'
+    automation.remotes.statsOwed: '{from} @stats: waiting for st'
+    automation.restAway.backFight: 'Not stepping {direction} yet: fight here'
+    automation.stoppers.asking: 'Asking {who} about {items}'
+    automation.stoppers.askingWealth: 'Asking {who} for their coin'
+    automation.train.askUnanswered: 'Stat screen: asking again'
+    automation.train.byExpUnread: '{cp} CP waiting: race stats unread'
+    automation.train.byExpWaiting: '{cp} CP waiting for the fight odds'
+    automation.walk.barrierHolding: 'The {barrier} is closed: trying again'
+    automation.walk.barrierOpensItself: 'The {barrier} opens by itself: waiting'
+    automation.walk.blessLightHolding: 'Too dark: casting {spell}'
+    automation.walk.handAsked: 'Asked {who} to {job} {direction}: {percent}%'
+    automation.walk.handAskedUnknown: 'Asked {who} to {job} {direction}'
+    automation.walk.holdingAfraid: 'Afraid: waiting it out'
+    automation.walk.holdingBlind: 'Blind: waiting to see again'
+    automation.walk.holdingConfused: 'Confused: waiting it out'
+    automation.walk.holdingDark: 'Too dark: waiting for a light'
+    automation.walk.holdingHeld: 'Held: waiting to move again'
+    automation.walk.holdingPoisoned: 'Poisoned: waiting it out'
+    automation.walk.noNudgeUnseen: 'Too dark: waiting for the portal'
+    automation.walk.passageWaiting: 'Waiting out {command}'
+    automation.walk.restHolding: Waiting for the rest to land
+    automation.walk.roomSpellWaiting: 'Waiting for the spell to {room}'
+    automation.walk.searchHolding: 'Searching for the way to {stepName}'
+    automation.walk.sneakAfterFight: 'Waiting for {names} to sneak'
+    automation.walk.stepOvertaken: 'Another move went first: waiting'
+    automation.walk.teleportHolding: Waiting for the teleport
+    automation.walk.trapHolding: 'Trap ahead: resting to {needed} HP'
+    automation.walk.trapPartyHolding: 'Trap ahead: {who} needs health'
+    automation.walk.waitHealth: 'Waiting for {percent}% health: {target}'
+    automation.walk.waitMana: 'Waiting for {percent}% mana: {target}'
+    automation.wards.passageListing: 'Checking for gear against {spell}'
+    automation.wards.passageWaiting: 'Waiting to wear {item}'
+    session.comeBack.returnRestsFirst: 'Resting, then back for {who}'
+    session.comeBack.returnWaitsForWhere: "Waiting for {who}'s @where"
+    session.comeBack.waitingThere: 'Waiting here for {who}'
+    session.loop.partyStillWaits: 'Still waiting for {who}'
+    session.loop.partyWaitGaveUpStillAway: '{who} given up: waiting for {away}'
+    session.loop.planning: 'Planning {loopName}'
+    session.partyRemoval.waitingAgain: 'Waiting for {who} again'
+    session.reconnect.lockedOut: 'Locked out: reconnecting after {minutes} min'
+    session.reconnect.now: 'Connection lost: reconnecting'
+    session.reconnect.waiting: 'Reconnecting soon (try {attempt})'
+    session.reconnect.waitingToBePlaced: 'Back in the realm: finding the room'
+    session.safety.escapeFollowing: 'Not running: {leader} leads'
+    session.safety.escapeTrapped: 'Not running yet: trap {direction}'
+    session.safety.hangUpAfterFollowed: 'Followed: running again before hangup'
+    session.safety.hangUpAfterHeal: Healing before hangup
+    session.safety.hangUpAfterRun: Running before hangup
+    session.safety.hangUpAfterTeleport: Teleporting before hangup
+    session.safety.healFirst: Healing before running
+    session.stats.held: 'Stat screen open: automation paused'
+    session.walk.claimProbed: '{command}: no answer yet, asking where'
+    session.walk.claimProbedUntyped: 'Last move: no answer yet, asking where'
+    session.walk.keys.listing: 'Key needed: checking the inventory'
+    session.walk.portalAsk: 'Route to {destination} waits: tick its portal'
+    session.walk.pressKept: 'Route to {destination}: after this move'
+  note:
+    app.config.internalTemplateAdded: 'internal.yaml: new settings added'
+    app.config.templateAdded: 'Options file: new settings added'
+    app.drop.listed: 'Auto-drop on: {item}'
+    app.instance.alreadyRunning: 'Already running: switched to its window'
+    app.instance.staleLock: "Took over a dead client's lock"
+    app.logs.swept.many: '{count} old log files deleted'
+    app.logs.swept.one: 1 old log file deleted
+    app.megamud.noPlayers: 'No PLAYERS.md: permissions not listed'
+    app.megamud.playersLeft: '{count} players left out'
+    app.onboarding.noCharactersYet: 'No characters yet: set one up'
+    app.portals.passed: "Won't ask about {portalList} again"
+    app.sell.listed: 'Auto-sell on: {item}, keeping {keep}'
+    app.transfer.noPassword: 'No password in the file: type it in'
+    app.transfer.renamed: '{name} imported as {id}'
+    app.update.notForThisHost: New build not for the browser yet
+    app.window.onlyCharacterHere: Only character in this window
+    art.noBuildSecret: No portraits in this build
+    automation.areaSearch.done: 'Search over: {searched} searched, {missed} missed'
+    automation.areaSearch.missed: 'Search: passed over {room}'
+    automation.areaSearch.searched: 'Searched {room}'
+    automation.areaSearch.starting.many: 'Searching {rooms} rooms, {radius} steps around'
+    automation.areaSearch.starting.one: 'Searching {rooms} rooms, {radius} steps around'
+    automation.autoRest.onArrived: 'Arrived: auto-rest back on'
+    automation.autoRest.onForLoop: Auto-rest on for this loop
+    automation.autoRest.onForWalk: Auto-rest on for this walk
+    automation.banking.alreadyCounting: Deposit already waiting
+    automation.banking.nothingToBank: Nothing to deposit
+    automation.blessing.armourKept: 'Keeping up {spells}'
+    automation.blessing.pickExp: '{spell}: +{gain} exp/hr'
+    automation.blessing.pickSurvival: '{spell}: {gain} more fights in 100 survived'
+    automation.blessing.pickTime: '{spell}: {gain}s less a fight'
+    automation.blessing.rollMet: '{spell}: {ability} {value}, keeping it'
+    automation.blessing.rollNoList: '{spell}: no abil here, cast once'
+    automation.blessing.rollShort: '{spell}: {ability} {value} of {wanted}, casting again'
+    automation.blessing.rollWholeList: '{spell}: reading the whole abil list'
+    automation.cashRun.banked: '{amount} copper deposited: back to the loop'
+    automation.cashRun.counterNotReached: 'Shop not reached: on to the bank'
+    automation.cashRun.done.many: 'Cash run over: loop goes on'
+    automation.cashRun.done.one: 'Cash run over: loop goes on'
+    automation.cashRun.roomNotClear: 'Full: monsters here, trying the next room'
+    automation.cashRun.shortOfFare: 'Dropping {token}: costs more than collected'
+    automation.cashRun.started: 'Cash run on {loop}'
+    automation.cashRun.toCounter: 'Selling {items} on the way'
+    automation.cashRun.usesUnread: '{token}: uses unread, trying it'
+    automation.castOrder.emergencyBelow: 'Emergency heal: under {percent}%'
+    automation.castOrder.emergencyParty: 'Emergency heal: party member under {percent}%'
+    automation.castOrder.emergencyRounds: 'Emergency heal: under {hp} HP'
+    automation.chest.coinsUnknown: '{chest}: no items, coins unread'
+    automation.chest.found: '{chest}: {items} and {copper} copper'
+    automation.chest.itemsCoinsUnknown: '{chest}: {items}, coins unread'
+    automation.chest.unread: "{chest}: can't tell what it held"
+    automation.collect.asking: 'Going to ask for {item}'
+    automation.collect.askingHere: 'Asking for {item} here'
+    automation.collect.buying: 'Going to buy {item} first'
+    automation.collect.buyingOnTheWay: 'Buying {item} on the way'
+    automation.collect.campingHere: 'Waiting here for {mob}: {item}'
+    automation.collect.combatKeptForWalk: Auto-combat stays on
+    automation.collect.combatOffAfter: Auto-combat off again
+    automation.collect.gotAndKept: 'Got {item}: on the keep list'
+    automation.collect.gotForTheDark: 'Got {item} for the dark rooms'
+    automation.collect.gotForTheDoor: 'Got {item} for the door'
+    automation.collect.gotWhileWaiting: 'Got {item}: waiting for the party'
+    automation.collect.hunting: 'Hunting {mob} for {item}'
+    automation.collect.huntingHere: 'Hunting {mob} here for {item}'
+    automation.collect.huntingNextDoor: 'Hunting {mob} next door for {item}'
+    automation.collect.lookingAgain: 'No {item} yet: try {tries} of {most}'
+    automation.collect.lookingAround: 'Hunting {mob} for {item}, rooms around too'
+    automation.collect.refusalNoSource: Nowhere known to get it
+    automation.collect.refusalNoWayToGet: "Can't get {item}: {why}"
+    automation.collect.several: 'Getting {items} first'
+    automation.collect.steppingBackIn: 'No {item} yet: back in for {mob}, {tries} of {most}'
+    automation.collect.steppingOut: 'Stepping out and in for {mob}: {item}'
+    automation.combat.drainIneffective: '{spell}: no effect, using attack spells'
+    automation.combat.killUnpaid: 'Fight over: monster gone, no exp'
+    automation.combat.offAfterWaiting: Auto-combat off again for the run
+    automation.combat.offPassingAgain: Walking on without fighting
+    automation.combat.onAfterLaunch: Auto-combat back on after the last run
+    automation.combat.onAfterRun: 'Arrived: auto-combat back on'
+    automation.combat.onAfterRunEnded: 'Run cut short: auto-combat back on'
+    automation.combat.openerNeedsStealth: '{verb} needs sneaking: normal attack instead'
+    automation.combat.overrideFriend: '{target}: friend by your rule'
+    automation.combat.overrideNotHostile: '{target}: not hostile by your rule'
+    automation.combat.refusedCostly: 'Not attacking {target}: costs alignment'
+    automation.combat.refusedGuarded: 'Not attacking {target}: guarded by {guard}'
+    automation.combat.refusedMaxMobs: 'Too many monsters: {here}, max {max}'
+    automation.combat.refusedTooRich: '{target}: {exp} exp, over your max'
+    automation.combat.refusedTooTough: '{target}: {hp} health, over your max'
+    automation.combat.roomSpellCountedUnnamed: '{spell}: landings counted by your start line'
+    automation.combat.silentFight: 'No blows landing: attacking {target} again'
+    automation.combat.spellCountedUnnamed: '{spell}: landings counted by your start line'
+    automation.combat.spellIneffective: '{spell}: no effect, casting {fallback}'
+    automation.combat.spellIneffectiveArea: '{spell}: no effect, using the attack spell'
+    automation.combat.spellIneffectiveNoFallback: '{spell}: no effect, using regular attacks'
+    automation.combat.spellInstant: '{spell} is instant: opens no fight'
+    automation.combat.spellInstantRemembered: '{spell} is instant: opens no fight'
+    automation.combat.spellInstantUnkept: '{spell} looks instant: opens no fight'
+    automation.combat.spellNoEffectEither: "No effect from {spells}: can't tell which"
+    automation.combat.spellNoEffectForgotten: '{spell} works on {target} after all'
+    automation.combat.spellNoEffectHeard: 'Not casting {spell}: no effect on {target}'
+    automation.combat.spellNoEffectKept: '{spell}: no effect on {target}, noted'
+    automation.combat.spellNoEffectKnown: 'Not casting {spell}: no effect on {target}'
+    automation.combat.spellNoEffectUnkept: '{spell}: no effect on {target} this fight'
+    automation.combat.spellNotInstant: '{spell} does start combat: opens fights again'
+    automation.combat.verbBack: '{verb} is back with the new weapon'
+    automation.cure.derived: 'Curing {cure} with {spell}'
+    automation.cure.partyJustCast: '{member}: cure just cast'
+    automation.cure.partyLandedLapsed: '{member}: no {cure} cure in time'
+    automation.cure.partyLapsed: '{member}: {cure} cure no longer asked for'
+    automation.deathPile.allBack: 'Death pile: everything back'
+    automation.deathPile.forgotten: 'Death pile forgotten after {hours} hours'
+    automation.dig.noSpades: 'Dig over: no spades left, {dug} digs'
+    automation.dig.switchedOff: 'Dig stopped after {dug} digs'
+    automation.dig.switchedOn: Digging until the spades run out
+    automation.drop.raftBeforeLoop: "Dropping {item}: loop doesn't need it"
+    automation.drop.raftChecking: 'Checking if {loopName} needs the raft'
+    automation.drop.raftKeptLap: 'Keeping {item}: loop crosses water'
+    automation.drop.raftKeptNoWayBack: 'Keeping {item}: no shop without it'
+    automation.drop.raftKeptUnread: 'Keeping {item}: way ahead not planned'
+    automation.drop.raftKeptWay: 'Keeping {item}: water ahead'
+    automation.drop.raftListed: 'Keeping {item}: on your lists'
+    automation.drop.raftNotFree: 'Keeping {item}: following or on a trip'
+    automation.drop.raftOverdue: 'Raft not dropped in time: loop starts'
+    automation.drop.raftToSneak: 'Dropping {item} to sneak'
+    automation.gear.allOn: Gear already on
+    automation.gear.betterBackstabWeapon: '{item} backstabs harder: turn on Auto-Gear'
+    automation.gear.placeHeld: 'Keeping {held} on against {against}'
+    automation.gear.placeHeldPassage: 'Keeping {held} on for the water'
+    automation.gear.placeKept: 'Keeping {worn} on against {against}'
+    automation.gear.placeKeptUnread: 'Keeping {worn} on: class not read yet'
+    automation.gear.reachBackAgain: 'Putting {items} back on again'
+    automation.gear.reachBackWith: 'Back to {weapon} and {item}'
+    automation.gear.reachWield: 'Wielding {weapon} to hurt {target}'
+    automation.gear.rowWield: 'Wielding {weapon} for {target}'
+    automation.gear.swapDropped: 'Gear changed: {command} not sent'
+    automation.gearLocks.held: 'Keeping your death gear for {slots}'
+    automation.gearLocks.started: 'Keeping your death gear for {hours} hours'
+    automation.gearLocks.waiting: 'Keeping your death gear for {slots}'
+    automation.gearRecovery.dressed: 'Gear back on: {worn} on, {missing} missing'
+    automation.gearRecovery.going: 'Going back for your gear: {steps} steps'
+    automation.gearTrip.bankShort: '{bank}: not enough cash, on to the shops'
+    automation.gearTrip.bankSilent: '{bank}: no answer, on to the shops'
+    automation.gearTrip.done: 'Gear trip done: {bought} of {wanted}'
+    automation.gearTrip.going.many: 'Going to buy gear: {moves} steps'
+    automation.gearTrip.going.one: 'Going to buy gear: {moves} steps'
+    automation.hangUp.reasonPvpNamed: 'PvP with {name}: {minutes} min to go'
+    automation.hangUp.reasonPvpUnnamed: 'PvP: {minutes} min to go'
+    automation.heal.choseArea.many: '{spell}: healing the party'
+    automation.heal.choseArea.one: '{spell}: healing the party'
+    automation.heal.choseCovers: '{spell}: cheapest that heals enough'
+    automation.heal.choseMost: '{spell}: biggest heal'
+    automation.heal.noChoice: 'No heal fits: casting {spell}'
+    automation.heal.noFiguresParty: 'Party heal as set: no health figures'
+    automation.heal.noFiguresSelf: 'Heal as set: max health unknown'
+    automation.heal.overTimeCounted: '{spell} is up: smaller heal next'
+    automation.heal.requestLapsed: '{from}: no heal in {seconds}s'
+    automation.heal.requestNotMember: '{from} wants a heal: not in the party'
+    automation.houseSort.done: 'Ganghouse sorted in {laps} laps'
+    automation.houseSort.endedLaps: 'Sort stopped after {laps} laps'
+    automation.houseSort.lap: 'Sort lap {lap}: {carried} items'
+    automation.houseSort.leftRoom: 'Sort: passed over {place}'
+    automation.houseSort.missed: 'Sort: passed over {place}'
+    automation.houseSort.missedNoWay: 'Sort: no way to {place}'
+    automation.houseSort.noRoom: '{item} left: no room for its kind'
+    automation.houseSort.starting: 'Sorting the ganghouse: {rooms} rooms'
+    automation.houseSort.stillCarrying: 'Sort: still carrying {items}'
+    automation.houseSort.tooHeavy: '{count} items left for a later lap'
+    automation.houseSort.unknown: '{item} left: name not known'
+    automation.hunt.company: '{who} hunts here too: measuring again'
+    automation.hunt.expected: '{loopName}: about {rate} exp/hr'
+    automation.hunt.going: 'Going hunting: {room}, {steps} steps'
+    automation.hunt.goingFar: 'Going hunting: {room}, {steps} steps'
+    automation.hunt.measured: '{loopName}: {rate} exp/hr, expected {expected}'
+    automation.hunt.movingOn: 'Moving on: {mob} pays {rate} exp/hr'
+    automation.hunt.refusalSetOff: 'Not going to {room}: {why}'
+    automation.hunt.started: 'Hunting {loopName}: {rate} exp/hr'
+    automation.hunt.unrated: '{who} not counted in the exp rate'
+    automation.keys.picking: 'Picking up {item} for the way {direction}'
+    automation.light.askPartyOwnLight: 'Too dark: {item} would light it'
+    automation.light.askPartyOwnUnlit: '{item} not lit: asking the party'
+    automation.light.askedParty: 'Too dark: asked {who} for a light'
+    automation.lightAhead.buying: 'Dark rooms ahead: buying {item} ×{count}'
+    automation.lightAhead.buyingBrighter: 'Dark rooms ahead: buying {item} ×{count}'
+    automation.lightAhead.buyingBrighterShort: 'Buying {item}: some rooms still too dark'
+    automation.lightAhead.buyingShort: 'Buying {item}: some rooms still too dark'
+    automation.lightAhead.dimOnly: 'Dim rooms ahead: no light needed'
+    automation.lightAhead.dimOnlyShort: 'Dim rooms ahead: no light needed'
+    automation.login.learn.answeredFirst: 'Login line not learned: already answered'
+    automation.login.learn.dropped: 'Login not learned: closed before the menu'
+    automation.login.learn.forgot: 'Forgot a login answer: "{promptText}"'
+    automation.login.learn.kept: 'Login answer kept: "{promptText}"'
+    automation.login.learn.learned: 'Login answer learned: "{promptText}"'
+    automation.login.learn.midLine: 'Login line not learned: prompt came mid-line'
+    automation.login.learn.newAccount: 'New account: answers not learned'
+    automation.login.learn.oneTime: 'Not learned: new account question'
+    automation.login.learn.pager: 'Login answer learned: "{promptText}"'
+    automation.login.learn.retired: 'Login step "{when}" no longer used'
+    automation.login.learn.secret: "Not learned: not this character's password"
+    automation.login.learn.tooShort: 'Not learned: "{promptText}" is too short'
+    automation.login.learn.unsendable: 'Not learned: answer has braces'
+    automation.login.learn.wordless: 'Not learned: no words in the prompt'
+    automation.loopRetry.collecting: 'Getting {items} before the loop'
+    automation.loopRetry.finding: Finding the room before the loop
+    automation.loopRetry.findingByTeleport: Teleporting to town to find the loop
+    automation.loopRetry.planningLong: 'Long way to the loop: starting unchecked'
+    automation.loopRetry.walkingBack: 'Walking back to {room} for the loop'
+    automation.loops.afflictionOver: 'Condition over: loop goes on'
+    automation.loops.avoidedThrough: 'No way round {rooms}: walking through'
+    automation.loops.bossUnmet: 'Boss at {stop}: looking again at {due}'
+    automation.loops.carriedOver: 'Loop from last time: {loopName}'
+    automation.loops.clearingForWayOn: 'Way on needs an empty room: fighting'
+    automation.loops.clockFromKill: '{stop}: regen due at {due}'
+    automation.loops.fightNotResumed: "Loop goes on: fight didn't restart"
+    automation.loops.knocking: Stepping out and in for the boss
+    automation.loops.leavingForClock: '{stop} regen is up: going there'
+    automation.loops.leavingForClockEarly: '{stop} back in {minutes} min: going there'
+    automation.loops.leavingStay: '{stop} regen is up: leaving'
+    automation.loops.notRestingHere: 'No rest at {stop}: walking on'
+    automation.loops.passingCheap: 'Too little exp here: walking on'
+    automation.loops.passingThrough: 'Passing through {room}'
+    automation.loops.refillLeg: '{stop} cleared on the way: clock started'
+    automation.loops.refillSkips: '{room} has no regen: never picked'
+    automation.loops.reversed: Loop reversed from the next stop
+    automation.loops.runningIn: 'Running to {loopName}'
+    automation.loops.runningLeg: 'Running to {stop}'
+    automation.loops.runningOnHurt: 'Attacked while resting: running on'
+    automation.loops.started: 'Looping {loopName}'
+    automation.loops.stashCoinUnread: '{stop}: coins not hidden yet'
+    automation.loops.stashNothing: '{stop}: nothing to stash'
+    automation.loops.stashed: '{stop}: hid {items}'
+    automation.loops.stashing: '{stop}: stashing'
+    automation.loops.statsReset: 'Loop reached: statistics restarted'
+    automation.loops.stayIgnored: '{room}: stay ignored'
+    automation.loops.suppliesLaid: 'Loop needs {items}: kept in supplies'
+    automation.loops.suppliesLifted: 'Supplies no longer keep {items}'
+    automation.loops.walkingOnAfterEscape: 'Recovered: loop goes on'
+    automation.loops.walkingOnAfterReconnect: 'Back in the realm: loop goes on'
+    automation.loops.walkingOutOfFight: 'Not fighting this: walking on'
+    automation.loot.gearCeiling: '{item} left: over your max weight'
+    automation.loot.gearClassUnread: '{item} left: class not read yet'
+    automation.loot.gearHands: '{item} left: hands clash with {worn}'
+    automation.loot.gearHeavy: '{item} left: too heavy'
+    automation.loot.gearKit: '{item} left: a gear set uses {worn}'
+    automation.loot.gearLocked: '{item} left: {slot} kept for your death gear'
+    automation.loot.gearUnread: '{item} left: weight not read yet'
+    automation.lootbox.unanswered: 'Lootbox: asking again'
+    automation.mobFind.foundAhead: 'Found {mob}: {direction} of here'
+    automation.mobFind.notThere: 'No {mob} here ({done} of {rooms})'
+    automation.mobFind.refusalOneLair: '{mob} has one lair: {room}'
+    automation.mobFind.starting: 'Looking for {mob}: {rooms} lairs'
+    automation.mobFind.startingLook: 'Looking for {mob}: {rooms} lairs'
+    automation.mobFind.unseen: "Can't see into {room}: walking in"
+    automation.outgrown.done: '{item} gone: wearing {worn}'
+    automation.outgrown.going: 'Going to {verb} {item}: {steps} steps'
+    automation.outgrown.goingRunning: 'Running to {verb} {item}: {steps} steps'
+    automation.outgrown.keptNoWay: 'Keeping {item}: nowhere to sell it'
+    automation.outgrown.keptRare: 'Keeping {item}: rare'
+    automation.outgrown.keptRarityUnknown: 'Keeping {item}: rarity unknown'
+    automation.outgrown.keptUnpriced: 'Keeping {item}: no known price'
+    automation.outgrown.noStashEmblem: 'Not stashing: no ganghouse emblem worn'
+    automation.outgrown.noStashGangUnread: 'Not stashing: gang not known yet'
+    automation.outgrown.noStashKey: 'Not stashing: no ganghouse key'
+    automation.outgrown.noStashNoGang: 'Not stashing: no gang'
+    automation.outgrown.noStashRoom: 'Not stashing: no Ganghouse Room set'
+    automation.outgrown.noStashRoomUnfound: 'Not stashing: {room} not found'
+    automation.outgrown.noStashVaultShut: 'Not stashing: no way into {room}'
+    automation.party.apart: 'Not waiting: exit splits the party'
+    automation.party.askComeback: 'Asked {leader} to @comeback'
+    automation.party.askComebackLater: 'No invite: asked {leader} to @comeback'
+    automation.party.askInvite: 'Asked {leader} to @invite'
+    automation.party.askNotSeen: '{member} not seen: asked @where'
+    automation.party.askSwitchedOff: 'Automation off: not asking {leader}'
+    automation.party.askWhere: '{member} not here: asked @where'
+    automation.party.askingInvited: "{member} hasn't joined: sending @join"
+    automation.party.attackLastLeft: '{member} left: Attack Last back to normal'
+    automation.party.attackLastToo: '{member} attacks last too'
+    automation.party.disbandForgets: 'Party disbanded: not inviting {who}'
+    automation.party.helpDoorFighting: 'Not helping with the {barrier}: fighting'
+    automation.party.helpDoorHurt: 'Not bashing the {barrier}: health low'
+    automation.party.helpDoorUnknown: 'Not bashing the {barrier}: not on record'
+    automation.party.invitedElsewhere: '{leader} invited you: not sending @join'
+    automation.party.memberEntered: '{member} is on: reading the room'
+    automation.party.memberQuit: '{member} left the Realm'
+    automation.party.memberSaysHere: '{member} says here: reading the room'
+    automation.party.memberSaysHereOff: '{member} says here: automation is off'
+    automation.party.notSeenUnlisted: '{member}: no party list, asking again'
+    automation.party.notSeenUnplaced: '{member}: room not placed, asking again'
+    automation.party.notSeenWith: '{member} is following unseen'
+    automation.party.portalArrivalOver: '{members} not here: going on'
+    automation.party.rankNotTaken: 'Back rank refused: taking the mid rank'
+    automation.party.rankRefused: 'Not moving to {wanted} rank: {why}'
+    automation.party.reformFormed: 'Not inviting {members}: in another party'
+    automation.party.reformLeading: 'Reconnected: inviting {members} back'
+    automation.party.reformNotUnderway: '{members}: invited when a loop starts'
+    automation.party.reformOnStart: 'Moving again: inviting {members} back'
+    automation.party.regroupDisbanded: 'You disbanded: walking on'
+    automation.party.regroupDropped: '{who} dropped: waiting for {members}'
+    automation.party.regroupGoBack: "{members} didn't come through: asking where"
+    automation.party.regroupLeft: "Not waiting: past the portal's room"
+    automation.party.regroupNobodyLeft: '{who} dropped: walking on'
+    automation.party.regroupReleased: Walking on without the party
+    automation.party.regroupStopped: 'Not waiting for the party: {reason}'
+    automation.party.regrouped: 'Party together: walking on'
+    automation.party.reinvited: 'Inviting {member} back'
+    automation.party.strandedBack: '{member} is back in the party'
+    automation.partyKeys.goingRound: 'Going round the exit into {into}'
+    automation.partyKeys.nothingWaits: No party choice waiting
+    automation.partyKeys.short: 'Getting {item} for {who} first'
+    automation.partyKeys.walkingOnSilent: "{who} didn't say: walking on"
+    automation.quests.asking: 'Step {nth}: {command}'
+    automation.quests.askingAgain: 'Step {nth}: try {tries} of {max}'
+    automation.quests.buying: 'Step {nth}: buying {item} ×{count}'
+    automation.quests.combatOffAfter: 'Quest fight over: auto-combat off'
+    automation.quests.combatOnFor: 'Auto-combat on for {mob}'
+    automation.quests.finished: '{quest} done: rank {to}'
+    automation.quests.going: 'Step {nth}: walking to {room}'
+    automation.quests.goingRunning: 'Step {nth}: running to {room}'
+    automation.quests.handover: 'Step {nth}: getting {item}'
+    automation.quests.hunting: 'Step {nth}: hunting {mob}'
+    automation.quests.party.abilRefused: '{who}: @abil not allowed, step unchecked'
+    automation.quests.party.abilSilent: '{who}: no @abil answer, step unchecked'
+    automation.quests.party.abilUnstated: '{who}: no figure in @abil, step unchecked'
+    automation.quests.party.along: 'Taking {who} along'
+    automation.quests.party.already: '{who} already has step {nth}'
+    automation.quests.party.getting: 'Getting {item} for {who} too'
+    automation.quests.party.noCounters: 'No quest counters here: party unchecked'
+    automation.quests.party.notInParty: '{who} out of the party: left out'
+    automation.quests.party.otherClient: '{who}: other client, steps unchecked'
+    automation.quests.party.relayedParty: 'Party told to {command}'
+    automation.quests.party.silent: "{who} didn't say: telling them anyway"
+    automation.quests.party.unnamed: 'Item {id} has no name: party not asked'
+    automation.quests.reachSpent: 'Level for {quests}: unknown'
+    automation.quests.started: 'Running {quest} to rank {to}'
+    automation.quests.stepAssumed: 'Step {nth} sent: assumed done'
+    automation.quests.stepDone: 'Step {nth} done: {quest}, rank {rank}'
+    automation.quests.stepPackUnread: 'Step {nth} done: inventory unchecked'
+    automation.quests.stockUnfilled: 'No {item} in the shop: going on'
+    automation.quests.stockingUp: 'Buying {item} before step {nth}'
+    automation.queue.fumbledResend: 'Ignored: sending {command} again'
+    automation.queue.rereadShared: 'Enter not repeated: {reason}'
+    automation.queue.stunEnded: 'Stun over: sending {command} again'
+    automation.queue.stunUnread: 'Stun end not read: sending {command}'
+    automation.queue.typeAheadLapsed: '{command} not finished: sending again'
+    automation.queue.unreadLapsed: 'No echo in {seconds}s: sending again'
+    automation.recovery.restPoisonCheck: 'Trying a rest: has the poison worn off?'
+    automation.recovery.restSpellCostsMore: '{spell} skipped: costs more than it saves'
+    automation.recovery.restSpellSavesNothing: '{spell} skipped: rest no shorter'
+    automation.remotes.abilBySource: '{from} @abil {id}: sending the whole list'
+    automation.remotes.autoInviteFollowing: '{who} not invited: you follow {leader}'
+    automation.remotes.autoInviteRemoved: '{who} not invited: removed earlier'
+    automation.remotes.autoInviteWaiting: '{who} not invited for {seconds}s'
+    automation.remotes.autoJoinInParty: 'Not joining {from}: already in a party'
+    automation.remotes.barrierFighting: '{from} @{job}: fighting, answered failed'
+    automation.remotes.barrierHeld: '@{job} {direction} worked'
+    automation.remotes.barrierHurt: '{from} @{job}: health low, answered failed'
+    automation.remotes.barrierLeft: '@{job} {direction} stopped'
+    automation.remotes.barrierTrying: '@{job} {direction} for {from}: {percent}% a try'
+    automation.remotes.dropAllCapped: '@drop-all: {max} of {total} dropped'
+    automation.remotes.dropAllEmpty: '@drop-all: nothing carried'
+    automation.remotes.emptyParty: '{from} @party: nothing to run'
+    automation.remotes.extendedLapsed: "{who}: asking @{name} MegaMUD's way"
+    automation.remotes.extendedRefused: "{who}: asking @{name} MegaMUD's way"
+    automation.remotes.followUpHeld: '{who} silent: automation off, not asking'
+    automation.remotes.followerReady: '{from} is ready'
+    automation.remotes.getAllCapped: '@get-all: {max} of {total} taken'
+    automation.remotes.getAllEmpty: '@get-all: nothing on the floor'
+    automation.remotes.healthUnknown: '{from} @health: max health unknown'
+    automation.remotes.heardNothing: '{who}: no answer to @{raw}'
+    automation.remotes.heardOk: '{who}: @{raw} ok'
+    automation.remotes.heardSeveral: '{who}: several match "{request}"'
+    automation.remotes.heardSeveralMore: '{who}: several match "{request}"'
+    automation.remotes.ignoredParty: '{from} @party ignored: following'
+    automation.remotes.ignoredWait: '{from} @wait ignored: leading'
+    automation.remotes.joinDisbands: 'Disbanding to join {from}'
+    automation.remotes.joinFollowing: 'Not joining {from}: following {leader}'
+    automation.remotes.joinLeading: 'Not joining {from}: leading a party'
+    automation.remotes.keptMovingWait: '{from} @wait ignored: rooms on a timer'
+    automation.remotes.killing: 'Attacking {player} for {from}'
+    automation.remotes.lightAlreadyCasting: '{from} @light: {spell} on its way'
+    automation.remotes.lightCastMissed: '{from} @light: casting {spell} again'
+    automation.remotes.lightCasting: '{from} @light: casting {spell}'
+    automation.remotes.lightGiving: '{from} @light: giving {item}'
+    automation.remotes.lightLastOne: '{from} @light: kept, only one left'
+    automation.remotes.lightNotMember: '{from} @light: not in the party'
+    automation.remotes.lightNothingCarried: '{from} @light: none carried'
+    automation.remotes.lightNothingMeasured: '{from} @light: reach unknown, none given'
+    automation.remotes.lightNothingUsable: '{from} @light: all burned out'
+    automation.remotes.lightUnlisted: '{from} @light: inventory unread'
+    automation.remotes.managedWait: '{from} @wait: held to your rest settings'
+    automation.remotes.parOnWord: 'par sent: {from} said {word}'
+    automation.remotes.parOnWordNotSent: "par not sent after {from}'s {word}"
+    automation.remotes.partyStepBySource: '{from} @party: quest {quest}, no counter'
+    automation.remotes.partyStepNotAsked: '{from} @party: counter not asked'
+    automation.remotes.partyStepReplaced: '{from} @party: counter not read'
+    automation.remotes.partyStepUnread: '{from} @party: counter not read'
+    automation.remotes.peerIsOther: '{who} runs {client}'
+    automation.remotes.peerIsOurs: '{who} runs {client}'
+    automation.remotes.ranDepositAll: '{from} @deposit-all: depositing'
+    automation.remotes.ranDo: '{from} @do: {command}'
+    automation.remotes.ranEquipAll: '{from} @equip-all: gear going back on'
+    automation.remotes.ranParty: '{from} @party: {command}'
+    automation.remotes.ranWithdrawAll: '{from} @withdraw-all: withdrawing'
+    automation.remotes.statsOwedDropped: '{who} @stats: not in the party'
+    automation.remotes.statsReset: '{from} @reset: statistics restarted'
+    automation.remotes.switchSet: '{from}: {setting} {word}'
+    automation.remotes.telepathRefused: '{who}: telepath not sent, trying again'
+    automation.remotes.telepathRefusedHeld: '{who}: telepath not sent, automation off'
+    automation.remotes.updateAvailableHeard: '{from} has an update: send @update'
+    automation.remotes.updateAvailableTold: '{leader} told: update {build} waiting'
+    automation.remotes.updateAvailableUntold: "Update waits for {leader}'s @update"
+    automation.remotes.updateNotLeader: '{from} @update: not your leader'
+    automation.remotes.updateRefusedAlwaysOff: '{from} @update: Always Update is off'
+    automation.remotes.updateRefusedNotUpdating: "{from} @update: this copy can't update"
+    automation.remotes.updateRefusedNothingWaiting: '{from} @update: nothing waiting'
+    automation.remotes.updateRefusedOtherLeaders: '{from} @update: others follow {leaders}'
+    automation.remotes.withdrawBusy: '{from} @withdraw-all: one still going'
+    automation.remotes.withdrawEmpty: '{from} @withdraw-all: no cash at {bank}'
+    automation.remotes.withdrew: 'Withdrew {amount} for {from}'
+    automation.restAway.backMoved: 'Rested: not where you rested'
+    automation.restAway.backUnknown: 'Rested: room unknown, not stepping back'
+    automation.restAway.backWalk: 'Rested: walking on'
+    automation.restAway.monstersCame: 'Not stepping out: monsters here'
+    automation.restAway.noSafeRoom: 'Resting here: no safe room'
+    automation.restAway.notSafe: 'Not resting in {name}: {who} there'
+    automation.restAway.peekDark: '{name}: too dark to see into'
+    automation.restAway.peekUnanswered: '{name}: no answer, not stepping in'
+    automation.restAway.refusingHere: 'Regen {seconds}s: trying {name}'
+    automation.restAway.staying: 'Resting here: {why}'
+    automation.restAway.stepUnanswered: 'Step {direction} unanswered: resting here'
+    automation.restAway.stepping: 'Stepping into {name} to rest'
+    automation.routines.arrivalHeld: 'Something came in: room still on its way'
+    automation.routines.askingAgain: 'No answer to {commands}: asking again'
+    automation.routines.enteringRealm: 'Asking for {commands}'
+    automation.routines.roomLookHeld: 'No room picture: server limit reached'
+    automation.routines.selfLookOff: Portraits are off
+    automation.routines.spellbookCorrected: 'Wrong spellbook: asking for {book}'
+    automation.routines.statAllStock: 'No {command} on stock MajorMUD'
+    automation.search.unanswered: 'Search unanswered: walking on'
+    automation.sellRun.done: 'Sold {sold}, {missed} not sold'
+    automation.sellRun.going.many: 'Going to sell {items} items: {moves} steps'
+    automation.sellRun.going.one: 'Going to sell {items} items: {moves} steps'
+    automation.sellTrip.going: 'Going to sell {items}: {steps} steps'
+    automation.sellTrip.goingRunning: 'Running to sell {items}: {steps} steps'
+    automation.shopCatalog.done: 'Ganghouse shops: {listed} read'
+    automation.shopCatalog.listed: '{shop}: {items} items ({done} of {shops})'
+    automation.shopCatalog.starting: 'Listing {shops} ganghouse shops'
+    automation.shopCatalog.unreached: 'No way to {shops}: left out'
+    automation.shopCatalog.unread: '{shop}: list unreadable or empty'
+    automation.spells.choseHardest: '{spell}: strongest you can cast'
+    automation.spells.choseKills: '{spell}: sure to kill'
+    automation.spells.debuffFirst: '{spell} first: +{gain} damage'
+    automation.spells.debuffFirstAt: '{spell} at {target} first: +{gain} damage'
+    automation.spells.drainEnds: 'Health back: attack spells again'
+    automation.spells.drainNone: 'No drain spell: attack spells'
+    automation.spells.drainStarts: 'Health under {below}%: drain spells'
+    automation.spells.heldForMelee: '{target} nearly dead: no spell needed'
+    automation.spells.kai: 'Kai not spent: regular attacks'
+    automation.spells.noBookYet: Asking for the spellbook
+    automation.spells.noEffect: 'No spell works on this: regular attacks'
+    automation.spells.precastFirst: '{spell} first in {room}'
+    automation.spells.precastGaveUp: '{spell} not confirmed: casting without it'
+    automation.spells.roomFinish: '{spell}: {chance}% to kill the room'
+    automation.spells.roomTakeover: '{spell} at the room: no {first} now'
+    automation.stashFetch.finds.done: 'Picked up {items}'
+    automation.stashFetch.finds.refused: 'Not going back for finds: {why}'
+    automation.stashFetch.going: 'Going to {room} for {items}'
+    automation.stashFetch.goingRunning: 'Running to {room} for {items}'
+    automation.stealth.ceiling: 'Stealth over {ceiling} helps only standing still'
+    automation.stealth.giveUpEnded: 'Sneaking again: {item} is gone'
+    automation.stealth.monstersFollowing: 'No sneaking: monsters following you in'
+    automation.stoppers.busy: Still buying for the party
+    automation.stoppers.buying: 'Buying {count} {item} for {who}'
+    automation.stoppers.handingSpare: 'Handing {item} to {who}'
+    automation.stoppers.lapsed: "{who} didn't answer about {what}"
+    automation.stoppers.membersBuy: '{who} to buy {item} at {shop}'
+    automation.stoppers.settled: 'Everyone is ready: walking on'
+    automation.stoppers.toldToBuy: 'Told {who} to buy {item}'
+    automation.stoppers.walkingOnSilent: "{who} didn't say: walking on"
+    automation.stoppers.walkingOnUnasked: '{who} not asked about {items}: walking on'
+    automation.supplies.becauseOver: '{item}: {have} carried, max {max}'
+    automation.supplies.becauseShort: '{item}: {have} carried, min {min}'
+    automation.supplies.bought: 'Bought {count} {item}'
+    automation.supplies.boughtSome: 'Bought {count} of {wanted} {item}'
+    automation.supplies.cutByWeight: 'Buying {count} {item}: weight limit'
+    automation.supplies.doneOnFound: 'Found {item}: off the supplies list'
+    automation.supplies.going: 'Buying {item} at {shop}: {steps} steps'
+    automation.supplies.surplusAllWorn: '{item}: {have} over max {max}, all in use'
+    automation.supplies.surplusDropped: 'Dropping a spare {item}'
+    automation.supplies.toBank: 'Cash for {item} first: {bank}'
+    automation.supplies.withdrew: 'Withdrew {amount}: on to {shop}'
+    automation.train.byExpChose: 'Best stat to train: {attribute} +{points}'
+    automation.train.byExpNothing: '{cp} CP kept: no stat raises exp/hr'
+    automation.train.going: 'Level waiting: going to {room}, {steps} steps'
+    automation.train.goingKeyed: 'Level waiting: getting {items} first'
+    automation.train.leaving: 'Stat screen: nothing to buy'
+    automation.train.nothingAffordable: '{cp} CP: {attribute} costs {cost}'
+    automation.train.nothingWanted: '{cp} CP unspent: targets reached'
+    automation.train.opening: 'Spending {spent} of {cp} CP'
+    automation.train.prizeGone: '{item} gone: back at nightly cleanup'
+    automation.train.refusalCeiling: 'Level waiting: you stop at {upTo}'
+    automation.train.saved: 'Trained: {purchases}'
+    automation.train.savedNothing: 'Stat screen unchanged: {left} CP left'
+    automation.train.skipping: Cheaper trainer out of reach
+    automation.train.takingPrize: 'Taking {item}'
+    automation.walk.afflictionResumed: 'Condition over: walking on'
+    automation.walk.barrierAnyPicklocks: Needs its key or picklocks
+    automation.walk.blessLightGivenUp: 'No {spell}: walking on in the dark'
+    automation.walk.chanceItemGone: '{command} needs another {missing}'
+    automation.walk.chanceTry: '{command}: about one try in {expected}'
+    automation.walk.disarmUnsent: 'Disarm never sent: walking on'
+    automation.walk.handHeld: '{who}: {job} {direction} worked'
+    automation.walk.handTried: 'Trying the door {who} worked on'
+    automation.walk.handUnsent: '{who} not asked: trying the next'
+    automation.walk.landedElsewhere: 'Landed in {roomName}: planning again'
+    automation.walk.landingUnplaced: 'Landed somewhere unknown: finding it'
+    automation.walk.leverAfresh: 'Still shut: pulling the lever again next time'
+    automation.walk.leverAhead: 'Lever first: {roomName}'
+    automation.walk.leverChance: 'Saying "{phrase}" until it works'
+    automation.walk.leverFetching: 'Going to the lever in {roomName}'
+    automation.walk.leverHere: Pulling the lever here
+    automation.walk.leverNext: 'Lever pulled: {roomCount} to go'
+    automation.walk.leverOwed: 'Lever not pulled: going back next walk'
+    automation.walk.leverPulled: 'Lever pulled: on to {destination}'
+    automation.walk.leverResumed: 'Back to the levers: {roomCount} to go'
+    automation.walk.leverRun: 'Levers in {roomCount} rooms to pull'
+    automation.walk.leverRunAhead: 'Levers in {roomCount} rooms first'
+    automation.walk.lightResumed: 'Light enough: walking on'
+    automation.walk.lookAheadSkipped: 'Not looking ahead: timed spell'
+    automation.walk.memberLook: 'Looking for {who}'
+    automation.walk.notRestingHurts: '{spell} hurts here: resting further on'
+    automation.walk.offRoundsNoRounds: 'Run not timed: no round seen'
+    automation.walk.offRoundsNoSteps: 'Run not timed: too few steps'
+    automation.walk.offRoundsTimed: Run timed to the rounds
+    automation.walk.reasonLever: 'Lever for {stepName}: "{phrase}"'
+    automation.walk.refusalUnsent: "Refused move wasn't the walk's: going on"
+    automation.walk.refusedAsking: 'Step refused: finding the room'
+    automation.walk.refusedElsewhere: 'You were in {roomName}: walking on'
+    automation.walk.roomCommandRetry: '{command} refused: once more'
+    automation.walk.scattered: 'Dropped in {roomName}: planning again'
+    automation.walk.scatteredUnplaced: 'Dropped somewhere unknown: finding it'
+    automation.walk.sneakRefusedAgain: 'Sneak refused: trying again'
+    automation.walk.sneakUnanswered: 'No answer to sn: walking on'
+    automation.walk.started.many: 'Walking to {destination}'
+    automation.walk.started.one: 'Walking to {destination}'
+    automation.walk.startedRunning.many: 'Running to {destination}'
+    automation.walk.startedRunning.one: 'Running to {destination}'
+    automation.walk.startedRunningCombatOff.many: 'Running to {destination}, auto-combat off'
+    automation.walk.startedRunningCombatOff.one: 'Running to {destination}, auto-combat off'
+    automation.walk.stepAgainFreed: 'Free again: {command}'
+    automation.walk.stepTakenBack: 'Something came in: checking the room'
+    automation.walk.superseded: 'Walk to {destination} dropped'
+    automation.walk.teleportBreak: "break first: can't teleport attacking"
+    automation.walk.teleportBreakRefused: '{command} refused: sending break'
+    automation.walk.trapDisarmed: 'Trap disarmed: walking on'
+    automation.walk.trapPartyGaveUp: "Not waiting for {who}: trap won't kill"
+    automation.walk.trapPartyResumed: '{who} ready for the trap'
+    automation.walk.trapResumed: Enough health for the trap
+    automation.walk.trapUnread: 'Health unread after the trap: walking on'
+    automation.walk.unplacedAsking: 'Room unknown: finding it'
+    automation.walk.waitBack: 'Rested: going back to {target}'
+    automation.wards.lendEnded: 'Wards off: quest goes on without'
+    automation.wards.lentForRun: Using wards for the quest run
+    automation.wards.returnedAfterRun: 'Quest over: wards off again'
+    automation.wards.using: 'Using {item}: {hazard} ahead'
+    automation.wards.wearNotAgain: "{item} won't go on: still blocks {hazard}"
+    automation.wards.wearing: 'Wearing {item}: {hazard} ahead'
+    automation.weekly.along: 'Taking {who} along'
+    automation.weekly.combatOn: 'Auto-combat on for {what}'
+    automation.weekly.finished: 'Weekly quest done: {quest}'
+    automation.weekly.hunting: 'Weekly quest: {what} near {room}'
+    automation.weekly.refusalClaimed: Weekly quest already done
+    debug.savedAndCopied: Report written, path copied
+    extensions.off: '{title} is switched off'
+    loops.joinUnshown: 'Starting the loop: no route to show'
+    movement.wanderedFromLoop: '{stepCount} steps farther from {loopName}'
+    notices.config.servers.refilled: 'Realms copied back: {ids}'
+    notices.desktopAlerts.held.gap: 'No desktop notification: just sent'
+    notices.desktopAlerts.held.newer: 'No desktop notification: a newer one went'
+    notices.fights.recap.outside: 'Others: {damage}'
+    notices.fights.recap.row: '{name}: {damage} ({share}%)'
+    notices.fights.refolded.many: Fight log totals added up again
+    notices.fights.refolded.one: Fight log totals added up again
+    notices.huntPlans.saving: 'Hunting planner: saving'
+    notices.session.capturing: Capturing this session
+    notices.session.dialAgain: 'No answer yet: dialing again'
+    notices.session.filters.heldShown: Filtered line shown after all
+    notices.session.filters.leftOut: 'Line filtered: {name}'
+    notices.session.gearHabit.lost: '{player}: gear habit dropped'
+    notices.session.gearHabit.settled: '{player} wears this as {purpose}'
+    notices.session.gearSwap.habit: '{player} changed gear'
+    notices.session.gearSwap.line: '{player} changed gear'
+    notices.session.gearSwap.profile: '{player} changed gear'
+    notices.session.gearSwap.unnamed: '{player} changed gear'
+    notices.session.learnedLogin.droppedWordless: '{count} learned login answers removed'
+    notices.talkAllRemoved: 'Talk: every channel is on again'
+    notices.world.archiveIsBundled: 'Using the built-in {world} world'
+    notices.world.automaticWorld: 'Using the {world} world for now'
+    notices.world.belongings.oldHuntRatesDropped: '{count} old exp rates dropped'
+    notices.world.belongings.setAside: 'Record for {other} set aside'
+    notices.world.belongings.zeroDurationsRemoved.many: '{fileName}: 0s spell times removed'
+    notices.world.belongings.zeroDurationsRemoved.one: '{fileName}: 0s spell times removed'
+    notices.world.converted: '{file}: {rooms} rooms'
+    notices.world.converting: 'Converting {file}'
+    notices.world.finds.coinsUpgraded: Find log now keeps coins
+    notices.world.finds.upgraded: Find log now counts searches
+    notices.world.lore.deathLearned: 'Learned how {mob} dies'
+    notices.world.lore.effectCauseConfirmed: 'Confirmed a cause of {condition}'
+    notices.world.lore.effectCauseDropped: 'Not a cause of {condition}'
+    notices.world.lore.effectCauseSuspected: 'May be causing {condition}'
+    notices.world.lore.effectLasting: 'New effect: "{text}"'
+    notices.world.lore.effectPassing: Not a lasting effect
+    notices.world.lore.noEffectMisread.many: '{count} no-effect spell notes forgotten'
+    notices.world.lore.noEffectMisread.one: '{count} no-effect spell notes forgotten'
+    notices.world.lore.rankLineAsEffect.many: '{count} wrong effect notes forgotten'
+    notices.world.lore.rankLineAsEffect.one: '{count} wrong effect notes forgotten'
+    notices.world.lore.spellUnlearned: '{spell}: {kind} unlearned'
+    notices.world.memory.foundWaysForgotten.many: '{count} found ways forgotten'
+    notices.world.memory.foundWaysForgotten.one: '{count} found ways forgotten'
+    notices.world.memory.lateWaysForgotten.many: '{count} found ways forgotten'
+    notices.world.memory.lateWaysForgotten.one: '{count} found ways forgotten'
+    notices.world.memory.teleportWaysForgotten.many: '{count} found ways forgotten'
+    notices.world.memory.teleportWaysForgotten.one: '{count} found ways forgotten'
+    notices.world.nicknames: '{kept} of {shipped} MegaMUD room names fit'
+    notices.world.nicknamesNone: No MegaMUD room names fit this realm
+    notices.world.ownRoomsOverride: 'Using your room names {codes}'
+    notices.world.players.forgotten: '{count} unseen players forgotten'
+    notices.world.realmBuild: 'World data: {source}'
+    notices.world.records.keptAside: 'Damaged {fileName} kept aside'
+    peers.control.dialled: '{from} is connecting this character'
+    peers.control.ended: "{from}'s remote control ended"
+    peers.control.releasedLeft: 'Remote control of {name} ended'
+    peers.control.releasedUnshared: '{name} ended remote control'
+    peers.control.started: '{from} is controlling this character'
+    peers.control.stopped: 'Remote control by {names} stopped'
+    session.alias.usage: Type unalias and the word
+    session.back.alreadyThere: Already in the previous room
+    session.clientCommand.getAllCapped: 'Getting {max} of {total} items'
+    session.comeBack.busy: 'Not going back for {who}: after {busy}'
+    session.comeBack.cutShort: 'Not going back for {who}: going on'
+    session.comeBack.here: '{who} is here: inviting them'
+    session.comeBack.leftBehind: '{who} asked to wait: already moved on'
+    session.comeBack.notInParty: 'Not going back for {who}: not in party'
+    session.comeBack.notNow: 'Not going back for {who}: {reason}'
+    session.comeBack.off: 'Not going back for {who}: it is off'
+    session.comeBack.returning.many: 'Going back for {who}: {stepCount} steps'
+    session.comeBack.returning.one: 'Going back for {who}: {stepCount} steps'
+    session.comeBack.returningOnce: 'Going back for {who} after this move'
+    session.comeBack.started: 'Running back for {who}'
+    session.comeBack.startedTo: 'Running to {who}: {stepCount} steps'
+    session.comeBack.startingTo: 'Running to {who} after this move'
+    session.connection.connected: Connected
+    session.connection.connecting: 'Connecting to {address}'
+    session.connection.connectingSsh: Connecting by SSH
+    session.connection.failed: "Can't connect: {detail}"
+    session.connection.hungUp: 'Hung up: connection had stopped'
+    session.connection.resolved: '{host} found'
+    session.connection.sshServerNew: 'SSH: key of {host} remembered'
+    session.corridor.entered: '{spell}: moving only, {moves} moves'
+    session.corridor.stopped: '{spell} blocked by your gear'
+    session.deathPile.capped: 'Getting {max} of {total}: type it again'
+    session.deathPile.filed: 'Carrying for {player}: {things}'
+    session.deathPile.giveBack: 'return deathpile to {player} gives it back'
+    session.deathPile.giveBackUnknown: return deathpile to NAME gives it back
+    session.deathPile.gotAll: "{player}'s pile: everything"
+    session.deathPile.gotCoinsSome: "{player}'s pile: coins, not {things}"
+    session.deathPile.gotSome: "{player}'s pile: {got} of {had}"
+    session.deathPile.noneHere: "Nothing of {player}'s pile here"
+    session.deathPile.taking: "{player}'s pile: taking {count}"
+    session.deathPile.takingFloor: 'Taking all {count} on the floor'
+    session.harm.leavingBack: 'Leaving {room}: going {direction}'
+    session.harm.leavingNearest: 'Leaving {room}: going {direction}'
+    session.harm.unanswered: 'Step {direction} unanswered: again'
+    session.hunt.better: 'Better hunting: {room}, {rate}/hr'
+    session.keptMoving.entered: 'Timed rooms: no resting or waiting'
+    session.keptMoving.left: Out of the timed rooms
+    session.leftBehind.notListed: No longer on the Left Behind list
+    session.leftBehind.nothingToUndo: Nothing to put back
+    session.leftBehind.removed: 'Off the Left Behind list: {items}'
+    session.leftBehind.removedHeld: 'Off the Left Behind list: {items}'
+    session.leftBehind.returned: 'Back on the Left Behind list: {items}'
+    session.leftBehind.returnedHeld: 'Back on the Left Behind list: {items}'
+    session.loop.holdAimed: '{who} hit by {spell}: waiting to hear'
+    session.loop.locateUnavailable: 'No {command} here: placing by rooms'
+    session.loop.partyWaitGaveUp: 'Waited {minutes} min for {who}: walking on'
+    session.loop.partyWaitLetGo: 'Not waiting for {who}'
+    session.loop.pausedForRejoin: 'Waiting for {who} to rejoin'
+    session.loop.pausedForRemote: '{who} asked to wait'
+    session.loop.pausedForRest: 'Waiting for {who} to rest'
+    session.loop.placingStep: 'Lost: stepping {direction} to find out'
+    session.loop.tripGoesOn: 'Party ready: going on'
+    session.lowLives.stayed: 'Offline: press Connect'
+    session.macro.dropped.many: '{count} waiting commands dropped'
+    session.macro.dropped.one: '{count} waiting commands dropped'
+    session.macro.moveSneakAgain: 'Sneak refused: trying again'
+    session.macro.moveSneakUnanswered: 'No answer to sn: moving on'
+    session.macro.movingRefused: Moving without sneaking
+    session.macro.nothingAhead: "Room ahead's needs go on arrival"
+    session.macro.replaced: '{line} dropped: another macro started'
+    session.move.planDeadlier: 'Planning again: way is deadlier now'
+    session.move.planElsewhere: 'Planning again: another room'
+    session.move.planLeft: 'Planning again: off the way'
+    session.move.planMoved: 'Planning again: the way has changed'
+    session.move.wanderFromLeft: No way from where the route stopped
+    session.partyRemoval.forgotten: 'Not waiting for {who}'
+    session.partyRemoval.invitedBack: 'Inviting {who} back'
+    session.partyRemoval.kept: '{who} stays in the party'
+    session.partyRemoval.notWaited: 'Not waiting for {who}: removed'
+    session.partyRemoval.removed: '{who} removed from the party'
+    session.realm.left: Left the realm
+    session.reconnect.leftRealm: 'Not reconnecting: you left the realm'
+    session.reconnect.switchedOff: 'Not reconnecting: it is off'
+    session.remotes.gotoReplaced: '{who} @goto: walking to {room}'
+    session.remotes.gotoReplacedRunning: '{who} @goto: running to {room}'
+    session.remotes.gotoRunning: '{who} @goto: running to {room}'
+    session.remotes.gotoWalking: '{who} @goto: walking to {room}'
+    session.remotes.loopReplaced: '{who} @loop: starting {name}'
+    session.remotes.regoNothing: '{who} @rego: nothing waiting'
+    session.remotes.regoResumed: '{who} @rego: resuming {name}'
+    session.remotes.stopNothing: '{who} @stop: not moving'
+    session.reset.forgotten: Previous character forgotten
+    session.return.filed: "return {word} gives {player}'s things back"
+    session.return.gave: 'Given to {to}: {things}'
+    session.return.none: Nothing carried for anyone
+    session.return.reason: "Giving {player}'s things back"
+    session.return.returned: 'Everything given to {to}'
+    session.return.usage: Type return and one name
+    session.safety.diedUnsaid: '{mob} is dead'
+    session.safety.escapeDoublesBack: 'Running {direction}: {why}'
+    session.safety.escapeKnown: 'Running {direction}: {why}'
+    session.safety.escapeOpening: 'Opening the {barrier} to run'
+    session.safety.escapePrinted: 'Running {direction}: {why}'
+    session.safety.escapeRetrace: 'Running back {direction}: {why}'
+    session.safety.escapeUnfollowed: 'Running to {room}: {why}'
+    session.safety.fightUnlisted: 'Fight with {mob} over'
+    session.safety.hangUpNotBut: 'Not hanging up: {refused}'
+    session.safety.hangUpSafeRoom: 'Not hanging up: safe room'
+    session.safety.hangUpSwitchedOff: 'Not hanging up: {reason}'
+    session.safety.healFirstLapsed: 'No heal in {seconds}s: deciding the run'
+    session.safety.realmCharges: 'Hangup penalty here: {percent}%'
+    session.safety.realmChargesNothing: No hangup penalty here
+    session.safety.realmOptions: 'Realm options on: {options}'
+    session.safety.retreatPlanned: 'Walking to safety: {room}'
+    session.safety.retreatPlannedRunning: 'Running to safety: {room}'
+    session.safety.targetGone: '{target} is gone: not fighting'
+    session.safety.teleportBreaking: '{command} refused: sending break'
+    session.safety.teleportDropped: '{command} not waited on: died or left'
+    session.safety.teleportLeftParty: 'Teleported: checking the party'
+    session.safety.teleportNot: 'Not teleporting: {refused}'
+    session.safety.teleporting: 'Teleporting out: {why}'
+    session.safety.teleportingTown: 'Teleporting to town: {why}'
+    session.saneDefaults.levelBrings: 'Level {level}: new sane defaults'
+    session.saneDefaults.written: 'Sane defaults written: {count} settings'
+    session.smashLearned: Smash learned
+    session.statline.exact: Statline read exactly
+    session.statline.expAgrees: "Prompt's Exp= is right again"
+    session.statline.expBehind: "Prompt's Exp= is off by {behind}"
+    session.statline.full: 'Statline is full: usual pattern'
+    session.statline.verified: Statline matches
+    session.stats.released: 'Back at a prompt: automation running'
+    session.supplies.beforeRoute: '{item} first, then {destination}'
+    session.walk.automationOn: Automation turned on for the walk
+    session.walk.chosenRejoined: 'Back to your route at {room}'
+    session.walk.chosenShortcut: '{item}: {steps} steps instead of {was}'
+    session.walk.chosenShortcutBy: '{item}: {steps} steps instead of {was}'
+    session.walk.claimSettledByLocate: '{command} never ran: room asked again'
+    session.walk.directStillNeeds: 'Direct way needs {itemList}: safer way'
+    session.walk.exitBackOpen: '{direction} is open again'
+    session.walk.fareCash.drew: 'Fare: withdrew {amount}'
+    session.walk.fareCash.going: 'Fare: withdrawing {short} at {bank}'
+    session.walk.keys.buying: 'Buying {items}: {moves} moves, not {instead}'
+    session.walk.keys.dropped: 'Walk to {destination} dropped'
+    session.walk.keys.notAsked: 'Inventory unchecked: walking anyway'
+    session.walk.keys.overCeiling: '{items} not bought: {price}'
+    session.walk.keys.unlisted: 'Inventory unread: walking anyway'
+    session.walk.keys.unpriced: '{item} not bought: no known price'
+    session.walk.landedUnasked: '{command} went, no room shown: press Enter'
+    session.walk.readLapsed: '{command}: no answer, not waiting'
+    session.walk.readLapsedSeveral: '{count} re-reads unanswered'
+    session.walk.readLapsedUntyped: Re-read unanswered
+    session.walk.readSettledByLocate: '{command}: overtaken, not coming'
+    session.walk.replanned: 'Joining the route: {steps} steps'
+    session.walk.resumed: 'Walking on to {destination}'
+    session.walk.roomTooLateForWord: '{command}: room came too late, not noted'
+    session.walk.roundRanFrom: 'Going round {rooms}: you ran there'
+    session.walk.roundSpell: 'Taking the long way: {why}'
+    terminal.readBackLost: 'Your line was not found: at the newest'
 # The character rail: tabs, dial buttons, the kebab.
 # What each toolbar button is called. The row shows only a glyph, so this is
 # the tooltip, the accessible name and the row in the button picker — the
@@ -8781,14 +10400,15 @@ session:
     connected: Connected to {address}.
     connecting: Connecting to {address} ({encoding})…
     connectingSsh: Connecting to {address} over SSH ({encoding})…
-    sshServerNew: "First SSH connection to {host}. Its key is {fingerprint}, and the client now
-      expects that key each time."
+    sshServerNew: 'First SSH connection to {host}. Its key is {fingerprint}, and the client now
+      expects that key each time.'
     sshServerChanged: The server's SSH key is not the one it had before, so nothing was sent to it.
       Another machine may be answering in its place. If the realm really has changed its key, press
       Forget Key on the realm's settings page and connect again.
     sshLoginRefused: The SSH server refused the login. Check the SSH username and password, or the
       private key, on the character's settings page.
-    sshLoginDropped: The SSH server hung up during the login, which is how some refuse one. Check the
+    sshLoginDropped:
+      The SSH server hung up during the login, which is how some refuse one. Check the
       SSH username and password, or the private key, on the character's settings page.
     sshClosedEarly: The SSH server hung up before the connection was ready.
     sshNoKey: This character logs in to SSH with a private key and has none. Choose its key file on

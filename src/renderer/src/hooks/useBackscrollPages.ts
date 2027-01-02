@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { TerminalHandle } from '../components/TerminalView';
 import { errorMessage } from '@shared/values';
 import type { IpcApi, SessionId } from '@shared/ipc';
+import type { NoticeConsole } from '../lib/heldNotices';
 import { t } from '../lib/i18n';
 import { onePage, widened, type ScrollEdge } from '../lib/pages';
 import { tuning } from '../lib/tuning';
@@ -36,7 +37,7 @@ export function fillFrom(
   lines: number,
   /** The lines the console keeps once filled; at least `lines`. */
   keep: number,
-  into: Pick<TerminalHandle, 'refill' | 'notice'>,
+  into: Pick<TerminalHandle, 'refill'> & NoticeConsole,
   done: (older: number | null) => void
 ): void {
   api.backscrollPage(session, lines).then(
@@ -53,7 +54,9 @@ export function useBackscrollPages(
   session: SessionId,
   handle: RefObject<TerminalHandle | null>,
   /** What main keeps: `terminal.scrollback`. */
-  keep: number
+  keep: number,
+  /** Says a page that could not be had. */
+  notice: NoticeConsole['notice']
 ): BackscrollPages {
   const page = tuning().consolePageLines;
   const [hold, setHold] = useState(() => onePage(page, keep));
@@ -98,7 +101,7 @@ export function useBackscrollPages(
       loadingRef.current = true;
       setLoading(true);
       setOffer(0);
-      fillFrom(api, session, lines, lines, to, (got) => {
+      fillFrom(api, session, lines, lines, { refill: to.refill, notice }, (got) => {
         if (got !== null) {
           older.current = got;
           setHold(lines);
@@ -107,7 +110,7 @@ export function useBackscrollPages(
         setLoading(false);
       });
     },
-    [api, session, handle]
+    [api, session, handle, notice]
   );
 
   const load = useCallback(

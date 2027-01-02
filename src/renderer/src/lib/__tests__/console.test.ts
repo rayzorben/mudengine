@@ -1,60 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { consoleWriter, noticeSequence, type ConsoleTarget } from '../console';
-
-/*
- * A notice used to open with an unconditional `\r\n`. That is right after a
- * prompt and wrong after another notice, and a loop starting raises three in a
- * row — so the client's own words came out double-spaced with the game's text
- * single-spaced around them.
- */
-describe('a notice in the stream', () => {
-  it('breaks the line first when the cursor is mid-line', () => {
-    expect(noticeSequence('Walking 73 steps.', false)).toBe(
-      '\r\n\x1b[36m│\x1b[0m \x1b[36mWalking 73 steps.\x1b[0m\r\n'
-    );
-  });
-
-  it('does not, when a line has already ended', () => {
-    expect(noticeSequence('Walking 73 steps.', true)).toBe(
-      '\x1b[36m│\x1b[0m \x1b[36mWalking 73 steps.\x1b[0m\r\n'
-    );
-  });
-
-  /*
-   * The trailing break is what puts the *server's* next byte on a fresh line,
-   * and the server is under no obligation to begin with one — so it cannot be
-   * made conditional on something not known yet.
-   */
-  it('always ends its own line, so the server starts on a fresh one', () => {
-    expect(noticeSequence('x', true).endsWith('\r\n')).toBe(true);
-    expect(noticeSequence('x', false).endsWith('\r\n')).toBe(true);
-  });
-
-  /* Three in a row, which is what a loop starting raises, joined the way the
-     terminal joins them: one row each and no blank between. */
-  it('runs three notices onto three adjacent rows', () => {
-    const written =
-      noticeSequence('Looping Goblin caves: 10 stops.', false) +
-      noticeSequence('Walking 73 steps to Huge Cave, Refuse Pit.', true) +
-      noticeSequence('Started Goblin caves, and kept it.', true);
-    // Strip the colour, count the rows: three, and the only leading break is
-    // the one that got off the prompt.
-    const rows = written.replace(/\x1b\[\d+m/g, '').split('\r\n');
-    expect(rows).toEqual([
-      '',
-      '│ Looping Goblin caves: 10 stops.',
-      '│ Walking 73 steps to Huge Cave, Refuse Pit.',
-      '│ Started Goblin caves, and kept it.',
-      ''
-    ]);
-  });
-
-  /* The message is the server's-language part and is never touched. */
-  it('writes the message through unaltered', () => {
-    expect(noticeSequence('  spaced  ', true)).toContain('  spaced  ');
-  });
-});
+import { consoleWriter, type ConsoleTarget } from '../console';
 
 /**
  * A terminal that parses on a later turn, which is the whole of what makes the
@@ -141,13 +87,8 @@ describe('the one queue everything on the console goes through', () => {
     expect(ran).toBe(true);
   });
 
-  /*
-   * Three notices raised in one turn — which is what a loop starting does —
-   * each deciding its leading break from the cursor. Without the queue all
-   * three read the cursor as it stood after the prompt, so all three would
-   * open with a break and two of them would be wrong.
-   */
-  it('lets each of three notices in one turn read the screen the previous one left', () => {
+  /* Without the queue all three would read the cursor as it stood after the prompt. */
+  it('lets each of three acts in one turn read the screen the previous one left', () => {
     const term = fakeConsole();
     const writer = consoleWriter(term.target);
     const reads: boolean[] = [];
@@ -157,7 +98,7 @@ describe('the one queue everything on the console goes through', () => {
       writer.settled(() => {
         const atLineStart = term.atLineStart;
         reads.push(atLineStart);
-        term.target.write(noticeSequence(message, atLineStart));
+        term.target.write(`${atLineStart ? '' : '\r\n'}${message}\r\n`);
       });
     }
     term.parse();

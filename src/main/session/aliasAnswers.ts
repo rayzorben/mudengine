@@ -66,9 +66,9 @@ export function answerAlias(
     case 'list': {
       const words = Object.keys(aliases).sort();
       if (words.length === 0) return notice(t('session.alias.none'));
-      notice(t('session.alias.listed', { count: words.length }));
-      for (const word of words) notice(line(word));
-      return;
+      return notice(
+        [t('session.alias.listed', { count: words.length }), ...words.map(line)].join('\n')
+      );
     }
     case 'show':
       return notice(

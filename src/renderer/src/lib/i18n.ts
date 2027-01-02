@@ -17,6 +17,7 @@
  * `i18n-coverage.test.ts` keeps that state from ever shipping.
  */
 import { asUiDict, makeT, type UiDict } from '@shared/i18n';
+import { makeShortener } from '@shared/shortCopy';
 import source from '../../../../locales/ui.en.yaml';
 
 function loadDict(): UiDict {
@@ -28,4 +29,9 @@ function loadDict(): UiDict {
   return dict;
 }
 
-export const t = makeT(loadDict(), (problem) => console.error(`[ui copy] ${problem}`));
+const dict = loadDict();
+
+export const t = makeT(dict, (problem) => console.error(`[ui copy] ${problem}`));
+
+/** The short version of a whole message, for the closed message pill. */
+export const shortOf = makeShortener(dict);

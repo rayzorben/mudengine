@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import QuestRunBanner from './QuestRunBanner';
 import ReadBackConsole from './ReadBackConsole';
@@ -17,7 +17,10 @@ import { fillFrom } from '../hooks/useBackscrollPages';
 import { useReadBack } from '../hooks/useReadBack';
 import { useLocalEcho } from '../hooks/useLocalEcho';
 import { useOffRoundCursor } from '../hooks/useOffRoundCursor';
+import { useSaidPills } from '../hooks/useSaidPills';
 import { useTypedLine } from '../hooks/useTypedLine';
+import type { NoticeConsole } from '../lib/heldNotices';
+import { drawnPills, NO_DRAWN } from '../lib/saidPills';
 import type { AttachSnapshot, SessionId } from '@shared/ipc';
 import type { TerminalConfig } from '@shared/config';
 import type { QuestRunProgress } from '@shared/quests';
@@ -29,6 +32,9 @@ import type { Completer } from '../lib/typedLine';
 import type { PopoverAnchor } from '../lib/popover';
 import type { MenuItem } from './PopupMenu';
 import type { TerminalPalette } from '@shared/themes';
+
+/** One character's console as the window reaches it: its terminal, and what is said over it. */
+export type SessionConsole = TerminalHandle & NoticeConsole;
 
 /** What a pane that is not being read reports to the search bar: nothing, and the same nothing every time. */
 const NO_RESULT = (): undefined => undefined;
@@ -64,7 +70,7 @@ export interface SessionTerminalProps {
   fontStack: string;
   palette: TerminalPalette;
   /** Publishes the handle so the window can focus and search this terminal. */
-  onHandle(session: SessionId, handle: TerminalHandle | null): void;
+  onHandle(session: SessionId, handle: SessionConsole | null): void;
   onInput(session: SessionId, data: string): void;
   onResize(session: SessionId, size: TerminalSize): void;
   /** Decoded characters received, for the throughput readout. */
@@ -138,7 +144,7 @@ function SessionTerminal({
 }: SessionTerminalProps) {
   const api = window.mudengine;
   const handleRef = useRef<TerminalHandle | null>(null);
-  /** Output and notices that arrived before the backscroll was queued, in order. */
+  /** Output that arrived before the backscroll was queued, in order. */
   const pending = useRef<Array<(handle: TerminalHandle) => void>>([]);
   const attached = useRef(false);
   const [ready, setReady] = useState(false);
@@ -170,6 +176,9 @@ function SessionTerminal({
   useOffRoundCursor(api, session, handleRef, shown);
   const readBack = useReadBack(handleRef, typed.input);
   const { rewriting, close: closeReadBack, handOut, olderThanLive } = readBack;
+  const { pills: said, say, putAway } = useSaidPills(shown);
+  // None while the console is in no pane, so what was said meanwhile opens when it is put in one.
+  const over = useMemo(() => (shown ? drawnPills(pills, said) : NO_DRAWN), [shown, pills, said]);
 
   /** The live console written again from main's record: as much as an attach sends. */
   const redrawLive = useCallback(() => {
@@ -178,11 +187,12 @@ function SessionTerminal({
     echo.reset();
     typed.reset();
     rewriting(true);
-    fillFrom(api, session, sent, liveLines, handle, (older) => {
+    const into = { refill: handle.refill, notice: say };
+    fillFrom(api, session, sent, liveLines, into, (older) => {
       if (older !== null) olderThanLive(older);
       rewriting(false);
     });
-  }, [api, session, sent, liveLines, rewriting, olderThanLive, echo, typed]);
+  }, [api, session, sent, liveLines, rewriting, olderThanLive, echo, typed, say]);
   const redrawRef = useRef(redrawLive);
   redrawRef.current = redrawLive;
 
@@ -204,24 +214,10 @@ function SessionTerminal({
   const handleReady = useCallback(
     (handle: TerminalHandle) => {
       handleRef.current = handle;
-      /*
-       * The window's notices wait behind the backscroll as output does: a
-       * console queued behind another's restore waits seconds, and a notice
-       * written first ended up above a hundred thousand older lines. A console
-       * that owes a redraw drops the notice, since the redraw wipes it: one
-       * parked for hours showed only party recaps until its redraw landed.
-       */
-      onHandle(session, {
-        ...handle,
-        notice: (message) => {
-          if (!attached.current) pending.current.push((to) => to.notice(message));
-          else if (missedRef.current?.owed() !== true) handle.notice(message);
-        },
-        ...handOut(handle)
-      });
+      onHandle(session, { ...handle, notice: say, ...handOut(handle) });
       setReady(true);
     },
-    [onHandle, session, handOut]
+    [onHandle, session, handOut, say]
   );
 
   useEffect(() => {
@@ -347,8 +343,8 @@ function SessionTerminal({
          * A failed attach must not leave this terminal buffering for ever:
          * chunks keep arriving through `onData` regardless, so the retained
          * backscroll is lost but the live stream is still worth showing.
-         * Said in the stream itself, because a terminal silently missing its
-         * history is indistinguishable from one that has none.
+         * Said, because a terminal silently missing its history is
+         * indistinguishable from one that has none.
          */
         letGo();
         if (!live) return;
@@ -356,7 +352,7 @@ function SessionTerminal({
         attached.current = true;
         for (const act of pending.current) act(handle);
         pending.current = [];
-        handle.notice(t('terminal.backscrollRestoreFailed', { message: errorMessage(error) }));
+        say(t('terminal.backscrollRestoreFailed', { message: errorMessage(error) }));
       });
 
     return () => {
@@ -367,9 +363,8 @@ function SessionTerminal({
       // A console whose turn never came has nothing to detach from.
       if (turn.leave()) void api.detach(session);
     };
-  }, [api, session, ready, onSnapshot, olderThanLive, echo, typed]);
+  }, [api, session, ready, onSnapshot, olderThanLive, echo, typed, say]);
 
-  const failedCopy = useCallback((message: string) => handleRef.current?.notice(message), []);
   const resize = useCallback((size: TerminalSize) => onResize(session, size), [onResize, session]);
   // Sent straight to the bridge, as `App` does; nothing between here and main acts on it.
   const lostEnter = useCallback(
@@ -442,7 +437,7 @@ function SessionTerminal({
       <QuestRunBanner onSettled={focusConsole} onStop={stopRun} run={run} walk={walk} />
       {/* Another player controlling this character (todo 20261031-1156-01). */}
       <PeerControl api={api} session={session} />
-      <MessagePill pills={pills} />
+      <MessagePill onPutAway={putAway} pills={over} />
       <TerminalView
         fontStack={fontStack}
         index={index}
@@ -458,6 +453,7 @@ function SessionTerminal({
         onReady={handleReady}
         onResize={resize}
         onLostEnter={lostEnter}
+        onNotice={say}
         // Search belongs to the terminal being read, so only the focused pane
         // reports counts into the search bar. One shared no-op for the rest:
         // an arrow written here was a fresh function per render, which made
@@ -481,7 +477,7 @@ function SessionTerminal({
           onClose={readBack.close}
           onGone={readBack.gone}
           onInput={readBack.input}
-          onFailed={failedCopy}
+          onFailed={say}
           onSearchResult={focused ? onSearchResult : NO_RESULT}
           settings={settings}
           timestamps={timestamps}

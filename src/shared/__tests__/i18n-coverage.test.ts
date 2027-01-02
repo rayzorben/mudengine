@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { asUiDict, flattenDict } from '../i18n';
+import { asUiDict, flattenDict, type UiDict } from '../i18n';
+import { makeShortener } from '../shortCopy';
 import { sourceFiles } from './sources';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
@@ -106,17 +107,17 @@ function scanUsage(): Usage {
   return { literal, dynamic };
 }
 
-function dictionaryKeys(): Set<string> {
+function dictionary(): UiDict {
   const raw = readFileSync(join(ROOT, 'locales', 'ui.en.yaml'), 'utf8');
   const dict = asUiDict(parse(raw));
   expect(dict, 'locales/ui.en.yaml must parse to a dictionary of strings').not.toBeNull();
-  return new Set(flattenDict(dict ?? {}).keys());
+  return dict ?? {};
 }
 
 /*
  * The dictionary parses at all — checked before anything reads it.
  *
- * `dictionaryKeys()` below runs at describe-time, so a YAML fault takes the
+ * `dictionary()` below runs at describe-time, so a YAML fault takes the
  * whole file down with the parser's own message and no hint about the cause.
  * The cause is nearly always the same one: a value written unquoted over
  * several lines that contains a colon, which YAML reads as a nested key. Four
@@ -134,8 +135,25 @@ describe('the UI dictionary', () => {
 });
 
 describe('the UI dictionary and its readers agree', () => {
-  const keys = dictionaryKeys();
+  const flat = flattenDict(dictionary());
+  /** The short versions of whole messages, read by `shortCopy.ts` and held to their own rule below. */
+  const isShort = (key: string): boolean => key.startsWith('shorts.');
+  const keys = new Set([...flat.keys()].filter((key) => !isShort(key)));
   const usage = scanUsage();
+
+  /* Found from the message's own words, with its figures: nothing left over, nothing another message answers to. */
+  it('every short version is found from the whole message it is filed under', () => {
+    const shortOf = makeShortener(dictionary());
+    const wrong = [...flat.keys()].filter(isShort).filter((path) => {
+      const key = path.split('.').slice(2).join('.');
+      const whole = flat.get(key)?.trim();
+      if (whole === undefined) return true;
+      const said = shortOf(whole.replace(/\{(\w+)\}/g, '<$1>'));
+      const text = (flat.get(path) ?? '').replace(/\{(\w+)\}/g, '<$1>');
+      return said.text !== text || said.look !== path.split('.')[1];
+    });
+    expect(wrong, 'shorts in locales/ui.en.yaml that no message finds').toEqual([]);
+  });
 
   it('every key the code asks for is in the dictionary', () => {
     const missing = [...usage.literal.entries()]

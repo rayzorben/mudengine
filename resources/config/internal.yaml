@@ -2822,6 +2822,25 @@ tuning:
     # closes to its short version, and how long a gear change is shown at all.
     pillOpenMs: 4000
 
+    # A long message stays open longer: this many milliseconds a character,
+    # where that comes to more.
+    pillReadMsPerChar: 45
+
+    # How long a message said once stays over the console, counted while its
+    # console is on screen.
+    pillKeepMs: 60000
+
+    # The same for one that says something failed, stopped or needs you.
+    pillTroubleKeepMs: 600000
+
+    # How many messages said once are kept over one console. The oldest goes
+    # first.
+    pillsKept: 12
+
+    # Messages said within this of each other stand together. A later one on
+    # the same subject replaces the older.
+    pillBreathMs: 1000
+
     # How far through its regen time a boss is warned about, by the alert and
     # the monster card's bell alike. 0.99 is about 10 minutes ahead of a
     # 17-hour boss (the user, 2026-12-14).

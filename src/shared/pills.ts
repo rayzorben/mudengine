@@ -1,8 +1,9 @@
 /**
- * A message the client shows over the console while it is true, instead of
- * printing it again each time (Ray, 2027-01-01): what a module says with its
- * notice (`Brief`), and what a window draws (`Pill`). `MessagePills` in main
- * keeps them. See `mudengine-ui` › *A message that is still true is a pill*.
+ * A message the client shows over the console while it is true (Ray,
+ * 2027-01-01): what a module says with its notice (`Brief`), and what a window
+ * draws (`Pill`). `MessagePills` in main keeps them; a message said once is
+ * the window's own (`renderer/src/lib/saidPills.ts`). See `mudengine-ui` ›
+ * *Every message the client says is a pill*.
  */
 import { fightIsRunning, restingOrMeditating, type CharacterState } from './character';
 
@@ -30,9 +31,14 @@ export const PILL_LOOKS = [
   'search',
   'heal',
   'attack',
-  'gear'
+  'gear',
+  'note'
 ] as const;
 export type PillLook = (typeof PILL_LOOKS)[number];
+
+/** Sorts the most urgent pill first. */
+export const byUrgency = (a: { look: PillLook }, b: { look: PillLook }): number =>
+  PILL_LOOKS.indexOf(a.look) - PILL_LOOKS.indexOf(b.look);
 
 /** Where a short text counts down to `Pill.until`, in seconds. */
 export const PILL_LEFT = '{left}';

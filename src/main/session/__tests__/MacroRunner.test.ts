@@ -963,9 +963,11 @@ describe('a macro', () => {
       aliases = { dg: 'dig grave', kk: 'pu kobold' };
       runner.run('alias');
       expect(notices).toEqual([
-        t('session.alias.listed', { count: 2 }),
-        t('session.alias.own', { word: 'dg', line: 'dig grave' }),
-        t('session.alias.global', { word: 'kk', line: 'pu kobold' })
+        [
+          t('session.alias.listed', { count: 2 }),
+          t('session.alias.own', { word: 'dg', line: 'dig grave' }),
+          t('session.alias.global', { word: 'kk', line: 'pu kobold' })
+        ].join('\n')
       ]);
     });
 

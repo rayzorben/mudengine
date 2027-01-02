@@ -77,27 +77,51 @@ export function templateParts(template: string): string[] {
 }
 
 /**
- * Whether `text` is what `template` renders, whatever fills its placeholders.
+ * What fills each placeholder of `template` where it renders `text`, or null
+ * where it does not.
  *
  * For code that must recognise a sentence main itself said, since the words
  * are the user's to change (2026-09-25): matched by the literal runs in order,
  * anchored at both ends, so it compiles no pattern and cannot be fooled by a
  * reworded fragment.
  */
-export function rendersFrom(template: string, text: string): boolean {
-  const literals = templateParts(template).filter((_, index) => index % 2 === 0);
-  const first = literals[0] ?? '';
-  if (literals.length === 1) return text === first;
-  const last = literals[literals.length - 1] ?? '';
+export function valuesFrom(template: string, text: string): Record<string, string> | null {
+  const parts = templateParts(template);
+  const first = parts[0] ?? '';
+  if (parts.length === 1) return text === first ? {} : null;
+  const last = parts[parts.length - 1] ?? '';
   const end = text.length - last.length;
-  if (end < first.length || !text.startsWith(first) || !text.endsWith(last)) return false;
+  if (end < first.length || !text.startsWith(first) || !text.endsWith(last)) return null;
+  const values: Record<string, string> = {};
   let at = first.length;
-  for (const middle of literals.slice(1, -1)) {
-    const found = text.indexOf(middle, at);
-    if (found === -1 || found + middle.length > end) return false;
-    at = found + middle.length;
+  for (let index = 1; index < parts.length; index += 2) {
+    const ends = index + 2 === parts.length;
+    const next = parts[index + 1] ?? '';
+    const found = ends ? end : text.indexOf(next, at);
+    if (found === -1 || (!ends && found + next.length > end)) return null;
+    values[parts[index] ?? ''] = text.slice(at, found);
+    at = found + next.length;
   }
-  return true;
+  return values;
+}
+
+/** Whether `text` is what `template` renders, whatever fills its placeholders. */
+export function rendersFrom(template: string, text: string): boolean {
+  return valuesFrom(template, text) !== null;
+}
+
+/** `template` with each placeholder filled; one with no value stays as written, and `missing` hears its name. */
+export function fillTemplate(
+  template: string,
+  params: UiParams,
+  missing?: (name: string) => void
+): string {
+  return template.replace(PLACEHOLDER, (whole, name: string) => {
+    const value = params[name];
+    if (value !== undefined) return String(value);
+    missing?.(name);
+    return whole;
+  });
 }
 
 /**
@@ -124,13 +148,6 @@ export function makeT(dict: UiDict, report: (problem: string) => void): UiLookup
       return key;
     }
     if (params === undefined) return text;
-    return text.replace(PLACEHOLDER, (whole, name: string) => {
-      const value = params[name];
-      if (value === undefined) {
-        say(`no value for {${name}} in '${key}'`);
-        return whole;
-      }
-      return String(value);
-    });
+    return fillTemplate(text, params, (name) => say(`no value for {${name}} in '${key}'`));
   };
 }

@@ -3,7 +3,7 @@
  * window is delivered there, and what waited is released whenever a console
  * registers or leaves, the tabs change, or another character is shown.
  *
- * Returns a function that prints a notice in a character's console, or, with
+ * Returns a function that says a notice over a character's console, or, with
  * no character, one about the client in the console on screen.
  */
 import { useCallback, useEffect, useState } from 'react';

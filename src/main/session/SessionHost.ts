@@ -986,12 +986,12 @@ export class SessionHost {
     return true;
   }
 
-  /** A fight two or more of the party struck, said in the console when `ui.partyRecap` is on. */
+  /** A fight two or more of the party struck, said as one message when `ui.partyRecap` is on. */
   private recap(id: SessionId, fight: FightRecord): void {
     if (!this.options.configFor(id).ui.partyRecap) return;
     const recap = partyRecap(fight);
     if (recap === null) return;
-    for (const line of recapLines(recap)) this.options.notice({ session: id, message: line });
+    this.options.notice({ session: id, message: recapLines(recap).join('\n') });
   }
 
   /** A character's own aliases, live as soon as written, as a switch is (`switchNow`). */
@@ -1071,7 +1071,7 @@ export class SessionHost {
         onProblem: problem,
         // Said when the file exists, not when the dial went out: a retry that
         // never connects creates no capture and should announce none.
-        onOpened: (file) => problem(`Capturing this session to ${file}`)
+        onOpened: (file) => problem(t('notices.session.capturing', { file }))
       });
       if (!(carriesOn && slot.capture.active)) slot.capture.open(target, undefined, id);
     } else {

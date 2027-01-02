@@ -2269,61 +2269,75 @@ kbd {
 /* ========================================================== message pill */
 
 /*
- * A message that is still true, over the console's bottom right corner (Ray,
+ * What the client says, over the console's bottom right corner (Ray,
  * 2027-01-01): one console row tall, square, solid. Opened, it is the whole
- * message and grows upward. It sits above Jump to latest, and above the remote
- * control banner, while either is up.
+ * message and grows upward, each message on its own ground. It sits above Jump
+ * to latest, and above the remote control banner, while either is up.
  */
 .message-pill {
-  --pill: var(--accent);
-  align-items: flex-start;
+  align-items: flex-end;
   animation: jump-enter var(--dur-control) var(--ease-out);
-  background: var(--pill);
+  background: none;
   border: 0;
   border-radius: var(--r-strip);
   bottom: 8px;
-  color: var(--on-accent);
   display: flex;
+  flex-direction: column;
   font-family: var(--font-mono);
   font-size: var(--font-micro);
   font-weight: 600;
-  gap: 6px;
+  gap: 2px;
   height: auto;
   line-height: 18px;
+  max-height: 70%;
   max-width: min(560px, calc(100% - 32px));
   min-height: 0;
-  padding: 1px 8px 1px 6px;
+  overflow-y: auto;
+  padding: 0;
   position: absolute;
   right: 16px;
+  scrollbar-width: thin;
   text-align: left;
   z-index: 5;
 }
 
 .message-pill:hover:not(:disabled) {
+  background: none;
+}
+
+.message-pill-row {
+  --pill: var(--accent);
+  align-items: flex-start;
   background: var(--pill);
+  border-radius: var(--r-strip);
   color: var(--on-accent);
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  max-width: 100%;
+  padding: 1px 8px 1px 6px;
 }
 
 .terminal-layer:has(.jump-latest, .peer-banner) .message-pill {
   bottom: 56px;
 }
 
-.message-pill[data-look='trouble'] {
+.message-pill-row[data-look='trouble'] {
   --pill: var(--danger);
 }
 
-.message-pill[data-look='hold'],
-.message-pill[data-look='wait'] {
+.message-pill-row[data-look='hold'],
+.message-pill-row[data-look='wait'] {
   --pill: var(--pending);
 }
 
-.message-pill[data-look='heal'] {
+.message-pill-row[data-look='heal'] {
   --pill: var(--ok);
 }
 
-.message-pill[data-look='search'],
-.message-pill[data-look='attack'],
-.message-pill[data-look='gear'] {
+.message-pill-row[data-look='search'],
+.message-pill-row[data-look='attack'],
+.message-pill-row[data-look='gear'] {
   --pill: var(--marker);
 }
 
@@ -2332,11 +2346,18 @@ kbd {
   margin-top: 3px;
 }
 
-.message-pill-words {
-  display: flex;
-  flex-direction: column;
+/* A message of several lines (the party recap, `alias`) keeps them. */
+.message-pill-full {
   min-width: 0;
   overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.message-pill-short {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Over: it goes up with the text and takes no click on the way. */
