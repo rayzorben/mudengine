@@ -2288,24 +2288,24 @@ terminal:
 # words: the whole one is a point or a tap away.
 pills:
   more: '+{count}'
-  blessWaits: Bless waits until rest ends
-  loopHurt: 'Loop paused: resting for HP'
-  loopHurtBeside: 'Loop paused: waiting for HP'
-  loopDrained: 'Loop paused: meditating for mana'
-  loopDrainedBeside: 'Loop paused: waiting for mana'
-  restElsewhere: Can't rest here, trying {name} first
-  restNoSafeRoom: Resting here, no safe room nearby
-  healCovers: '{spell}: the cheapest that heals enough'
-  healMost: '{spell}: heals the most at once'
+  blessWaits: Bless waits for rest to end
+  loopHurt: 'Loop: resting for HP'
+  loopHurtBeside: 'Loop: waiting for HP'
+  loopDrained: 'Loop: meditating for mana'
+  loopDrainedBeside: 'Loop: waiting for mana'
+  restElsewhere: 'Rest: trying {name}'
+  restNoSafeRoom: 'Resting here: no safe room'
+  healCovers: '{spell}: cheapest that heals enough'
+  healMost: '{spell}: biggest heal'
   healConfigured: 'No heal fits: casting {spell}'
   healNone: 'Not healing: no spell fits'
   attackKills: '{spell}: sure to kill'
-  attackHardest: '{spell}: the strongest you can cast'
-  roomFinish: '{spell}: kills the whole room {chance}% of the time'
+  attackHardest: '{spell}: strongest you can cast'
+  roomFinish: '{spell}: {chance}% to kill the room'
   searching: Searching for the way to {name}
   refillEmpty: '{stop} empty, looking again in {left}s'
   linkUnanswered: "Can't connect: no answer"
-  linkFailed: Can't connect to the realm
+  linkFailed: Can't connect
   gearSet: 'Changing into {set}'
 # The character rail: tabs, dial buttons, the kebab.
 # What each toolbar button is called. The row shows only a glyph, so this is
@@ -10049,7 +10049,7 @@ automation:
     # Printed once a rest for every spell; the line under it is one per spell, in the activity log only.
     partyHeld: 'Not casting {spell} here: a boss you cannot fight yet is in the room, and the game
       refuses a party spell beside it.'
-    allWaitOutRest: 'Bless spells with While Resting off wait until the rest ends or a monster comes in.'
+    allWaitOutRest: 'Bless spells with While Resting off wait for the rest to end or a monster.'
     waitsOutRest: 'Not casting {spell} while resting or meditating with no monster here: While
       Resting is off on its row. It is cast when the rest ends or a monster comes in.'
     # Recorded once each time health climbs back over the row's line, in the activity log only.
@@ -10148,14 +10148,13 @@ automation:
     partyLapsed: '{member} asked for a cure ({cure}) and has not asked again or said @ok since;
       nothing more is cast on that word.'
   spells:
-    choseKills: 'Casting {spell} ({min}–{max}, {cost} mana): even its lowest roll kills what is left
-      of the target.'
-    choseHardest: 'Casting {spell} ({min}–{max}, about {expected} a cast and {perRound} a round,
-      {cost} mana): the strongest spell your mana can pay for.'
+    choseKills: 'Casting {spell} ({min}–{max}, {cost} mana): its lowest roll kills the target.'
+    choseHardest: 'Casting {spell} ({min}–{max}, {perRound} a round, {cost} mana): the strongest
+      you can afford.'
     roomTakeover: "Casting {spell} at the room: {first} can't be cast now, and {spell} is the next
       room spell in your spellbook by damage per mana."
-    roomFinish: 'Casting {spell} at the room ({cost} mana) instead of {first} ({firstCost} mana):
-      one cast kills every monster here {chance}% of the time.'
+    roomFinish: 'Casting {spell} ({cost} mana), not {first} ({firstCost}): {chance}% to kill the
+      whole room.'
     precastFirst: 'Casting {spell} before {room}: AE Precast Spell, cast until one succeeds in
       this room.'
     precastGaveUp: 'No cast of {spell} was confirmed in {rounds} rounds in this room; casting the
@@ -10659,18 +10658,16 @@ automation:
       cast.'
     requestPartyOff: '{from} asked for a heal (@heal), but Auto-Heal Party Members is off, so
       nothing is cast.'
-    choseCovers: 'Healing with {spell} ({min}-{max}, {cost} mana): the cheapest spell expected to
-      cover the {deficit} hp missing.'
-    choseMost: 'Healing with {spell} ({min}-{max}, about {expected} a cast, {cost} mana): the most
-      one cast heals, and {deficit} hp are missing.'
+    choseCovers: 'Casting {spell} ({min}-{max}, {cost} mana): cheapest heal for {deficit} hp.'
+    choseMost: 'Casting {spell} ({min}-{max}, {cost} mana): the biggest heal, {deficit} hp down.'
     choseArea:
       many: 'Healing the party with {spell} ({min}-{max} each, {cost} mana): {count} are hurt,
         and one heal on the worst does no better for the mana.'
       one: 'Healing the party with {spell} ({min}-{max} each, {cost} mana): no single heal can be
         cast on the one who is hurt.'
     reasonArea: 'heal: {count} in the party are hurt'
-    noChoice: 'No heal in the spellbook fits, so {spell} is cast as configured.'
-    noChoiceNoSpell: No heal in the spellbook fits, and none is configured, so nothing is cast.
+    noChoice: 'No heal spell fits: casting {spell} as set.'
+    noChoiceNoSpell: 'No heal spell fits and none is set: not healing.'
     noFiguresSelf: Healing with the configured spell, because this character's maximum health is not
       known yet and heals are chosen by how much health is missing.
     noFiguresParty: Healing the party with the configured spell. The party list only gives
@@ -10755,10 +10752,10 @@ automation:
     statsReset: 'Reached {roomName}, the first room of the loop; the combat statistics start again
       from now.'
     stopped: 'Loop stopped: {reason}'
-    tooHurt: Health below the loop threshold; resting to recover.
-    tooHurtBeside: Health below the loop threshold, with monsters in the room; the loop waits here.
-    tooDrained: Mana below the meditate threshold; meditating to recover.
-    tooDrainedBeside: Mana below the meditate threshold, with monsters in the room; the loop waits here.
+    tooHurt: 'HP under Rest If Below HP %: resting, loop paused.'
+    tooHurtBeside: 'HP under Rest If Below HP % with monsters here: loop paused.'
+    tooDrained: 'Mana under Rest If Below Mana %: meditating, loop paused.'
+    tooDrainedBeside: 'Mana under Rest If Below Mana % with monsters here: loop paused.'
     manaBack: Mana is back; the loop continues.
     # Why a lap's leg ended partway, on the walk card (`LoopRunner.holdForVital`).
     reasonHurt: health is below the rest threshold
@@ -10792,7 +10789,7 @@ automation:
     runningOnHurt: Attacked while resting on the run to the loop, so it runs on.
     leavingForClockEarly: '{stop} is back in {minutes} min, so the loop leaves now to be there just after.'
     clockFromKill: 'The fight log has {stop} last killed at {killed}, so its regen is due at {due}.'
-    refillEmpty: '{stop} was empty with its regen up or nearly up, so the loop looks again in {seconds} s.'
+    refillEmpty: '{stop} is empty with its regen due: looking again in {seconds}s.'
     refillSkips: '{room} has no regen, so a loop picking by regen never walks to it.'
     refillLeg: '{stop} was cleared on the way to another room, so its clock starts now.'
     killsUnread: "The fight log could not be read for when this loop's bosses were last killed, so their clocks start at the first visit: {why}"
@@ -11479,12 +11476,10 @@ automation:
     notInParty: ' The party grants it, but they are not on the party list. A party command will
       settle it, and an invitation nobody accepted is not membership.'
   restAway:
-    refusingHere: 'Not resting here: this room spawns monsters every {seconds}s. Checking {name}
-      first.'
-    noSafeRoom: 'Resting here after all: this room spawns monsters every {seconds}s and no
-      neighboring room is safe to rest in.'
+    refusingHere: 'Regen here is about {seconds}s: checking {name} to rest.'
+    noSafeRoom: 'Resting here: regen is about {seconds}s, but no room next door is safe.'
     refusalNoSafeRoom: no neighboring room is empty and free of lairs
-    staying: 'Resting here though this room spawns monsters every {seconds}s: {why}.'
+    staying: 'Resting here though regen is about {seconds}s: {why}.'
     becauseClock: the room spawns monsters every {seconds}s
     becauseStepped: 'stepped {direction} out of the lair to rest'
     notSafe: 'Not resting in {name}: {who} standing there.'
@@ -11741,8 +11736,7 @@ automation:
     reasonLever: '"{phrase}" to open the hidden way to {stepName}'
     reasonRereading: reading the room again for the hidden way to {stepName}
     reasonSearching: searching for the hidden way to {stepName}
-    searchHolding: The world data says the way to {stepName} is hidden here. Searching for it, and
-      staying put until it is found.
+    searchHolding: 'The way to {stepName} is hidden: searching here until it is found.'
     searchSwitchedOff:
       The world data says the way to {stepName} is hidden here, and Auto-Search Hidden
       Exits is off. The route stops here.
