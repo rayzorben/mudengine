@@ -2362,6 +2362,20 @@ describe('the wait for a sneaking member', () => {
   });
 });
 
+/* Ray, 2027-01-02: a member still away after two minutes is gone back for. */
+describe('going back for a member', () => {
+  it('is written after comebackRooms where party is stated, and a figure stays', () => {
+    fs.mkdirSync(at.home.globalDir, { recursive: true });
+    fs.writeFileSync(at.home.options, 'automation:\n  party:\n    comebackRooms: 20\n', 'utf8');
+    const chosen = profile('vaelor', 'automation:\n  party:\n    fetchMinutes: 0\n');
+    migrate(true);
+    const party = (file: string): unknown => parse(fs.readFileSync(file, 'utf8')).automation.party;
+    expect(party(at.home.options)).toMatchObject({ comebackRooms: 20, fetchMinutes: 2 });
+    expect(party(chosen)).toMatchObject({ fetchMinutes: 0 });
+    expect(notesOf(at.said, 'notices.migration.fetchMinutes.one')).toHaveLength(1);
+  });
+});
+
 /* Issue 32: MegaMUD's Attack In Reverse Order. */
 describe('attacking in reverse order', () => {
   const stated = (file: string): unknown =>

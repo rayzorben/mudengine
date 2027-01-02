@@ -2234,25 +2234,24 @@ export interface PartyConfig {
    */
   parAtLoss: number;
   /**
-   * Leading, say `@party <command>` before a room's own command that moves only the one who types
-   * it (`go vortex`), so a follower runs it too (todo 839). A text exit in a compass slot needs
-   * none: the server moves followers with the leader (`Exits.SuccessMoveThroughExit`).
+   * Leading, say `@party <command>` before a room's own command that moves only whoever types it
+   * (`go vortex`), for a follower to run too (todo 839). A text exit in a compass slot needs none.
    */
   relayPortals: boolean;
   /**
    * Leading, after going through one, or through an exit whose spell lands the party in one room
    * and out of the party (todo 67), send `par`, invite again a member standing here who is out of
-   * it, and hold the walk up to this many minutes for everyone to be here and in it. 0 holds it
-   * until they are, or the player walks on (the user, 2026-10-31: no time limit by default).
-   * Under a timed spell the wait is shorter (`TimedPassage.standMs`).
+   * it, and hold the walk up to this many minutes for everyone to be here and in it (0: no limit;
+   * the user, 2026-10-31). Under a timed spell the wait is shorter (`TimedPassage.standMs`).
    */
   regroupMinutes: number;
   /**
-   * Leading, on a member's `@comeback`, walk back the trail to the room the member was last seen in
-   * and up to this many rooms past it, looking for them (MegaMUD walks back 5). 0 never walks back
-   * (`ComeBack`).
+   * Leading, on a member's `@comeback`, walk back the trail to the room they were last seen in and
+   * up to this many rooms past it (`ComeBack`; MegaMUD walks back 5). 0 never walks back.
    */
   comebackRooms: number;
+  /** Leading, ask a member away this many minutes `@where` and fetch them from any distance; 0 never. */
+  fetchMinutes: number;
   /**
    * After this character or a member disconnects, form the party again for this many minutes
    * (`PartyRejoin`): leading, the lap waits for each member (`PartyWait`), invites them back
@@ -2746,6 +2745,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       relayPortals: true,
       regroupMinutes: 0,
       comebackRooms: 15,
+      fetchMinutes: 2,
       reinviteMinutes: 1440,
       helpWithDoors: false,
       rank: 'none'
@@ -4201,6 +4201,7 @@ export const PARTY_RANGES = {
   parEveryRounds: [0, 20],
   regroupMinutes: [0, 60],
   comebackRooms: [0, 50],
+  fetchMinutes: [0, 60],
   reinviteMinutes: [0, 10_080]
 } as const satisfies Partial<Record<keyof PartyConfig, readonly [number, number]>>;
 
@@ -4230,6 +4231,7 @@ function normalizeParty(value: unknown): PartyConfig {
     relayPortals: bool(raw['relayPortals'], d.relayPortals),
     regroupMinutes: int(raw['regroupMinutes'], d.regroupMinutes, ...PARTY_RANGES.regroupMinutes),
     comebackRooms: int(raw['comebackRooms'], d.comebackRooms, ...PARTY_RANGES.comebackRooms),
+    fetchMinutes: int(raw['fetchMinutes'], d.fetchMinutes, ...PARTY_RANGES.fetchMinutes),
     reinviteMinutes: int(
       raw['reinviteMinutes'],
       d.reinviteMinutes,

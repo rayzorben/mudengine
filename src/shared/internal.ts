@@ -2359,6 +2359,14 @@ const TUNING_DEFAULTS = {
      */
     whereAgainMs: 30_000,
     /**
+     * How long a leader stands in front of a command that moves only whoever
+     * types it, for followers still on their way into the room. Chosen: on the
+     * wire a follower is in within 1 to 2 s of the leader (Rayzor and Yang,
+     * MajorBBS, 2027-01-02 08:21:49 to :54 UTC), and a sneaking one never
+     * prints an arrival, so the wait has to end.
+     */
+    portalArrivalMs: 5_000,
+    /**
      * How long after `You are no longer following <leader>.`, or `<Name> is no
      * longer following you.`, the same name's `just disconnected!!!` still
      * says they hung up on the party (2026-10-28, Brakkle). GreaterMUD

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CommandQueue } from '../CommandQueue';
 import { PartyRegroup, type PartyRegroupEvents } from '../PartyRegroup';
+import { PortalArrivals } from '../PortalArrivals';
 import { partyListingIntent } from '../PartyListing';
 import { Walker } from '../Walker';
 import { CONFIG, routeOf, stepOf } from '../walk/__tests__/walking';
@@ -345,6 +346,48 @@ describe('leading the party through a portal', () => {
     expect(unbounded.regrouping(far)).toBe(false);
   });
 
+  /* Yang, MajorBBS, 2027-01-02 08:21:54 UTC: a room short of the portal, and waited for until 15:13. */
+  it('hands over whoever is still missing after fetchMinutes, once the room is read again, and nobody who came', () => {
+    const goBack = vi.fn<NonNullable<PartyRegroupEvents['goBack']>>();
+    const it = regroup({}, { goBack });
+    it.stepping('ask dhelvanen ready', 'portal', '3/681', state('3/25', ['Yang', 'Soul']));
+    const landed = Date.now();
+    it.onCharacter(far);
+    it.onBlock(listing);
+    const soulHere = state('3/681', ['Soul']);
+    const fetchMs = DEFAULT_CONFIG.automation.party.fetchMinutes * 60_000;
+    vi.advanceTimersByTime(fetchMs - 1);
+    it.onCharacter(soulHere);
+    expect(goBack).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    drain();
+    // A state before the room is printed decides nothing.
+    it.onCharacter(soulHere);
+    expect(goBack).not.toHaveBeenCalled();
+    it.onBlock({ ...listing, type: 'room-exits' } as unknown as Block);
+    it.onCharacter(soulHere);
+    expect(goBack.mock.calls).toEqual([[['Yang'], soulHere, landed]]);
+    expect(it.regrouping(far)).toBe(false);
+    it.dispose();
+  });
+
+  /* The walk back takes `sys go` and portals, and Yang, left standing, is still in the party list. */
+  it('neither tells nor waits for a listed member who is being walked back for', () => {
+    const away = { now: true };
+    const it = regroup({}, { away: () => away.now });
+    it.stepping('sys go sil', 'portal', '3/681', state('3/25', ['Yang']));
+    drain();
+    expect(sent).toEqual([]);
+    expect(it.regrouping(far)).toBe(false);
+    // Positive control: back in the party, they are told and waited for.
+    away.now = false;
+    it.stepping('sys go sil', 'portal', '3/681', state('3/25', ['Yang']));
+    drain();
+    expect(sent).toEqual(['.@party sys go sil']);
+    expect(it.regrouping(far)).toBe(true);
+    it.dispose();
+  });
+
   it('stops waiting when the character is somewhere the portal does not lead', () => {
     const it = regroup();
     it.stepping('go vortex', 'portal', '3/681', state('3/25', ['Soul']));
@@ -415,6 +458,54 @@ describe('leading the party through a portal', () => {
     expect(walk.progress.hold).toBeNull();
     walk.dispose();
     it.dispose();
+  });
+
+  /*
+   * Rayzor, MajorBBS, 2027-01-02 08:21:54 UTC: `ask Dhelvanen ready` went in the
+   * second he came in, with Yang still a room behind.
+   */
+  it('holds the portal step until a follower still coming in is here, and no longer than portalArrivalMs', () => {
+    const arrivals = new PortalArrivals(config(), queue);
+    let now = state('1/1', ['Yang']);
+    const walk = new Walker(config(), queue, {
+      stateNow: () => now,
+      regrouping: (at, next) => arrivals.waits(next, at)
+    });
+    const publish = (next: CharacterState): void => {
+      now = next;
+      walk.onCharacter(now);
+      arrivals.onCharacter(now);
+    };
+    const route = (): Parameters<Walker['start']>[0] =>
+      routeOf(
+        stepOf(1, 2, 'e'),
+        stepOf(2, 3, 'e', { direction: 'portal', command: 'ask dhelvanen ready' })
+      );
+    arrivals.onCharacter(now);
+    walk.start(route(), now);
+    drain();
+    publish(state('1/2', ['Yang'], []));
+    vi.advanceTimersByTime(TUNING.walk.holdMs + 50);
+    expect(sent).toEqual(['e', '']);
+    expect(walk.progress.hold).toBe('party');
+    publish(state('1/2', ['Yang']));
+    vi.advanceTimersByTime(TUNING.walk.holdMs + 50);
+    expect(sent).toEqual(['e', '', 'ask dhelvanen ready']);
+
+    // Never in the room: the step goes once the time is up.
+    sent.length = 0;
+    walk.stop('again');
+    const before = state('1/1', ['Yang']);
+    publish({ ...before, room: { ...before.room, arrival: 1 } });
+    walk.start(route(), now);
+    drain();
+    const alone = state('1/2', ['Yang'], []);
+    publish({ ...alone, room: { ...alone.room, arrival: 2 } });
+    vi.advanceTimersByTime(TUNING.remotes.portalArrivalMs - 100);
+    expect(sent).not.toContain('ask dhelvanen ready');
+    vi.advanceTimersByTime(TUNING.walk.holdMs + 200);
+    expect(sent).toContain('ask dhelvanen ready');
+    walk.dispose();
   });
 
   /*

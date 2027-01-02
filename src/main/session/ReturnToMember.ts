@@ -5,8 +5,10 @@
  * Brakkle could not be invited). While the party waits on nobody else and
  * nothing moves or fights, one walk there through `ComeBack.askedTo`, which
  * plans it within `party.comebackRooms` steps (any number for a member this
- * character's teleport left), invites them on arrival and leaves the resume to
- * the wait. Not into a room that hurts. Once a room per member until stood in.
+ * character's teleport left, or one away `party.fetchMinutes` who answered
+ * `@where`), invites them on arrival and leaves the resume to the wait. Not
+ * into a room that hurts. Once a room per member until stood in, and once more
+ * for each later answer.
  * `mudengine-automation` › parts/remotes.md.
  */
 import { t } from '../app/i18n';
@@ -24,6 +26,8 @@ export interface ReturnToMemberPort {
    * the answer or its lapse (Rayzor walked away from Yang, 2026-12-02).
    */
   asking(who: string): boolean;
+  /** When the `@where` that fetches `who` from any distance was asked, once answered (`MemberWhere.located`). */
+  located(who: string): number | null;
   /**
    * Whether the party's wait holds the lap or route for members away alone
    * (`PartyWait.holdingOnlyForAway`): a member held or resting here is dropped
@@ -54,8 +58,11 @@ export interface ReturnToMemberPort {
 }
 
 export class ReturnToMember {
-  /** The room each member, lower-cased, was walked back to or refused for, until this character stands in it. */
-  private readonly done = new Map<string, RoomId>();
+  /**
+   * The room each member, lower-cased, was walked back to or refused for, until
+   * this character stands in it, and the `located` it was walked on, if any.
+   */
+  private readonly done = new Map<string, { room: RoomId; located: number | null }>();
   /** Each member, lower-cased, whose walk is said to wait for their `@where` answer. */
   private readonly waiting = new Set<string>();
   /** Each member, lower-cased, this character's own teleport left, while the lap waits for them. */
@@ -69,15 +76,12 @@ export class ReturnToMember {
   onCharacter(state: CharacterState, away: readonly string[]): void {
     const here = roomAddress(state.room);
     const owed = new Set(away.map((who) => who.toLowerCase()));
-    for (const [key, room] of [...this.done]) {
+    for (const [key, { room }] of [...this.done]) {
       if (!owed.has(key) || room === here) this.done.delete(key);
     }
     for (const key of [...this.waiting]) if (!owed.has(key)) this.waiting.delete(key);
-    for (const key of [...this.far]) {
-      if (owed.has(key)) continue;
-      this.far.delete(key);
-      this.resting.delete(key);
-    }
+    for (const key of [...this.far]) if (!owed.has(key)) this.far.delete(key);
+    for (const key of [...this.resting]) if (!owed.has(key)) this.resting.delete(key);
     // Before the realm the room is the one remembered from the last session: no walk is spent on it.
     if (state.phase !== 'in-game') return;
     if (here === null || state.party.following !== null || this.port.fighting(state)) return;
@@ -87,9 +91,13 @@ export class ReturnToMember {
     for (const who of away) {
       const key = who.toLowerCase();
       const to = this.port.lastSeen(who);
-      if (to === null || to === here || standing.has(key) || this.done.get(key) === to) continue;
+      if (to === null || to === here || standing.has(key)) continue;
+      const located = this.port.located(who);
+      const done = this.done.get(key);
+      if (done?.room === to && (located === null || done.located === located)) continue;
+      const anyDistance = this.far.has(key) || located !== null;
       // Out of a teleport the walk is back into what was left, so the rest comes first; said once.
-      if (this.far.has(key) && this.port.recovering(state)) {
+      if (anyDistance && this.port.recovering(state)) {
         if (!this.resting.has(key))
           this.port.notice(t('session.comeBack.returnRestsFirst', { who, address: to }), COMEBACK);
         this.resting.add(key);
@@ -105,12 +113,12 @@ export class ReturnToMember {
         continue;
       }
       this.waiting.delete(key);
-      this.done.set(key, to);
+      this.done.set(key, { room: to, located });
       if (this.port.hurts(to)) {
         this.port.notice(t('session.comeBack.returnHurts', { who, address: to }), COMEBACK);
         continue;
       }
-      this.port.walkTo(who, to, this.far.has(key) ? Number.POSITIVE_INFINITY : rooms);
+      this.port.walkTo(who, to, anyDistance ? Number.POSITIVE_INFINITY : rooms);
       // One walk at a time: the next member waits for this one to land.
       return;
     }

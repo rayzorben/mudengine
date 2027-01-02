@@ -398,6 +398,7 @@ function migrateAll(options: MigrationOptions): void {
   statedTheArmourSpells(home, note, options.template);
   statedTheSmashWeapon(home, note, options.template);
   statedTheCastOrder(home, note, options.template);
+  statedFetchMinutes(home, note, options.template);
 }
 
 /**
@@ -6037,6 +6038,29 @@ function statedReinviteMinutes(
 }
 
 /**
+ * `automation.party.fetchMinutes` (Ray, 2027-01-02: a member still away after
+ * two minutes is asked `@where` and gone back for) into every file stating
+ * `party:` without it, after `comebackRooms`, as the template ships it.
+ */
+function statedFetchMinutes(
+  home: Home,
+  note: (message: string) => void,
+  template: string | undefined
+): void {
+  const minutes = DEFAULT_CONFIG.automation.party.fetchMinutes;
+  const stated = stateKeysIn(home, template, PARTY_BLOCK, 'comebackRooms', [
+    ['fetchMinutes', minutes]
+  ]);
+  if (stated.length === 0) return;
+  const params = { count: stated.length, fileList: stated.join(', '), minutes };
+  note(
+    stated.length === 1
+      ? t('notices.migration.fetchMinutes.one', params)
+      : t('notices.migration.fetchMinutes.many', params)
+  );
+}
+
+/**
  * `automation.spells.healMinManaInCombat` (2026-12-13, issue 11: the heal's
  * mana floor in a fight) into every file stating `spells:` without it, after
  * `healMinMana`, at 0, which uses `healMinMana` for both, so no heal changes.
@@ -10407,6 +10431,8 @@ function theTuningBlockGainedKeys(
     addKey('update', 'checkNowEveryMs', DEFAULT_INTERNAL.tuning.update.checkNowEveryMs);
     // How soon a member owed an invite is asked @where again (2026-12-02).
     addKey('remotes', 'whereAgainMs', DEFAULT_INTERNAL.tuning.remotes.whereAgainMs);
+    // How long a leader waits in front of a portal for followers coming in (2027-01-02).
+    addKey('remotes', 'portalArrivalMs', DEFAULT_INTERNAL.tuning.remotes.portalArrivalMs);
     // How many levels either way the Players card calls near this character's (2026-12-02).
     addKey('view', 'playerLevelNear', DEFAULT_INTERNAL.tuning.view.playerLevelNear);
     // What the phone's Watch page keeps: its story, and the typing sheet's recent lines (2026-12-05).

@@ -735,7 +735,7 @@ export const DECISION_SETTINGS = {
   'party-relay-portal': ['automation.party.relayPortals'],
   'party-rank': ['automation.party.rank'],
   'party-regroup': ['automation.party.regroupMinutes', 'automation.onPartyChange'],
-  'party-comeback': ['automation.party.comebackRooms'],
+  'party-comeback': ['automation.party.comebackRooms', 'automation.party.fetchMinutes'],
   'party-rejoin': ['automation.party.reinviteMinutes'],
   'party-removal': {
     exempt: 'the player took the member out of the party, or back in',

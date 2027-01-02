@@ -151,14 +151,15 @@ export class PartyRejoin implements PartyCarrier {
    * waited for as a hangup is, so the lap waits past `waitMinutes` and they
    * are invited wherever this character meets them (Rayzor, 2026-11-04: the
    * wait for Brakkle's join gave up after 2 min, and the lap walked through
-   * his room 24 times without inviting him).
+   * his room 24 times without inviting him). `since` is when, where the
+   * caller found out later (`PartyRegroup`).
    */
-  behind(who: string): void {
+  behind(who: string, since = this.now()): void {
     const minutes = this.config.party.reinviteMinutes;
     const known = this.members.get(key(who));
     if (this.leader !== null || minutes <= 0 || (known !== undefined && this.owed(known))) return;
     const name = known?.name ?? who;
-    this.owe(name);
+    this.owe(name, since);
     this.events.notice?.(t('automation.party.memberBehind', { member: name, minutes }), REJOIN);
     this.write();
   }
@@ -196,11 +197,11 @@ export class PartyRejoin implements PartyCarrier {
    * invited Yang to follow you.` with Yang still listed, no join line, and Yang
    * came along on the next step (MajorBBS, 2026-12-31 19:45:17).
    */
-  stranded(who: string, at: RoomId): void {
+  stranded(who: string, at: RoomId, since = this.now()): void {
     const minutes = this.config.party.reinviteMinutes;
     const known = this.members.get(key(who));
     if (this.leader !== null || minutes <= 0 || (known !== undefined && this.owed(known))) return;
-    this.owe(known?.name ?? who);
+    this.owe(known?.name ?? who, since);
     this.stillListed.add(key(who));
     this.events.notice?.(
       t('automation.party.memberStranded', { member: who, address: at, minutes }),
@@ -214,9 +215,15 @@ export class PartyRejoin implements PartyCarrier {
     return this.stillListed.has(key(who)) && this.owesInvite(who);
   }
 
-  /** `name` was left behind now, by no hangup of theirs. */
-  private owe(name: string): void {
-    this.members.set(key(name), { name, droppedAt: this.now(), quit: false });
+  /** When `who`, away and owed, was lost; null for anyone else. */
+  awaySince(who: string): number | null {
+    const member = this.members.get(key(who));
+    return member !== undefined && this.owed(member) ? member.droppedAt : null;
+  }
+
+  /** `name` was left behind at `at`, by no hangup of theirs. */
+  private owe(name: string, at: number): void {
+    this.members.set(key(name), { name, droppedAt: at, quit: false });
     this.hangups.delete(key(name));
   }
 

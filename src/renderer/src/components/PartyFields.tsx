@@ -281,6 +281,15 @@ export default function PartyFields({
             value={party.comebackRooms}
           />
           <NumberField
+            hint={t('settings.party.fetchMinutesHint')}
+            label={t('settings.party.fetchMinutesLabel')}
+            name={`${namePrefix}party-fetch-minutes`}
+            setting="automation.party.fetchMinutes"
+            onChange={(value) => set('fetchMinutes', value)}
+            unit="minutes"
+            value={party.fetchMinutes}
+          />
+          <NumberField
             hint={t('settings.party.reinviteMinutesHint')}
             label={t('settings.party.reinviteMinutesLabel')}
             name={`${namePrefix}party-reinvite-minutes`}

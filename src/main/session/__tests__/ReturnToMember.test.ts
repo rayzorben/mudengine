@@ -46,6 +46,7 @@ function rig(over: Partial<ReturnToMemberPort> = {}) {
   const port: ReturnToMemberPort = {
     lastSeen: () => BEHIND,
     asking: () => false,
+    located: () => null,
     holding: () => true,
     fighting: () => false,
     moving: () => false,
@@ -179,5 +180,21 @@ describe('waiting for a member in the room they were last seen in', () => {
     seen = '7/735' as RoomId;
     back.onCharacter(at(NEXT_DOOR), ['Brakkle']);
     expect(walkTo.mock.calls).toEqual([['Brakkle', '7/735', ROOMS]]);
+  });
+
+  /* Ray, 2027-01-02: a member away two minutes is asked @where and fetched, however far. */
+  it('walks any distance on an answer given after the member was away long enough, once for each', () => {
+    const answer: { at: number | null } = { at: null };
+    const { back, walkTo } = rig({ located: () => answer.at });
+    back.onCharacter(at(NEXT_DOOR), ['Yang']);
+    expect(walkTo.mock.calls).toEqual([['Yang', BEHIND, ROOMS]]);
+    answer.at = 1000;
+    back.onCharacter(at(NEXT_DOOR), ['Yang']);
+    back.onCharacter(at(NEXT_DOOR), ['Yang']);
+    expect(walkTo.mock.calls.slice(1)).toEqual([['Yang', BEHIND, Number.POSITIVE_INFINITY]]);
+    // Cut short on the way: the next answer walks again.
+    answer.at = 2000;
+    back.onCharacter(at(NEXT_DOOR), ['Yang']);
+    expect(walkTo).toHaveBeenCalledTimes(3);
   });
 });

@@ -907,7 +907,7 @@ export class SessionManager {
       // A light coming, which a walk waits on: asked, as both run after the walker.
       lightComing: (state) => this.light.couldReady(state),
       blessingsDue: (state) => [...this.blessings.comingUp(state), ...this.invoke.due(state)],
-      regrouping: (state) => this.travel.waitsForParty(state),
+      regrouping: (state, next) => this.travel.waitsForParty(state, next),
       regroupingUnderSpell: (state) => this.remotes.regroupingUnderSpell(state),
       sneakersHere: (state) => this.errands.sneakers(state),
       monstersFollowing: (state) => this.stealth.monstersFollowing(state),

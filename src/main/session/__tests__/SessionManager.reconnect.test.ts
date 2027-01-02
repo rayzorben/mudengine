@@ -491,6 +491,53 @@ describe('picking up after a lost connection', () => {
     return world;
   };
 
+  /* Ray, 2027-01-02: Yang, away two minutes, is asked @where and fetched past Walk Back Up To. */
+  it('walks to the room a member long away answers with, past Walk Back Up To', async () => {
+    const record: CharacterRecord = {
+      ...NO_RECORD,
+      recallUnderway: () => ({
+        ...NOTHING_UNDERWAY,
+        party: {
+          kind: 'leading',
+          members: [{ name: 'Yang', droppedAt: Date.now() - 3 * 60_000, quit: false }]
+        },
+        lap: {
+          loop: { name: 'lap', stops: [{ room: 'Gate 1/1' }, { room: 'Road 1/2' }] },
+          index: 0,
+          forward: true,
+          laps: 0,
+          running: true,
+          reason: null,
+          startedAt: null,
+          lapBegunAt: null,
+          expAtStart: null
+        }
+      }),
+      rememberUnderway: () => {}
+    };
+    const config = automation();
+    const { sink, notices } = collect();
+    manager = build(sink, {
+      world: line(),
+      automation: { ...config, party: { ...config.party, comebackRooms: 1 } }
+    });
+    manager.useRealm(NO_REALM_PLAYERS, record);
+    await manager.connect(dial());
+    const socket = await client();
+    const seen = wire(socket);
+    socket.write('[HP=34]:' + PROMPT_REPAINT);
+    socket.write('Location:            1,1\r\nGate\r\nObvious exits: north\r\n[HP=34]:');
+    await until(() => manager!.character.room.number === 1);
+    socket.write('Yang just entered the Realm.\r\n[HP=34]:' + PROMPT_REPAINT);
+    await until(() => /\/Yang @where\r\n/.test(seen()));
+    socket.write('Yang telepaths: {Square (Exits: S) (1/4)}\r\n[HP=34]:' + PROMPT_REPAINT);
+    await until(() =>
+      notices.includes(
+        t('session.comeBack.returning.many', { who: 'Yang', address: '1/4', stepCount: 3 })
+      )
+    );
+  });
+
   it('plans the route the player was walking again, from wherever the character is now', async () => {
     const world = line();
     const { sink, notices } = collect();

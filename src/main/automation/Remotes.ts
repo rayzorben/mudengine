@@ -152,6 +152,7 @@ import {
   uninviteIntent,
   type PartyRegroupEvents
 } from './PartyRegroup';
+import { PortalArrivals } from './PortalArrivals';
 import { MemberStranded } from './MemberStranded';
 import { PartyRejoin, REJOIN } from './PartyRejoin';
 import { RemovedMembers } from './RemovedMembers';
@@ -185,7 +186,8 @@ import {
   roomAddress,
   type Direction,
   type Landing,
-  type RoomId
+  type RoomId,
+  type RouteStep
 } from '../../shared/world';
 import { evidenceAbout, unresolvedClauseOf } from './RemoteEvidence';
 import { PartyLeavers } from './PartyLeavers';
@@ -563,6 +565,8 @@ export class Remotes implements SessionModule {
   private readonly memberStranded: MemberStranded;
   /** Leading the party through a room's own command, and waiting for it. See `PartyRegroup`. */
   private readonly regroup: PartyRegroup;
+  /** Leading, followers waited for in front of a portal. See `PortalArrivals`. */
+  private readonly portalArrivals: PortalArrivals;
   /** `@join` to somebody invited who has not joined, until they do. See `InviteFollowUp`. */
   private readonly invites: InviteFollowUp;
   /** Picking or bashing a door the leader is failing to bash. See `LeaderDoors`. */
@@ -647,10 +651,15 @@ export class Remotes implements SessionModule {
     this.autoRank = new AutoRank(config, queue, { notice });
     this.rank = this.autoRank;
     this.autoInvite = new AutoInvite(config, queue, this.rejoin, { notice, removed });
+    const away = (who: string): boolean => this.rejoin.owesInvite(who);
     this.regroup = new PartyRegroup(config, queue, {
-      notice,
-      standMs: (state) => events.standMs?.(state) ?? null
+      ...{ notice, away },
+      standMs: (state) => events.standMs?.(state) ?? null,
+      goBack: (members, state, since) => {
+        for (const who of members) this.stillAway(who, state, since);
+      }
     });
+    this.portalArrivals = new PortalArrivals(config, queue, { notice, away });
     this.invites = new InviteFollowUp(config, queue, {
       notice,
       askJoin: (member, state) => this.ask(member, 'join', state, undefined, FOLLOW_UP)
@@ -742,6 +751,7 @@ export class Remotes implements SessionModule {
     this.autoRank.configure(config);
     this.autoInvite.configure(config);
     this.regroup.configure(config);
+    this.portalArrivals.configure(config);
     this.invites.configure(config);
     this.leaderDoors.configure(config);
     this.hands.configure(config);
@@ -786,6 +796,14 @@ export class Remotes implements SessionModule {
     const joined = joinedMember(state, who) !== undefined;
     if (dropped || (!joined && this.leftLately(who))) this.rejoin.behind(who);
     else if (joined) this.rejoin.askedBack(who);
+  }
+
+  /** `who` did not come through a portal by `party.fetchMinutes`: owed back from `since`, listed still or not. */
+  private stillAway(who: string, state: CharacterState, since: number): void {
+    const seen = this.events.peer?.(who)?.lastRoom ?? null;
+    if (joinedMember(state, who) !== undefined && seen !== null)
+      this.rejoin.stranded(who, seen, since);
+    else this.rejoin.behind(who, since);
   }
 
   /** Whether `who` is away and the realm still lists them (`PartyRejoin.listedAway`). */
@@ -846,9 +864,9 @@ export class Remotes implements SessionModule {
     this.leavers.release(names);
   }
 
-  /** Whether the walk stands still for the party to rejoin (`Holds.holdForParty`). */
-  regrouping(state: CharacterState): boolean {
-    return this.regroup.regrouping(state);
+  /** Whether the walk stands still for the party to rejoin, or to catch up before `next` (`Holds.holdForParty`). */
+  regrouping(state: CharacterState, next?: RouteStep): boolean {
+    return this.regroup.regrouping(state) || this.portalArrivals.waits(next, state);
   }
 
   /** The same under a timed spell, where nothing else holds (`Holds.holdUnderSpell`). */
@@ -1267,6 +1285,7 @@ export class Remotes implements SessionModule {
   /** A follower's `@wait` and `@ok` are `FollowerPacing`'s; the rest is asked here. */
   onCharacter(state: CharacterState): void {
     this.regroup.onCharacter(state);
+    this.portalArrivals.onCharacter(state);
     this.invites.onCharacter(state);
     this.rejoin.onCharacter(state);
     this.rejoinAsk.onCharacter(state);
@@ -1441,6 +1460,11 @@ export class Remotes implements SessionModule {
     return this.memberWhere.unsettled(who);
   }
 
+  /** When the answered `@where` that fetches `who` from any distance was asked (`MemberWhere.located`). */
+  whereLocated(who: string): number | null {
+    return this.memberWhere.located(who);
+  }
+
   /** An answer to one of the player's own questions (`RemoteAnswers`), said. */
   private heard(from: string, reply: RemoteReply): boolean {
     const said = this.answers.heard(from, reply, Date.now());
@@ -1490,6 +1514,7 @@ export class Remotes implements SessionModule {
     this.autoRank.reset();
     this.autoInvite.reset();
     this.regroup.reset();
+    this.portalArrivals.reset();
     this.invites.reset();
     this.leaderDoors.reset();
     this.hands.reset();

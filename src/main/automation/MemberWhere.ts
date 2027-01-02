@@ -5,8 +5,8 @@
  * and Rayzor walked back to the room Yang was last seen in, away from Yang).
  * Asked when they are first seen in the realm, when a command naming them is
  * answered `You don't see <name> here!`, and on reaching the room they were
- * last seen in without finding them; never twice within
- * `tuning.remotes.whereAgainMs`. The answer's room is where `ReturnToMember`
+ * last seen in without finding them, and every `party.fetchMinutes` they stay
+ * away; never twice within `tuning.remotes.whereAgainMs`. The answer's room is where `ReturnToMember`
  * walks, and until it comes that walk waits (`unsettled`). A member who says
  * they stand in this room is looked for by printing the room again, and so is
  * each member, once per connection, with their first `@where`.
@@ -38,6 +38,8 @@ export interface MemberWhereEvents {
 interface Asked {
   at: number;
   from: RoomId | null;
+  /** Whether it was answered with a room. */
+  answered: boolean;
 }
 
 export class MemberWhere {
@@ -53,7 +55,7 @@ export class MemberWhere {
   constructor(
     private config: AutomationConfig,
     private readonly queue: Pick<CommandQueue, 'enqueue'>,
-    private readonly rejoin: Pick<PartyRejoin, 'away'>,
+    private readonly rejoin: Pick<PartyRejoin, 'away' | 'awaySince'>,
     private readonly asks: Pick<WhereAsks, 'outstanding'>,
     private readonly events: MemberWhereEvents,
     private readonly now: () => number = Date.now
@@ -100,14 +102,42 @@ export class MemberWhere {
       if (!this.events.online(who)) continue;
       const last = this.asked.get(key);
       const arrived = here !== null && here === this.events.lastSeen(who) && last?.from !== here;
-      if (last !== undefined && !this.missed.has(key) && !arrived) continue;
+      const due = this.fetchDue(who, last, now);
+      if (last !== undefined && !this.missed.has(key) && !arrived && !due) continue;
       if (last !== undefined && now - last.at < tuning().remotes.whereAgainMs) continue;
       if (!this.events.ask(who)) continue;
-      this.asked.set(key, { at: now, from: here });
+      this.asked.set(key, { at: now, from: here, answered: false });
       this.missed.delete(key);
       this.events.notice?.(t('automation.party.askWhere', { member: who }), REJOIN);
       this.lookOnce(who);
     }
+  }
+
+  /** When `who` has been away long enough to be fetched from any distance; null where nobody is. */
+  private fetchedFrom(who: string): number | null {
+    const { fetchMinutes, comebackRooms } = this.config.party;
+    const since = this.rejoin.awaySince(who);
+    if (since === null || fetchMinutes <= 0 || comebackRooms <= 0) return null;
+    return since + fetchMinutes * 60_000;
+  }
+
+  /** Whether `who` is asked again for the walk that fetches them, each `party.fetchMinutes`. */
+  private fetchDue(who: string, last: Asked | undefined, now: number): boolean {
+    const from = this.fetchedFrom(who);
+    if (last === undefined || from === null || now < from) return false;
+    return last.at < from || now - last.at >= this.config.party.fetchMinutes * 60_000;
+  }
+
+  /**
+   * When `who`, away `party.fetchMinutes` or longer, was asked the `@where`
+   * they have answered since: each such answer is fetched from any distance,
+   * once (`ReturnToMember`). Null until then.
+   */
+  located(who: string): number | null {
+    const last = this.asked.get(who.toLowerCase());
+    const from = this.fetchedFrom(who);
+    if (last === undefined || from === null) return null;
+    return last.answered && last.at >= from ? last.at : null;
   }
 
   /**
@@ -160,6 +190,8 @@ export class MemberWhere {
   answered(who: string, at: RoomId, state: CharacterState): void {
     const key = who.toLowerCase();
     if (!this.rejoin.away.some((member) => member.toLowerCase() === key)) return;
+    const asked = this.asked.get(key);
+    if (asked !== undefined) asked.answered = true;
     if (at !== roomAddress(state.room) || standingHere(state).has(key)) return;
     if (!this.config.enabled) {
       this.events.notice?.(t('automation.party.memberSaysHereOff', { member: who }), REJOIN);

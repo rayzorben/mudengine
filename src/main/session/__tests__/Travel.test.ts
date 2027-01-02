@@ -253,6 +253,7 @@ function travel(
       partyOf: vi.fn<TravelParts['remotes']['partyOf']>(() => true),
       letGo: vi.fn(),
       whereUnsettled: () => false,
+      whereLocated: () => null,
       regrouping: () => false,
       releaseRegroup: vi.fn(),
       stopRegroup: vi.fn(),

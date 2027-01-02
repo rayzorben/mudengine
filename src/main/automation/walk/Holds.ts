@@ -1274,12 +1274,15 @@ export class Holds {
   }
 
   /**
-   * Stand still, leading, for the party: rejoining after a portal, waited for
-   * on a trip, still fighting here, or a beat after a fight for a member to sneak.
+   * Stand still, leading, for the party: catching up in front of a portal,
+   * rejoining after one, waited for on a trip, still fighting here, or a beat
+   * after a fight for a member to sneak.
    */
   holdForParty(state: CharacterState): boolean {
+    // Running, nobody is waited for in front of a portal.
+    const next = this.events.escaping?.() === true ? undefined : this.walk.step();
     return (
-      this.holdWhile('party', this.events.regrouping?.(state) === true, state) ||
+      this.holdWhile('party', this.events.regrouping?.(state, next) === true, state) ||
       this.holdWhile('partyFight', this.partyFighting(state), state) ||
       this.sneakBeat(state)
     );

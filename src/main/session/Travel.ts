@@ -342,6 +342,7 @@ export interface TravelParts {
     | 'releaseRegroup'
     | 'stopRegroup'
     | 'whereUnsettled'
+    | 'whereLocated'
   > & {
     stoppers: StopperOutfitParts['stoppers'] &
       PartyKeysParts['stoppers'] &
@@ -806,6 +807,7 @@ export class Travel implements SessionModule {
     this.returnToMember = new ReturnToMember({
       lastSeen: (who) => recordOf(this.tracker.players, who)?.lastRoom ?? null,
       asking: (who) => this.remotes.whereUnsettled(who),
+      located: (who) => this.remotes.whereLocated(who),
       holding: () => this.partyWait.holdingOnlyForAway,
       fighting: (state) => fightHere(state, this.signs, Date.now()),
       moving: () =>
@@ -1793,9 +1795,9 @@ export class Travel implements SessionModule {
     );
   }
 
-  /** Leading, whether the walk waits for the party: behind a portal (`PartyRegroup`), or a held trip. */
-  waitsForParty(state: CharacterState): boolean {
-    return this.remotes.regrouping(state) || this.holdsWalkForParty();
+  /** Leading, whether the walk waits for the party: around a portal (`Remotes.regrouping`), or a held trip. */
+  waitsForParty(state: CharacterState, next?: RouteStep): boolean {
+    return this.remotes.regrouping(state, next) || this.holdsWalkForParty();
   }
 
   /** The player's Walk On Without the Party: behind a portal, or on a trip the party's wait holds. */

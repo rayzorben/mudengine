@@ -47,6 +47,7 @@ const missing = (target: string): Block =>
 
 let now: number;
 let away: string[];
+let awaySince: number;
 let online: boolean;
 let lastSeen: RoomId | null;
 let taken: boolean;
@@ -69,7 +70,8 @@ function build(config = CONFIG): void {
     {
       get away() {
         return away;
-      }
+      },
+      awaySince: () => awaySince
     },
     {
       // As `Remotes.send` records each `@where` that goes, on the same clock.
@@ -94,6 +96,7 @@ function build(config = CONFIG): void {
 beforeEach(() => {
   now = 1_000_000;
   away = ['Yang'];
+  awaySince = now;
   online = true;
   lastSeen = DEAD_END;
   taken = true;
@@ -228,6 +231,30 @@ describe('holding the walk to the room they were last seen in', () => {
     expect(where.unsettled('Yang')).toBe(true);
     now += REPLY;
     expect(where.unsettled('Yang')).toBe(false);
+  });
+});
+
+describe('a member still away after Go Back For Member After', () => {
+  const FETCH = CONFIG.party.fetchMinutes * 60_000;
+
+  it('is asked again each time it runs, and only an answer from then on is fetched from any distance', () => {
+    where.onCharacter(at(HALLWAY));
+    where.answered('Yang', DEAD_END, at(HALLWAY));
+    now += FETCH - 1;
+    where.onCharacter(at(HALLWAY));
+    expect(asked).toEqual(['Yang']);
+    expect(where.located('Yang')).toBeNull();
+    now += 1;
+    where.onCharacter(at(HALLWAY));
+    where.onCharacter(at(HALLWAY));
+    expect(asked).toEqual(['Yang', 'Yang']);
+    expect(where.located('Yang')).toBeNull();
+    where.answered('Yang', DEAD_END, at(HALLWAY));
+    expect(where.located('Yang')).toBe(now);
+    now += FETCH;
+    where.onCharacter(at(HALLWAY));
+    expect(asked).toEqual(['Yang', 'Yang', 'Yang']);
+    expect(where.located('Yang')).toBeNull();
   });
 });
 

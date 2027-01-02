@@ -770,6 +770,8 @@ describe('following somebody', () => {
       regroupMinutes: 0,
       // Walks nothing until a member granted `@comeback` asks.
       comebackRooms: 15,
+      // Fetches nobody until a member has been away that long.
+      fetchMinutes: 2,
       reinviteMinutes: 1440,
       helpWithDoors: false,
       // Stands where the party put it, so nothing is sent.

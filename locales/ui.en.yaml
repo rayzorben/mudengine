@@ -623,6 +623,9 @@ notices:
     comebackRooms:
       many: 'Walk Back Up To ({rooms} rooms) was added to {count} files: {fileList}'
       one: 'Walk Back Up To ({rooms} rooms) was added to {fileList}'
+    fetchMinutes:
+      many: 'Go Back For Member After ({minutes} min) was added to {count} files: {fileList}'
+      one: 'Go Back For Member After ({minutes} min) was added to {fileList}'
     reinviteMinutes:
       many: 'Re-form After Hangup ({minutes} min) was added to {count} files: {fileList}'
       one: 'Re-form After Hangup ({minutes} min) was added to {fileList}'
@@ -8043,6 +8046,12 @@ settings:
       loop waits for a member who disconnected or was left behind, walk back to the room they were
       last seen in, when it is no more than this many steps away. 0 never walks back.
     comebackRoomsLabel: Walk Back Up To
+    fetchMinutesHint:
+      Leading, ask a member who is still away after this many minutes @where, walk to the room they
+      answer with however far it is, invite them and go on with the loop or route. They are asked
+      again as often until they are back. A member whose client does not answer @where is walked
+      back for only within Walk Back Up To, as is everyone at 0.
+    fetchMinutesLabel: Go Back For Member After
     reinviteMinutesHint:
       After you or a member disconnects, or a member is left behind, form the party again for this
       many minutes. Leading, the loop waits for each member, invites them back once they are in the
@@ -8862,7 +8871,7 @@ session:
     waitingThere: Walked back to the room {who} was last seen in; waiting here for them.
     returnHurts: 'Not walking back to {address}, where {who} was last seen: the room hurts this character.'
     returnTooFar: 'Not walking back to {address}, where {who} was last seen: it is {steps} steps away, past Walk Back Up To ({rooms} rooms).'
-    returnRestsFirst: "Walking back to {address} for {who}, left there by this character's teleport, once it has rested."
+    returnRestsFirst: 'Walking back to {address} for {who} once this character has rested.'
     returnWaitsForWhere: '{who} was last seen in {address}; waiting for their @where answer before walking there.'
   # The Left Behind list's remove buttons and their undo, for the activity log.
   leftBehind:
@@ -11108,6 +11117,11 @@ automation:
     reasonReinvite: 'inviting {member} back into the party'
     reasonLookLanding: reading the room again after the move, to see who followed
     reasonLookArrival: 'reading the room again to see whether {member} has arrived'
+    reasonLookFetch: reading the room again before going back for whoever is missing
+    reasonLookArrivals: 'reading the room again to see whether {members} came in'
+    portalArrivalWait: 'Waiting for {members} to come into this room before "{command}".'
+    portalArrivalOver: '{members} did not come into this room within {seconds} s; going on with "{command}".'
+    regroupGoBack: '{members} did not come through within {minutes} min; asking them where they are.'
     regrouping: 'Waiting up to {minutes} min for the party to rejoin: {members}.'
     regroupingUntilBack: 'Waiting for the party to rejoin: {members}.'
     reinvited: '{member} is here but out of the party; inviting them back.'

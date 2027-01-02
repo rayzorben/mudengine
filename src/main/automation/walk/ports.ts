@@ -155,11 +155,12 @@ export interface WalkerEvents {
   /** The spells about to be cast on this character, by its book or an item's use (`LightBlessing`). */
   blessingsDue?(state: CharacterState): readonly WorldSpell[];
   /**
-   * Whether this character, leading, waits for its party: on the far side of
-   * a portal until it rejoins (`PartyRegroup`, todo 839, which owns the
+   * Whether this character, leading, waits for its party: in front of a
+   * portal, where `next` is one, until it has caught up (`PortalArrivals`), on
+   * the far side until it rejoins (`PartyRegroup`, todo 839; each owns its
    * bound), or on a trip while the party waits for a member (`PartyWait`).
    */
-  regrouping?(state: CharacterState): boolean;
+  regrouping?(state: CharacterState, next?: RouteStep): boolean;
   /** `PartyRegroup`'s wait alone, where the timed spell here leaves time for it: the one party hold `moveOnly` keeps. */
   regroupingUnderSpell?(state: CharacterState): boolean;
   /** Leading, the members here whose class can sneak (`sneakersHere`), whom a step after a fight waits for. */

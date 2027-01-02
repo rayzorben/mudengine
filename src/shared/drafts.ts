@@ -1164,6 +1164,11 @@ export function asProfileDraft(value: unknown): ProfileDraft | null {
         ...PARTY_RANGES.comebackRooms,
         DEFAULT_CONFIG.automation.party.comebackRooms
       ),
+      fetchMinutes: clamp(
+        party['fetchMinutes'],
+        ...PARTY_RANGES.fetchMinutes,
+        DEFAULT_CONFIG.automation.party.fetchMinutes
+      ),
       reinviteMinutes: clamp(
         party['reinviteMinutes'],
         ...PARTY_RANGES.reinviteMinutes,

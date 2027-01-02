@@ -7,11 +7,13 @@
  * `par`, invites back a member standing here who is out of the party, and
  * holds the walk (`Holds.holdForParty`) until everyone is here and in it, or
  * `party.regroupMinutes` runs out (0: no limit), the player walks on (todo
- * 849), or every member waited for sent `@forget` or was uninvited. A landing
- * under a timed spell is waited in only as long as `standMs` allows. See
- * `mudengine-automation` › parts/remotes.md.
+ * 849), or every member waited for sent `@forget` or was uninvited. After
+ * `party.fetchMinutes` whoever is missing is handed over to be fetched
+ * (`goBack`). A landing under a timed spell is waited in only as long as
+ * `standMs` allows. See `mudengine-automation` › parts/remotes.md.
  */
 import { t } from '../app/i18n';
+import { tuning } from '../app/tuning';
 import { partyMembers, standingHere, type CharacterState } from '../../shared/character';
 import type { Block } from '../../shared/blocks';
 import { REREAD_ROOM } from '../../shared/commands';
@@ -40,6 +42,17 @@ export interface PartyRegroupEvents {
    * cast (`holding breath`), in milliseconds; null where no such spell runs.
    */
   standMs?(state: CharacterState): number | null;
+  /**
+   * `members` are still missing `party.fetchMinutes` after the landing at
+   * `since`: owed back from then, so they are asked where they are and walked
+   * back for (`MemberWhere`, `ReturnToMember`).
+   */
+  goBack?(members: readonly string[], state: CharacterState, since: number): void;
+  /**
+   * Whether `who` is away and being walked back for, though the realm may
+   * still list them: not waited for around a portal on the way to them.
+   */
+  away?(who: string): boolean;
 }
 
 /** `invite <name>`, one per name however it was asked for: an `@invite` and a regroup are one invitation. */
@@ -116,6 +129,11 @@ interface Gathering {
   landedAt: number;
   /** Lower-cased names whose unread line has had the room reprinted, so each asks once. */
   looked: Set<string>;
+  /**
+   * `waiting` until `party.fetchMinutes` have passed, `reading` while the room
+   * is printed once more, then `due`: whoever is still missing is gone back for.
+   */
+  fetch: 'waiting' | 'reading' | 'due';
 }
 
 export class PartyRegroup {
@@ -125,6 +143,8 @@ export class PartyRegroup {
   private held = false;
   /** The wait's bound, armed with `held` when `regroupMinutes` sets one. */
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Armed on landing: when whoever is missing is gone back for. */
+  private fetchTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly company = new PartyCompany();
   /** The draw last said to split the party, so a step sent again after a fight says it once; cleared on leaving `from`. */
   private apartAt: { from: RoomId | null; to: RoomId } | null = null;
@@ -185,7 +205,7 @@ export class PartyRegroup {
     // The say is `relayPortals`'; a `together` crossing owes none and is regrouped behind regardless.
     if (crossing === 'alone' && !party.relayPortals) return;
     const from = roomAddress(state.room);
-    const told = partyMembers(state);
+    const told = partyMembers(state).filter((member) => this.events.away?.(member) !== true);
     if (told.length === 0) return;
     if (crossing === 'apart') {
       this.apart(from, to, told);
@@ -285,6 +305,8 @@ export class PartyRegroup {
     const gathering = this.gathering;
     if (gathering === null) return;
     if (block.type === 'party-roster' || block.type === 'party-alone') gathering.listed = true;
+    // `Obvious exits:` follows `Also here:`, so the room is read.
+    if (block.type === 'room-exits' && gathering.fetch === 'reading') gathering.fetch = 'due';
     if (block.type === 'unknown') this.arrivingUnread(gathering, block.text);
   }
 
@@ -306,13 +328,14 @@ export class PartyRegroup {
   }
 
   /** A bare Enter: the server reprints the room, and who is standing in it with it. */
-  private look(gathering: Gathering, reason: string): void {
+  private look(gathering: Gathering, reason: string, onSent: () => void = () => {}): void {
     this.queue.enqueue({
       command: REREAD_ROOM,
       priority: 'probe',
       coalesceKey: LOOK_KEY,
       // Only for this wait: once it ends, the walk is moving and the Enter is a stray.
       stillWanted: () => this.gathering === gathering,
+      onSent,
       reason,
       decision: REGROUP
     });
@@ -358,7 +381,8 @@ export class PartyRegroup {
 
   private land(at: RoomId, members: string[], state: CharacterState): void {
     this.crossing = null;
-    if (this.held && !this.timeToWait(members, this.events.standMs?.(state) ?? null)) return;
+    const standMs = this.events.standMs?.(state) ?? null;
+    if (this.held && !this.timeToWait(members, standMs)) return;
     const gathering: Gathering = {
       at,
       members,
@@ -366,13 +390,38 @@ export class PartyRegroup {
       listed: false,
       asked: false,
       landedAt: Date.now(),
-      looked: new Set()
+      looked: new Set(),
+      fetch: 'waiting'
     };
     this.gathering = gathering;
+    // Under a timed spell the wait ends with the spell, and nobody is gone back for.
+    if (this.held && standMs === null) this.armFetch(gathering);
     this.askForListing(gathering);
     // The landing's block was printed before anyone followed the character up,
     // so the room is asked for again behind the listing (the user, 2026-11-06).
     this.look(gathering, t('automation.party.reasonLookLanding'));
+  }
+
+  /**
+   * The room is read once more when the time is up, and who it shows missing
+   * is gone back for (`gather`). Yang, a room short of Dhelvanen, was waited
+   * for from 08:21 to 15:13 (MajorBBS, 2027-01-02). Not where the wait gives
+   * up sooner, or walking back or the invite is switched off or ends by then.
+   */
+  private armFetch(gathering: Gathering): void {
+    const { fetchMinutes, regroupMinutes, comebackRooms, reinviteMinutes } = this.config.party;
+    if (fetchMinutes <= 0 || comebackRooms <= 0 || reinviteMinutes <= fetchMinutes) return;
+    if (regroupMinutes > 0 && regroupMinutes <= fetchMinutes) return;
+    this.fetchTimer = setTimeout(() => {
+      this.look(gathering, t('automation.party.reasonLookFetch'), () => {
+        gathering.fetch = 'reading';
+      });
+      // The Enter refused, or lost on the wire: decided on the room as it stands.
+      this.fetchTimer = setTimeout(() => {
+        this.fetchTimer = null;
+        gathering.fetch = 'due';
+      }, tuning().remotes.replyMs);
+    }, fetchMinutes * 60_000);
   }
 
   /**
@@ -439,7 +488,9 @@ export class PartyRegroup {
   }
 
   private gather(gathering: Gathering, state: CharacterState): void {
-    if (!gathering.listed) return;
+    // Going back is decided by who stands here, whatever became of the listing.
+    const fetch = gathering.fetch === 'due';
+    if (!gathering.listed && !fetch) return;
     const joined = new Set(partyMembers(state).map((name) => name.toLowerCase()));
     const here = standingHere(state);
     const missing = gathering.members.filter((member) => {
@@ -450,6 +501,15 @@ export class PartyRegroup {
       const held = this.held;
       this.end();
       if (held) this.events.notice?.(t('automation.party.regrouped'), REGROUP);
+      return;
+    }
+    if (fetch && missing.some((member) => !here.has(member.toLowerCase()))) {
+      this.end();
+      const members = missing.join(', ');
+      const minutes = this.config.party.fetchMinutes;
+      this.events.notice?.(t('automation.party.regroupGoBack', { members, minutes }), REGROUP);
+      // One here and not joined yet with them, or the leader walks back without them.
+      this.events.goBack?.(missing, state, gathering.landedAt);
       return;
     }
     for (const member of missing) {
@@ -471,5 +531,7 @@ export class PartyRegroup {
     this.held = false;
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
+    if (this.fetchTimer !== null) clearTimeout(this.fetchTimer);
+    this.fetchTimer = null;
   }
 }
